@@ -14,11 +14,11 @@ if [ -z "$changes" ]; then
     echo "error: CHANGELOG.md has no section for $VERSION" >&2
     exit 1
 fi
-# The section's opening paragraph (everything before its first "- " line), and the list after it
-summary=$(printf '%s\n' "$changes" | awk '/^- / { exit } { line[n++] = $0 }
+# The section's opening paragraph (everything before its first "- " or "### " line), and the list after it
+summary=$(printf '%s\n' "$changes" | awk '/^(- |### )/ { exit } { line[n++] = $0 }
     END { s = 0; while (s < n && line[s] == "") s++; e = n - 1; while (e >= s && line[e] == "") e--
           for (i = s; i <= e; i++) print line[i] }')
-list=$(printf '%s\n' "$changes" | awk '/^- / { on = 1 } on')
+list=$(printf '%s\n' "$changes" | awk '/^(- |### )/ { on = 1 } on')
 if [ -z "$summary" ]; then
     echo "error: CHANGELOG.md's section for $VERSION has no paragraph before its list (what is in the release, for" >&2
     echo "the top of the release's page)" >&2
