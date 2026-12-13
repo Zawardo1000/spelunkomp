@@ -349,6 +349,7 @@ struct Hw {
     // Run-ahead: the board kept, frames run on for their picture only, and the board put back (slot 2 so online
     // run-ahead never collides with Netplay's anchors in slots 0 and 1)
     static constexpr int kAheadSlot = 2, kEarlySlot = 3;
+    static_assert(kEarlySlot < Ymz770::kKept && kEarlySlot < Gpu::kJournals, "every slot has its place in what is kept");
     void BeginAhead() {
         board->KeepNow(false, kAheadSlot);
         if (useGpu) {
