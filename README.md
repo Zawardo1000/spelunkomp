@@ -129,7 +129,7 @@ The games' names are their owners' trademarks.
 - **Online play** with rollback: a game's two-player mode with someone on another machine, by a code or from the
   lobby. Nothing to set up on either router ([more](docs/ONLINE.md)).
 - **No added lag**: the controls are read the moment the game reads them, and run-ahead takes out the frames of lag the
-  games themselves have ([more](docs/LAG.md)).
+  games themselves have, online too ([more](docs/LAG.md)).
 - **Drawn by the GPU, exact to the pixel**, with integer scaling; the picture stood up for an ordinary screen, or as
   the cabinet has it for a screen on its side; RetroArch's CRT and scanline shaders.
 - **CRTs with one setting**: set CRT output and the game goes full screen on the CRT at its own lines and exact rate, synced

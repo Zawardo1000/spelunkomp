@@ -322,7 +322,7 @@
 	</game>
 	<game name="guwanges" cloneof="guwange" romof="guwange">
 		<description>Guwange (Japan, 2000 7/ 7 Special Ver 13:22)</description>
-		<year>2000</year>
+		<year>1999</year>
 		<manufacturer>Cave (Atlus license)</manufacturer>
 		<rom name="gu-u0127b.bin" size="524288" crc="64667d2e" sha1="a5893eb38e309e2bced4a46559f02850ab39afe7"/>
 		<rom name="gu-u0129b.bin" size="524288" crc="a99c6b6c" sha1="614a3cd1de9b325f73e461eaf250ff9cf773f4a5"/>
@@ -342,14 +342,14 @@
 		<manufacturer>Marble (Ace International license)</manufacturer>
 		<rom name="mp3.u29" size="524288" crc="1f4e5479" sha1="5c3d7b36b1eda4c87c53e4f7cf89951cc5bcc871"/>
 		<rom name="mp4.u28" size="524288" crc="6f1c3c4b" sha1="ab4e4d9b2ef74a2eefda718e120bef05fd0346ff"/>
-		<rom name="mp2.u19" size="262144" crc="ff979ebe" sha1="4cb80086cfdc69a321c7f75455cef89e20488b76"/>
+		<rom name="mp1.u65" size="524288" crc="4868be1b" sha1="32b8234b19fdbe07fa5057fa7965e36807e35e77"/>
 		<rom name="mp9.u55" size="2097152" crc="258d49ec" sha1="f39e30c82d8f680f248e1eb59d7c5acb479fa277"/>
 		<rom name="mp8.u54" size="2097152" crc="bdb4d7b8" sha1="0dd490988aa84b0e9a21ade5fd606b03eca13f6c"/>
+		<rom name="eeprom-hotdogst.u14" size="128" crc="12b4f934" sha1="5b28d8fbd78869db78ce49e541a9d65558841966"/>
 		<rom name="mp7.u56" size="524288" crc="87c21c50" sha1="fc0eea79abdd96edb4fa2c7047aaa728ef838234"/>
 		<rom name="mp6.u61" size="524288" crc="4dafb288" sha1="4756259adfe49ba42cde25e7902655b0f0731a6c"/>
 		<rom name="mp5.u64" size="524288" crc="9b26458c" sha1="acef62422fa3f92e6ca1eba0ee6fb914cd1ee190"/>
-		<rom name="mp1.u65" size="524288" crc="4868be1b" sha1="32b8234b19fdbe07fa5057fa7965e36807e35e77"/>
-		<rom name="eeprom-hotdogst.u14" size="128" crc="12b4f934" sha1="5b28d8fbd78869db78ce49e541a9d65558841966"/>
+		<rom name="mp2.u19" size="262144" crc="ff979ebe" sha1="4cb80086cfdc69a321c7f75455cef89e20488b76"/>
 	</game>
 	<game name="ibara">
 		<description>Ibara (Japan, 2005/03/22 MASTER VER.., '06. 3. 7 ver.)</description>
