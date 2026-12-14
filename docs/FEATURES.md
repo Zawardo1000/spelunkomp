@@ -206,7 +206,8 @@ The match has the host's board settings and free play; the training tools are of
 
 One launcher for every game: finds each game's ROM set in a folder of them (or a set dropped on its window), lists
 the games by name, release date or board, and has the Features, Controllers (keys and two gamepads, remapped) and
-Online pages. In English, Spanish and Brazilian Portuguese.
+Online pages. In English, Spanish and Brazilian Portuguese. To start one game from a command or a
+frontend, or run a cabinet from its stick: [CABINET.md](CABINET.md).
 
 ## Portable mode
 

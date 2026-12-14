@@ -146,6 +146,7 @@ The games' names are their owners' trademarks.
 - **A PC that only plays**: the launcher can open with the computer, full screen, straight into a game (or a random
   one of your favourites), and restart or shut the computer down from the game's menu or the launcher's
   top bar, so a stick is all it needs (the launcher's Start up card).
+  Each game also starts by itself from a command or a frontend ([more](docs/CABINET.md)).
 - **The board's settings and autofire**: a game's own test-menu settings (difficulty, lives, extends) in a Board card on its page in the launcher,
   without the test menu, autofire for each button at 30, 20 or 15 shots a second, and a Rapid shot control with its
   pressed and let-go frames your own (the PC ports' Trigger time and Interval, for the super shot), online too.
