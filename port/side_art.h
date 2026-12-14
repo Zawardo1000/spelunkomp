@@ -43,10 +43,15 @@
 // window's layer as the gadgets are (port/gadgets.h), with them over it where both are on (With; each picture fits
 // below their panels, Frame), while the touch controls show nothing; never over the picture, never read by or
 // written to the board.
+//
+// "Cover" shows the game's covers instead, the launcher's (recomp-common/game_covers.h: its arcade flyers, downloaded for
+// the player, or the player's own): the one the Library shows, on both sides, or with "Two covers" the next one on the
+// right. They are only read where they are. A game with no pictures made shows them too.
 #pragma once
 
 #include <SDL3/SDL.h>
 
+#include "game_covers.h"
 #include "png_write.h"
 
 #include <algorithm>
@@ -235,7 +240,8 @@ public:
     // (A stage with several pictures, "Stage N", "Stage N b", "Stage N c": the first on the left, the second on the
     // right; with more than two, the right one moves on to the next every 8 seconds (`seconds`: any steady clock). A
     // stage with one picture: that one on both sides.)
-    void Choose(bool split, bool fill, int picture, bool follow, int stage, double seconds = 0) {
+    // `cover`: 1 the game's cover on both sides, 2 its next on the right (0, or a game that has none: as without it)
+    void Choose(bool split, bool fill, int picture, bool follow, int stage, double seconds = 0, int cover = 0) {
         int picked = picture; // (a made picture's place, or -1: the game's order)
         int pickedRight = -1; // (-1: the same as `picked`)
         if (follow) {
@@ -264,21 +270,29 @@ public:
         } else {
             m_followStage = -1;
         }
-        if (split != m_split || fill != m_fill || picked != m_picked || pickedRight != m_pickedRight) {
+        if (split != m_split || fill != m_fill || picked != m_picked || pickedRight != m_pickedRight || cover != m_cover) {
             m_split = split;
             m_fill = fill;
             m_picked = picked;
             m_pickedRight = pickedRight;
+            m_cover = cover;
             m_shapeW = m_shapeH = -1;
         }
     }
 
     // The pictures in the folder: those made, in game.cfg's order, and the player's own (left.png, right.png,
-    // split.png); false: none
+    // split.png), and its covers (the first two); false: none
     bool Load(const std::string &folder) {
         m_made.clear();
         m_stageOf.clear();
         m_left = m_right = m_whole = Art{};
+        m_covers.clear();
+        for (const std::filesystem::path &file : recomp::covers::Given()) {
+            Art a;
+            if (m_covers.size() < 2 && Read(file, 1, a)) {
+                m_covers.push_back(std::move(a));
+            }
+        }
         std::ifstream in(SideArtPath(folder) / "side-art.txt");
         std::string line;
         if (std::getline(in, line)) {
@@ -303,10 +317,12 @@ public:
         m_shapeW = m_shapeH = -1;
         return Any();
     }
-    bool Any() const { return !m_made.empty() || !m_left.pixels.empty() || !m_right.pixels.empty() || !m_whole.pixels.empty(); }
+    bool Any() const { return !m_made.empty() || !m_left.pixels.empty() || !m_right.pixels.empty() || !m_whole.pixels.empty() || HasCover(); }
+    bool HasCover() const { return !m_covers.empty(); }
     void Clear() {
         m_made.clear();
         m_left = m_right = m_whole = Art{};
+        m_covers.clear();
         Off();
     }
     // None drawn now: true if there were (the layer to be taken away)
@@ -350,12 +366,15 @@ public:
                                 ? &m_made[m_picked]
                                 : nullptr;
         const Art *l = nullptr, *r = nullptr;
+        // (the covers: chosen, or in place of the game's pictures where none is made)
+        const Art *cover = m_covers.empty() ? nullptr : &m_covers.front(), *other = m_cover == 2 && cover ? &m_covers.back() : cover;
+        const bool covers = cover && (m_cover || (!Made(0) && m_left.pixels.empty() && m_right.pixels.empty()));
         if (m_split) {
-            l = r = !m_whole.pixels.empty() ? &m_whole : picked ? picked : Made(0);
+            l = r = !m_whole.pixels.empty() ? &m_whole : covers ? cover : picked ? picked : Made(0);
         } else {
-            l = !m_left.pixels.empty() ? &m_left : picked ? picked : Made(0);
+            l = !m_left.pixels.empty() ? &m_left : covers ? cover : picked ? picked : Made(0);
             const Art *pr = m_pickedRight >= 0 ? Made(static_cast<size_t>(m_pickedRight)) : nullptr;
-            r = !m_right.pixels.empty() ? &m_right : pr ? pr : picked ? picked : Made(1) ? Made(1) : l;
+            r = !m_right.pixels.empty() ? &m_right : covers ? other : pr ? pr : picked ? picked : Made(1) ? Made(1) : l;
         }
         const bool drawLeft = l && left >= least, drawRight = r && width - right >= least;
         if (!drawLeft && !drawRight) {
@@ -442,6 +461,8 @@ private:
     const Art *Made(size_t i) const { return i < m_made.size() && !m_made[i].pixels.empty() ? &m_made[i] : nullptr; }
     std::vector<int> m_stageOf; // (each made picture's stage, from its name "Stage N"; 0: none)
     Art m_left, m_right, m_whole; // (the player's own)
+    int m_cover = 0; // (Choose's)
+    std::vector<Art> m_covers;    // (the game's covers: the Library's, then the next, where there are two)
     bool m_split = false, m_fill = false;
     int m_picked = -1, m_pickedRight = -1, m_followStage = -1;
     double m_followSince = 0;
@@ -497,15 +518,24 @@ private:
     // kept square-edged when it is made 2x or more and that is near the size wanted. `room`: the width the scale is
     // worked out for (split: the narrower side's, so that both halves are the same size). `top`: the rows at the top
     // the part keeps clear of (the gadgets' panels there); the blurred fill still covers them
-    void Panel(const Art &a, int x0, int x1, double u0, double u1, int toward, int room, int top = 0) {
+    void Panel(const Art &art, int x0, int x1, double u0, double u1, int toward, int room, int top = 0) {
         const int pw = x1 - x0, ph = height, roomH = height - top;
-        const double partW = a.w * a.aspect * (u1 - u0), partH = a.h; // (the part's shape as the screen shows it)
+        const double partW = art.w * art.aspect * (u1 - u0), partH = art.h; // (the part's shape as the screen shows it)
         // (the scale: fill the side, or fit in it)
         const int margin = m_fill || toward != 0 ? 0 : std::max(2, room / 16);
         const double want = m_fill ? std::max(room / partW, roomH / partH) : std::min((room - 2.0 * margin) / partW, (roomH - 2.0 * margin) / partH);
         if (want <= 0) {
             return;
         }
+        // (one shown at half its size or less, a cover: made half as large first, as often as that takes, to be smooth)
+        Art less;
+        for (double s = want; s <= 0.5 && (less.pixels.empty() ? art.w > 1 && art.h > 1 : less.w > 1 && less.h > 1); s *= 2) {
+            if (less.pixels.empty()) {
+                less = art;
+            }
+            recomp::covers::Halve(less.pixels, less.w, less.h);
+        }
+        const Art &a = less.pixels.empty() ? art : less;
         const double whole = std::floor(want);
         const bool sharp = whole >= 2 && (m_fill ? want / (whole + 1) >= 0.8 : whole / want >= 0.8);
         const double scale = !sharp ? want : m_fill ? whole + 1 : whole;

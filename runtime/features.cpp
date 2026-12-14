@@ -324,10 +324,10 @@ const std::vector<recomp::FeatureInfo> &AllFeatures() {
         // (port/side_art.h: the game's own pictures, made from the player's ROM set by the game program)
         list.push_back({"side_art", kSideArtPage, "Side art",
                         "What fills the space beside the picture: the game's own pictures (its title screen, and in some games "
-                        "the pictures between its stages), or a blur of the game itself. On: one each side. Split: one picture across both sides, its left half "
+                        "the pictures between its stages), its cover, or a blur of the game itself. On: one each side. Split: one picture across both sides, its left half "
                         "on the left and its right half on the right. Made from your ROM set by the launcher's Tools > Make side art "
                         "(every game's at once; never by the game as it plays), kept in the game's folder (side-art/); your own left.png, right.png or split.png there is "
-                        "shown instead. Blurred game: no pictures needed, in any game: each side shows the game's own picture as "
+                        "shown instead. Covers are the launcher's (Tools > Covers). Blurred game: no pictures needed, in any game: each side shows the game's own picture as "
                         "it plays, enlarged to cover the side, blurred and dimmed, never over the picture (drawn by the "
                         "graphics card, nothing read back: no lag). With the gadgets on too, each picture fits below their panels "
                         "(Blurred game: they are drawn over it).",
@@ -345,8 +345,9 @@ const std::vector<recomp::FeatureInfo> &AllFeatures() {
             // (the game's pictures by name: game.cfg's side_art_N)
             recomp::FeatureInfo pick{"side_art_picture", kSideArtPage, "Side art picture",
                                      "Which picture: as the game has them (the first on the left, the second on the right; "
-                                     "Split: the first), or one of them for both sides.",
-                                     0, {"As the game has them"}};
+                                     "Split: the first), one of them for both sides, Cover: the cover the launcher shows for "
+                                     "the game, on both sides; or Two covers: its next cover on the right, where it has more than one.",
+                                     0, {"As the game has them"}, {"game"}};
             std::vector<std::string> names;
             int stages = 0;
             std::set<int> stageNumbers;
@@ -372,22 +373,28 @@ const std::vector<recomp::FeatureInfo> &AllFeatures() {
                 pick.choices.insert(pick.choices.begin(), "Follow the stage");
                 pick.description = "Which picture: Follow the stage, the stage's own picture while it is played (the game's "
                                    "order between them); as the game has them (the first on the left, the second on the "
-                                   "right; Split: the first); or one of them for both sides.";
+                                   "right; Split: the first); one of them for both sides; Cover: the cover the launcher "
+                                   "shows for the game, on both sides; or Two covers: its next cover on the right, where it has "
+                                   "more than one.";
                 pick.ids = {"follow", "game"};
                 pick.numbered = {"follow", "follow"};
-                for (const std::string &name : names) {
-                    std::string id = "picture-";
-                    for (const char c : name) {
-                        id += std::isalnum(static_cast<unsigned char>(c)) ? static_cast<char>(std::tolower(static_cast<unsigned char>(c))) : '-';
-                    }
-                    pick.ids.push_back(id);
+            }
+            // (kept by name in every game: where there is no Follow the stage the numbers of before are the ids' own order)
+            for (const std::string &name : names) {
+                std::string id = "picture-";
+                for (const char c : name) {
+                    id += std::isalnum(static_cast<unsigned char>(c)) ? static_cast<char>(std::tolower(static_cast<unsigned char>(c))) : '-';
+                }
+                pick.ids.push_back(id);
+                if (!pick.numbered.empty()) {
                     pick.numbered.push_back(id);
                 }
             }
             pick.choices.insert(pick.choices.end(), names.begin(), names.end());
-            if (pick.choices.size() > 2) {
-                list.push_back(pick);
-            }
+            // (the game's covers, recomp-common/game_covers.h: port/main.cpp reads the last two choices as these)
+            pick.choices.insert(pick.choices.end(), {"Cover", "Two covers"});
+            pick.ids.insert(pick.ids.end(), {"cover", "covers"});
+            list.push_back(pick);
         }
 #endif
         // (the Board page's, from game.cfg, after the game's own; the Controls page's autofire after the toolkit's:
