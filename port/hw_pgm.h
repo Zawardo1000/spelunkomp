@@ -36,9 +36,9 @@ struct Hw {
     // How many frames after its code ran a frame's picture is shown (none: the boxes lined up with a moving ship as they
     // are read after the frame): hit boxes are drawn that late
     static constexpr uint64_t kPictureLag = 0;
-    static constexpr bool kHasOneFrameLess = false;
-    void SetOneFrameLess(bool) {}
-    bool OneFrameLess() const { return false; }
+    static constexpr bool kHasOneFrameLess = true;
+    void SetOneFrameLess(bool on) { board->video.oneFrameLess = on; }
+    bool OneFrameLess() const { return board->video.oneFrameLess; }
     // The board's frame: 264 lines of 64 microseconds (59.18 Hz)
     static constexpr std::chrono::nanoseconds kFrameTime{Pgm::kFrameNanoseconds};
     // Online play: the most frames run on guessed controls before the game waits for the other side (port/netplay.h;
@@ -195,8 +195,8 @@ struct Hw {
         // small one left out leaves what is under it, not a hole; the chip draws the list from its end, no sprite over one
         // drawn before it: the last is the frontmost)
         std::vector<uint32_t> kept[2] = {std::vector<uint32_t>(size, 0), std::vector<uint32_t>(size, 0)};
-        for (size_t n = 0; n < video.shown.size(); n++) {
-            const Igs023::Sprite &s = video.shown[n];
+        for (size_t n = 0; n < video.OnShow().size(); n++) {
+            const Igs023::Sprite &s = video.OnShow()[n];
             const int layer = s.pri ? 0 : 1;
             if (!want[layer * 2] || static_cast<int>(s.width * 16) < least[layer * 2] || static_cast<int>(s.height) < least[layer * 2] ||
                 (s.color < 32 && (dropped >> s.color & 1))) {
@@ -288,7 +288,7 @@ struct Hw {
         scene.entries.clear();
         scene.entryMap.clear();
         if (entries != kSceneNoEntries) {
-            const size_t count = video.shown.size();
+            const size_t count = video.OnShow().size();
             std::vector<int> place(count, -1);
             std::vector<int> x0(count, kWidth), y0(count, kHeight), x1(count, -1), y1(count, -1);
             for (size_t at = 0; at < size; at++) {
@@ -301,7 +301,7 @@ struct Hw {
                 }
             }
             for (size_t n = count; n-- > 0;) {
-                const Igs023::Sprite &s = video.shown[n];
+                const Igs023::Sprite &s = video.OnShow()[n];
                 if (x1[n] < 0) {
                     continue; // (none of it drawn: off the screen, or the chip's switch leaves it out)
                 }

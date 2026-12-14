@@ -84,15 +84,25 @@ namespace {
              "What is pressed together, buttons and directions, is read together, as on the board. Online too, each player's "
              "own, where the input delay is 0. With VSync off only (with it on, the frame still waits for the screen).",
              0, {}},
-#if defined(SPELUNK_CAVE68K) && !defined(SPELUNK_PGM)
-            // (one_frame_less: machine/cave68k.cpp, sprites latched and layers drawn at the end of the frame)
+            // (one_frame_less: machine/cave68k.cpp, sprites latched and layers drawn at the end of the frame;
+            // machine/igs023.h, the list just latched drawn; machine/blitter.h, the window just drawn shown)
             {"one_frame_less", kInputLatencyPage, "One frame less (experimental)",
+#if defined(SPELUNK_PGM)
+             "The board holds the sprite list a game has made for a whole frame before it is shown. On, it is shown at once: "
+             "a full frame (16.9 ms) less input lag at no extra processor cost, and the game itself runs identically. The "
+             "sprites are then in step with the background, which on the board is a frame ahead of them. Not while Hit boxes "
+             "are shown. Online too, each player's own.",
+#elif defined(SPELUNK_CAVE68K)
              "The board normally latches the sprite list at the start of the frame, so the sprites the game writes during the "
              "frame are not shown until the next frame. On, the sprites are latched and drawn at the end of the frame instead: "
              "a full frame (17.4 ms) less input lag at no extra processor cost, and the game itself runs identically. Online "
              "too, each player's own.",
-             0, {}},
+#else
+             "The board draws each picture out of sight and shows it when the next frame starts. On, it is shown as soon as it "
+             "is drawn: a full frame (16.7 ms) less input lag at no extra processor cost, with the same pictures, and the game "
+             "itself runs identically. Online too, each player's own.",
 #endif
+             0, {}},
             // (port/keep_awake.h. The first choice, 0, is the default, Full, as Slowdown's On; each machine's own
             // online, port/netplay.cpp. Kept by name: before Full was the default, 0 was Light, the default, 1 Off and
             // 2 Full. An old 0, which a file has whenever another setting was changed, is read as Full, the default

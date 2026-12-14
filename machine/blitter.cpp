@@ -445,7 +445,7 @@ void Blitter::Write(uint32_t offset, uint32_t value) {
 }
 
 void Blitter::Picture(uint32_t *out) const {
-    const uint32_t sx = scrollX, sy = scrollY;
+    const uint32_t sx = ShownX(), sy = ShownY();
     for (int y = 0; y < kScreenHeight; y++) {
         const uint16_t *row = &vram[static_cast<size_t>((sy + y) & (kVramHeight - 1)) * kVramWidth];
         for (int x = 0; x < kScreenWidth; x++) {

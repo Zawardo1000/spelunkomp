@@ -154,7 +154,7 @@ void GpuPgm::Render(const Igs023 &video) {
     // The sprites on show, four texels each: where (its first pixel, how far it reaches across and down with its
     // zoom), its data (first mask word, first pixel word, look, width in words), its zoom tables
     std::vector<const Igs023::Sprite *> drawn;
-    for (const Igs023::Sprite &s : video.shown) {
+    for (const Igs023::Sprite &s : video.OnShow()) {
         if (!(video.ctrl & 0x2000) || s.pri) {
             drawn.push_back(&s);
         }
