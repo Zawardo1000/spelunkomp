@@ -164,6 +164,9 @@ add_executable(m68k-test EXCLUDE_FROM_ALL tests/m68k_test.cpp machine/m68k.cpp r
 add_executable(auto-ahead-test EXCLUDE_FROM_ALL tests/auto_ahead_test.cpp)
 # Early frame's chord and pacing rules (tests/early_frame_test.cpp, port/early_frame.h): built only when asked for
 add_executable(early-frame-test EXCLUDE_FROM_ALL tests/early_frame_test.cpp)
+# The CV1000 sound chip's decoders kept and put back in every slot (tests/ymz770_keep_test.cpp): built only when asked
+# for
+add_executable(ymz770-keep-test EXCLUDE_FROM_ALL tests/ymz770_keep_test.cpp machine/ymz770.cpp machine/amm_decoder.cpp)
 # A set checked as the launcher checks it (tests/romset_test.cpp; tools/check_split_sets.sh runs it): built only when
 # asked for
 add_executable(romset-test EXCLUDE_FROM_ALL tests/romset_test.cpp)

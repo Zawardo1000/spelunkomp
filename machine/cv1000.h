@@ -114,7 +114,8 @@ public:
     void PortWrite(unsigned port, uint8 value) override;
 
 private:
-    static constexpr int kKept = 4;
+    static constexpr int kKept = Ymz770::kKept; // (an exact moment keeps the sound chip's decoders too)
+    static_assert(Blitter::kJournals >= kKept, "each kept moment has its journal of VRAM");
     std::vector<uint8_t> m_kept[kKept], m_keptRam[kKept], m_traded;
     bool m_keptExact[kKept] = {};
     // (the pages' write generations, SH3::pageWritten; each kept moment's generation, and whether its RAM is whole:
