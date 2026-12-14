@@ -128,6 +128,9 @@ public:
     uint64_t frame = 0;
     // Frames in which the game gave the sprite chip a new list (its own speed: one a frame when it keeps up)
     uint32_t pictures = 0;
+    // The last frame run: the game had swapped its two sprite lists by its start, had written sprites since the one before
+    // (machine/list_pace.h; not part of the state)
+    bool listSwapped = false, spritesWritten = false;
     // The picture on show: 320 x 240, 32 bits a pixel, red in the low byte
     void Picture(uint32_t *out) const {
         std::memcpy(out, m_picture.data(), m_picture.size() * 4);

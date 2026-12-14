@@ -33,7 +33,8 @@ public:
     // A frame presented, `ms` after the last one (0: not a frame to count, the pause, the menu, fast forward or a
     // stall of a second or more: the next starts afresh), `targetMs` the time the board gives a frame. The FPS
     // gadget's: the worst frame of each few shown is the graph's point, and a frame later than half again its time a
-    // drop. It is the host's, wall-clock between presents: the game's own slowdown (the Speed gadget's) paces the
+    // drop. (A frame Early frame started before its turn counts as shown at its turn, or the one after it, on the
+    // board's clock, would look late: port/main.cpp.) It is the host's, wall-clock between presents: the game's own slowdown (the Speed gadget's) paces the
     // same and shows nothing here.
     void HostFrame(double ms, double targetMs, double fps) {
         m_hostFps = fps;
