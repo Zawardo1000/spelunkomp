@@ -6587,8 +6587,8 @@ void App::controller_features_card(float width) {
         std::vector<size_t> games = {slots_.size()};
         for (size_t which : titled()) {
             const Slot& one = *slots_[which];
-            if (mod_base(which) == std::string::npos &&
-                std::any_of(one.features.begin(), one.features.end(), [&](const recomp::FeatureInfo& f) { return wanted(f.name); })) {
+            // (its versions and mods too, each a game with its own settings: Guwange Blue Label's autofire, off as Guwange's)
+            if (std::any_of(one.features.begin(), one.features.end(), [&](const recomp::FeatureInfo& f) { return wanted(f.name); })) {
                 names.push_back(own_controls(one, "") ? TrFormat("{} (its own)", {one.name}) : one.name);
                 games.push_back(which);
             }

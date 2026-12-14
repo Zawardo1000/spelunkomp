@@ -22,6 +22,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
   late when the game has not swapped its sprite lists. Hotdog Storm, which never swaps them, is measured as before.
 - **The FPS graph no longer goes red with Early frame on** when no frame was late: the frame after one started early
   keeps its place on the board's clock, and the longer gap before it was taken for a drop.
+- **Autofire can be set for Guwange Blue Label alone**, and for every other version of a game (Controllers > Set for):
+  only the main games were listed, so with autofire on for every game Blue Label always had it, and holding the shot
+  never summoned (recomp-common #190). Thanks to Chocobobobo.
 
 ## 0.11.0-beta.1
 
