@@ -61,6 +61,10 @@ public:
         uint8_t flip, pri, xgrow, ygrow;
     };
     std::vector<Sprite> shown, next;
+    // One frame less (Input latency): the picture is made with the list just latched, which the chip would hold for a
+    // frame, so a press shows a frame sooner. Only what is drawn: the two lists above go on as on the board. Not state.
+    bool oneFrameLess = false;
+    const std::vector<Sprite> &OnShow() const { return oneFrameLess ? next : shown; }
 
     void Serialize(Archive &ar);
 

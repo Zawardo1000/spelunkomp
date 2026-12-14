@@ -243,10 +243,12 @@ const std::vector<HitBox> &ShownHitBoxes(const Board &board) {
     now.frame = board.frame;
     now.boxes.clear();
     ThisGame().hitBoxes(board, now.boxes);
-#if defined(SPELUNK_CAVE68K) && !defined(SPELUNK_PGM)
+#if defined(SPELUNK_PGM)
+    const uint64_t picLag = Hw::kPictureLag; // (One frame less rests while the boxes are shown: beforeFrame)
+#elif defined(SPELUNK_CAVE68K)
     const uint64_t picLag = board.oneFrameLess ? 0 : Hw::kPictureLag;
 #else
-    const uint64_t picLag = Hw::kPictureLag;
+    const uint64_t picLag = Hw::kPictureLag - (board.blitter.oneFrameLess ? 1 : 0);
 #endif
     const Kept &then = kept[(board.frame - picLag) % 8];
     return then.frame == board.frame - picLag ? then.boxes : now.boxes;
@@ -1022,7 +1024,15 @@ int main(int argc, char **argv) {
     // Before every frame the board runs, shown or not: the score table put back, today's ranking, then the game's own
     auto beforeFrame = [&]() {
         const size_t oneLessAt = FeatureIndex(ToolkitFeature::OneFrameLess);
-        hw.SetOneFrameLess(oneLessAt < features.size() && features[oneLessAt] != 0);
+        bool oneLess = oneLessAt < features.size() && features[oneLessAt] != 0;
+#ifdef SPELUNK_PGM
+        // (a PGM game's boxes are read for the picture as the board shows it, and those of the sprite list just made are
+        // only there a frame on: with Hit boxes shown the picture is the board's, so that the two line up)
+        if (const size_t boxesAt = FeatureIndex(std::string("hit_boxes")); boxesAt < features.size() && features[boxesAt]) {
+            oneLess = false;
+        }
+#endif
+        hw.SetOneFrameLess(oneLess);
         if (scores.Any() && !scoresOff) {
             scores.BeforeFrame(hw.ScoreRam(scoreBase), scoreBase);
         }
@@ -2348,7 +2358,7 @@ int main(int argc, char **argv) {
                             false});
         mc.pages.push_back({"Arcade monitor", "Display", "A CRT at the game's own resolution: set on the launcher."});
 #endif
-        // (the Input latency page under Game: Run-ahead, Early frame, and One frame less on Cave 68000)
+        // (the Input latency page under Game: Run-ahead, Early frame, and One frame less)
         mc.pages.push_back({kInputLatencyPage, "Game", "Less input lag than the board, each its own way. The game plays the same with any of them.", false});
         // (the Replays page, the Capture tab's with Scene export)
         mc.pages.push_back({kReplaysPage, "Game", "Your play recorded and played again exactly, a replay in each of its slots (not the save states').", false});
@@ -4808,8 +4818,7 @@ int main(int argc, char **argv) {
         }
         // (the input lag readout's look at the game, in play, now and then: also runs when Run-ahead is on so its cap knows the game's lag)
         const bool lagSearchOn = lagOn() || features[FeatureIndex(ToolkitFeature::RunAhead)] != 0;
-        const size_t oneLessAt = FeatureIndex(ToolkitFeature::OneFrameLess);
-        const bool oneFrameLessNow = oneLessAt < features.size() && features[oneLessAt] != 0;
+        const bool oneFrameLessNow = hw.OneFrameLess();
         if (lagSearchOn != lag.wasOn || oneFrameLessNow != lag.wasOneFrameLess) {
             lag = {};
             lag.wasOn = lagSearchOn;

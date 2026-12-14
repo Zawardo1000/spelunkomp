@@ -7,6 +7,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **One frame less for the CV1000 and PGM games** (experimental; Game > Input latency): a press shows a whole frame
+  sooner, 16.7 ms on the CV1000 and 16.9 ms on the PGM, with the game itself exactly as it was, as the Cave 68000 games
+  already had. The PGM games rest it while Hit boxes are shown.
 - **Covers as side art**: two more choices on the Side art picture row (Display > Side art)
   (recomp-common #189). **Cover** shows the cover the launcher shows for the game on both sides of the picture, and **Two
   covers** its next cover on the right. The covers are the ones the launcher downloads (Tools > Covers), or your own; a

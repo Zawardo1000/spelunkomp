@@ -5,6 +5,7 @@
 //
 //   --game games/<id>/game.cfg   --roms FOLDER   --frames N
 //   --cpu interpreter|blocks|native    how the game's code is run (native: the translations linked in)
+//   --one-frame-less                   the pictures as the feature One frame less shows them
 //   --shot FRAME:file.png              the picture after that frame, stood up as the player sees it (--raw-shots: as
 //                                      the board draws it, 320 x 240)
 //   --dump-ram FRAME:file              main RAM after that frame (and the EEPROM in file.eeprom)
@@ -109,6 +110,7 @@ int main(int argc, char **argv) {
     std::map<uint64_t, std::string> shots, dumps, saveStates;
     std::vector<Held> held;
     unsigned recordStatic = 0;
+    bool oneFrameLess = false; // (--one-frame-less)
     bool rawShots = false, autoPlay = false, noRaster = false;
     uint64_t autoSeed = 0, autoFrom = 400;
     int autoPlayers = 1;
@@ -221,6 +223,8 @@ int main(int argc, char **argv) {
             cpuMode = next();
         } else if (a == "--shot") {
             frameAnd(shots);
+        } else if (a == "--one-frame-less") {
+            oneFrameLess = true;
         } else if (a == "--raw-shots") {
             rawShots = true;
         } else if (a == "--no-raster") {
@@ -290,6 +294,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     auto board = std::make_unique<Cv1000>();
+    board->blitter.oneFrameLess = oneFrameLess;
     if (!LoadSet(romFolder, config, *board, error)) {
         fprintf(stderr, "%s\n", error.c_str());
         return 1;
