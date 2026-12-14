@@ -1363,7 +1363,7 @@ int main(int argc, char **argv) {
     // game's folder; made, where there are none for game.cfg's moments yet, by this program run again unseen
     port::SideArt sideArt;
     SDL_Process *sideArtMaking = nullptr;
-    bool sideArtTried = false;
+    bool sideArtTried = false, sideArtNoCover = false; // (looked for; said that the game has no cover)
     std::filesystem::file_time_type sideArtListed{}; // (side-art.txt as last read while they are made)
     const std::string sideArtFolder = (savesFolder.empty() ? std::string(".") : savesFolder) + "/side-art";
     const size_t touchAt = FeatureIndex("touch_controls");
@@ -2950,28 +2950,36 @@ int main(int argc, char **argv) {
             }
         }
         if (const size_t at = sideArtFeature; sideArtOn) {
+            auto value = [&](const char *name) { return FeatureIndex(name) < features.size() ? features[FeatureIndex(name)] : 0; };
+            // (Follow the stage: the first choice where the game has it, then the game's order, then each picture, and last
+            // Cover and Two covers; without it the game's order first: runtime/features.cpp. A game with no pictures has only its cover)
+            const size_t pickAt = FeatureIndex("side_art_picture");
+            const bool hasPick = pickAt < AllFeatures().size() && !AllFeatures()[pickAt].choices.empty();
+            const bool hasFollow = hasPick && AllFeatures()[pickAt].choices[0] == "Follow the stage";
+            const int pick = value("side_art_picture");
+            const int choices = hasPick ? static_cast<int>(AllFeatures()[pickAt].choices.size()) : 0;
+            const int cover = std::clamp(pick - choices + 3, 0, 2); // (1 Cover, 2 Two covers, the last two)
+            const bool follow = hasFollow && pick == 0;
             if (!sideArt.Any() && !sideArtMaking && !sideArtTried) {
                 sideArtTried = true;
                 // (never made here, as the game plays: only by the launcher's Tools > Make side art. Pictures made
                 // before, for an older list, are shown until then)
-                if (!sideArtPlan.moments.empty() && !port::SideArtMade(sideArtFolder, sideArtPlan)) {
+                if (!cover && !sideArtPlan.moments.empty() && !port::SideArtMade(sideArtFolder, sideArtPlan)) {
                     say("SIDE ART: MAKE IT ON THE LAUNCHER, TOOLS > MAKE SIDE ART");
                 }
                 sideArt.Load(sideArtFolder);
             }
-            auto value = [&](const char *name) { return FeatureIndex(name) < features.size() ? features[FeatureIndex(name)] : 0; };
-            // (Follow the stage: the first choice where the game has it, then the game's order, then each picture;
-            // without it the game's order first: runtime/features.cpp)
-            const size_t pickAt = FeatureIndex("side_art_picture");
-            const bool hasFollow = pickAt < AllFeatures().size() && !AllFeatures()[pickAt].choices.empty() &&
-                                   AllFeatures()[pickAt].choices[0] == "Follow the stage";
-            const int pick = value("side_art_picture");
-            const bool follow = hasFollow && pick == 0;
-            sideArt.Choose(features[at] == 2, value("side_art_size") == 1, follow ? -1 : pick - (hasFollow ? 2 : 1), follow,
+            if (!cover) {
+                sideArtNoCover = false;
+            } else if (!sideArt.HasCover() && !sideArtNoCover) {
+                sideArtNoCover = true; // (said once each time it is chosen)
+                say("NO COVER FOR THIS GAME: SEE THE LAUNCHER, TOOLS > COVERS");
+            }
+            sideArt.Choose(features[at] == 2, value("side_art_size") == 1, follow || cover ? -1 : pick - (hasFollow ? 2 : 1), follow,
                            !follow || !ThisGame().stage ? -1
                            : ThisGame().stagePicture  ? ThisGame().stagePicture(*board)
                                                       : ThisGame().stage(*board),
-                           static_cast<double>(SDL_GetTicks()) / 1000.0);
+                           static_cast<double>(SDL_GetTicks()) / 1000.0, cover);
             int ow = 0, oh = 0;
             SDL_GetWindowSizeInPixels(window, &ow, &oh);
             // (below the gadgets' panels where they are on too, so that neither is over the other)
