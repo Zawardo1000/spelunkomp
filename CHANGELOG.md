@@ -11,6 +11,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
   version's, with Dismiss until the launcher is next opened, or for good with "Do not show again". Read from GitHub when
   the launcher opens, with the update check, and switched off with it.
 
+### Fixed
+
+- **Early frame no longer crashes the CV1000 games**: with it on, they crashed soon after a button was pressed.
+
 ## 0.11.0-beta.1
 
 Two more games, Hotdog Storm and Guwange Blue Label, and less input lag: a Game > Input latency page with Early
