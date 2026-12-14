@@ -63,6 +63,7 @@
 //   SPELUNK_TRACE_IRQ=file             (measurement) each change of the interrupt line: frame, cycle in it, level, why
 #include "../machine/read_file.h"
 #include "../machine/cave68k.h"
+#include "../machine/list_pace.h"
 #include "../runtime/native68k.h"
 #include "../runtime/native_z80.h"
 #include "../runtime/romset.h"
@@ -442,7 +443,8 @@ int main(int argc, char **argv) {
     FILE *hashes = hashLog.empty() ? nullptr : fopen(hashLog.c_str(), "w");
     FILE *frameOut = frameLog.empty() ? nullptr : fopen(frameLog.c_str(), "w");
     FILE *ramOut = ramLog.empty() ? nullptr : fopen(ramLog.c_str(), "wb");
-    uint64_t picturesBefore = board->pictures, spinsBefore = 0;
+    uint64_t spinsBefore = 0;
+    ListPace pace;
     std::vector<uint32_t> picture(CaveVideo::kWidth * CaveVideo::kHeight);
     FrameDump frameDump; // (SPELUNK_FRAME_DUMP: every frame, small and grey; port/frame_dump.h)
     const auto began = std::chrono::steady_clock::now();
@@ -524,9 +526,9 @@ int main(int argc, char **argv) {
         board->SoundOut().clear();
         if (frameOut) {
             // (a line a frame: the frame, 1 if the game had a new picture ready, the idle loop's spins)
-            fprintf(frameOut, "%llu %u %llu\n", static_cast<unsigned long long>(done), board->pictures != picturesBefore ? 1u : 0u,
+            fprintf(frameOut, "%llu %u %llu\n", static_cast<unsigned long long>(done),
+                    pace.Late(board->listSwapped, board->spritesWritten) ? 0u : 1u,
                     static_cast<unsigned long long>(board->cpu.spins - spinsBefore));
-            picturesBefore = board->pictures;
             spinsBefore = board->cpu.spins;
         }
         if (ramOut) {

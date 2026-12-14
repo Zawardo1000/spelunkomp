@@ -3904,6 +3904,7 @@ int main(int argc, char **argv) {
         uint16_t netRead = 0;
         size_t attemptSize = 0, replaySize = 0;
         uint64_t frames = 0, agains = 0;
+        uint64_t aheadNs = 0; // (how long before its turn the frame being run was started)
     } early;
     auto earlySettle = [&]() {
         if (early.pending) {
@@ -5360,11 +5361,14 @@ int main(int argc, char **argv) {
         {
             // (the FPS gadget's: the wall-clock time between presents, at the board's pace only; not the pause, the menu,
             // fast forward, a check's run as fast as it goes)
-            const uint64_t shownAt = SDL_GetTicksNS();
+            // (a frame Early frame started before its turn: as if at its turn. The next keeps the board's clock, up to two
+            // frames after it, and is not late)
+            const uint64_t shownAt = SDL_GetTicksNS() + early.aheadNs;
+            early.aheadNs = 0;
             const bool atPace = frameCounted && !fast && speed == recomp::layout::kFull && !unseen &&
                                 !((stopAfter && !realTime && !netOn && !waitingHost));
             const double targetMs = std::chrono::duration<double, std::milli>(frameTime).count();
-            gadgets.HostFrame(atPace && lastShownAt ? static_cast<double>(shownAt - lastShownAt) / 1e6 : 0.0, targetMs, fpsRate);
+            gadgets.HostFrame(atPace && lastShownAt ? (static_cast<double>(shownAt) - static_cast<double>(lastShownAt)) / 1e6 : 0.0, targetMs, fpsRate);
             lastShownAt = atPace ? shownAt : 0;
         }
         if (const uint64_t now = SDL_GetTicksNS(); now - fpsFrom >= 500000000ull) {
@@ -5689,6 +5693,7 @@ int main(int argc, char **argv) {
                         if (step == port::EarlyStep::Start) {
                             early.frames++;
                             early.started = true;
+                            early.aheadNs = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(next - at).count());
                             break;
                         }
                     }

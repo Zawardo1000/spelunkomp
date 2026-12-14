@@ -6,6 +6,7 @@
 #pragma once
 
 #include "../machine/cave68k.h"
+#include "../machine/list_pace.h"
 #include "../runtime/board_settings.h"
 #include "../runtime/game.h"
 #include "../runtime/moments.h"
@@ -48,7 +49,7 @@ struct Hw {
     Gpu68k gpu;
     NativeFrame68k frame;
     bool useGpu = false, checkVideo = false;
-    uint32_t picturesBefore = 0, framePictures = 0, frameLatches = 0, maxSprites = 0;
+    uint32_t framePictures = 0, frameLatches = 0, maxSprites = 0;
     uint64_t checkedFrames = 0, wrongFrames = 0;
     std::string checkShots = getenv("SPELUNK_CHECK_SHOTS") ? getenv("SPELUNK_CHECK_SHOTS") : "";
 
@@ -331,16 +332,15 @@ struct Hw {
 
     // ---- A frame ----
     void BeforeFrame() {
-        picturesBefore = board->pictures;
     }
-    // After the board's frame: its picture drawn by the GPU. True: the game gave the sprite chip no new list this frame
-    // (it was late)
+    // After the board's frame: its picture drawn by the GPU. True: the game had no new sprite list ready (it was late)
+    ListPace pace;
     bool AfterFrame(bool rewindOn) {
         if (rewindOn) {
             moments.Note();
         }
         Render();
-        return board->pictures == picturesBefore;
+        return pace.Late(board->listSwapped, board->spritesWritten);
     }
     // --check-video: the GPU's picture against the software model's, pixel for pixel
     void CheckFrame(uint64_t frameCount) {

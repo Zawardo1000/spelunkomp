@@ -15,6 +15,14 @@ Versions follow [Semantic Versioning](https://semver.org/).
   version's, with Dismiss until the launcher is next opened, or for good with "Do not show again". Read from GitHub when
   the launcher opens, with the update check, and switched off with it.
 
+### Fixed
+
+- **The Speed graph and Speed readout show the slowdown of the Cave 68000 games** (DoDonPachi, DonPachi, ESP Ra.De.,
+  Guwange and the others): they stayed at 100% through it, as a game that is late still writes sprites. A frame is now
+  late when the game has not swapped its sprite lists. Hotdog Storm, which never swaps them, is measured as before.
+- **The FPS graph no longer goes red with Early frame on** when no frame was late: the frame after one started early
+  keeps its place on the board's clock, and the longer gap before it was taken for a drop.
+
 ## 0.11.0-beta.1
 
 Two more games, Hotdog Storm and Guwange Blue Label, and less input lag: a Game > Input latency page with Early

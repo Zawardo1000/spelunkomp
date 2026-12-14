@@ -155,7 +155,9 @@ void Cave68k::RunFrame() {
     m_vblankIrq = true;
     UpdateIrq(m_frameStart);
     const uint16_t bank = video.spriteRegs[4] & 3;
-    pictures += bank != m_bankBefore || m_spriteWrites != 0;
+    listSwapped = bank != m_bankBefore;
+    spritesWritten = m_spriteWrites != 0;
+    pictures += listSwapped || spritesWritten;
     m_bankBefore = bank;
     m_spriteWrites = 0;
     if (!noPicture && !oneFrameLess) {
