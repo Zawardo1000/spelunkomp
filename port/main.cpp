@@ -4108,6 +4108,7 @@ int main(int argc, char **argv) {
         return ev.type == SDL_EVENT_KEY_UP || ev.type == SDL_EVENT_GAMEPAD_BUTTON_UP || ev.type == SDL_EVENT_GAMEPAD_AXIS_MOTION ||
                ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_MOUSE_BUTTON_UP || ev.type == SDL_EVENT_TEXT_INPUT;
     };
+    recomp::QuitPress quitPress; // (Quit to launcher: true once as its key or button goes down)
     // The mouse pointer hidden while it is still (recomp-common's idle_cursor.h), kept while something takes the mouse
     recomp::sdl::IdleMouse idleMouse;
     while (running) {
@@ -4293,6 +4294,17 @@ int main(int argc, char **argv) {
             handleChosen(chosen);
         }
         menuTaps.clear();
+        // Quit to launcher, a key or button of the Controllers page's (nothing until one is chosen): quits as the menu's
+        // Quit game does (not while the menu asks for a hotkey: that press is the answer)
+        {
+            int keyCount = 0;
+            const bool *quitKeys = SDL_GetKeyboardState(&keyCount);
+            if (quitPress.Step(!(menu.IsOpen() && menu.Listening() >= 0) &&
+                               recomp::QuitHeld(bindings, table.table, quitKeys, keyCount, controls.pads))) {
+                keepPicture();
+                running = false;
+            }
+        }
         // (what the game's buttons are before the menu's are asked: a press that closes it is not among the last frame's)
         const uint32_t heldBefore[2] = {menu.IsOpen() ? controls.HostBits(0) : 0u, menu.IsOpen() ? controls.HostBits(1) : 0u};
         // The menu's buttons (not in an online match's screens, which have the events above): Start and Select together
