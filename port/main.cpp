@@ -29,6 +29,7 @@
 #include "../recomp-common/borderless.h"
 #include "../recomp-common/crt_picture.h"
 #include "../recomp-common/hotkey.h"
+#include "../recomp-common/idle_cursor.h"
 #include "../recomp-common/menu.h"
 #include "../recomp-common/menu_layout.h"
 #include "../recomp-common/menu_sdl.h"
@@ -4108,7 +4109,10 @@ int main(int argc, char **argv) {
                ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_MOUSE_BUTTON_UP || ev.type == SDL_EVENT_TEXT_INPUT;
     };
     recomp::QuitPress quitPress; // (Quit to launcher: true once as its key or button goes down)
+    // The mouse pointer hidden while it is still (recomp-common's idle_cursor.h), kept while something takes the mouse
+    recomp::sdl::IdleMouse idleMouse;
     while (running) {
+        idleMouse.Frame(menu.IsOpen() || crtPicture.IsOpen() || netScreen.leaving || netScreen.Typing());
         const uint64_t workFrom = SDL_GetTicksNS() - aheadPastNs; // (with an early run's time past the frame's)
         aheadPastNs = 0;
         // (Processor between frames, port/keep_awake.h: Full (0), Light (1), Off (2); Light is Full with run-ahead's 2
@@ -4144,6 +4148,7 @@ int main(int argc, char **argv) {
         }
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
+            idleMouse.Event(e);
             if (net && e.type != SDL_EVENT_QUIT && e.type != SDL_EVENT_GAMEPAD_ADDED && e.type != SDL_EVENT_GAMEPAD_REMOVED) {
                 // (online: the chat and Esc's "Leave the match?" in a match; Esc gives up the wait, or closes after it)
                 if (netOn) {
