@@ -24,6 +24,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **A black window with a shader on, once the picture or the menu grew past a size**, on PCs whose graphics driver
+  forces antialiasing (an override in the NVIDIA control panel): the picture is now drawn to the window, never copied,
+  which such a window refuses at any size but its own.
 - **The Speed graph and Speed readout show the slowdown of the Cave 68000 games** (DoDonPachi, DonPachi, ESP Ra.De.,
   Guwange and the others): they stayed at 100% through it, as a game that is late still writes sprites. A frame is now
   late when the game has not swapped its sprite lists. Hotdog Storm, which never swaps them, is measured as before.
