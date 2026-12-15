@@ -28,20 +28,24 @@ void Expect(bool ok, const std::string &what) {
 int main() {
     // 1. Ordinary game (1 rapid button): 16 actions, no rapid2, title "Rapid shot (hold)"
     const port::BoundTable &one = port::MakeBoundTable(2, "Shot|Bomb|Full auto", 1);
-    Expect(one.table.count == port::kBoundActionCount - 1, "1-rapid game has 16 actions");
-    Expect(std::strcmp(one.table.actions[one.table.count - 1].name, "rapid") == 0, "1-rapid game ends with rapid");
-    Expect(std::strcmp(one.table.actions[one.table.count - 1].title, "Rapid shot (hold)") == 0, "1-rapid title is Rapid shot (hold)");
-    Expect(one.table.actions[one.table.count - 1].key[0] == SDL_SCANCODE_S, "1-rapid default key is S");
+    Expect(one.table.count == port::kBoundActionCount - 1, "1-rapid game has one less than all");
+    Expect(std::strcmp(one.table.actions[one.table.count - 2].name, "rapid") == 0, "1-rapid game has rapid before quit");
+    Expect(std::strcmp(one.table.actions[one.table.count - 2].title, "Rapid shot (hold)") == 0, "1-rapid title is Rapid shot (hold)");
+    Expect(one.table.actions[one.table.count - 2].key[0] == SDL_SCANCODE_S, "1-rapid default key is S");
+    Expect(recomp::QuitActionOf(one.table) == one.table.count - 1 && one.bits[one.table.count - 1] == 0, "1-rapid game ends with Quit to launcher, no game bit");
+    Expect(one.table.actions[one.table.count - 1].key[0] == SDL_SCANCODE_UNKNOWN && one.table.actions[one.table.count - 1].pad[0].button < 0 &&
+               one.table.actions[one.table.count - 1].pad[0].axis < 0, "Quit to launcher is unbound by default");
 
     // 2. Deathsmiles (2 rapid buttons): 17 actions, rapid + rapid2, titled for Shot left and Shot right
     const port::BoundTable &two = port::MakeBoundTable(2, "Shot left|Shot right|Bomb", 2);
-    Expect(two.table.count == port::kBoundActionCount, "2-rapid game has 17 actions");
+    Expect(two.table.count == port::kBoundActionCount, "2-rapid game has every action");
     Expect(std::strcmp(two.table.actions[port::kRapidAction].name, "rapid") == 0, "first rapid action is rapid");
     Expect(std::strcmp(two.table.actions[port::kRapidAction].title, "Rapid shot left (hold)") == 0, "first rapid title is Rapid shot left (hold)");
     Expect(two.table.actions[port::kRapidAction].key[0] == SDL_SCANCODE_S, "first rapid default key is S");
     Expect(std::strcmp(two.table.actions[port::kRapid2Action].name, "rapid2") == 0, "second rapid action is rapid2");
     Expect(std::strcmp(two.table.actions[port::kRapid2Action].title, "Rapid shot right (hold)") == 0, "second rapid title is Rapid shot right (hold)");
     Expect(two.table.actions[port::kRapid2Action].key[0] == SDL_SCANCODE_D, "second rapid default key is D");
+    Expect(recomp::QuitActionOf(two.table) == port::kRapid2Action + 1, "2-rapid game ends with Quit to launcher");
     Expect(two.bits[port::kRapidAction] == spelunk::kInRapidShot, "rapid bit matches kInRapidShot");
     Expect(two.bits[port::kRapid2Action] == spelunk::kInRapidShot2, "rapid2 bit matches kInRapidShot2");
     Expect((two.bits[port::kRapidAction] & ~0xFFFFu) == 0 && (two.bits[port::kRapid2Action] & ~0xFFFFu) == 0,
