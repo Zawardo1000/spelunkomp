@@ -31,6 +31,8 @@ build() {
 }
 LIMIT=
 grep -q '^hardware = cave68k' games/$GAME/game.cfg && LIMIT="--limit 4000"
+# (Toaplan's second board: the Z80's own ROM below 8000, its bank above)
+grep -q '^hardware = toaplan2' games/$GAME/game.cfg && LIMIT="--limit 8000"
 translate() {
     python3 tools/z80/recompz80.py --program $W/z80.bin --entries $W/entries_z80.txt --out $W/gen --list $W/z80.lst $LIMIT
 }

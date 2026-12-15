@@ -67,6 +67,8 @@
 #endif
 #if defined(SPELUNK_PGM)
 #include "hw_pgm.h"
+#elif defined(SPELUNK_TOAPLAN2)
+#include "hw_toaplan2.h"
 #elif defined(SPELUNK_CAVE68K)
 #include "hw_cave68k.h"
 #else

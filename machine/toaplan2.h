@@ -89,6 +89,9 @@ public:
         std::memcpy(out, m_picture.data(), m_picture.size() * 4);
     }
     bool noPicture = false;
+    // One frame less (Input latency): the sprite list copied as the frame ends, just before the picture, not as it
+    // begins: the list the game has just written shown a frame sooner, nothing the game sees changed
+    bool oneFrameLess = false;
 
     // A hash of what the game can see (work RAM, the CPU's registers, the video chip, the Z80's side), for comparing runs
     uint64_t StateHash() const;

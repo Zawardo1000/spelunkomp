@@ -62,7 +62,9 @@ void Toaplan2::RunFrame() {
     spritesWritten = video.spriteWrites != 0;
     pictures += spritesWritten;
     video.spriteWrites = 0;
-    video.LatchSprites();
+    if (!oneFrameLess) {
+        video.LatchSprites();
+    }
     // The interrupt at line 230, 252 lines on; the picture as the next blank begins. Between, the Z80's side is brought
     // up to the 68000's time at fixed steps
     uint64_t irqAt = m_frameStart + static_cast<uint64_t>(kLines - kBlankLine + kIrqLine) * kLineCycles;
@@ -77,6 +79,9 @@ void Toaplan2::RunFrame() {
         }
         cpu.Run(to, mode, step == kZ80Steps);
         RunSoundTo(to);
+    }
+    if (oneFrameLess) {
+        video.LatchSprites();
     }
     if (!noPicture) {
         video.Draw(m_picture.data());

@@ -227,6 +227,8 @@ target_link_libraries(rapid-shot-test spelunk_game spelunk_machine spelunk_gen s
 
 if(HARDWARE STREQUAL pgm)
   set(GAME_GPU port/gpu_pgm.cpp)
+elseif(HARDWARE STREQUAL toaplan2)
+  set(GAME_GPU port/gpu_toaplan2.cpp)
 elseif(HARDWARE STREQUAL cave68k)
   set(GAME_GPU port/gpu68k.cpp)
 else()
