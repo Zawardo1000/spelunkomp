@@ -65,9 +65,9 @@ void Toaplan2::RunFrame() {
     if (!oneFrameLess) {
         video.LatchSprites();
     }
-    // The interrupt at line 230, 252 lines on; the picture as the next blank begins. Between, the Z80's side is brought
-    // up to the 68000's time at fixed steps
-    uint64_t irqAt = m_frameStart + static_cast<uint64_t>(kLines - kBlankLine + kIrqLine) * kLineCycles;
+    // The interrupt now, at the blank's start; the picture as the next blank begins. Between, the Z80's side is
+    // brought up to the 68000's time at fixed steps
+    uint64_t irqAt = m_frameStart;
     for (unsigned step = 1; step <= kZ80Steps; step++) {
         const uint64_t to = m_frameStart + kFrameCycles * step / kZ80Steps;
         if (irqAt <= to) {
@@ -90,12 +90,13 @@ void Toaplan2::RunFrame() {
     frame++;
 }
 
-// The video's line counter as the game reads it at 21C03C: the line (counted from 15 lines before the picture's first,
-// FF from the 256th on), and the sync and blank signals (0: on)
+// The video's line counter as the game reads it at 21C03C, as the FPGA core has it: the line (FF from the 256th on),
+// and the sync and blank signals (0: on)
 uint16_t Toaplan2::LineCounter(uint64_t at) const {
     const unsigned vpos = Line(at);
-    const unsigned hpos = static_cast<unsigned>(((at - m_frameStart) % kLineCycles) * 432 / kLineCycles);
-    const bool hsync = hpos > 325 && hpos < 380, vsync = vpos >= 232 && vpos <= 245;
+    // (the core leaves the video module's sync window unconnected, so it reads 0 to 0: no line has hsync, and vsync
+    // is on line 0 alone)
+    const bool hsync = false, vsync = vpos == 0;
     uint16_t value = 0xFF00;
     if (hsync) {
         value &= ~0x8000;
@@ -106,8 +107,7 @@ uint16_t Toaplan2::LineCounter(uint64_t at) const {
     if (hsync || vsync) {
         value &= ~0x0100;
     }
-    const unsigned counted = (vpos + 15) % kLines;
-    value |= counted < 256 ? counted : 0xFF;
+    value |= vpos < 256 ? vpos : 0xFF;
     return value;
 }
 
@@ -162,7 +162,8 @@ uint16_t Toaplan2::Read16(uint32_t address) {
         const uint32_t offset = address & 0xC;
         if (offset == 0xC) {
             // (the status: 1 from line 230 to 246)
-            return ((Line(cpu.ReadTime()) + 15) % kLines) >= 245 ? 1 : 0;
+            const unsigned line = Line(cpu.ReadTime());
+            return line >= 230 && line <= 246 ? 1 : 0;
         }
         if (offset == 0x4 && sideRun) {
             // (the block checker's side run: the address moved on beside the chip's)

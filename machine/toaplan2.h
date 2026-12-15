@@ -67,16 +67,19 @@ public:
     void (*onInputRead)(void *context) = nullptr;
     void *onInputReadContext = nullptr;
 
-    // One frame of the board's time: 262 lines of 432 pixels at 6.75 MHz (64 microseconds a line: 59.64 Hz), from one
-    // vertical blank's start (line 240) to the next. The video chip copies the sprite list at the blank's start, raises
-    // the 68000's interrupt (level 4) at line 230 until the game answers it, and the picture is made as the next blank
-    // begins, from the layers as they are then and the sprite list copied at the last.
+    // One frame of the board's time, as the Raizing FPGA core (psomashekar/Raizing_FPGA) makes it: 263 lines of 432
+    // pixels at 6.75 MHz (64 microseconds a line: 59.41 Hz), from one vertical blank's start to the next. The blank
+    // starts at line 239's pixel 319; the video chip copies the sprite list then and the 68000's interrupt (level 4)
+    // is raised then, until the game answers it. The picture is made as the next blank begins, from the layers as
+    // they are then and the sprite list copied at the last.
     void RunFrame();
     static constexpr uint64_t kCpuHz = 16000000;
     static constexpr uint64_t kLineCycles = 1024; // (64 microseconds)
-    static constexpr unsigned kLines = 262, kBlankLine = 240, kIrqLine = 230;
-    static constexpr uint64_t kFrameCycles = kLineCycles * kLines; // 268,288
-    static constexpr uint64_t kFrameNanoseconds = kFrameCycles * 1000 / 16; // 16,768,000
+    static constexpr unsigned kLines = 263, kLinePixels = 432;
+    // (the beam at the frame's start: line 239, pixel 319; a line's number steps at its pixel 360)
+    static constexpr unsigned kStartPixel = 239 * kLinePixels + 319, kLineStep = 360;
+    static constexpr uint64_t kFrameCycles = kLineCycles * kLines; // 269,312
+    static constexpr uint64_t kFrameNanoseconds = kFrameCycles * 1000 / 16; // 16,832,000
     // (the Z80's side brought up to the 68000's time this often in a frame, and when a byte is written to it)
     static constexpr unsigned kZ80Steps = 64;
     static constexpr uint64_t kCommandCycles = 800; // (50 microseconds)
@@ -120,7 +123,14 @@ public:
 
     // The line the video is on at the CPU's time `at`, and the pixel in it
     unsigned Line(uint64_t at) const {
-        return static_cast<unsigned>((kBlankLine + (at - m_frameStart) / kLineCycles) % kLines);
+        const uint64_t pos = Beam(at);
+        return static_cast<unsigned>((pos / kLinePixels + (pos % kLinePixels > kLineStep ? 1 : 0)) % kLines);
+    }
+    unsigned Pixel(uint64_t at) const {
+        return static_cast<unsigned>(Beam(at) % kLinePixels);
+    }
+    uint64_t Beam(uint64_t at) const {
+        return kStartPixel + (at - m_frameStart) * kLinePixels / kLineCycles;
     }
 
 private:
