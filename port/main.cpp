@@ -35,6 +35,7 @@
 #include "../recomp-common/menu_sdl.h"
 #include "../recomp-common/menu_turn.h"
 #include "../recomp-common/own_shaders.h"
+#include "../recomp-common/state_slots.h"
 #include "../assets/icon/icon_png.h"
 #include "../runtime/board_settings.h"
 #include "../runtime/dodge.h"
@@ -2003,7 +2004,30 @@ int main(int argc, char **argv) {
         }
         const bool wrote = fwrite(data.data(), 1, data.size(), f) == data.size();
         fclose(f);
-        return wrote && std::rename(temp.c_str(), path.c_str()) == 0;
+        if (!wrote || std::rename(temp.c_str(), path.c_str()) != 0) {
+            return false;
+        }
+        // (beside it, what the menu says of the slot: the stage and score, and the picture as the player sees it)
+        std::string where;
+        const Game &game = ThisGame();
+        if (const int stage = game.stage ? game.stage(*board) : -1; stage >= 0) {
+            where = static_cast<size_t>(stage) < game.stageNames.size() ? "Stage " + game.stageNames[static_cast<size_t>(stage)]
+                                                                        : "Stage " + std::to_string(stage + 1);
+        }
+        if (const long long score = game.score ? game.score(*board) : -1; score >= 0) {
+            std::string digits = std::to_string(score);
+            for (int at = static_cast<int>(digits.size()) - 3; at > 0; at -= 3) {
+                digits.insert(static_cast<size_t>(at), ",");
+            }
+            where += (where.empty() ? "Score " : ", score ") + digits;
+        }
+        std::vector<uint32_t> screen(static_cast<size_t>(Hw::kWidth) * Hw::kHeight), turned;
+        readScreen(screen.data());
+        int w = 0, h = 0;
+        canvasSize(w, h);
+        TurnTo(screen.data(), turnNow(), w, h, turned);
+        recomp::slots::Write(path, where, turned.data(), w, h, w, recomp::slots::Pixels::Abgr);
+        return true;
     };
     auto loadState = [&](int slot) {
         aheadForget(); // (frames run ahead are not the state's)
@@ -2383,6 +2407,7 @@ int main(int argc, char **argv) {
         mc.confirmName = recomp::sdl::kConfirmName;
         mc.closeName = recomp::sdl::kCloseName;
         mc.slots = 99; // (save states: a tester asked for more than 9)
+        mc.slotInfo = [&](int slot) { return recomp::slots::Read(statePath(slot)); }; // (the stage, when, a picture)
         // The standard layout (recomp-common/menu_layout.h): Online, Display, Game first; Alternative modes; the states;
         // the board's own rows; Reset all options, Reset game, Quit game, Resume. Speed and Mute on the Game page
         recomp::layout::Rows rows;
@@ -4109,6 +4134,32 @@ int main(int argc, char **argv) {
                ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_MOUSE_BUTTON_UP || ev.type == SDL_EVENT_TEXT_INPUT;
     };
     recomp::QuitPress quitPress; // (Quit to launcher: true once as its key or button goes down)
+    recomp::StatePresses statePresses; // (Save state, Load state, the slot before and after: the player's keys or buttons)
+    // (one of those, or F5, F9, F6 and F7: as the menu's rows, and a word on the picture of the slot it was)
+    auto stateKey = [&](unsigned press) {
+        if (!menuConfigured) {
+            ownMenuRow();
+            menu.Configure(menuConfig); // (the menu's slot words need its slotInfo, before it is first opened)
+            menuConfigured = true;
+        }
+        auto upper = [](std::string words) { // (the picture's writing has capitals alone)
+            for (char &c : words) {
+                c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
+            }
+            return words;
+        };
+        const int slot = menu.Slot();
+        if (press & recomp::kStateSave) {
+            const bool saved = saveState(slot);
+            menu.ForgetSlots();
+            say(saved ? "STATE SAVED  SLOT " + std::to_string(slot) : "STATE NOT SAVED");
+        } else if (press & recomp::kStateLoad) {
+            say(loadState(slot) ? "STATE LOADED  SLOT " + std::to_string(slot) : "NO STATE IN SLOT " + std::to_string(slot));
+        } else if (press & (recomp::kStateSlotPrev | recomp::kStateSlotNext)) {
+            menu.SetSlot(slot + (press & recomp::kStateSlotNext ? 1 : -1));
+            say(upper(menu.SlotLine(menu.Slot())));
+        }
+    };
     // The mouse pointer hidden while it is still (recomp-common's idle_cursor.h), kept while something takes the mouse
     recomp::sdl::IdleMouse idleMouse;
     while (running) {
@@ -4236,14 +4287,13 @@ int main(int argc, char **argv) {
                     stop(true);
                 }
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_F5) {
-                say(saveState(menu.Slot()) ? "STATE SAVED  SLOT " + std::to_string(menu.Slot()) : "STATE NOT SAVED");
+                stateKey(recomp::kStateSave);
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_F9) {
-                say(loadState(menu.Slot()) ? "STATE LOADED  SLOT " + std::to_string(menu.Slot()) : "NO STATE IN SLOT " + std::to_string(menu.Slot()));
+                stateKey(recomp::kStateLoad);
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_F8) {
                 replayAsk(e.key.mod & SDL_KMOD_SHIFT ? 2 : 1); // (F8: Record replay or its end; Shift+F8: Play replay)
             } else if (e.type == SDL_EVENT_KEY_DOWN && (e.key.scancode == SDL_SCANCODE_F6 || e.key.scancode == SDL_SCANCODE_F7)) {
-                menu.SetSlot(menu.Slot() + (e.key.scancode == SDL_SCANCODE_F7 ? 1 : -1));
-                say("SLOT " + std::to_string(menu.Slot()));
+                stateKey(e.key.scancode == SDL_SCANCODE_F7 ? recomp::kStateSlotNext : recomp::kStateSlotPrev);
             } else if (e.type == SDL_EVENT_KEY_DOWN && (e.key.scancode == SDL_SCANCODE_MINUS || e.key.scancode == SDL_SCANCODE_EQUALS)) {
                 // (slower, faster: the menu's Speed row's speeds)
                 const int now = menu.Speed() < 0 ? recomp::layout::kFull : menu.Speed();
@@ -4303,6 +4353,11 @@ int main(int argc, char **argv) {
                                recomp::QuitHeld(bindings, table.table, quitKeys, keyCount, controls.pads))) {
                 keepPicture();
                 running = false;
+            }
+            // (Save state, Load state, the slot before and after: alone, not online nor with the menu open)
+            const unsigned statePress = statePresses.Step(bindings, table.table, quitKeys, keyCount, controls.pads);
+            if (statePress && !net && !menu.IsOpen()) {
+                stateKey(statePress);
             }
         }
         // (what the game's buttons are before the menu's are asked: a press that closes it is not among the last frame's)
