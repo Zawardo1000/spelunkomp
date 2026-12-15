@@ -38,6 +38,8 @@ games whose sound is on a V25 (Batsugun, Dogyuun, V-Five, Fix Eight) after them.
 ## Still to do
 
 - The GP9001 drawn by the GPU itself, and the scene export and side art's layers, as the other boards have.
-- The board's timing checked against a real board or a gate-level model (the sprite chip's time, the bus's waits),
-  before the slowdown can be called the board's.
+- The board's timing checked against a real board. Against MAME 0.289 it is the same: over 40,000 frames of play
+  from one input script, both drop 366 frames, 361 of them the same frames and the other 5 within 8 frames, with RAM
+  byte-for-byte alike before and after (2026-12-15, PR #260). But neither MAME nor the Raizing FPGA core models the
+  board's wait states, and the FPGA core has 263 lines a frame to MAME's 262, so MAME is not yet proven right either.
 - Batrider and Bakraid: their text layer in RAM, the sprite banks, Bakraid's YMZ280B and EEPROM.
