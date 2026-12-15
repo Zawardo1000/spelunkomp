@@ -1,0 +1,302 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
+// The memory's layout, the scrolls and their offsets, the priorities and the order of drawing are as MAME's gp9001.cpp
+// and toaplan_txtilemap.cpp describe them (BSD-3-Clause; Quench, David Haywood, Yochizo).
+#include "gp9001.h"
+
+#include "../runtime/state.h"
+
+#include <algorithm>
+#include <cstring>
+
+namespace spelunk {
+
+namespace {
+    // The offsets every Toaplan game's board adds to what is written to the scroll registers (MAME's for the original
+    // games): each layer's across and down, and the sprites'
+    constexpr int kLayerDx[3] = {-0x1D6, -0x1D8, -0x1DA};
+    constexpr int kLayerDy = -0x1EF;
+    constexpr int kSpriteDx = -0x1CC, kSpriteDy = -0x1EF;
+    // The chip's time for the sprites in a frame, in its own cycles (MAME's guess: the whole screen's, 432 x 262; 8 for
+    // each sprite, 32 for each 8 x 8 piece of one): the rest of a long list is not drawn
+    constexpr int kSpriteClocks = 432 * 262;
+
+    uint32_t Colour(uint16_t c) {
+        const uint32_t r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31;
+        return 0xFF000000u | (((b << 3) | (b >> 2)) << 16) | (((g << 3) | (g >> 2)) << 8) | ((r << 3) | (r >> 2));
+    }
+    uint16_t SignExtend9(uint16_t v) {
+        return (v & 0x8000) ? static_cast<uint16_t>(v | 0xFE00) : static_cast<uint16_t>(v & 0x1FF);
+    }
+} // namespace
+
+Gp9001::Gp9001()
+    : vram(0x2000, 0)
+    , spriteBuffer(0x400, 0)
+    , palette(0x800, 0)
+    , textRam(0x1000, 0)
+    , lineSelect(0x800, 0)
+    , lineScroll(0x100, 0)
+    , textExtra(0x700, 0) {
+    Reset();
+}
+
+void Gp9001::Reset() {
+    address = 0;
+    reg = 0;
+    std::memset(scroll, 0, sizeof scroll);
+    std::memset(flip, 0, sizeof flip);
+    // (the scroll registers as the chip's reset leaves them: each 0 written, the sprites' with their offset)
+    spriteScroll[0] = SignExtend9(static_cast<uint16_t>(kSpriteDx));
+    spriteScroll[1] = SignExtend9(static_cast<uint16_t>(kSpriteDy));
+}
+
+uint16_t Gp9001::Read(uint32_t offset, bool sideRun) {
+    switch (offset & 0xC) {
+    case 0x4: {
+        const uint16_t at = address & 0x1FFF;
+        if (!sideRun) {
+            address++;
+        }
+        return vram[at >= 0x1C00 ? at - 0x400 : at];
+    }
+    default: return 0xFFFF; // (the status at 0xC is the board's: it knows the time)
+    }
+}
+
+void Gp9001::Write(uint32_t offset, uint16_t value, uint16_t mask) {
+    switch (offset & 0xC) {
+    case 0x0: address = static_cast<uint16_t>((address & ~mask) | (value & mask)); break;
+    case 0x4: {
+        uint16_t at = address & 0x1FFF;
+        address++;
+        if (at >= 0x1C00) {
+            at -= 0x400;
+        }
+        vram[at] = static_cast<uint16_t>((vram[at] & ~mask) | (value & mask));
+        if (at >= 0x1800) {
+            spriteWrites++;
+        }
+        break;
+    }
+    case 0x8:
+        if (mask & 0x00FF) {
+            reg = value & 0x8F;
+        }
+        break;
+    case 0xC: ScrollWrite(value, mask); break;
+    default: break;
+    }
+}
+
+void Gp9001::ScrollWrite(uint16_t value, uint16_t mask) {
+    const bool flipped = reg & 0x80;
+    const unsigned which = reg & 0x7F;
+    auto combine = [&](uint16_t &into, uint16_t v) { into = static_cast<uint16_t>((into & ~mask) | (v & mask)); };
+    if (which < 6) {
+        const unsigned layer = which >> 1, axis = which & 1;
+        combine(scroll[layer][axis], value);
+        flip[layer] = static_cast<uint8_t>(flipped ? flip[layer] | (1 << axis) : flip[layer] & ~(1 << axis));
+    } else if (which < 8) {
+        // (the sprites': the offset added to what is written, then 9 bits sign-extended)
+        const unsigned axis = which & 1;
+        const int offset = axis ? kSpriteDy : kSpriteDx;
+        combine(spriteScroll[axis], static_cast<uint16_t>(value + offset));
+        spriteScroll[axis] = SignExtend9(spriteScroll[axis]);
+        flip[3] = static_cast<uint8_t>(flipped ? flip[3] | (1 << axis) : flip[3] & ~(1 << axis));
+    }
+    // (0x0E and 0x0F also answer the blank's interrupt: the board's, machine/toaplan2.cpp)
+}
+
+void Gp9001::LatchSprites() {
+    std::memcpy(spriteBuffer.data(), vram.data() + 0x1800, 0x400 * 2);
+}
+
+void Gp9001::Draw(uint32_t *out) const {
+    uint32_t colours[0x800];
+    for (unsigned n = 0; n < 0x800; n++) {
+        colours[n] = Colour(palette[n]);
+    }
+    // The picture as palette entries and the priority each pixel was drawn with (MAME's: entry 0 and 0 to begin)
+    static thread_local std::vector<uint16_t> pens;
+    static thread_local std::vector<uint8_t> pri;
+    pens.assign(kWidth * kHeight, 0);
+    pri.assign(kWidth * kHeight, 0);
+    const uint32_t tiles = static_cast<uint32_t>(pixels.size() / 64);
+
+    // The three layers, back to front. A tile's priority (bits 8-11 of its first word, the lowest bit not counted) is
+    // drawn over what has the same or less
+    for (int layer = 0; layer < 3; layer++) {
+        const uint16_t *ram = vram.data() + layer * 0x800;
+        const int sx = static_cast<int16_t>(scroll[layer][0]) + kLayerDx[layer];
+        const int sy = static_cast<int16_t>(scroll[layer][1]) + kLayerDy;
+        for (int y = 0; y < kHeight; y++) {
+            const int ry = (y + sy) & 0x1FF;
+            for (int x = 0; x < kWidth; x++) {
+                const int rx = (x + sx) & 0x1FF;
+                const unsigned index = static_cast<unsigned>((ry >> 4) * 32 + (rx >> 4));
+                const uint16_t attributes = ram[index * 2];
+                const uint32_t tile = ram[index * 2 + 1];
+                if (!tiles) {
+                    continue;
+                }
+                const uint32_t piece = (tile * 4 + ((ry >> 3) & 1) * 2 + ((rx >> 3) & 1)) % tiles;
+                const uint8_t pixel = pixels[piece * 64 + (ry & 7) * 8 + (rx & 7)];
+                if (!(pixel & 15)) {
+                    continue;
+                }
+                const uint8_t p = static_cast<uint8_t>((attributes >> 8) & 0x0E);
+                const size_t at = static_cast<size_t>(y) * kWidth + x;
+                if (p >= pri[at]) {
+                    pens[at] = static_cast<uint16_t>(((attributes & 0x7F) << 4) | pixel);
+                    pri[at] = p;
+                }
+            }
+        }
+    }
+
+    // The sprites, in the list's order: each drawn over what has the same priority or less
+    {
+        int clocks = 0;
+        const uint16_t *list = spriteBuffer.data();
+        int oldX = -static_cast<int>(spriteScroll[0]) & 0x1FF, oldY = -static_cast<int>(spriteScroll[1]) & 0x1FF;
+        uint32_t drawn = 0;
+        for (unsigned offs = 0; offs < 0x400; offs += 4) {
+            clocks += 8;
+            if (clocks > kSpriteClocks) {
+                break;
+            }
+            const uint16_t attributes = list[offs];
+            if (!(attributes & 0x8000)) {
+                continue;
+            }
+            drawn++;
+            const uint8_t priority = static_cast<uint8_t>((attributes >> 8) & 0x0F);
+            uint32_t code = (static_cast<uint32_t>(attributes & 3) << 16) | list[offs + 1];
+            const uint32_t colour = (attributes >> 2) & 0x3F;
+            const int width = ((list[offs + 2] & 0x0F) + 1) * 8, height = ((list[offs + 3] & 0x0F) + 1) * 8;
+            int bx, by;
+            if (!(attributes & 0x4000)) {
+                bx = ((list[offs + 2] >> 7) - spriteScroll[0]) & 0x1FF;
+                by = ((list[offs + 3] >> 7) - spriteScroll[1]) & 0x1FF;
+            } else {
+                // (a sprite placed from the one before it)
+                bx = (oldX + (list[offs + 2] >> 7)) & 0x1FF;
+                by = (oldY + (list[offs + 3] >> 7)) & 0x1FF;
+            }
+            oldX = bx;
+            oldY = by;
+            bool flipX = attributes & 0x1000, flipY = attributes & 0x2000;
+            if (flipX) {
+                bx -= 7;
+                if (bx >= 0x1C0) {
+                    bx -= 0x200;
+                }
+            } else if (bx >= 0x180) {
+                bx -= 0x200;
+            }
+            if (flipY) {
+                by -= 7;
+                if (by >= 0x1C0) {
+                    by -= 0x200;
+                }
+            } else if (by >= 0x180) {
+                by -= 0x200;
+            }
+            if (flip[3] & 1) {
+                bx = 320 - bx;
+            }
+            if (flip[3] & 2) {
+                by = 240 - by;
+            }
+            flipX ^= (flip[3] & 1) != 0;
+            flipY ^= (flip[3] & 2) != 0;
+            bool over = false;
+            for (int dy = 0; dy < height && !over; dy += 8) {
+                const int py = flipY ? by - dy : by + dy;
+                for (int dx = 0; dx < width; dx += 8) {
+                    clocks += 32;
+                    if (clocks > kSpriteClocks) {
+                        over = true;
+                        break;
+                    }
+                    const int px = flipX ? bx - dx : bx + dx;
+                    if (tiles) {
+                        const uint8_t *src = &pixels[static_cast<size_t>(code % tiles) * 64];
+                        for (int yy = 0; yy < 8; yy++) {
+                            const int y = py + (flipY ? 7 - yy : yy);
+                            if (y < 0 || y >= kHeight) {
+                                continue;
+                            }
+                            for (int xx = 0; xx < 8; xx++) {
+                                const int x = px + (flipX ? 7 - xx : xx);
+                                if (x < 0 || x >= kWidth) {
+                                    continue;
+                                }
+                                const size_t at = static_cast<size_t>(y) * kWidth + x;
+                                const uint8_t pixel = src[yy * 8 + xx];
+                                if (priority >= pri[at] && (pixel & 15)) {
+                                    pens[at] = static_cast<uint16_t>((colour << 4) | pixel);
+                                    pri[at] = priority;
+                                }
+                            }
+                        }
+                    }
+                    code++;
+                }
+            }
+            if (over) {
+                break;
+            }
+        }
+        spritesDrawn = drawn;
+    }
+
+    // The text layer, above everything: for each line, the layer's row chosen for it (its line select), scrolled
+    // across by that row's scroll; its colours from 1,024 on
+    if (hasText) {
+        const uint32_t textTiles = static_cast<uint32_t>(textPixels.size() / 64);
+        const bool mirrored = !(lineSelect[0] & 0x8000);
+        for (int y = 0; y < kHeight; y++) {
+            const int row = lineSelect[y] & 0xFF;
+            const int scrollX = lineScroll[row];
+            for (int x = 0; x < kWidth; x++) {
+                // (mirrored across: MAME's flipped tilemap, read from the other end. No game is known to show it)
+                const int sx = mirrored ? kWidth - 1 - x : x;
+                const int rx = (sx - textDx + scrollX) & 0x1FF;
+                const uint16_t entry = textRam[(row >> 3) * 64 + (rx >> 3)];
+                const uint32_t tile = entry & 0x3FF;
+                if (tile >= textTiles) {
+                    continue;
+                }
+                const uint8_t pixel = textPixels[tile * 64 + (row & 7) * 8 + (rx & 7)];
+                if (pixel & 15) {
+                    pens[static_cast<size_t>(y) * kWidth + x] = static_cast<uint16_t>(0x400 + ((entry >> 10) << 4) + pixel);
+                }
+            }
+        }
+    }
+
+    for (size_t n = 0; n < pens.size(); n++) {
+        out[n] = colours[pens[n] & 0x7FF];
+    }
+}
+
+void Gp9001::Serialize(Archive &ar) {
+    ar.Mark(0x47503930);
+    ar.Vec(vram);
+    ar.Vec(spriteBuffer);
+    ar.Vec(palette);
+    ar.Vec(textRam);
+    ar.Vec(lineSelect);
+    ar.Vec(lineScroll);
+    ar.Vec(textExtra);
+    ar.Pod(address);
+    ar.Pod(reg);
+    ar.Pod(scroll);
+    ar.Pod(spriteScroll);
+    ar.Pod(flip);
+    ar.Pod(spriteWrites);
+}
+
+} // namespace spelunk

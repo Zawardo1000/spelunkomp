@@ -6,6 +6,11 @@
 //
 //   Mazinger Z (1994):  Z80 at 4 MHz, YM2203 at 4 MHz, one OKI at 1.056 MHz
 //   Air Gallet (1996):  Z80 at 8 MHz, YM2151 at 4 MHz, two OKIs at 2.112 MHz   (Sailor Moon's board)
+//   Hotdog Storm (1996): Z80 at 4 MHz, YM2203 at 4 MHz, one OKI at 2 MHz
+//   Battle Garegga (1996, Raizing's Toaplan 2 board: machine/toaplan2.h): Z80 at 4 MHz, YM2151 at 4 MHz, one OKI at
+//     2 MHz whose ROM is paged in 64 KB banks as an NMK112 pages it (a GAL on this board). The chips are in the
+//     Z80's memory, not on its ports; the 68000 writes a byte into a latch, which raises the Z80's interrupt until
+//     the Z80 acknowledges it, and the two share the Z80's 8 KB of RAM (machine/toaplan2.h)
 //
 // The 68000 writes a 16-bit command into a latch, which raises the Z80's NMI; the Z80 answers with bytes the 68000
 // reads back in the order they were written (32 are kept, as MAME keeps them: the two sides talk closely).
@@ -31,7 +36,7 @@ class Archive;
 
 class CaveZ80 : public Z80Bus {
 public:
-    enum class Kind { Mazinger, AirGallet, Hotdogst };
+    enum class Kind { Mazinger, AirGallet, Hotdogst, Garegga };
 
     CaveZ80();
     ~CaveZ80() override;
@@ -71,6 +76,10 @@ public:
         return AnswerWaits(ahead) ? m_latches.answers[(m_latches.first + ahead) & 31] : 0xFF;
     }
     void TakeAnswer();
+    // (Battle Garegga's board) the Z80's RAM, which the 68000 reads and writes too (8 KB, at the Z80's C000)
+    uint8_t *SharedRam() {
+        return m_ram.data();
+    }
 
     void Serialize(Archive &ar);
     // (for a hash of the board: what this side holds that decides what it does next)
@@ -113,6 +122,9 @@ private:
         uint8_t pad[2] = {};
     } m_latches;
     int RamAt(uint16_t address) const;
+    bool IrqLine() const;
+    uint8_t GareggaRead(uint16_t address);
+    void GareggaWrite(uint16_t address, uint8_t value);
 };
 
 } // namespace spelunk

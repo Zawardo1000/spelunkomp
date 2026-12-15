@@ -68,6 +68,10 @@ add_library(spelunk_machine STATIC
   machine/z80.cpp
   runtime/recomp_z80.cpp
   runtime/romset_pgm.cpp
+  # Toaplan's second board (Raizing's and Eighting's games too: a 68000, the GP9001, a Z80 for sound)
+  machine/toaplan2.cpp
+  machine/gp9001.cpp
+  runtime/romset_toaplan2.cpp
 )
 set_source_files_properties(third_party/ymfm_opn.cpp third_party/ymfm_ssg.cpp third_party/ymfm_adpcm.cpp third_party/ymfm_opm.cpp
                             PROPERTIES COMPILE_OPTIONS "-w")
@@ -85,20 +89,24 @@ target_link_libraries(spelunk_machine PUBLIC ZLIB::ZLIB recomp_archive)
 # The game's game.cfg, built into the programs; and every game's (the collection's launcher)
 set(GAME mushisam CACHE STRING "the game whose translations are linked in")
 file(READ ${CMAKE_SOURCE_DIR}/games/${GAME}/game.cfg GAME_CFG_TEXT)
-# The game's hardware: a CV1000 (an SH-3; game.cfg names none), one of Cave's 68000 boards (hardware = cave68k) or
-# IGS's PGM (hardware = pgm: a 68000 too, so SPELUNK_CAVE68K as well)
+# The game's hardware: a CV1000 (an SH-3; game.cfg names none), one of Cave's 68000 boards (hardware = cave68k),
+# IGS's PGM (hardware = pgm: a 68000 too, so SPELUNK_CAVE68K as well) or Toaplan's second board (hardware = toaplan2:
+# the same)
 string(REGEX MATCH "\nhardware = ([^\n]*)" _ "\n${GAME_CFG_TEXT}")
 set(HARDWARE "${CMAKE_MATCH_1}")
 if(NOT HARDWARE)
   set(HARDWARE cv1000)
 endif()
 set(M68K_BOARD OFF)
-if(HARDWARE STREQUAL cave68k OR HARDWARE STREQUAL pgm)
+if(HARDWARE STREQUAL cave68k OR HARDWARE STREQUAL pgm OR HARDWARE STREQUAL toaplan2)
   set(M68K_BOARD ON)
   add_compile_definitions(SPELUNK_CAVE68K)
 endif()
 if(HARDWARE STREQUAL pgm)
   add_compile_definitions(SPELUNK_PGM)
+endif()
+if(HARDWARE STREQUAL toaplan2)
+  add_compile_definitions(SPELUNK_TOAPLAN2)
 endif()
 # (a Cave 68000 board that shows more than 320 across: Mazinger Z's 384)
 string(REGEX MATCH "\nscreen_width = ([0-9]+)" _ "\n${GAME_CFG_TEXT}")
@@ -145,13 +153,15 @@ target_include_directories(spelunk_game_config PRIVATE ${CMAKE_BINARY_DIR}/gener
 
 if(HARDWARE STREQUAL pgm)
   add_executable(spelunk-headless port/headless_pgm.cpp)
+elseif(HARDWARE STREQUAL toaplan2)
+  add_executable(spelunk-headless port/headless_toaplan2.cpp)
 elseif(HARDWARE STREQUAL cave68k)
   add_executable(spelunk-headless port/headless68k.cpp)
 else()
   add_executable(spelunk-headless port/headless.cpp)
 endif()
 target_link_libraries(spelunk-headless spelunk_machine spelunk_gen spelunk_game_config)
-if(NOT HARDWARE STREQUAL cave68k)
+if(NOT HARDWARE STREQUAL cave68k AND NOT HARDWARE STREQUAL toaplan2)
   # (the PGM and CV1000 runners can run the game's features too: --features, and --boxes on the PGM's)
   target_link_libraries(spelunk-headless spelunk_game)
 endif()
