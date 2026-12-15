@@ -153,7 +153,8 @@ The games' names are their owners' trademarks.
 - **Scene export**: any moment of any game saved as its layers, each a see-through PNG (the tile layers and the sprites
   by priority; the CV1000's draws in the order the game made them), or a few seconds of them, to open in 3D in the scene
   diorama ([more](docs/FEATURES.md#scene-export)).
-- Free play, straight to the title, save states, faster play (up to 8x).
+- Free play, straight to the title, faster play (up to 8x).
+- Save states, 99 slots: the menu shows each slot's stage, score, time and a small picture; save, load and change slot from a gamepad button of your choosing (Controllers page) or F5, F9, F6 and F7.
 
 <p align="center">
   <img src="docs/screenshots/ddp-boss-hitboxes.gif" width="49%" alt="DoDonPachi's stage 5 boss in motion with the hit boxes shown: the ship's small yellow core and its laser's box weaving through about two hundred bullets, each with a white dot, under the boxes of the boss's parts">
