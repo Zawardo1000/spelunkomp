@@ -27,12 +27,12 @@ translate() {
 }
 build
 ./$B/spelunk-headless --roms "$ROMS" --dump-program $W/program.bin
-# (the interrupt vectors are places to start from too)
+# (the interrupt vectors are places to start from too, and the line 1010 and 1111 exceptions': some games' calls)
 [ -f $W/entries.txt ] || python3 - $W/program.bin > $W/entries.txt <<'PY'
 import sys
 mem = open(sys.argv[1], "rb").read()
 print("# Places the game's code was seen to reach in ways the translator cannot follow")
-for v in sorted({int.from_bytes(mem[a:a + 4], "big") for a in range(0x60, 0x80, 4)}):
+for v in sorted({int.from_bytes(mem[a:a + 4], "big") for a in [0x28, 0x2C] + list(range(0x60, 0x80, 4))}):
     if v < len(mem) and not v & 1:
         print("%06X" % v)
 PY

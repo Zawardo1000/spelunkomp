@@ -249,7 +249,8 @@ void M68K::Exception(unsigned vector, uint32_t returnAddress, int level) {
 
 void M68K::Illegal(uint16_t op, uint32_t address) {
     static unsigned reports = 8;
-    if (reports) {
+    // (lines 1010 and 1111 are a game's own exceptions, not a mistake: Battle Garegga's calls)
+    if (reports && (op >> 12) != 0xA && (op >> 12) != 0xF) {
         reports--;
         fprintf(stderr, "68000: instruction %04X at %06X is not one this interpreter runs\n", op, address);
         if (keepHistory) {
