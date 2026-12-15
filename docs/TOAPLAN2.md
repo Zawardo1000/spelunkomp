@@ -1,0 +1,43 @@
+# Toaplan's second board
+
+The board of Toaplan's later games (from Truxton II, 1992), which Raizing (Eighting) built its own shooting games on
+too, from Mahou Daisakusen in 1993: a 68000 at 16 MHz with 64 KB of work RAM, the GP9001 video chip (three tile
+layers of 16 x 16 tiles and up to 256 sprites, 2,048 colours), and on Raizing's boards a text layer of 8 x 8 tiles
+and a Z80 for sound with a YM2151 and an OKI MSM6295. Its frame is 262 lines of 64 microseconds: 59.64 Hz.
+
+The toolkit's fourth hardware, and its first not from Cave: `hardware = toaplan2` in game.cfg, with `board =` for the
+game's memory map (`bgaregga` so far). The build defines `SPELUNK_CAVE68K` (everything that is the 68000's is
+shared) and `SPELUNK_TOAPLAN2`, and `Board` is `Toaplan2` (machine/board.h). The game program's loop
+(port/main.cpp) gets what is the board's own from port/hw_toaplan2.h. Issue #240 is the plan: Battle Garegga first,
+then Armed Police Batrider and Battle Bakraid, then Mahou Daisakusen, Shippu Mahou Daisakusen and Truxton II, the
+games whose sound is on a V25 (Batsugun, Dogyuun, V-Five, Fix Eight) after them.
+
+## What is where
+
+| Piece | File |
+|---|---|
+| The board: memory map, inputs and DIP switches, interrupts, the frame, the line counter | machine/toaplan2.* |
+| The GP9001: its memory and registers through the indirect port, sprites, layers, priorities, the text layer, the picture (the software model) | machine/gp9001.* |
+| The sound side: the Z80, its latch from the 68000, the YM2151, the OKI paged as an NMK112 pages it | machine/cave_z80.* (`Kind::Garegga`), machine/okim6295.*, third_party/ymfm* |
+| The set: program halves, tiles (four planes from four ROMs), text, sound | runtime/romset_toaplan2.cpp |
+| The picture on the GPU: the software model's, sent each frame, turned and stretched | port/gpu_toaplan2.*, port/shaders/screen_tp2.frag |
+| No window: runs, screenshots, hashes, entries, DIP switches (`--dips A:B:C`) | port/headless_toaplan2.cpp |
+
+## Battle Garegga
+
+- **The 68000's code** translates as every 68000 game's does (tools/translate68k.sh, then tools/check68k.sh: the
+  check passes over 7,000 frames of the recipe's play). Garegga calls through line 1010 and line 1111 exceptions
+  (vectors 10 and 11): their handlers are places to start from, and the translator takes the exceptions directly.
+- **The Z80's code** below 8000 is translated (tools/translatez80.sh); its bank, above, is interpreted (about 9% of
+  its cycles). Hashes and sound are the same as with the Z80 interpreted.
+- **Free play** puts a coin in for the player at Start (arcade::CoinAtStart): a credit written to its memory alone
+  leaves the title at "insert coin".
+- **The board's settings** are its DIP switches (`dip B:low-high` in game.cfg's board options: bank 0 is SW1, 1 SW2,
+  2 SW3 and the region jumper). A new board's region is Japan.
+
+## Still to do
+
+- The GP9001 drawn by the GPU itself, and the scene export and side art's layers, as the other boards have.
+- The board's timing checked against a real board or a gate-level model (the sprite chip's time, the bus's waits),
+  before the slowdown can be called the board's.
+- Batrider and Bakraid: their text layer in RAM, the sprite banks, Bakraid's YMZ280B and EEPROM.

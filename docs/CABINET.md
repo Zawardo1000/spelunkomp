@@ -63,6 +63,7 @@ in-game menu.
 | --- | --- |
 | Air Gallet | `agallet` |
 | Akai Katana | `akatana` |
+| Battle Garegga | `bgaregga` |
 | Dangun Feveron | `dfeveron` |
 | Deathsmiles | `deathsml` |
 | Deathsmiles MegaBlack Label | `dsmbl` |
