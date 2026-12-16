@@ -17,9 +17,10 @@ namespace spelunk {
 
 namespace {
     constexpr uint64_t kNever = std::numeric_limits<uint64_t>::max();
-    // Both boards' OKIs make a sample every 500 of the Z80's cycles (1.056 MHz / 132 beside 4 MHz: 8,000 a second;
-    // 2.112 MHz / 132 beside 8 MHz: 16,000)
+    // Mazinger Z and Air Gallet: 500 Z80 cycles per OKI sample (1.056 MHz / 132 @ 4 MHz; 2.112 MHz / 132 @ 8 MHz).
+    // Hotdog Storm: 264 Z80 cycles per OKI sample (2 MHz / 132 @ 4 MHz).
     constexpr uint64_t kOkiCycles = 500;
+    constexpr uint64_t kOkiCyclesHotdogst = 264;
     // The longest the Z80 runs before the chips are looked at (a timer it has just started is seen run out no later)
     constexpr uint64_t kSlice = 256;
 } // namespace
@@ -67,12 +68,14 @@ struct CaveZ80::Chips : public ymfm::ymfm_interface {
     uint64_t NextTimer() const {
         return std::min(t.timerAt[0], t.timerAt[1]);
     }
-    void Run(OkiPair &oki, uint64_t now, bool mazinger, bool held, std::vector<int16_t> &out);
+    void Run(OkiPair &oki, uint64_t now, CaveZ80::Kind kind, bool held, std::vector<int16_t> &out);
     int32_t fmPeak = 0, okiPeak = 0; // (for the tools)
 };
 
 // The chips: everything due up to the Z80's time now (timers run out, samples made)
-void CaveZ80::Chips::Run(OkiPair &oki, uint64_t now, bool mazinger, bool held, std::vector<int16_t> &out) {
+void CaveZ80::Chips::Run(OkiPair &oki, uint64_t now, CaveZ80::Kind kind, bool held, std::vector<int16_t> &out) {
+    const bool hasOpn = kind != CaveZ80::Kind::AirGallet;
+    const uint64_t okiStep = kind == CaveZ80::Kind::Hotdogst ? kOkiCyclesHotdogst : kOkiCycles;
     for (;;) {
         const uint64_t at = std::min({t.timerAt[0], t.timerAt[1], t.ymAt, t.okiAt, t.outAt});
         if (at > now) {
@@ -86,7 +89,7 @@ void CaveZ80::Chips::Run(OkiPair &oki, uint64_t now, bool mazinger, bool held, s
             m_engine->engine_timer_expired(which);
         } else if (t.ymAt == at) {
             if (!held) {
-                if (mazinger) {
+                if (hasOpn) {
                     ymfm::ym2203::output_data sample;
                     opn->generate(&sample);
                     t.fmLast = sample.data[0];
@@ -103,12 +106,12 @@ void CaveZ80::Chips::Run(OkiPair &oki, uint64_t now, bool mazinger, bool held, s
             t.ymAt += ymCycles;
         } else if (t.okiAt == at) {
             // (the OKIs run on while held too: the Z80 reads which of their voices are playing)
-            for (int which = 0; which < (mazinger ? 1 : 2); which++) {
+            for (int which = 0; which < (hasOpn ? 1 : 2); which++) {
                 t.okiPrev[which] = t.okiCur[which];
                 t.okiCur[which] = oki.Step(which);
             }
             t.okiLast = at;
-            t.okiAt += kOkiCycles;
+            t.okiAt += okiStep;
         } else {
             // The output: the FM chip's samples since the last averaged; a line drawn between the OKIs' last two
             // (so they are a sample late)
@@ -120,10 +123,11 @@ void CaveZ80::Chips::Run(OkiPair &oki, uint64_t now, bool mazinger, bool held, s
                 for (int which = 0; which < 2; which++) {
                     okis += t.okiPrev[which] + static_cast<int32_t>((t.okiCur[which] - t.okiPrev[which]) * into / span);
                 }
-                // The mix (MAME's shares; an OKI's 12 bits are 16 times as much in 16). Mazinger Z: the YM2203's FM
-                // 0.6, each of its SSG voices 0.2, the OKI 2. Air Gallet: each of the YM2151's two outputs 0.3,
-                // each OKI 1
-                const int32_t mix = mazinger ? (fm * 6 + ssg * 2 + okis * 320) / 10 : (fm * 3 + okis * 160) / 10;
+                // The mix (MAME's shares; an OKI's 12 bits are 16 times as much in 16). Mazinger Z: FM 0.6, SSG 0.2,
+                // OKI 2.0. Hotdog Storm: FM 0.8, SSG 0.2, OKI 1.0. Air Gallet: YM2151 0.3 each, OKIs 1.0 each.
+                const int32_t mix = kind == CaveZ80::Kind::Mazinger   ? (fm * 6 + ssg * 2 + okis * 320) / 10
+                                    : kind == CaveZ80::Kind::Hotdogst ? (fm * 8 + ssg * 2 + okis * 160) / 10
+                                                                      : (fm * 3 + okis * 160) / 10;
                 out.push_back(static_cast<int16_t>(std::clamp(mix, -32768, 32767)));
                 fmPeak = std::max({fmPeak, std::abs(fm), std::abs(ssg)});
                 okiPeak = std::max(okiPeak, std::abs(okis));
@@ -148,7 +152,7 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
     m->opn.reset();
     m->opm.reset();
     m->hz = Hz();
-    if (kind == Kind::Mazinger) {
+    if (kind != Kind::AirGallet) {
         // (the least of ymfm's output rates: a 24th of the clock, three to an FM sample at the chip's own divider)
         m->opn = std::make_unique<ymfm::ym2203>(*m);
         m->opn->set_fidelity(ymfm::OPN_FIDELITY_MIN);
@@ -166,7 +170,7 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
     m->t.now = now;
     m->t.ymAt = now + m->ymCycles;
     m->t.okiLast = now;
-    m->t.okiAt = now + kOkiCycles;
+    m->t.okiAt = now + (kind == Kind::Hotdogst ? kOkiCyclesHotdogst : kOkiCycles);
     m->t.outCount = now * sampleRate / m->hz;
     m->t.outAt = m->OutAt();
     oki.halves = true;
@@ -198,6 +202,9 @@ int CaveZ80::RamAt(uint16_t address) const {
     if (m_kind == Kind::Mazinger) {
         return address >= 0xF800 ? 0x800 + (address & 0x7FF) : address >= 0xC000 && address < 0xC800 ? address & 0x7FF : -1;
     }
+    if (m_kind == Kind::Hotdogst) {
+        return address >= 0xE000 ? address & 0x1FFF : -1;
+    }
     return address >= 0xC000 ? address & 0x1FFF : -1;
 }
 
@@ -221,11 +228,10 @@ void CaveZ80::Write(uint16_t address, uint8_t value) {
 
 void CaveZ80::RunTo(uint64_t cpuCycles) {
     const uint64_t to = cpuCycles / CpuCyclesPerCycle();
-    const bool mazinger = m_kind == Kind::Mazinger;
     while (z80.cycles < to) {
         const uint64_t slice = std::max(z80.cycles + 1, std::min({to, m->NextTimer(), z80.cycles + kSlice}));
         z80.Run(slice, z80Mode);
-        m->Run(oki, z80.cycles, mazinger, held, out);
+        m->Run(oki, z80.cycles, m_kind, held, out);
         z80.SetInterruptLine(m->t.irq);
     }
     fmPeak = m->fmPeak;
@@ -234,30 +240,31 @@ void CaveZ80::RunTo(uint64_t cpuCycles) {
 
 uint8_t CaveZ80::In(uint16_t port) {
     const bool mazinger = m_kind == Kind::Mazinger;
+    const bool hotdogst = m_kind == Kind::Hotdogst;
     auto sync = [&] {
-        m->Run(oki, z80.cycles, mazinger, held, out);
+        m->Run(oki, z80.cycles, m_kind, held, out);
         m->t.now = z80.cycles;
     };
     uint8_t value = 0xFF;
     switch (port & 0xFF) {
     case 0x20: // (Air Gallet: flags of the latches, never set)
-        value = mazinger ? 0xFF : 0;
+        value = m_kind == Kind::AirGallet ? 0 : 0xFF;
         break;
     case 0x30: // The command's low byte
         m_latches.pending = 0;
         value = static_cast<uint8_t>(m_latches.command);
         break;
-    case 0x40: // (Air Gallet) its high byte
+    case 0x40: // (Air Gallet, Hotdog Storm) its high byte
         if (!mazinger) {
             m_latches.pending = 0;
             value = static_cast<uint8_t>(m_latches.command >> 8);
         }
         break;
     case 0x50:
-    case 0x51: // (Air Gallet) the YM2151: its status at the second port
+    case 0x51: // (Air Gallet: YM2151; Hotdog Storm: YM2203)
         if (!mazinger) {
             sync();
-            value = m->opm->read(port & 1);
+            value = hotdogst ? m->opn->read(port & 1) : m->opm->read(port & 1);
         }
         break;
     case 0x52:
@@ -267,11 +274,16 @@ uint8_t CaveZ80::In(uint16_t port) {
             value = m->opn->read(port & 1);
         }
         break;
-    case 0x60: // (Air Gallet) the OKIs: which voices are playing
-    case 0x80:
+    case 0x60: // (Air Gallet, Hotdog Storm) OKI 0 status
         if (!mazinger) {
             sync();
-            value = oki.Read((port & 0xFF) == 0x80 ? 1 : 0);
+            value = oki.Read(0);
+        }
+        break;
+    case 0x80: // (Air Gallet) OKI 1 status
+        if (m_kind == Kind::AirGallet) {
+            sync();
+            value = oki.Read(1);
         }
         break;
     default: break;
@@ -282,27 +294,30 @@ uint8_t CaveZ80::In(uint16_t port) {
 
 void CaveZ80::Out(uint16_t port, uint8_t value) {
     const bool mazinger = m_kind == Kind::Mazinger;
+    const bool hotdogst = m_kind == Kind::Hotdogst;
     auto sync = [&] {
-        m->Run(oki, z80.cycles, mazinger, held, out);
+        m->Run(oki, z80.cycles, m_kind, held, out);
         m->t.now = z80.cycles;
     };
     const unsigned at = port & 0xFF;
     switch (at) {
     case 0x00: // The program ROM's bank
-        m_latches.bank = value & (mazinger ? 0x07 : 0x1F);
+        m_latches.bank = value & (mazinger ? 0x07 : hotdogst ? 0x0F : 0x1F);
         break;
     case 0x10: // An answer for the 68000 (32 kept; one more is lost)
-        if (m_latches.count < 32) {
-            m_latches.answers[(m_latches.first + m_latches.count) & 31] = value;
-            m_latches.count++;
+        if (!hotdogst) {
+            if (m_latches.count < 32) {
+                m_latches.answers[(m_latches.first + m_latches.count) & 31] = value;
+                m_latches.count++;
+            }
+            answers++;
         }
-        answers++;
         break;
     case 0x50:
     case 0x51: // The FM chip: the register, its value
         sync();
         fmWrites++;
-        if (mazinger) {
+        if (mazinger || hotdogst) {
             m->opn->write(at & 1, value);
         } else {
             m->opm->write(at & 1, value);
@@ -315,11 +330,13 @@ void CaveZ80::Out(uint16_t port, uint8_t value) {
             oki.Write(0, value);
         }
         break;
-    case 0x70: // Mazinger Z: the OKI. Air Gallet: the first OKI's ROM halves (4 bits each)
+    case 0x70: // Mazinger Z: the OKI. Air Gallet: OKI 0 ROM halves (4 bits each). Hotdog Storm: OKI 0 ROM halves (2 bits each)
         sync();
         if (mazinger) {
             okiWrites++;
             oki.Write(0, value);
+        } else if (hotdogst) {
+            oki.SetHalves(0, value & 3, (value >> 4) & 3);
         } else {
             oki.SetHalves(0, value & 0x0F, value >> 4);
         }
@@ -331,14 +348,14 @@ void CaveZ80::Out(uint16_t port, uint8_t value) {
         }
         break;
     case 0x80:
-        if (!mazinger) {
+        if (m_kind == Kind::AirGallet) {
             sync();
             okiWrites++;
             oki.Write(1, value);
         }
         break;
     case 0xC0:
-        if (!mazinger) {
+        if (m_kind == Kind::AirGallet) {
             sync();
             oki.SetHalves(1, value & 0x0F, value >> 4);
         }

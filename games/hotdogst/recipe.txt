@@ -1,0 +1,2 @@
+# The checks' play: a coin, start, then the shot held and the stick moved
+--system 720:6:4 --system 800:6:0x10 --press 900:6000:0x10 --press 1200:120:4 --press 1500:120:8 --press 1800:200:1 --press 2200:150:2 --press 2600:20:0x20

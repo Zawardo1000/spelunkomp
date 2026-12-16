@@ -193,7 +193,7 @@ public:
 
 private:
     std::vector<uint32_t> m_picture;
-    std::vector<uint8_t> m_kept[2], m_traded;
+    std::vector<uint8_t> m_kept[4], m_traded;
     uint64_t m_frameStart = 0, m_nextIrq4 = 0;
     bool m_irq4 = false, m_irq6 = false;
     // The sound side: the three latches between the CPUs, whether the Z80 is held, how far it has run

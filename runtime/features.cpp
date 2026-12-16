@@ -65,19 +65,44 @@ namespace {
              0, {"Auto", "Vertical", "Horizontal"}, {"auto", "vertical", "horizontal"}, {"auto", "horizontal"}},
             // (kept by name: before Auto the numbers were Off and the frames, 0 to 4, and they still are; Auto is written
             // with no number, which an older build reads as its default, Off. port/auto_ahead.h)
-            {"run_ahead", "Game", "Run-ahead",
+            {"run_ahead", kInputLatencyPage, "Run-ahead",
              "Takes out lag the game itself has. These games show the result of a press some frames after it; with run-ahead "
              "the port runs the game that many frames further each frame, unseen, and shows that picture, so the screen answers "
              "sooner. The game plays exactly the same (the same frames, scores and slowdown); only the picture is ahead. "
-             "Too many frames shows a jump when you press; the right number is the game's own lag. Costs processor time, on "
-             "the CV1000 with Slowdown on Arcade perfect a lot: on a Steam Deck 2 frames drops frames and sound, and Auto mostly stays at "
-             "0; a Steam Machine takes 1 frame (some frames "
-             "late in Deathsmiles and SDOJ, many in Akai Katana). Cave's 68000 board and the PGM take any. Auto: as many as "
-             "this machine has time for, from none to 2: fewer as soon as frames start coming late, more again once a few "
-             "seconds show the next fits, so a heavy stretch brings back a frame or two of lag instead of dropping frames "
-             "(the input lag readout shows the number in use). Online none is run, Auto or not: rollback does its work.",
+             "Never more frames than the game's own lag less one (the input lag readout finds it in play), so the first frame "
+             "of a press is never skipped. Costs processor time, on the CV1000 with Slowdown on Arcade perfect a lot; Cave's "
+             "68000 board and the PGM take any. Auto: as many as this machine has time for, from none to 3 (capped at what can "
+             "be hidden): fewer as soon as frames start coming late, more again once a few seconds show the next fits. Online "
+             "too, each player's own: the other player's moves in the frames ahead are guessed, and put right as they come.",
              0, {"Off", "Auto", "1 frame", "2 frames", "3 frames", "4 frames"}, {"off", "auto", "1", "2", "3", "4"},
              {"off", "1", "2", "3", "4"}},
+            // (early_frame: port/early_frame.h, port/main.cpp)
+            {"early_frame", kInputLatencyPage, "Early frame (experimental)",
+             "A press or a release starts the game's next frame at once, instead of waiting for the board's next one: up to a "
+             "frame (8 ms on average) taken off the input lag, beside what run-ahead takes. The frames after it keep the "
+             "board's pace, so the game's speed is the same; the picture before the press is shown for less than a frame. "
+             "What is pressed together, buttons and directions, is read together, as on the board. Online too, each player's "
+             "own, where the input delay is 0. With VSync off only (with it on, the frame still waits for the screen).",
+             0, {}},
+            // (one_frame_less: machine/cave68k.cpp, sprites latched and layers drawn at the end of the frame;
+            // machine/igs023.h, the list just latched drawn; machine/blitter.h, the window just drawn shown)
+            {"one_frame_less", kInputLatencyPage, "One frame less (experimental)",
+#if defined(SPELUNK_PGM)
+             "The board holds the sprite list a game has made for a whole frame before it is shown. On, it is shown at once: "
+             "a full frame (16.9 ms) less input lag at no extra processor cost, and the game itself runs identically. The "
+             "sprites are then in step with the background, which on the board is a frame ahead of them. Not while Hit boxes "
+             "are shown. Online too, each player's own.",
+#elif defined(SPELUNK_CAVE68K)
+             "The board normally latches the sprite list at the start of the frame, so the sprites the game writes during the "
+             "frame are not shown until the next frame. On, the sprites are latched and drawn at the end of the frame instead: "
+             "a full frame (17.4 ms) less input lag at no extra processor cost, and the game itself runs identically. Online "
+             "too, each player's own.",
+#else
+             "The board draws each picture out of sight and shows it when the next frame starts. On, it is shown as soon as it "
+             "is drawn: a full frame (16.7 ms) less input lag at no extra processor cost, with the same pictures, and the game "
+             "itself runs identically. Online too, each player's own.",
+#endif
+             0, {}},
             // (port/keep_awake.h. The first choice, 0, is the default, Full, as Slowdown's On; each machine's own
             // online, port/netplay.cpp. Kept by name: before Full was the default, 0 was Light, the default, 1 Off and
             // 2 Full. An old 0, which a file has whenever another setting was changed, is read as Full, the default
@@ -169,6 +194,11 @@ namespace {
              "the board. Takes effect at once.",
              0, {"Arcade perfect", "None", "Light", "Lighter"}},
 #endif
+            // (each player's own, said in the hello; the host gives the sides from both: Netplay::Waiting, port/side_preference.h)
+            {"online_side", "Online", "Preferred side",
+             "The side you play in a match of two, hosting or joining. If only one player picks a side, they get it; if both "
+             "pick the same one, it's chosen at random. With No preference on both, the host is player 1.",
+             0, {"No preference", "Player 1", "Player 2"}},
             {"online_ping", "Online", "Ping",
              "In an online match, at the bottom of the picture: the time a packet takes to the other player's machine and back.",
              recomp::kFeatureEnhanced, {}},
@@ -316,10 +346,10 @@ const std::vector<recomp::FeatureInfo> &AllFeatures() {
         // (port/side_art.h: the game's own pictures, made from the player's ROM set by the game program)
         list.push_back({"side_art", kSideArtPage, "Side art",
                         "What fills the space beside the picture: the game's own pictures (its title screen, and in some games "
-                        "the pictures between its stages), or a blur of the game itself. On: one each side. Split: one picture across both sides, its left half "
+                        "the pictures between its stages), its cover, or a blur of the game itself. On: one each side. Split: one picture across both sides, its left half "
                         "on the left and its right half on the right. Made from your ROM set by the launcher's Tools > Make side art "
                         "(every game's at once; never by the game as it plays), kept in the game's folder (side-art/); your own left.png, right.png or split.png there is "
-                        "shown instead. Blurred game: no pictures needed, in any game: each side shows the game's own picture as "
+                        "shown instead. Covers are the launcher's (Tools > Covers). Blurred game: no pictures needed, in any game: each side shows the game's own picture as "
                         "it plays, enlarged to cover the side, blurred and dimmed, never over the picture (drawn by the "
                         "graphics card, nothing read back: no lag). With the gadgets on too, each picture fits below their panels "
                         "(Blurred game: they are drawn over it).",
@@ -337,8 +367,9 @@ const std::vector<recomp::FeatureInfo> &AllFeatures() {
             // (the game's pictures by name: game.cfg's side_art_N)
             recomp::FeatureInfo pick{"side_art_picture", kSideArtPage, "Side art picture",
                                      "Which picture: as the game has them (the first on the left, the second on the right; "
-                                     "Split: the first), or one of them for both sides.",
-                                     0, {"As the game has them"}};
+                                     "Split: the first), one of them for both sides, Cover: the cover the launcher shows for "
+                                     "the game, on both sides; or Two covers: its next cover on the right, where it has more than one.",
+                                     0, {"As the game has them"}, {"game"}};
             std::vector<std::string> names;
             int stages = 0;
             std::set<int> stageNumbers;
@@ -364,22 +395,28 @@ const std::vector<recomp::FeatureInfo> &AllFeatures() {
                 pick.choices.insert(pick.choices.begin(), "Follow the stage");
                 pick.description = "Which picture: Follow the stage, the stage's own picture while it is played (the game's "
                                    "order between them); as the game has them (the first on the left, the second on the "
-                                   "right; Split: the first); or one of them for both sides.";
+                                   "right; Split: the first); one of them for both sides; Cover: the cover the launcher "
+                                   "shows for the game, on both sides; or Two covers: its next cover on the right, where it has "
+                                   "more than one.";
                 pick.ids = {"follow", "game"};
                 pick.numbered = {"follow", "follow"};
-                for (const std::string &name : names) {
-                    std::string id = "picture-";
-                    for (const char c : name) {
-                        id += std::isalnum(static_cast<unsigned char>(c)) ? static_cast<char>(std::tolower(static_cast<unsigned char>(c))) : '-';
-                    }
-                    pick.ids.push_back(id);
+            }
+            // (kept by name in every game: where there is no Follow the stage the numbers of before are the ids' own order)
+            for (const std::string &name : names) {
+                std::string id = "picture-";
+                for (const char c : name) {
+                    id += std::isalnum(static_cast<unsigned char>(c)) ? static_cast<char>(std::tolower(static_cast<unsigned char>(c))) : '-';
+                }
+                pick.ids.push_back(id);
+                if (!pick.numbered.empty()) {
                     pick.numbered.push_back(id);
                 }
             }
             pick.choices.insert(pick.choices.end(), names.begin(), names.end());
-            if (pick.choices.size() > 2) {
-                list.push_back(pick);
-            }
+            // (the game's covers, recomp-common/game_covers.h: port/main.cpp reads the last two choices as these)
+            pick.choices.insert(pick.choices.end(), {"Cover", "Two covers"});
+            pick.ids.insert(pick.ids.end(), {"cover", "covers"});
+            list.push_back(pick);
         }
 #endif
         // (the Board page's, from game.cfg, after the game's own; the Controls page's autofire after the toolkit's:
@@ -406,9 +443,9 @@ const std::vector<recomp::FeatureInfo> &AllFeatures() {
 size_t FeatureIndex(ToolkitFeature feature) {
     // (by name: the list has features only some builds have, touch_controls on Android, slowdown not on Cave's 68000
     // board, so a place in it is not the enum's)
-    static const char *const kNames[] = {"screen", "scaling", "shader", "scanline_direction", "run_ahead", "input_lag",
-                                         "practice_point", "rewind", "fast_forward", "input_display", "speed_readout",
-                                         "slowdown"};
+    static const char *const kNames[] = {"screen", "scaling", "shader", "scanline_direction", "run_ahead", "early_frame",
+                                         "one_frame_less", "input_lag", "practice_point", "rewind", "fast_forward",
+                                         "input_display", "speed_readout", "slowdown"};
     static_assert(sizeof kNames / sizeof kNames[0] == static_cast<size_t>(ToolkitFeature::Slowdown) + 1);
     static const std::vector<size_t> at = [] {
         std::vector<size_t> list;

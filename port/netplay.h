@@ -60,6 +60,9 @@ struct NetGame {
     virtual void Keep(int which) = 0;
     virtual void BackTo(int which) = 0;
     virtual void Drop(int which) = 0;
+    virtual void KeepEarly() {}
+    virtual void BackEarly() {}
+    virtual void DropEarly() {}
     virtual void Step(const uint16_t players[2], bool shown) = 0;
     virtual uint32_t StateHash() = 0;
     virtual double FrameSeconds() const = 0; // (the board's frame)
@@ -101,7 +104,7 @@ public:
     static constexpr int kDefaultPort = 7845;
     // The packets' layout (2: each player's own autofire in the hello and the welcome); two copies must have the same
     // to play, and the lobby shows only matches of this one (the launcher asks with it too)
-    static constexpr int kProtocol = 3; // (3: each packet of controls says the sender's Reset game, and how many have been done)
+    static constexpr int kProtocol = 4; // (3: each packet of controls says the sender's Reset game, and how many have been done; 4: the hello says the side its player wants, Preferred side, and the welcome which player the joining side is)
     // The number said to the introduction service for kProtocol, which lists a lobby's matches and a waiting room's
     // players by it: this toolkit's own (4000 and up; the CPS-3 toolkit's are 3000 and up, cps2recomp's under 100), so that its
     // lobby and waiting room are its games' alone, though the service is the same
@@ -181,6 +184,14 @@ public:
     }
     uint64_t Silent() const;
     // This side's player (0: player 1)
+    // The side this player wanted (Preferred side: 0 none, 1 player 1, 2 player 2), and whether the sides of this match were
+    // given by what each wanted (not when the host's player was already in the game it played while it waited)
+    int SideWanted() const {
+        return wantedSide;
+    }
+    bool SidesByPreference() const {
+        return sidesByPreference;
+    }
     int Local() const {
         return local;
     }
@@ -196,7 +207,10 @@ public:
     // (tests: --net-log FILE) every confirmed frame's controls, both players', and its hash (dearer: every frame hashed)
     FILE *controlsLog = nullptr;
     // The frame, with this side's player's controls: rollback first if a guess was wrong, then the frame itself
-    void Frame(NetGame &game, uint16_t controls);
+    void Frame(NetGame &game, uint16_t controls, bool hold = false);
+    bool Amend(NetGame &game, uint16_t controls);
+    void SendHeld();
+    bool ShownFrame(uint16_t players[2]) const;
     // Before the match's first frame, while the game runs frames of its own (the boot, run unseen on both sides): this
     // side's controls so far sent and the other side's taken, so neither thinks the other has gone
     void KeepAlive();
@@ -299,7 +313,9 @@ private:
     void Punched(const NetAddress &from);
     std::string Addresses() const; // (this side's, as JSON)
     NetAddress peer;
-    int local = 0, remote = 1;
+    int local = 0, remote = 1; // (this side's player and the other's: the host's, from Preferred side, in Waiting; the joining side's, from the welcome)
+    int wantedSide = 0;        // (this player's Preferred side: 0 none, 1 player 1, 2 player 2)
+    bool sidesByPreference = false; // (the sides of this match were given by what each wanted: the host's welcome says so)
     int delay = kDefaultDelay;
     std::array<uint16_t, kInputs> localInput{}, remoteInput{};
     uint64_t localUpTo = 0;  // this side's controls are known for the frames before this
@@ -362,6 +378,10 @@ private:
     uint64_t saidAt = 0;
     std::vector<std::string> heard;
     void SendChat(uint64_t now);
+
+    bool holding = false;
+    std::array<uint16_t, 2> shownWith{};
+    bool shownRan = false;
 
     void Send(const std::vector<uint8_t> &packet);
     void SendTo(const NetAddress &to, const std::vector<uint8_t> &packet);

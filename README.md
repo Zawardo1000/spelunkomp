@@ -81,7 +81,7 @@ The games' names are their owners' trademarks.
 | Board | Games |
 | --- | --- |
 | CV1000 | Mushihimesama (and its 2011 Cave Matsuri Ver 1.5), Ibara, Ibara Kuro Black Label, Espgaluda II, Pink Sweets (and Four Horsemen's Suicide Club hack of it, MAME's pinkswtssc), Mushihimesama Futari (Ver 1.0, Ver 1.5, Black Label and its 2009 Another Ver), Muchi Muchi Pork!, Deathsmiles and MegaBlack Label, DoDonPachi Dai-Fukkatsu (Ver 1.0, Ver 1.5 and Black Label), Akai Katana, DoDonPachi SaiDaiOuJou |
-| Cave's 68000 board | DonPachi (Japan Ver 1.01 and US Ver 1.12), DoDonPachi, Dangun Feveron, ESP Ra.De., Guwange; Mazinger Z and Air Gallet, which other companies made for it |
+| Cave's 68000 board | DonPachi (Japan Ver 1.01 and US Ver 1.12), DoDonPachi, Dangun Feveron, ESP Ra.De., Guwange (and its Blue Label / 2000 7/7 Special Ver.); Mazinger Z, Air Gallet and Hotdog Storm, which other companies made for it |
 | IGS's PGM | DoDonPachi Dai-Ou-Jou and Black Label (and retromeister's Blue Label hack of it, made with its patcher from your Black Label set), Ketsui (and its IKD 2007 Special, Tsuneki Ikeda's version for the 2007 Cave Matsuri), Espgaluda; DoDonPachi II: Bee Storm, which IGS made under licence from Cave |
 
 <p align="center"><img src="docs/screenshots/bosses.jpg" width="100%" alt="Eight boss fights from the collection, as the port draws them, the screen full of bullets"></p>
@@ -129,7 +129,7 @@ The games' names are their owners' trademarks.
 - **Online play** with rollback: a game's two-player mode with someone on another machine, by a code or from the
   lobby. Nothing to set up on either router ([more](docs/ONLINE.md)).
 - **No added lag**: the controls are read the moment the game reads them, and run-ahead takes out the frames of lag the
-  games themselves have ([more](docs/LAG.md)).
+  games themselves have, online too ([more](docs/LAG.md)).
 - **Drawn by the GPU, exact to the pixel**, with integer scaling; the picture stood up for an ordinary screen, or as
   the cabinet has it for a screen on its side; RetroArch's CRT and scanline shaders.
 - **CRTs with one setting**: set CRT output and the game goes full screen on the CRT at its own lines and exact rate, synced
@@ -146,13 +146,15 @@ The games' names are their owners' trademarks.
 - **A PC that only plays**: the launcher can open with the computer, full screen, straight into a game (or a random
   one of your favourites), and restart or shut the computer down from the game's menu or the launcher's
   top bar, so a stick is all it needs (the launcher's Start up card).
+  Each game also starts by itself from a command or a frontend ([more](docs/CABINET.md)).
 - **The board's settings and autofire**: a game's own test-menu settings (difficulty, lives, extends) in a Board card on its page in the launcher,
   without the test menu, autofire for each button at 30, 20 or 15 shots a second, and a Rapid shot control with its
   pressed and let-go frames your own (the PC ports' Trigger time and Interval, for the super shot), online too.
 - **Scene export**: any moment of any game saved as its layers, each a see-through PNG (the tile layers and the sprites
   by priority; the CV1000's draws in the order the game made them), or a few seconds of them, to open in 3D in the scene
   diorama ([more](docs/FEATURES.md#scene-export)).
-- Free play, straight to the title, save states, faster play (up to 8x).
+- Free play, straight to the title, faster play (up to 8x).
+- Save states, 99 slots: the menu shows each slot's stage, score, time and a small picture; save, load and change slot from a gamepad button of your choosing (Controllers page) or F5, F9, F6 and F7.
 
 <p align="center">
   <img src="docs/screenshots/ddp-boss-hitboxes.gif" width="49%" alt="DoDonPachi's stage 5 boss in motion with the hit boxes shown: the ship's small yellow core and its laser's box weaving through about two hundred bullets, each with a white dot, under the boxes of the boss's parts">

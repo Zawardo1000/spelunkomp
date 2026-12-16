@@ -92,7 +92,7 @@ runtime/shmup.h makes the features from them:
 | DoDonPachi | all five (stages 2 to 6 of the first loop; a later stage is reached through stage 1's launch and the game's own stage end, about 15 seconds, with stage 1's clear bonus; tried at stages 3, 4 and 6 and the bosses of stages 1 and 3) |
 | Dangun Feveron | all five (stages 2 to 5, sent on as the ship select ends) |
 | ESP Ra.De. | start at stage (2 to 6: the stage order's pointer moved on), straight to the boss, out of harm, characters that never run out, and the guard barrier never runs out in place of bombs (button 3; its gauge, a word at +0x46 of the character's record, 0x102750, kept full at 0xFA0) |
-| Guwange | all five. A later stage (2-7) is begun through the game's own stage end (070E78, as a boss dying calls it), after stage 1's tally; the boss is the life bar's word 0x20249C. Lives are a ceiling (0x2026DE) and the life under it (0x2026DA), 0xC00 a ship; both are raised together (`Facts::shipsAlso`) |
+| Guwange, Blue Label | all five. A later stage (2-7) is begun through the game's own stage end (070E78, as a boss dying calls it), after stage 1's tally; the boss is the life bar's word 0x20249C (Blue Label: 0x2024A6). Lives are a ceiling (0x2026DE / 0x2026EA) and the life under it (0x2026DA / 0x2026E6), 0xC00 a ship; both are raised together (`Facts::shipsAlso`) |
 | Akai Katana | ENERGY (Phantom form's energy as a number, against the most it can be now: the bar's 8,000 less the life's ceiling); score by stage. Its picture is wide: the panels need a window wider than 16:9 |
 | DoDonPachi Dai-Ou-Jou, Black Label | all five (stages 2 to 5 begun from the new game task's own stage) |
 | Ketsui | all five, at all five stages. Stage 4 is one the game only ever begins from stage 3's end (begun from a new game its scroll stands still and the picture stays black), so a game begun there is sent on into it as stage 3's end sends it (`Facts::sendOnStages` / `sendOn`): once the scroll task has had its first run, its speed, standing place and timer are set as stage 3's end leaves them, and the game's own timer begins the stage (0CCE86: 0C98CA, then 0CADE6), the scroll running in as from stage 3 while the ship is brought in. Tried: the stage's scenery and enemies against the same stage reached by play, and played on through its boss to stage 5; the trip to each stage's boss (all five arrive: 6,907, 8,104, 10,400, 12,373 and 23,671 frames of the board on the way); Begin at the stage at stage 4 |
@@ -157,7 +157,7 @@ the tools' layer over it, so the GPU and software paths both show them; the game
 | DoDonPachi | the ship (its box of about 7 x 4 pixels), the bullets, the enemies' bodies: from the game's test at 0057EE |
 | DonPachi (Japan 1.01, US 1.12) | the ship (about 13 x 10), the bullets, the bodies: from the test at 0055DA |
 | Dangun Feveron | the ship, the bullets, the bodies (not while a bomb is on, when the game does not test them): from 009FB6 / 009F36 |
-| ESP Ra.De., Guwange | the character, the bullets, the bodies: from 005E72 / 007D4C |
+| ESP Ra.De., Guwange (and Blue Label) | the character, the bullets, the bodies: from 005E72 / 007D4C (Blue Label: 008864) |
 | Espgaluda II | the ship (5 x 5 pixels), the bullets, the enemies whose bodies hit: from the game's collision kinds (0x0C0631E0 tests each kind's members; the ship is kind 0 of 0x0C37D2A0, the bullets kind 6 and the bodies kind 5 of 0x0C37D300), read after the frame |
 | Mushihimesama | the ship (about 5 x 5 pixels), the bullets, the enemies whose bodies hit: from the game's test at 0x0C05B110, read as it is entered (the game makes these boxes anew each frame and clears them by its end). While the ship is out of harm the game makes no box for it; it is drawn where it would be |
 | Mushihimesama Matsuri Ver 1.5 | the same, from its test at 0x0C05B3E0: its lists are Mushihimesama's with entries of 8 bytes (the record at +4) |
@@ -178,7 +178,7 @@ that are not among those that hit the ship), from the game's own shot test, read
 
 | Game | Shots, and ground enemies |
 | --- | --- |
-| DoDonPachi, DonPachi, Dangun Feveron, ESP Ra.De., Guwange | an enemy the shots test has bit 0x20 of its first byte (the ship's test wants 0xC0), so a ground one is 0x80 + 0x20 without 0x40: tanks, turrets, the blimp's parts, Guwange's turret house. Shots from the shot tests at 0059E8 / 00576C / 009B60 / 00606A / 00836C: the shots, and the lasers, options, Feveron's formation and Guwange's shikigami where the test takes them (bombs, and boxes that only cancel bullets, left out) |
+| DoDonPachi, DonPachi, Dangun Feveron, ESP Ra.De., Guwange (and Blue Label) | an enemy the shots test has bit 0x20 of its first byte (the ship's test wants 0xC0), so a ground one is 0x80 + 0x20 without 0x40: tanks, turrets, the blimp's parts, Guwange's turret house. Shots from the shot tests at 0059E8 / 00576C / 009B60 / 00606A / 00836C: the shots, and the lasers, options, Feveron's formation and Guwange's shikigami where the test takes them (bombs, and boxes that only cancel bullets, left out) |
 | Air Gallet | the shot test follows the ship's (0101F4): an enemy the shots hurt has bit 13 of its first word, one that hits the ship bit 14; the first 57 of the 156 records are the ground's and are not tested against the ship (unless the word at 109270 is set). Some large aircraft are drawn as ground: the game does not test them against the ship. Shots: each player's 32 records (the bombs' blasts and the pickups left out) |
 | DoDonPachi Dai-Ou-Jou, Black Label, Ketsui, Espgaluda | the shot test follows the ship's in the same routine. Enemies are two groups, the second the ground's; one the shots can hurt has bit 0x2000 of its first word. Shots as the test reads them, with DOJ's laser (its beam cut where it stops, its aura) and Espgaluda's lasers, awakened or not |
 | DoDonPachi II: Bee Storm | an enemy has up to ten boxes, each with a bit for "the shots hurt it" and one for "it hits the ship": a box with the first and not the second is ground. The shots' boxes from their records as 150104 tests them; while the laser is on, its aura, beam and head (14FC42) in their place, and while the bee storm is out, its two boxes (14FEFC) |
@@ -269,7 +269,7 @@ tall window).
 | Dangun Feveron | RANK (0 to 63, the byte the bullets' speed reads, a graph; 63 through the second round), CYBORGS TO 1UP (the cyborgs taken this game, the extend at 2,000); score by stage, 1-1 to 2-5 |
 | DonPachi (both sets) | RANK (0 to 63, the byte the enemies' fire reads, made again as each part of a stage begins, a graph); score by stage, 1-1 to 2-5 |
 | Deathsmiles, MegaBlack Label | LEVELS (each stage so far, its place and the level chosen for it on the map, and how many were played at level 3 or above); score by stage. Its picture is wide: the panels need a window wider than 16:9 |
-| Guwange | RANK (0 to 63, the byte the enemies' fire reads, a graph); score by stage |
+| Guwange, Blue Label | RANK (0 to 63, the byte the enemies' fire reads, a graph); score by stage |
 
 ## Not yet
 

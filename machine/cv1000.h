@@ -114,15 +114,21 @@ public:
     void PortWrite(unsigned port, uint8 value) override;
 
 private:
-    std::vector<uint8_t> m_kept[2], m_keptRam[2], m_traded;
-    bool m_keptExact[2] = {};
+    static constexpr int kKept = Ymz770::kKept; // (an exact moment keeps the sound chip's decoders too)
+    static_assert(Blitter::kJournals >= kKept, "each kept moment has its journal of VRAM");
+    std::vector<uint8_t> m_kept[kKept], m_keptRam[kKept], m_traded;
+    bool m_keptExact[kKept] = {};
     // (the pages' write generations, SH3::pageWritten; each kept moment's generation, and whether its RAM is whole:
     // not after a state is loaded or RAM changed wholesale, when the next KeepNow copies all of it)
     std::vector<uint32_t> m_pageWritten;
-    uint32_t m_keptGen[2] = {};
-    bool m_keptWhole[2] = {};
-    void RamChangedWholesale() { m_keptWhole[0] = m_keptWhole[1] = false; }
-    uint32_t m_keptPathsClock[2] = {}, m_keptPathsGeneration[2] = {}; // (the timing model's paths as they were: PutBack)
+    uint32_t m_keptGen[kKept] = {};
+    bool m_keptWhole[kKept] = {};
+    void RamChangedWholesale() {
+        for (bool &w : m_keptWhole) {
+            w = false;
+        }
+    }
+    uint32_t m_keptPathsClock[kKept] = {}, m_keptPathsGeneration[kKept] = {}; // (the timing model's paths as they were: PutBack)
     uint8_t m_soundRegister = 0;
     uint64_t m_blitterDone = 0; // the CPU cycle the blitter is ready again at
     bool m_pollSeen = false;    // (SPELUNK_BLIT_LOG only: not state)

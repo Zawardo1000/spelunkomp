@@ -581,20 +581,14 @@ void Shading::ShowNow(const uint32_t *pixels, int width, int height, const SDL_F
         gl.Disable(GL_SCISSOR_TEST);
         gl.BindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
         if (failed.empty()) {
-            if (!turn) {
-                // (librashader's picture has its first row at the texture's start too, as it was given it)
-                gl.BindFramebuffer(GL_READ_FRAMEBUFFER, m_drawnFrame);
-                gl.BlitFramebuffer(0, 0, drawnWidth, drawnHeight, left, top, right, foot, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-            } else {
-                Lay(m_drawn, left, foot, right - left, top - foot, turn, false);
-            }
+            // (drawn, never blitted: a window the driver gives samples of its own (an antialiasing override in the
+            // NVIDIA control panel) takes no glBlitFramebuffer of another size, GL_INVALID_OPERATION, and stayed black)
+            Lay(m_drawn, left, foot, right - left, top - foot, turn, false);
         } else if (m_frame == 1) {
             fprintf(stderr, "shader: %s\n", failed.c_str());
         }
-    } else if (!turn) {
-        gl.BindFramebuffer(GL_READ_FRAMEBUFFER, m_pictureFrame);
-        gl.BlitFramebuffer(0, 0, width, height, left, top, right, foot, GL_COLOR_BUFFER_BIT, GL_LINEAR);
     } else {
+        // (the menu, larger than the window's picture: drawn, as above, whatever the window's samples)
         Lay(m_picture, left, foot, right - left, top - foot, turn, false);
     }
     gl.BindFramebuffer(GL_READ_FRAMEBUFFER, 0);

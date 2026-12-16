@@ -31,7 +31,7 @@ class Archive;
 
 class CaveZ80 : public Z80Bus {
 public:
-    enum class Kind { Mazinger, AirGallet };
+    enum class Kind { Mazinger, AirGallet, Hotdogst };
 
     CaveZ80();
     ~CaveZ80() override;
@@ -52,10 +52,10 @@ public:
     void Reset(Kind kind, uint64_t cpuCycles = 0);
     // The Z80's cycles in a second, and how many of the 68000's 16 MHz cycles one is
     uint64_t Hz() const {
-        return m_kind == Kind::Mazinger ? 4000000 : 8000000;
+        return m_kind == Kind::AirGallet ? 8000000 : 4000000;
     }
     unsigned CpuCyclesPerCycle() const {
-        return m_kind == Kind::Mazinger ? 4 : 2;
+        return m_kind == Kind::AirGallet ? 2 : 4;
     }
     // Brings the Z80 and the chips up to the 68000's time (its cycles since reset)
     void RunTo(uint64_t cpuCycles);

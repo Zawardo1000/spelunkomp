@@ -6,6 +6,7 @@
 #pragma once
 
 #include "../machine/cave68k.h"
+#include "../machine/list_pace.h"
 #include "../runtime/board_settings.h"
 #include "../runtime/game.h"
 #include "../runtime/moments.h"
@@ -34,6 +35,9 @@ struct Hw {
     static constexpr int kWidth = CaveVideo::kWidth, kHeight = CaveVideo::kHeight;
     // How many frames after its code ran a frame's picture is shown (the sprite chip draws the list a frame wrote at the next frame's interrupt): hit boxes are drawn that late
     static constexpr uint64_t kPictureLag = 1;
+    static constexpr bool kHasOneFrameLess = true;
+    void SetOneFrameLess(bool on) { board->oneFrameLess = on; }
+    bool OneFrameLess() const { return board->oneFrameLess; }
     // The board's frame: 272 lines at 15,625 a second (57.44 Hz)
     static constexpr std::chrono::nanoseconds kFrameTime{Cave68k::kFrameNanoseconds};
     // Online play: the most frames run on guessed controls before the game waits for the other side (port/netplay.h;
@@ -45,7 +49,7 @@ struct Hw {
     Gpu68k gpu;
     NativeFrame68k frame;
     bool useGpu = false, checkVideo = false;
-    uint32_t picturesBefore = 0, framePictures = 0, frameLatches = 0, maxSprites = 0;
+    uint32_t framePictures = 0, frameLatches = 0, maxSprites = 0;
     uint64_t checkedFrames = 0, wrongFrames = 0;
     std::string checkShots = getenv("SPELUNK_CHECK_SHOTS") ? getenv("SPELUNK_CHECK_SHOTS") : "";
 
@@ -328,16 +332,15 @@ struct Hw {
 
     // ---- A frame ----
     void BeforeFrame() {
-        picturesBefore = board->pictures;
     }
-    // After the board's frame: its picture drawn by the GPU. True: the game gave the sprite chip no new list this frame
-    // (it was late)
+    // After the board's frame: its picture drawn by the GPU. True: the game had no new sprite list ready (it was late)
+    ListPace pace;
     bool AfterFrame(bool rewindOn) {
         if (rewindOn) {
             moments.Note();
         }
         Render();
-        return board->pictures == picturesBefore;
+        return pace.Late(board->listSwapped, board->spritesWritten);
     }
     // --check-video: the GPU's picture against the software model's, pixel for pixel
     void CheckFrame(uint64_t frameCount) {
@@ -370,9 +373,10 @@ struct Hw {
         }
     }
     // Run-ahead: the board kept, frames run on for their picture only (drawn by the GPU as each is made), and the board
-    // put back. The GPU keeps nothing of a frame but its picture, so nothing of it needs putting back
+    // put back. Uses slot 2 so online run-ahead never collides with Netplay's anchors in slots 0 and 1.
+    static constexpr int kAheadSlot = 2, kEarlySlot = 3;
     void BeginAhead() {
-        board->KeepNow();
+        board->KeepNow(false, kAheadSlot);
         if (useGpu) {
             gpu.AheadWork(true);
         }
@@ -385,8 +389,17 @@ struct Hw {
         if (useGpu) {
             gpu.AheadWork(false);
         }
-        board->PutBack();
+        board->PutBack(kAheadSlot);
     }
+    // Early frame (port/early_frame.h): exact pre-frame snapshot in slot 3
+    void EarlyKeep() {
+        board->KeepNow(true, kEarlySlot);
+    }
+    void EarlyBack() {
+        board->PutBack(kEarlySlot);
+        framePictures = frameLatches = ~0u;
+    }
+    void EarlyDrop() {}
     // The input lag readout's looks (port/main.cpp), spread over the frames shown: the board as it is now set aside
     // twice (LookKeep: the moment both of a look's runs start from), then, a frame at a time between the game's own,
     // the board and one of them changing places (LookIn: with what the video last handed on, which the next picture

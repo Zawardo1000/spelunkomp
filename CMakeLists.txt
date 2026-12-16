@@ -165,6 +165,14 @@ target_link_libraries(bfi-test PRIVATE SDL3::SDL3)
 add_executable(m68k-test EXCLUDE_FROM_ALL tests/m68k_test.cpp machine/m68k.cpp runtime/no_blocks68k.cpp)
 # Run-ahead's Auto on made-up frame times (tests/auto_ahead_test.cpp, port/auto_ahead.h): built only when asked for
 add_executable(auto-ahead-test EXCLUDE_FROM_ALL tests/auto_ahead_test.cpp)
+# Early frame's chord and pacing rules (tests/early_frame_test.cpp, port/early_frame.h): built only when asked for
+add_executable(early-frame-test EXCLUDE_FROM_ALL tests/early_frame_test.cpp)
+# Which frames a game on Cave's 68000 boards was late with (tests/list_pace_test.cpp, machine/list_pace.h): built only
+# when asked for
+add_executable(list-pace-test EXCLUDE_FROM_ALL tests/list_pace_test.cpp)
+# The CV1000 sound chip's decoders kept and put back in every slot (tests/ymz770_keep_test.cpp): built only when asked
+# for
+add_executable(ymz770-keep-test EXCLUDE_FROM_ALL tests/ymz770_keep_test.cpp machine/ymz770.cpp machine/amm_decoder.cpp)
 # A set checked as the launcher checks it (tests/romset_test.cpp; tools/check_split_sets.sh runs it): built only when
 # asked for
 add_executable(romset-test EXCLUDE_FROM_ALL tests/romset_test.cpp)
@@ -201,6 +209,9 @@ target_link_libraries(spelunk_game PUBLIC spelunk_machine spelunk_game_config) #
 add_executable(run-ahead-settings-test EXCLUDE_FROM_ALL tests/run_ahead_settings_test.cpp)
 target_link_libraries(run-ahead-settings-test spelunk_game spelunk_machine spelunk_gen spelunk_game_config)
 target_link_libraries(spelunk_game_config PUBLIC spelunk_machine)
+
+# Preferred side (tests/side_preference_test.cpp): built only when asked for
+add_executable(side-preference-test EXCLUDE_FROM_ALL tests/side_preference_test.cpp)
 
 # The game program and the launcher need SDL3; without it only the board, the headless runner and the checks are built
 find_package(SDL3 CONFIG)

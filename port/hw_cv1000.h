@@ -34,6 +34,9 @@ struct Hw {
     static constexpr int kWidth = Blitter::kScreenWidth, kHeight = Blitter::kScreenHeight;
     // How many frames after its code ran a frame's picture is shown (a frame's draw list is drawn by the blitter in the next frame and shown in the one after): hit boxes are drawn that late
     static constexpr uint64_t kPictureLag = 2;
+    static constexpr bool kHasOneFrameLess = true;
+    void SetOneFrameLess(bool on) { board->blitter.oneFrameLess = on; }
+    bool OneFrameLess() const { return board->blitter.oneFrameLess; }
     // The board's frame: 262 lines of 407 pixels at 6.4 MHz (60.0184 Hz)
     static constexpr std::chrono::nanoseconds kFrameTime{16661563};
     // Online play: the most frames run on guessed controls before the game waits for the other side (port/netplay.h;
@@ -188,7 +191,7 @@ struct Hw {
     // The screen as the board has it now, as pixels here (from the GPU's VRAM when that is where the picture is)
     void ReadScreen(uint32_t *out) {
         if (useGpu) {
-            gpu.ReadScreen(board->blitter.scrollX, board->blitter.scrollY, out);
+            gpu.ReadScreen(board->blitter.ShownX(), board->blitter.ShownY(), out);
         } else {
             board->Picture(out);
         }
@@ -196,7 +199,7 @@ struct Hw {
     // (GPU only) The same in two halves, for a shader's own thread (port/shading.h): asked for, with no wait; and, on
     // that thread, waited for and given
     void StartShadeRead() {
-        gpu.StartScreenRead(gpu.kShadeRead, board->blitter.scrollX, board->blitter.scrollY);
+        gpu.StartScreenRead(gpu.kShadeRead, board->blitter.ShownX(), board->blitter.ShownY());
     }
     bool EndShadeRead(uint32_t *out) {
         return gpu.EndScreenRead(gpu.kShadeRead, out);
@@ -308,7 +311,7 @@ struct Hw {
         }
         std::vector<uint32_t> soft(static_cast<size_t>(kWidth) * kHeight), hard(soft.size());
         board->Picture(soft.data());
-        gpu.ReadScreen(board->blitter.scrollX, board->blitter.scrollY, hard.data());
+        gpu.ReadScreen(board->blitter.ShownX(), board->blitter.ShownY(), hard.data());
         size_t wrong = 0;
         for (size_t i = 0; i < soft.size(); i++) {
             wrong += soft[i] != hard[i];
@@ -343,11 +346,14 @@ struct Hw {
             gpu.SetOverlay(hud.Any() ? hud.pixels.data() : nullptr, hud.width, hud.height);
         }
     }
-    // Run-ahead: the board kept, frames run on for their picture only, and the board put back
+    // Run-ahead: the board kept, frames run on for their picture only, and the board put back (slot 2 so online
+    // run-ahead never collides with Netplay's anchors in slots 0 and 1)
+    static constexpr int kAheadSlot = 2, kEarlySlot = 3;
+    static_assert(kEarlySlot < Ymz770::kKept && kEarlySlot < Gpu::kJournals, "every slot has its place in what is kept");
     void BeginAhead() {
-        board->KeepNow();
+        board->KeepNow(false, kAheadSlot);
         if (useGpu) {
-            gpu.BeginJournal();
+            gpu.BeginJournal(kAheadSlot);
             gpu.AheadWork(true);
         }
     }
@@ -362,9 +368,30 @@ struct Hw {
     void EndAhead() {
         if (useGpu) {
             gpu.AheadWork(false);
-            gpu.Rollback();
+            gpu.Rollback(kAheadSlot);
         }
-        board->PutBack(0, false);
+        board->PutBack(kAheadSlot, false);
+    }
+    // Early frame (port/early_frame.h): exact pre-frame snapshot in slot 3
+    void EarlyKeep() {
+        board->KeepNow(true, kEarlySlot);
+        if (useGpu) {
+            gpu.BeginJournal(kEarlySlot);
+        }
+    }
+    void EarlyBack() {
+        if (useGpu) {
+            gpu.Rollback(kEarlySlot);
+            gpu.BeginJournal(kEarlySlot);
+        }
+        board->PutBack(kEarlySlot, true);
+        board->blitter.BeginJournal(kEarlySlot);
+    }
+    void EarlyDrop() {
+        if (useGpu) {
+            gpu.EndJournal(kEarlySlot);
+        }
+        board->blitter.EndJournal(kEarlySlot);
     }
     // The input lag readout's looks (port/main.cpp), spread over the frames shown: the board as it is now set aside
     // twice (LookKeep: the moment both of a look's runs start from), then, a frame at a time between the game's own,
@@ -409,7 +436,7 @@ struct Hw {
     std::vector<uint32_t> m_lookScreens[2];
     void LookRead(int read) {
         if (useGpu) {
-            gpu.StartScreenRead(read, board->blitter.scrollX, board->blitter.scrollY);
+            gpu.StartScreenRead(read, board->blitter.ShownX(), board->blitter.ShownY());
         } else {
             m_lookScreens[read].resize(static_cast<size_t>(kWidth) * kHeight);
             board->Picture(m_lookScreens[read].data());
@@ -466,11 +493,11 @@ struct Hw {
     // (`w` x `h`: the picture's shape as shown, port/main.cpp's canvasSize)
     void WindowShot(const std::string &path, int degrees, int w, int h) {
         std::vector<uint32_t> out;
-        gpu.ScreenToPixels(board->blitter.scrollX, board->blitter.scrollY, degrees / 90, w, h, out);
+        gpu.ScreenToPixels(board->blitter.ShownX(), board->blitter.ShownY(), degrees / 90, w, h, out);
         WritePng(path.c_str(), out.data(), static_cast<uint32_t>(w), static_cast<uint32_t>(h));
     }
     void PresentScreen(int degrees, const SDL_FRect &to) {
-        gpu.PresentScreen(board->blitter.scrollX, board->blitter.scrollY, degrees / 90, to);
+        gpu.PresentScreen(board->blitter.ShownX(), board->blitter.ShownY(), degrees / 90, to);
     }
     // ---- The scene export (port/scene.h) ----
     // A blend whose destination's part is all of the destination (where its source's part is nothing, it leaves the
@@ -493,7 +520,7 @@ struct Hw {
     // tinted; a blend's as if over nothing)
     bool TakeScene(Scene &scene, int) {
         constexpr int kW = kWidth, kH = kHeight;
-        const int wx = static_cast<int>(board->blitter.scrollX & 0x1FFF), wy = static_cast<int>(board->blitter.scrollY & 0xFFF);
+        const int wx = static_cast<int>(board->blitter.ShownX() & 0x1FFF), wy = static_cast<int>(board->blitter.ShownY() & 0xFFF);
         // (the part of a draw in the window: its destination's pixels there; false: none)
         auto inWindow = [&](const NativeDraw &d, int &x0, int &y0, int &x1, int &y1) {
             x0 = std::max(d.x0, wx);

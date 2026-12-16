@@ -34,9 +34,15 @@ void Gpu::Shutdown() {
             t = nullptr;
         }
     }
-    for (SDL_GPUTexture *t : {m_vram, m_work, m_backup, m_backup2, m_draws, m_tiles, m_lists}) {
+    for (SDL_GPUTexture *t : {m_vram, m_work, m_draws, m_tiles, m_lists}) {
         if (t) {
             SDL_ReleaseGPUTexture(m_device, t);
+        }
+    }
+    for (SDL_GPUTexture *&t : m_backup) {
+        if (t) {
+            SDL_ReleaseGPUTexture(m_device, t);
+            t = nullptr;
         }
     }
     for (SDL_GPUGraphicsPipeline *p : {m_listPipeline}) {
@@ -44,7 +50,7 @@ void Gpu::Shutdown() {
             SDL_ReleaseGPUGraphicsPipeline(m_device, p);
         }
     }
-    m_vram = m_work = m_backup = m_backup2 = m_draws = m_tiles = m_lists = nullptr;
+    m_vram = m_work = m_draws = m_tiles = m_lists = nullptr;
     m_listPipeline = nullptr;
     Close();
 }
@@ -291,7 +297,7 @@ void Gpu::Keep(SDL_GPUCommandBuffer *cmd, const Rect &area) {
         }
         SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
         for (const Rect &r : left) {
-            CopyArea(copy, m_vram, j ? m_backup2 : m_backup, r.x0, r.y0, r.x1 - r.x0 + 1, r.y1 - r.y0 + 1);
+            CopyArea(copy, m_vram, m_backup[j], r.x0, r.y0, r.x1 - r.x0 + 1, r.y1 - r.y0 + 1);
             m_kept[j].push_back(r);
         }
         SDL_EndGPUCopyPass(copy);
@@ -299,7 +305,7 @@ void Gpu::Keep(SDL_GPUCommandBuffer *cmd, const Rect &area) {
 }
 
 void Gpu::BeginJournal(int which) {
-    SDL_GPUTexture *&backup = which ? m_backup2 : m_backup;
+    SDL_GPUTexture *&backup = m_backup[which];
     if (!backup) {
         backup = MakeTexture(SDL_GPU_TEXTUREFORMAT_R16_UINT, kW, kH, SDL_GPU_TEXTUREUSAGE_SAMPLER);
     }
@@ -317,7 +323,7 @@ void Gpu::Rollback(int which) {
         SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(m_device);
         SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
         for (const Rect &r : m_kept[which]) {
-            CopyArea(copy, which ? m_backup2 : m_backup, m_vram, r.x0, r.y0, r.x1 - r.x0 + 1, r.y1 - r.y0 + 1);
+            CopyArea(copy, m_backup[which], m_vram, r.x0, r.y0, r.x1 - r.x0 + 1, r.y1 - r.y0 + 1);
             Stale(r);
         }
         SDL_EndGPUCopyPass(copy);

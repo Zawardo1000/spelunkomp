@@ -137,7 +137,10 @@ const std::vector<recomp::FeatureInfo> &AllFeatures();
 void AddProgramFeatures(std::vector<recomp::FeatureInfo> features);
 // (Slowdown: the CV1000's and the PGM's, a choice whose 0 is on; a game of Cave's 68000 board has none, and its
 // FeatureIndex is then past the list's end)
-enum class ToolkitFeature { Screen, Scaling, Shader, ScanlineDirection, RunAhead, InputLag, PracticePoint, Rewind, FastForward, InputDisplay, SpeedReadout, Slowdown };
+// The Game page's subpage of the ways to less input lag than the board (run-ahead, early frame, one frame less)
+inline constexpr const char *kInputLatencyPage = "Input latency";
+
+enum class ToolkitFeature { Screen, Scaling, Shader, ScanlineDirection, RunAhead, EarlyFrame, OneFrameLess, InputLag, PracticePoint, Rewind, FastForward, InputDisplay, SpeedReadout, Slowdown };
 size_t FeatureIndex(ToolkitFeature feature);
 // (the Shader feature's Your own: kYourOwnShader, runtime/own_shader.h)
 size_t FeatureIndex(const std::string &name);

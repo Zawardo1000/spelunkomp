@@ -21,18 +21,22 @@
 // Input lag (docs/LAG.md): the host's devices are read when the game reads its ports (once a frame, in its vertical
 // sync interrupt), not at the top of the host's loop, and each frame is shown as soon as it is done.
 #include "auto_ahead.h"
+#include "early_frame.h"
 #include "keep_awake.h"
 #include "../machine/read_file.h"
 #include "../machine/board.h"
 #include "../recomp-common/arcade_screen.h"
 #include "../recomp-common/borderless.h"
+#include "../recomp-common/button_panel.h"
 #include "../recomp-common/crt_picture.h"
 #include "../recomp-common/hotkey.h"
+#include "../recomp-common/idle_cursor.h"
 #include "../recomp-common/menu.h"
 #include "../recomp-common/menu_layout.h"
 #include "../recomp-common/menu_sdl.h"
 #include "../recomp-common/menu_turn.h"
 #include "../recomp-common/own_shaders.h"
+#include "../recomp-common/state_slots.h"
 #include "../assets/icon/icon_png.h"
 #include "../runtime/board_settings.h"
 #include "../runtime/dodge.h"
@@ -133,6 +137,7 @@ constexpr const char *kInLauncher[] = {
     "renderer",                                                                          // how the picture is drawn
     "crt_output", "crt_display",                                                         // the arcade monitor's mode
     "online_ping", "online_delay", "online_hide_names",                                  // how a match shows
+    "online_side",                                                                       // set before hosting or joining
     "screen", "menu_orientation", "scanline_direction",                                  // how the monitor stands
     "boot", "keep_awake",                                                                // how the game starts and runs
     "scene_clip_length",                                                                 // export sizes
@@ -154,7 +159,7 @@ bool InGameMenu(const recomp::FeatureInfo &feature) {
 // The order a page's rows come in: those most often changed first (the rest after them, as the game lists them)
 int MenuRank(const std::string &name) {
     static const char *const kOrder[] = {
-        "free_play", "slowdown", "run_ahead",                                                        // Game
+        "free_play", "slowdown", "run_ahead", "early_frame", "one_frame_less",                      // Game
         "autofire_1", "autofire_2", "autofire_3", "autofire_4", "autofire_5", "autofire_6",
         "shader", "aspect", "scaling", "black_frame_insertion", "overlay_opacity", "fps_counter", "input_lag", // Display
         "sound_filter",                                                                              // Sound
@@ -243,8 +248,15 @@ const std::vector<HitBox> &ShownHitBoxes(const Board &board) {
     now.frame = board.frame;
     now.boxes.clear();
     ThisGame().hitBoxes(board, now.boxes);
-    const Kept &then = kept[(board.frame - Hw::kPictureLag) % 8];
-    return then.frame == board.frame - Hw::kPictureLag ? then.boxes : now.boxes;
+#if defined(SPELUNK_PGM)
+    const uint64_t picLag = Hw::kPictureLag; // (One frame less rests while the boxes are shown: beforeFrame)
+#elif defined(SPELUNK_CAVE68K)
+    const uint64_t picLag = board.oneFrameLess ? 0 : Hw::kPictureLag;
+#else
+    const uint64_t picLag = Hw::kPictureLag - (board.blitter.oneFrameLess ? 1 : 0);
+#endif
+    const Kept &then = kept[(board.frame - picLag) % 8];
+    return then.frame == board.frame - picLag ? then.boxes : now.boxes;
 }
 
 // The game's hit boxes (Game::hitBoxes) drawn on the tools' picture: turned as the picture is, at its scale, each kind
@@ -597,6 +609,16 @@ int main(int argc, char **argv) {
         std::string keys, shot;
     };
     std::vector<MenuTest> menuTests;
+    // --setup-test FRAME:EVENTS:PREFIX (checks): the menu's Set up buttons opened at that frame and EVENTS (comma-separated)
+    // sent to it as a player's would be: kKEY (a key down and up, SDL's name: kZ, kReturn), dKEY (down only: held), bNAME
+    // (a gamepad button down and up, SDL's name: a, dpup, leftshoulder, start), shotNAME (PREFIX-NAME.png of the panel),
+    // proofKEY (the game's own reading of the controls with that key held: what the bindings now make of it), feedKEY
+    // (and the game is given those controls from the next frame on)
+    struct SetupTest {
+        uint64_t frame;
+        std::string events, prefix;
+    };
+    std::vector<SetupTest> setupTests;
     port::OnlineOptions online; // (--host, --join, --net-*: port/online.h)
     for (int i = 1; i < argc; i++) {
         if (online.Take(argc, argv, i)) {
@@ -684,6 +706,10 @@ int main(int argc, char **argv) {
             const std::string v = argv[++i]; // FRAME:KEYS:shot.png (u d l r c b n p: the menu's buttons, n and p the tab after and before; w the window shot; 0-9 a finger's tap at that tenth of the way down), for checks
             const size_t c1 = v.find(':'), c2 = v.find(':', c1 + 1);
             menuTests.push_back({strtoull(v.substr(0, c1).c_str(), nullptr, 0), v.substr(c1 + 1, c2 - c1 - 1), v.substr(c2 + 1)});
+        } else if (a == "--setup-test" && i + 1 < argc) {
+            const std::string v = argv[++i];
+            const size_t c1 = v.find(':'), c2 = v.find(':', c1 + 1);
+            setupTests.push_back({strtoull(v.substr(0, c1).c_str(), nullptr, 0), v.substr(c1 + 1, c2 - c1 - 1), v.substr(c2 + 1)});
         } else if (a == "--rollback-test") {
             rollbackTest = true; // (checks: every frame run first with other controls, and put back: online play's rollback)
         } else if (a == "--shader" && i + 1 < argc) {
@@ -1022,6 +1048,16 @@ int main(int argc, char **argv) {
 #endif
     // Before every frame the board runs, shown or not: the score table put back, today's ranking, then the game's own
     auto beforeFrame = [&]() {
+        const size_t oneLessAt = FeatureIndex(ToolkitFeature::OneFrameLess);
+        bool oneLess = oneLessAt < features.size() && features[oneLessAt] != 0;
+#ifdef SPELUNK_PGM
+        // (a PGM game's boxes are read for the picture as the board shows it, and those of the sprite list just made are
+        // only there a frame on: with Hit boxes shown the picture is the board's, so that the two line up)
+        if (const size_t boxesAt = FeatureIndex(std::string("hit_boxes")); boxesAt < features.size() && features[boxesAt]) {
+            oneLess = false;
+        }
+#endif
+        hw.SetOneFrameLess(oneLess);
         if (scores.Any() && !scoresOff) {
             scores.BeforeFrame(hw.ScoreRam(scoreBase), scoreBase);
         }
@@ -1362,7 +1398,7 @@ int main(int argc, char **argv) {
     // game's folder; made, where there are none for game.cfg's moments yet, by this program run again unseen
     port::SideArt sideArt;
     SDL_Process *sideArtMaking = nullptr;
-    bool sideArtTried = false;
+    bool sideArtTried = false, sideArtNoCover = false; // (looked for; said that the game has no cover)
     std::filesystem::file_time_type sideArtListed{}; // (side-art.txt as last read while they are made)
     const std::string sideArtFolder = (savesFolder.empty() ? std::string(".") : savesFolder) + "/side-art";
     const size_t touchAt = FeatureIndex("touch_controls");
@@ -1994,7 +2030,30 @@ int main(int argc, char **argv) {
         }
         const bool wrote = fwrite(data.data(), 1, data.size(), f) == data.size();
         fclose(f);
-        return wrote && std::rename(temp.c_str(), path.c_str()) == 0;
+        if (!wrote || std::rename(temp.c_str(), path.c_str()) != 0) {
+            return false;
+        }
+        // (beside it, what the menu says of the slot: the stage and score, and the picture as the player sees it)
+        std::string where;
+        const Game &game = ThisGame();
+        if (const int stage = game.stage ? game.stage(*board) : -1; stage >= 0) {
+            where = static_cast<size_t>(stage) < game.stageNames.size() ? "Stage " + game.stageNames[static_cast<size_t>(stage)]
+                                                                        : "Stage " + std::to_string(stage + 1);
+        }
+        if (const long long score = game.score ? game.score(*board) : -1; score >= 0) {
+            std::string digits = std::to_string(score);
+            for (int at = static_cast<int>(digits.size()) - 3; at > 0; at -= 3) {
+                digits.insert(static_cast<size_t>(at), ",");
+            }
+            where += (where.empty() ? "Score " : ", score ") + digits;
+        }
+        std::vector<uint32_t> screen(static_cast<size_t>(Hw::kWidth) * Hw::kHeight), turned;
+        readScreen(screen.data());
+        int w = 0, h = 0;
+        canvasSize(w, h);
+        TurnTo(screen.data(), turnNow(), w, h, turned);
+        recomp::slots::Write(path, where, turned.data(), w, h, w, recomp::slots::Pixels::Abgr);
+        return true;
     };
     auto loadState = [&](int slot) {
         aheadForget(); // (frames run ahead are not the state's)
@@ -2142,6 +2201,13 @@ int main(int argc, char **argv) {
                                      "game, the d-pad or the arrows moving it, the shoulders or Q and E making it narrower or wider "
                                      "(the mode's own timings, never scaled). Kept for every game on this computer. Only with the "
                                      "CRT output on, on Windows."};
+    // (Set up buttons: recomp-common's button_panel.h, drawn over the menu, which stays open; the panel's buttons in one row,
+    // as many as the game has, by the game's own names for them)
+    const recomp::MenuCommand buttonSetupRow{"Controls", "Set up buttons",
+                                             "A picture of the control panel: press the button on your own stick or pad you want for "
+                                             "each one as it lights up, so the buttons are set by where they are, whatever they are "
+                                             "called or labelled. Then try them; Start keeps them. Kept as the launcher's Controllers "
+                                             "page keeps them."};
 #ifdef __ANDROID__
     const bool hasPictures = false; // (no running this program again on a phone)
 #else
@@ -2150,6 +2216,8 @@ int main(int argc, char **argv) {
     bool hostWanted = false, attractWanted = false;
     int firstGameCommand = 0, stepCommand = -1, attractCommand = -1, replayCommand = -1, sceneCommand = -1, picturesCommand = -1, crtCommand = -1;
     bool crtPictureAsked = false; // (the Arcade monitor page's CRT picture, opened at the loop's next turn)
+    int buttonSetupCommand = -1;
+    bool buttonSetupAsked = false; // (the Controls page's Set up buttons, opened at the loop's next turn)
     auto setHostRow = [&](bool hosting) {
         menuConfig.commands = {hosting ? stopRow : hostRow};
         if (ThisGame().beginNow) {
@@ -2185,6 +2253,8 @@ int main(int argc, char **argv) {
         crtCommand = static_cast<int>(menuConfig.commands.size());
         menuConfig.commands.push_back(crtRow);
 #endif
+        buttonSetupCommand = static_cast<int>(menuConfig.commands.size());
+        menuConfig.commands.push_back(buttonSetupRow);
         menu.Configure(menuConfig);
     };
     // The Display page's Your own preset, under the Shader (recomp-common/own_shaders.h): the presets in the shaders
@@ -2350,6 +2420,8 @@ int main(int argc, char **argv) {
                             false});
         mc.pages.push_back({"Arcade monitor", "Display", "A CRT at the game's own resolution: set on the launcher."});
 #endif
+        // (the Input latency page under Game: Run-ahead, Early frame, and One frame less)
+        mc.pages.push_back({kInputLatencyPage, "Game", "Less input lag than the board, each its own way. The game plays the same with any of them.", false});
         // (the Replays page, the Capture tab's with Scene export)
         mc.pages.push_back({kReplaysPage, "Game", "Your play recorded and played again exactly, a replay in each of its slots (not the save states').", false});
         // (the Scene export page under Game: port/scene.h)
@@ -2358,7 +2430,7 @@ int main(int argc, char **argv) {
                             "has nothing, for one frame or a few seconds, to open in the scene diorama.",
                             false});
         // (autofire is changed while playing, as cps2recomp's Rapid fire: the Controls page, the launcher's Controllers page too)
-        mc.pages.push_back({"Controls", "", "The controls: autofire for each of the game's buttons, and Rapid shot's frames."});
+        mc.pages.push_back({"Controls", "", "The controls: which button does what (Set up buttons), autofire for each of the game's buttons, and Rapid shot's frames."});
         // (the standard speeds: these boards run faster than real time too, as fast forward does)
         recomp::layout::Speeds(mc, true);
         mc.speedDescription = recomp::layout::kSpeedDescription;
@@ -2372,6 +2444,7 @@ int main(int argc, char **argv) {
         mc.confirmName = recomp::sdl::kConfirmName;
         mc.closeName = recomp::sdl::kCloseName;
         mc.slots = 99; // (save states: a tester asked for more than 9)
+        mc.slotInfo = [&](int slot) { return recomp::slots::Read(statePath(slot)); }; // (the stage, when, a picture)
         // The standard layout (recomp-common/menu_layout.h): Online, Display, Game first; Alternative modes; the states;
         // the board's own rows; Reset all options, Reset game, Quit game, Resume. Speed and Mute on the Game page
         recomp::layout::Rows rows;
@@ -2414,7 +2487,8 @@ int main(int argc, char **argv) {
 
     const int rapidButtons = config.count("rapid_buttons") && config["rapid_buttons"] == "2" ? 2 : 1;
     const port::BoundTable &table = port::MakeBoundTable(2, config.count("buttons") ? config["buttons"] : "", rapidButtons);
-    const recomp::Bindings bindings = recomp::LoadBindings(settingsPath, table.table);
+    // (not const: the menu's Set up buttons changes them while the game runs)
+    recomp::Bindings bindings = recomp::LoadBindings(settingsPath, table.table);
     Controls controls;
     controls.table = &table;
     controls.bindings = &bindings;
@@ -2487,7 +2561,7 @@ int main(int argc, char **argv) {
     struct Lag {
         int found[kLagTries] = {}, tries = 0, game = 0; // (game: 0 until found)
         uint64_t nextAt = 0;
-        bool wasOn = false;
+        bool wasOn = false, wasOneFrameLess = false;
         uint64_t pressedAt = 0; // (ns; 0: no press waiting to be shown)
         double portMs = 0;
         int presses = 0;
@@ -2950,28 +3024,36 @@ int main(int argc, char **argv) {
             }
         }
         if (const size_t at = sideArtFeature; sideArtOn) {
+            auto value = [&](const char *name) { return FeatureIndex(name) < features.size() ? features[FeatureIndex(name)] : 0; };
+            // (Follow the stage: the first choice where the game has it, then the game's order, then each picture, and last
+            // Cover and Two covers; without it the game's order first: runtime/features.cpp. A game with no pictures has only its cover)
+            const size_t pickAt = FeatureIndex("side_art_picture");
+            const bool hasPick = pickAt < AllFeatures().size() && !AllFeatures()[pickAt].choices.empty();
+            const bool hasFollow = hasPick && AllFeatures()[pickAt].choices[0] == "Follow the stage";
+            const int pick = value("side_art_picture");
+            const int choices = hasPick ? static_cast<int>(AllFeatures()[pickAt].choices.size()) : 0;
+            const int cover = std::clamp(pick - choices + 3, 0, 2); // (1 Cover, 2 Two covers, the last two)
+            const bool follow = hasFollow && pick == 0;
             if (!sideArt.Any() && !sideArtMaking && !sideArtTried) {
                 sideArtTried = true;
                 // (never made here, as the game plays: only by the launcher's Tools > Make side art. Pictures made
                 // before, for an older list, are shown until then)
-                if (!sideArtPlan.moments.empty() && !port::SideArtMade(sideArtFolder, sideArtPlan)) {
+                if (!cover && !sideArtPlan.moments.empty() && !port::SideArtMade(sideArtFolder, sideArtPlan)) {
                     say("SIDE ART: MAKE IT ON THE LAUNCHER, TOOLS > MAKE SIDE ART");
                 }
                 sideArt.Load(sideArtFolder);
             }
-            auto value = [&](const char *name) { return FeatureIndex(name) < features.size() ? features[FeatureIndex(name)] : 0; };
-            // (Follow the stage: the first choice where the game has it, then the game's order, then each picture;
-            // without it the game's order first: runtime/features.cpp)
-            const size_t pickAt = FeatureIndex("side_art_picture");
-            const bool hasFollow = pickAt < AllFeatures().size() && !AllFeatures()[pickAt].choices.empty() &&
-                                   AllFeatures()[pickAt].choices[0] == "Follow the stage";
-            const int pick = value("side_art_picture");
-            const bool follow = hasFollow && pick == 0;
-            sideArt.Choose(features[at] == 2, value("side_art_size") == 1, follow ? -1 : pick - (hasFollow ? 2 : 1), follow,
+            if (!cover) {
+                sideArtNoCover = false;
+            } else if (!sideArt.HasCover() && !sideArtNoCover) {
+                sideArtNoCover = true; // (said once each time it is chosen)
+                say("NO COVER FOR THIS GAME: SEE THE LAUNCHER, TOOLS > COVERS");
+            }
+            sideArt.Choose(features[at] == 2, value("side_art_size") == 1, follow || cover ? -1 : pick - (hasFollow ? 2 : 1), follow,
                            !follow || !ThisGame().stage ? -1
                            : ThisGame().stagePicture  ? ThisGame().stagePicture(*board)
                                                       : ThisGame().stage(*board),
-                           static_cast<double>(SDL_GetTicks()) / 1000.0);
+                           static_cast<double>(SDL_GetTicks()) / 1000.0, cover);
             int ow = 0, oh = 0;
             SDL_GetWindowSizeInPixels(window, &ow, &oh);
             // (below the gadgets' panels where they are on too, so that neither is over the other)
@@ -3064,7 +3146,10 @@ int main(int argc, char **argv) {
         case recomp::Menu::Chosen::Command:
             // (the first command: Host a match, or Stop hosting; the second: Begin at the stage; then the game's own,
             // each of which begins a new game its own way: Game::command; then Frame advance and Attract mode's Start)
-            if (chosen.id == stepCommand) {
+            if (buttonSetupCommand >= 0 && chosen.id == buttonSetupCommand) {
+                buttonSetupAsked = true; // (over the menu, which stays open: back to it after)
+                return;
+            } else if (chosen.id == stepCommand) {
                 stop(!paused);
             } else if (chosen.id == sceneCommand) {
                 saveScene();
@@ -3524,9 +3609,15 @@ int main(int argc, char **argv) {
         bootUnseen(net.get());
         localIn = false;
     };
+    struct {
+        uint64_t ns = 0, count = 0;
+    } boardTime; // (the board's frames run, the game's own, rollbacks and those ahead, and their time: Auto's measure)
     netGame.keepAt = [&](int which) { hw.NetKeep(which); };
     netGame.back = [&](int which) { hw.NetBack(which); };
     netGame.drop = [&](int which) { hw.NetDrop(which); };
+    netGame.keepEarly = [&]() { hw.EarlyKeep(); };
+    netGame.backEarly = [&]() { hw.EarlyBack(); };
+    netGame.dropEarly = [&]() { hw.EarlyDrop(); };
     netGame.hash = [&]() {
         const uint64_t h = board->StateHash();
         return static_cast<uint32_t>(h ^ (h >> 32));
@@ -3546,6 +3637,7 @@ int main(int argc, char **argv) {
         controls.forced = forced;
         controls.readThisFrame = false;
         beforeFrame();
+        const uint64_t netBoardFrom = SDL_GetTicksNS();
         if (shown) {
             hw.BeforeFrame();
             board->RunFrame();
@@ -3555,6 +3647,8 @@ int main(int argc, char **argv) {
             hw.NetFrame();
             hw.Sound().resize(sound);
         }
+        boardTime.ns += SDL_GetTicksNS() - netBoardFrom;
+        boardTime.count++;
         if (!controls.readThisFrame) {
             controls.Read();
         }
@@ -3901,14 +3995,47 @@ int main(int argc, char **argv) {
     bool autoWas = false;
     const int aheadCycle = getenv("SPELUNK_AHEAD_FORCE_CYCLE") ? atoi(getenv("SPELUNK_AHEAD_FORCE_CYCLE")) : 0;
     const bool aheadLog = getenv("SPELUNK_AHEAD_LOG") != nullptr;
-    struct {
-        uint64_t ns = 0, count = 0;
-    } boardTime; // (the board's frames run, the game's own and those ahead, and their time: Auto's measure)
     uint64_t boardNsTop = 0, boardNsSeen = 0, boardCountSeen = 0;
-    // (the frames ahead as set: the setting's, or Auto's level)
+    const size_t earlyFrameAt = FeatureIndex(ToolkitFeature::EarlyFrame);
+    auto earlyFrameOn = [&]() { return earlyFrameAt < features.size() && features[earlyFrameAt] != 0; };
+    auto hideable = [&]() { return lag.game > 0 ? lag.game - 1 : -1; };
+    // (the frames ahead as set: the setting's, or Auto's level, capped at what can be hidden)
     auto aheadSet = [&]() {
         const int set = features[FeatureIndex(ToolkitFeature::RunAhead)];
-        return set == spelunk::kRunAheadAuto ? autoAhead.Level() : spelunk::RunAheadFrames(set);
+        return spelunk::AheadFrames(set, autoAhead.Level(), hideable());
+    };
+    struct Early {
+        bool started = false, pending = false;
+        uint64_t before = 0, read = 0;
+        uint32_t readPads[3] = {};
+        uint16_t netRead = 0;
+        size_t attemptSize = 0, replaySize = 0;
+        uint64_t frames = 0, agains = 0;
+        uint64_t aheadNs = 0; // (how long before its turn the frame being run was started)
+    } early;
+    auto earlySettle = [&]() {
+        if (early.pending) {
+            early.pending = false;
+            hw.EarlyDrop();
+        }
+        if (net) {
+            net->SendHeld();
+        }
+    };
+    auto anyAutofire = [&]() {
+        const auto &all = AllFeatures();
+        for (size_t i = 0; i < features.size() && i < all.size(); i++) {
+            if (features[i] != 0 && all[i].name.rfind("autofire_", 0) == 0) {
+                return true;
+            }
+        }
+        return false;
+    };
+    auto earlyMay = [&]() {
+        return !checkVideo && !paused && !menu.IsOpen() && speed == recomp::layout::kFull && !booting &&
+               !(ThisGame().unseen && ThisGame().unseen(*board, features) >= 0) &&
+               !replaying && !replayRun.playing && !rollbackTest && !attract &&
+               !(controls.touch && controls.touch->Shown()) && !anyAutofire();
     };
     // (the scripted controls, --press and --system, as they are at frame `f`: checks)
     auto scriptAt = [&](uint64_t f) {
@@ -3919,12 +4046,12 @@ int main(int argc, char **argv) {
             }
         }
     };
-    // (whether the board may run on kept: run-ahead 1 and nothing else wanting the game's own frames, or the board)
+    // (whether the board may run on kept: run-ahead 1 or 2 and nothing else wanting the game's own frames, or the board)
     auto aheadKeepable = [&]() {
         const bool toolsOn = features[FeatureIndex(ToolkitFeature::PracticePoint)] || features[FeatureIndex(ToolkitFeature::Rewind)] ||
                              features[FeatureIndex(ToolkitFeature::FastForward)];
-        return aheadKeep && (aheadSet() == 1 || aheadSet() == 2) && !checkVideo && !paused && !menu.IsOpen() &&
-               speed == recomp::layout::kFull && !toolsOn && !lagOn() && !rollbackTest && !replaying && !net && !waitingHost &&
+        return aheadKeep && (aheadSet() == 1 || aheadSet() == 2) && !earlyFrameOn() && !checkVideo && !paused && !menu.IsOpen() &&
+               speed == recomp::layout::kFull && !toolsOn && !lag.look && !rollbackTest && !replaying && !net && !waitingHost &&
                !replayWanted && !replayRun.recording && !replayRun.playing &&
                !attract && !booting && !(ThisGame().unseen && ThisGame().unseen(*board, features) >= 0);
     };
@@ -4077,7 +4204,146 @@ int main(int argc, char **argv) {
         return ev.type == SDL_EVENT_KEY_UP || ev.type == SDL_EVENT_GAMEPAD_BUTTON_UP || ev.type == SDL_EVENT_GAMEPAD_AXIS_MOTION ||
                ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_MOUSE_BUTTON_UP || ev.type == SDL_EVENT_TEXT_INPUT;
     };
+    recomp::QuitPress quitPress; // (Quit to launcher: true once as its key or button goes down)
+    // Set up buttons (recomp-common's button_panel.h; the Controls page's command): the panel over the picture, the menu
+    // open beneath; drawn each frame (what is held lights up, the button asked for blinks)
+    recomp::sdl::ButtonSetup buttonSetup;
+    auto drawSetup = [&]() {
+        if (menuTurnNow() != menuTurn) {
+            standMenu();
+        }
+        if (!menuTurn) {
+            shown = frozen;
+            buttonSetup.Draw(shown.data(), frozenW, frozenH, SDL_GetTicks(), compactMenu());
+            return;
+        }
+        menuOwn = menuUnder;
+        buttonSetup.Draw(menuOwn.data(), menuW, menuH, SDL_GetTicks(), compactMenu());
+        shown.resize(frozen.size());
+        recomp::turn::TurnPixels(menuOwn.data(), menuW, menuH, menuTurn, shown.data());
+    };
+    // The steps: the stick's four ways, the game's buttons (as many as game.cfg's `buttons` names, by those
+    // names; the board's four without them), Start, and the coin, each by its place in the table
+    auto buttonSetupSteps = [&]() {
+        const auto at = [&](const char *name) {
+            for (int i = 0; i < table.table.count; i++) {
+                if (!strcmp(table.table.actions[i].name, name)) {
+                    return i;
+                }
+            }
+            return -1;
+        };
+        const std::string named = config.count("buttons") ? config["buttons"] : "";
+        const int count = named.empty() ? port::kButtons
+                                        : std::min<int>(port::kButtons, static_cast<int>(std::count(named.begin(), named.end(), '|')) + 1);
+        std::vector<std::string> names, labels;
+        std::vector<int> buttons;
+        for (int b = 0; b < count; b++) {
+            const int action = at(port::kBoundActions[port::kFirstButton + b].name);
+            const std::string name = action >= 0 ? table.table.actions[action].title : "";
+            // (on the key, in capitals: a word of up to five letters whole, a longer one's first four, two words or more
+            // their first letters as a fighting game's LP and MP: Full auto FA, Guard barrier GB; Button C as C)
+            std::string label;
+            if (name.compare(0, 7, "Button ") == 0) {
+                label = name.substr(7);
+            } else if (name.find(' ') == std::string::npos) {
+                label = name.size() <= 5 ? name : name.substr(0, 4);
+            } else {
+                for (size_t w = 0; w < name.size(); w = name.find(' ', w) == std::string::npos ? name.size() : name.find(' ', w) + 1) {
+                    label += name[w];
+                }
+            }
+            for (char &c : label) {
+                c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
+            }
+            names.push_back(name);
+            labels.push_back(label);
+            buttons.push_back(action);
+        }
+        const int directions[4] = {at("up"), at("down"), at("left"), at("right")};
+        return std::make_pair(recomp::sdl::SixButtonSteps(names, labels, directions, buttons, at("start"), at("coin")), count);
+    };
+    // (whose a gamepad is: the players' own; a check's made-up one is the first player's)
+    constexpr SDL_JoystickID kTestPad = 4242;
+    auto setupPlayerOf = [&](SDL_JoystickID id) {
+        for (int p = 0; p < 2; p++) {
+            if (controls.pads[p] && SDL_GetGamepadID(controls.pads[p]) == id) {
+                return p;
+            }
+        }
+        return !setupTests.empty() && id == kTestPad ? 0 : -1;
+    };
+    auto startButtonSetup = [&]() {
+        auto [steps, count] = buttonSetupSteps();
+        buttonSetup.Start(
+            std::move(steps), 2, setupPlayerOf,
+            [&](int player, bool gamepad, int action) {
+                return gamepad ? recomp::sdl::PanelInput{bindings.pad[player][action].button, bindings.pad[player][action].axis, SDL_SCANCODE_UNKNOWN}
+                               : recomp::sdl::PanelInput{-1, -1, bindings.key[player][action]};
+            },
+            // (up to three in one row, as on the cabinet's panel; a fourth under the first, as on a Japanese cabinet's two
+            // rows of three, so that the keys keep the width for their names)
+            count <= 3 ? recomp::sdl::PanelLayout{std::max(count, 1), 1} : recomp::sdl::PanelLayout{});
+    };
+    // (an event while it is open: true where it took it. What it sets goes into the bindings at once and into settings.ini,
+    // as the launcher's Controllers page keeps it)
+    auto buttonSetupEvent = [&](const SDL_Event &ev) {
+        switch (ev.type) {
+        case SDL_EVENT_KEY_DOWN: case SDL_EVENT_KEY_UP: case SDL_EVENT_TEXT_INPUT:
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN: case SDL_EVENT_GAMEPAD_BUTTON_UP: case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+        case SDL_EVENT_MOUSE_MOTION: case SDL_EVENT_MOUSE_BUTTON_DOWN: case SDL_EVENT_MOUSE_BUTTON_UP: case SDL_EVENT_MOUSE_WHEEL:
+            break;
+        default:
+            return false; // (a window's, a gamepad coming or going, quitting: as always)
+        }
+        const recomp::sdl::MenuPlace where = menuPlace();
+        const recomp::sdl::ButtonSetup::Result result = buttonSetup.Event(ev, window, &where);
+        if (result == recomp::sdl::ButtonSetup::Result::Done) {
+            const bool gamepad = buttonSetup.Gamepad();
+            const auto changed = recomp::sdl::ApplyButtonSetup(bindings, table.table, buttonSetup.Player(), gamepad, buttonSetup.Given());
+            if (!changed.empty() && !settingsPath.empty()) {
+                recomp::Ini file(settingsPath);
+                file.load();
+                for (const auto &[player, action] : changed) {
+                    file.set(recomp::BindingSection(gamepad, player), table.table.actions[action].name,
+                             gamepad ? recomp::PadText(bindings.pad[player][action]) : recomp::KeyText(bindings.key[player][action]));
+                }
+                file.save();
+            }
+            menu.Note(changed.empty() ? "Your buttons are as they were." : "Your buttons are set.");
+        }
+        return true;
+    };
+    recomp::StatePresses statePresses; // (Save state, Load state, the slot before and after: the player's keys or buttons)
+    // (one of those, or F5, F9, F6 and F7: as the menu's rows, and a word on the picture of the slot it was)
+    auto stateKey = [&](unsigned press) {
+        if (!menuConfigured) {
+            ownMenuRow();
+            menu.Configure(menuConfig); // (the menu's slot words need its slotInfo, before it is first opened)
+            menuConfigured = true;
+        }
+        auto upper = [](std::string words) { // (the picture's writing has capitals alone)
+            for (char &c : words) {
+                c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
+            }
+            return words;
+        };
+        const int slot = menu.Slot();
+        if (press & recomp::kStateSave) {
+            const bool saved = saveState(slot);
+            menu.ForgetSlots();
+            say(saved ? "STATE SAVED  SLOT " + std::to_string(slot) : "STATE NOT SAVED");
+        } else if (press & recomp::kStateLoad) {
+            say(loadState(slot) ? "STATE LOADED  SLOT " + std::to_string(slot) : "NO STATE IN SLOT " + std::to_string(slot));
+        } else if (press & (recomp::kStateSlotPrev | recomp::kStateSlotNext)) {
+            menu.SetSlot(slot + (press & recomp::kStateSlotNext ? 1 : -1));
+            say(upper(menu.SlotLine(menu.Slot())));
+        }
+    };
+    // The mouse pointer hidden while it is still (recomp-common's idle_cursor.h), kept while something takes the mouse
+    recomp::sdl::IdleMouse idleMouse;
     while (running) {
+        idleMouse.Frame(menu.IsOpen() || buttonSetup.IsOpen() || crtPicture.IsOpen() || netScreen.leaving || netScreen.Typing());
         const uint64_t workFrom = SDL_GetTicksNS() - aheadPastNs; // (with an early run's time past the frame's)
         aheadPastNs = 0;
         // (Processor between frames, port/keep_awake.h: Full (0), Light (1), Off (2); Light is Full with run-ahead's 2
@@ -4113,6 +4379,7 @@ int main(int argc, char **argv) {
         }
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
+            idleMouse.Event(e);
             if (net && e.type != SDL_EVENT_QUIT && e.type != SDL_EVENT_GAMEPAD_ADDED && e.type != SDL_EVENT_GAMEPAD_REMOVED) {
                 // (online: the chat and Esc's "Leave the match?" in a match; Esc gives up the wait, or closes after it)
                 if (netOn) {
@@ -4136,6 +4403,9 @@ int main(int argc, char **argv) {
                     }
                 }
                 continue;
+            }
+            if (buttonSetup.IsOpen() && buttonSetupEvent(e)) {
+                continue; // (Set up buttons: every key and gamepad event its own until it closes)
             }
             if (touch.Event(e)) {
                 continue; // (a finger: the touch controls')
@@ -4200,14 +4470,13 @@ int main(int argc, char **argv) {
                     stop(true);
                 }
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_F5) {
-                say(saveState(menu.Slot()) ? "STATE SAVED  SLOT " + std::to_string(menu.Slot()) : "STATE NOT SAVED");
+                stateKey(recomp::kStateSave);
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_F9) {
-                say(loadState(menu.Slot()) ? "STATE LOADED  SLOT " + std::to_string(menu.Slot()) : "NO STATE IN SLOT " + std::to_string(menu.Slot()));
+                stateKey(recomp::kStateLoad);
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_F8) {
                 replayAsk(e.key.mod & SDL_KMOD_SHIFT ? 2 : 1); // (F8: Record replay or its end; Shift+F8: Play replay)
             } else if (e.type == SDL_EVENT_KEY_DOWN && (e.key.scancode == SDL_SCANCODE_F6 || e.key.scancode == SDL_SCANCODE_F7)) {
-                menu.SetSlot(menu.Slot() + (e.key.scancode == SDL_SCANCODE_F7 ? 1 : -1));
-                say("SLOT " + std::to_string(menu.Slot()));
+                stateKey(e.key.scancode == SDL_SCANCODE_F7 ? recomp::kStateSlotNext : recomp::kStateSlotPrev);
             } else if (e.type == SDL_EVENT_KEY_DOWN && (e.key.scancode == SDL_SCANCODE_MINUS || e.key.scancode == SDL_SCANCODE_EQUALS)) {
                 // (slower, faster: the menu's Speed row's speeds)
                 const int now = menu.Speed() < 0 ? recomp::layout::kFull : menu.Speed();
@@ -4258,13 +4527,31 @@ int main(int argc, char **argv) {
             handleChosen(chosen);
         }
         menuTaps.clear();
+        // Quit to launcher, a key or button of the Controllers page's (nothing until one is chosen): quits as the menu's
+        // Quit game does (not while the menu asks for a hotkey: that press is the answer)
+        {
+            int keyCount = 0;
+            const bool *quitKeys = SDL_GetKeyboardState(&keyCount);
+            if (quitPress.Step(!(menu.IsOpen() && menu.Listening() >= 0) && !buttonSetup.IsOpen() &&
+                               recomp::QuitHeld(bindings, table.table, quitKeys, keyCount, controls.pads))) {
+                keepPicture();
+                running = false;
+            }
+            // (Save state, Load state, the slot before and after: alone, not online nor with the menu open)
+            const unsigned statePress = statePresses.Step(bindings, table.table, quitKeys, keyCount, controls.pads);
+            if (statePress && !net && !menu.IsOpen()) {
+                stateKey(statePress);
+            }
+        }
         // (what the game's buttons are before the menu's are asked: a press that closes it is not among the last frame's)
         const uint32_t heldBefore[2] = {menu.IsOpen() ? controls.HostBits(0) : 0u, menu.IsOpen() ? controls.HostBits(1) : 0u};
         // The menu's buttons (not in an online match's screens, which have the events above): Start and Select together
         // open it and close it; in it, what is newly pressed, and the arrows again and again while held
         if (!net) {
             // (the touch controls' Menu opens it, and closes it)
-            if (touch.TakeMenuPress()) {
+            if (buttonSetup.IsOpen()) {
+                menuRepeat.Step(menuHeld()); // (the panel has its own buttons: the menu's are not asked, nor its chord)
+            } else if (touch.TakeMenuPress()) {
                 toggleMenu();
             } else if (chord.Step(controls.pads, 2)) {
                 toggleMenu();
@@ -4437,6 +4724,12 @@ int main(int argc, char **argv) {
                 bootUnseen(net.get()); // (straight to the title, as the host has it: both sides alike)
                 localIn = false;
                 frameCount = 0;
+                // (this player wanted a side and hasn't it: the other wanted it too, and the host picked at random)
+                if (const int wanted = net->SideWanted(); wanted && net->SidesByPreference() && net->Local() != wanted - 1) {
+                    netScreen.Told(wanted == 1 ? "Both players wanted player 1, so the sides were picked at random: you're player 2."
+                                               : "Both players wanted player 2, so the sides were picked at random: you're player 1.",
+                                   tick);
+                }
                 fprintf(stderr, "online: player 1 %s, player 2 %s\n", net->Name(0).empty() ? "(no name)" : net->Name(0).c_str(),
                         net->Name(1).empty() ? "(no name)" : net->Name(1).c_str());
             }
@@ -4494,6 +4787,16 @@ int main(int argc, char **argv) {
                 continue;
             }
         }
+        // Set up buttons asked for in the menu: over it, the menu open beneath (the game stands still)
+        if (buttonSetupAsked) {
+            buttonSetupAsked = false;
+            if (!net && menu.IsOpen()) {
+                startButtonSetup();
+            }
+        }
+        if (buttonSetup.IsOpen() && (net || !menu.IsOpen())) {
+            buttonSetup = recomp::sdl::ButtonSetup(); // (the menu gone from under it: a match begun, say)
+        }
         // The CRT picture asked for in the menu: the menu closed, the grid in place of the game (which doesn't run)
         if (crtPictureAsked) {
             crtPictureAsked = false;
@@ -4525,7 +4828,11 @@ int main(int argc, char **argv) {
             controls.menuHeld[0] = heldBefore[0];
             controls.menuHeld[1] = heldBefore[1];
             menuWasOpen = true;
-            drawMenu();
+            if (buttonSetup.IsOpen()) {
+                drawSetup();
+            } else {
+                drawMenu();
+            }
             followSideArt(); // (Side art and its rows changed in the menu: seen at once, beside it)
             show(shown, frozenW, frozenH);
             SDL_Delay(16);
@@ -4789,10 +5096,13 @@ int main(int argc, char **argv) {
             replaying = false;
             say("YOURS FROM HERE");
         }
-        // (the input lag readout's look at the game, in play, now and then)
-        if (lagOn() != lag.wasOn) {
+        // (the input lag readout's look at the game, in play, now and then: also runs when Run-ahead is on so its cap knows the game's lag)
+        const bool lagSearchOn = lagOn() || features[FeatureIndex(ToolkitFeature::RunAhead)] != 0;
+        const bool oneFrameLessNow = hw.OneFrameLess();
+        if (lagSearchOn != lag.wasOn || oneFrameLessNow != lag.wasOneFrameLess) {
             lag = {};
-            lag.wasOn = lagOn();
+            lag.wasOn = lagSearchOn;
+            lag.wasOneFrameLess = oneFrameLessNow;
             hw.LookDrop();
         }
         if (lag.wasOn && !unseen && !booting && !replaying && !replayRun.playing && !fast && !checkVideo) {
@@ -4809,6 +5119,9 @@ int main(int argc, char **argv) {
             }
         }
         bool lateFrame = false;
+        const bool earlyRun = early.started && earlyMay();
+        early.started = false;
+        earlySettle();
         const bool frameTaken = aheadKept.taken && !netOn;
         if (frameTaken) {
             // (the frame ahead, run last time, is this one: its sound now)
@@ -4816,7 +5129,11 @@ int main(int argc, char **argv) {
             lateFrame = aheadKept.took.late;
             hw.Sound().insert(hw.Sound().end(), aheadKept.took.sound.begin(), aheadKept.took.sound.end());
         } else if (netOn) {
-            net->Frame(netGame, netControls()); // (online: rollback first if a guess was wrong, then the frame: netGame.step)
+            early.netRead = netControls();
+            net->Frame(netGame, early.netRead, earlyRun); // (online: rollback first if a guess was wrong, then the frame: netGame.step)
+            if (earlyRun) {
+                early.pending = true;
+            }
             if (net->Resets() != netResetsSeen) {
                 // (Reset game was done before this frame, on both sides alike: who asked, said where the chat is)
                 netResetsSeen = net->Resets();
@@ -4992,6 +5309,12 @@ int main(int argc, char **argv) {
             hw.NetDrop(0);
             controls.forced = before;
         }
+        if (earlyRun) {
+            hw.EarlyKeep();
+            early.attemptSize = attempt.size();
+            early.replaySize = replayRun.frames.size();
+            early.pending = true;
+        }
         controls.readThisFrame = false;
         beforeFrame();
         const uint64_t boardFrom = SDL_GetTicksNS();
@@ -5001,6 +5324,11 @@ int main(int argc, char **argv) {
         boardTime.ns += SDL_GetTicksNS() - boardFrom;
         boardTime.count++;
         }
+        early.before = early.read;
+        early.readPads[0] = board->inputs[0];
+        early.readPads[1] = board->inputs[1];
+        early.readPads[2] = board->system;
+        early.read = port::PackEarlyControls(board->inputs[0], board->inputs[1]);
         // (the game's own speed: whether it had a new picture this frame, over the last second)
         lateFrames -= late[lateAt];
         late[lateAt] = lateFrame;
@@ -5128,6 +5456,7 @@ int main(int argc, char **argv) {
             hw.NetBack(aheadKept.frames.front().place);
             aheadForget();
         }
+        bool aheadBegun = false;
         if (keepAhead) {
             // (the frames ahead run as the game's own, each kept before it is run, and the board left at the last:
             // aheadKept. Those still ahead from the last frame are kept as they are: their controls are these)
@@ -5135,13 +5464,32 @@ int main(int argc, char **argv) {
                 aheadRun(aheadHeld);
             }
         } else if (ahead > 0) {
-            hw.BeginAhead();
-            for (int i = 0; i < ahead; i++) {
-                beforeFrame();
-                const uint64_t from = SDL_GetTicksNS();
-                hw.AheadFrame();
-                boardTime.ns += SDL_GetTicksNS() - from;
-                boardTime.count++;
+            uint16_t netShown[2] = {};
+            if (!netOn || net->ShownFrame(netShown)) {
+                hw.BeginAhead();
+                aheadBegun = true;
+                for (int i = 0; i < ahead; i++) {
+                    uint32_t forcedNet[3];
+                    const uint32_t *forcedWas = controls.forced;
+                    if (netOn) {
+                        const int me = net->Local();
+                        const std::vector<int> &theirs = net->TheirFeatures();
+                        forcedNet[0] = Autofire(netShown[0] & kBoardBits, board->frame, me == 0 ? features : theirs);
+                        forcedNet[1] = Autofire(netShown[1] & kBoardBits, board->frame, me == 1 ? features : theirs);
+                        forcedNet[2] = ((netShown[0] & port::kStartBit) ? kSysStart1 : 0u) | ((netShown[1] & port::kStartBit) ? kSysStart2 : 0u) |
+                                       ((netShown[0] & port::kCoinBit) ? kSysCoin1 : 0u) | ((netShown[1] & port::kCoinBit) ? kSysCoin2 : 0u);
+                        controls.forced = forcedNet;
+                        controls.readThisFrame = false;
+                    }
+                    beforeFrame();
+                    const uint64_t from = SDL_GetTicksNS();
+                    hw.AheadFrame();
+                    boardTime.ns += SDL_GetTicksNS() - from;
+                    boardTime.count++;
+                    if (netOn) {
+                        controls.forced = forcedWas;
+                    }
+                }
             }
         }
         // What is written over the picture (the tools' notes), from the frame shown (with run-ahead, the frame ahead)
@@ -5320,11 +5668,14 @@ int main(int argc, char **argv) {
         {
             // (the FPS gadget's: the wall-clock time between presents, at the board's pace only; not the pause, the menu,
             // fast forward, a check's run as fast as it goes)
-            const uint64_t shownAt = SDL_GetTicksNS();
+            // (a frame Early frame started before its turn: as if at its turn. The next keeps the board's clock, up to two
+            // frames after it, and is not late)
+            const uint64_t shownAt = SDL_GetTicksNS() + early.aheadNs;
+            early.aheadNs = 0;
             const bool atPace = frameCounted && !fast && speed == recomp::layout::kFull && !unseen &&
                                 !((stopAfter && !realTime && !netOn && !waitingHost));
             const double targetMs = std::chrono::duration<double, std::milli>(frameTime).count();
-            gadgets.HostFrame(atPace && lastShownAt ? static_cast<double>(shownAt - lastShownAt) / 1e6 : 0.0, targetMs, fpsRate);
+            gadgets.HostFrame(atPace && lastShownAt ? (static_cast<double>(shownAt) - static_cast<double>(lastShownAt)) / 1e6 : 0.0, targetMs, fpsRate);
             lastShownAt = atPace ? shownAt : 0;
         }
         if (const uint64_t now = SDL_GetTicksNS(); now - fpsFrom >= 500000000ull) {
@@ -5341,16 +5692,17 @@ int main(int argc, char **argv) {
                 lag.presses++;
             }
         }
-        if (ahead > 0 && aheadKept.frames.empty()) {
+        if (aheadBegun) {
             hw.EndAhead();
         }
         // (run-ahead's Auto: its level for the frames from the next on, from this frame's time, port/auto_ahead.h. Only
         // here, between frames: the frames still ahead are kept or put back at the next as at a change in the menu)
-        if (features[FeatureIndex(ToolkitFeature::RunAhead)] == spelunk::kRunAheadAuto && !net) {
+        if (features[FeatureIndex(ToolkitFeature::RunAhead)] == spelunk::kRunAheadAuto) {
             if (!autoWas) {
                 autoAhead.Reset();
                 autoWas = true;
             }
+            autoAhead.Cap(spelunk::AutoCap(hideable()));
             const double hostMs = static_cast<double>(frameWorkNs) / 1e6;
             bool changed = false;
             if (aheadCycle > 0) {
@@ -5463,6 +5815,59 @@ int main(int argc, char **argv) {
                 fprintf(stderr, "side art: %s not written\n", it->second->file.c_str());
             }
         }
+        // (--setup-test: the menu's Set up buttons played with the events given, as a player would, and its panel shot)
+        for (const SetupTest &test : setupTests) {
+            if (test.frame != frameCount) {
+                continue;
+            }
+            openMenu();
+            startButtonSetup();
+            for (size_t from = 0; from < test.events.size();) {
+                const size_t comma = test.events.find(',', from);
+                const std::string ev = test.events.substr(from, comma == std::string::npos ? std::string::npos : comma - from);
+                from = comma == std::string::npos ? test.events.size() : comma + 1;
+                const auto key = [&](const std::string &name, bool down) {
+                    SDL_Event k{};
+                    k.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+                    k.key.scancode = SDL_GetScancodeFromName(name.c_str());
+                    if (k.key.scancode == SDL_SCANCODE_UNKNOWN) {
+                        fprintf(stderr, "setup-test: no key %s\n", name.c_str());
+                    }
+                    buttonSetupEvent(k);
+                };
+                if (ev.compare(0, 1, "k") == 0 && ev.size() > 1) {
+                    key(ev.substr(1), true);
+                    key(ev.substr(1), false);
+                } else if (ev.compare(0, 1, "d") == 0 && ev.size() > 1) {
+                    key(ev.substr(1), true);
+                } else if (ev.compare(0, 1, "b") == 0 && ev.size() > 1) {
+                    SDL_Event g{};
+                    g.gbutton.which = kTestPad;
+                    g.gbutton.button = static_cast<Uint8>(SDL_GetGamepadButtonFromString(ev.c_str() + 1));
+                    g.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+                    buttonSetupEvent(g);
+                    g.type = SDL_EVENT_GAMEPAD_BUTTON_UP;
+                    buttonSetupEvent(g);
+                } else if (ev.compare(0, 4, "shot") == 0) {
+                    drawSetup();
+                    const std::string file = test.prefix + "-" + ev.substr(4) + ".png";
+                    WritePng(file.c_str(), shown.data(), static_cast<uint32_t>(frozenW), static_cast<uint32_t>(frozenH));
+                } else if (ev.compare(0, 5, "proof") == 0 || ev.compare(0, 4, "feed") == 0) {
+                    // (what the game makes of that key held: its own reading of the controls, with the bindings as they are now)
+                    static bool keys[SDL_SCANCODE_COUNT];
+                    memset(keys, 0, sizeof(keys));
+                    const std::string name = ev.substr(ev[0] == 'p' ? 5 : 4);
+                    keys[SDL_GetScancodeFromName(name.c_str())] = true;
+                    const uint32_t bits = port::BoundBits(table, bindings, 0, keys, nullptr);
+                    fprintf(stderr, "setup-test: %s held: the game is given controls 0x%03X of player 1\n", name.c_str(), bits);
+                    if (ev[0] == 'f') {
+                        held.push_back({frameCount + 1, 3, bits & 0x3FFu, 0});
+                    }
+                }
+            }
+            buttonSetup = recomp::sdl::ButtonSetup();
+            menu.Close();
+        }
         for (const MenuTest &test : menuTests) {
             if (test.frame != frameCount) {
                 continue;
@@ -5574,7 +5979,115 @@ int main(int argc, char **argv) {
         next += fast ? frameTime / 6 : frameTime * rate.ticks / rate.frames;
         const auto now = std::chrono::steady_clock::now();
         if (next > now) {
-            if (!aheadKept.frames.empty() && aheadEarlyOn) {
+            if (earlyFrameOn() && !fast && speed == recomp::layout::kFull) {
+                // Early frame (port/early_frame.h): start the next frame as soon as the controls change (at most a
+                // frame early, keeping the board's clock), and run an early frame again if chords arrive before due
+                const auto earliest = next - frameTime;
+                const auto slice = std::chrono::microseconds(500);
+                for (auto at = now; at < next; at = std::chrono::steady_clock::now()) {
+                    const bool due = at >= earliest;
+                    if (due || early.pending) {
+                        uint32_t sampled[3] = {};
+                        const bool sampledOk = controls.Sample(sampled);
+                        const uint64_t heldPacked = sampledOk ? port::PackEarlyControls(sampled[0], sampled[1]) : early.read;
+                        const port::EarlyStep step = port::EarlyLook(early.before, early.read, heldPacked, early.pending, due, sampledOk && earlyMay());
+                        if (step == port::EarlyStep::Again) {
+                            const uint64_t amended = port::EarlyAmendedAll(early.before, early.read, heldPacked);
+                            if (amended != early.read) {
+                                uint32_t players[3] = {static_cast<uint32_t>(amended & 0xFFu),
+                                                       static_cast<uint32_t>((amended >> 16) & 0xFFu), early.readPads[2]};
+                                early.read = amended;
+                                early.readPads[0] = players[0];
+                                early.readPads[1] = players[1];
+                                early.agains++;
+                                const size_t soundBefore = hw.Sound().size();
+                                if (netOn) {
+                                    const uint16_t netCtrl = static_cast<uint16_t>((early.netRead & ~0xFFu) | (players[net->Local()] & 0xFFu));
+                                    early.netRead = netCtrl;
+                                    net->Amend(netGame, netCtrl);
+                                    hw.Sound().resize(soundBefore);
+                                } else {
+                                    hw.EarlyBack();
+                                    const uint32_t *forcedWas = controls.forced;
+                                    controls.forced = players;
+                                    controls.readThisFrame = false;
+                                    beforeFrame();
+                                    hw.BeforeFrame();
+                                    board->RunFrame();
+                                    hw.AfterFrame(false);
+                                    if (!controls.readThisFrame) {
+                                        controls.Read();
+                                    }
+                                    if (ThisGame().afterFrame) {
+                                        ThisGame().afterFrame(*board, features);
+                                    }
+                                    controls.forced = forcedWas;
+                                    hw.Sound().resize(soundBefore);
+                                    if (attempt.size() > early.attemptSize) {
+                                        attempt.back() = {{players[0], players[1], players[2]}};
+                                    }
+                                    if (replayRun.recording && replayRun.frames.size() > early.replaySize) {
+                                        replayRun.frames.back() = {{players[0], players[1], players[2]}};
+                                    }
+                                }
+                                bool amendAheadBegun = false;
+                                if (ahead > 0) {
+                                    uint16_t netShown[2] = {};
+                                    if (!netOn || net->ShownFrame(netShown)) {
+                                        hw.BeginAhead();
+                                        amendAheadBegun = true;
+                                        for (int i = 0; i < ahead; i++) {
+                                            uint32_t forcedNet[3];
+                                            const uint32_t *forcedWas = controls.forced;
+                                            if (netOn) {
+                                                const int me = net->Local();
+                                                const std::vector<int> &theirs = net->TheirFeatures();
+                                                forcedNet[0] = Autofire(netShown[0] & kBoardBits, board->frame, me == 0 ? features : theirs);
+                                                forcedNet[1] = Autofire(netShown[1] & kBoardBits, board->frame, me == 1 ? features : theirs);
+                                                forcedNet[2] = ((netShown[0] & port::kStartBit) ? kSysStart1 : 0u) | ((netShown[1] & port::kStartBit) ? kSysStart2 : 0u) |
+                                                               ((netShown[0] & port::kCoinBit) ? kSysCoin1 : 0u) | ((netShown[1] & port::kCoinBit) ? kSysCoin2 : 0u);
+                                                controls.forced = forcedNet;
+                                                controls.readThisFrame = false;
+                                            }
+                                            beforeFrame();
+                                            hw.AheadFrame();
+                                            if (netOn) {
+                                                controls.forced = forcedWas;
+                                            }
+                                        }
+                                    }
+                                }
+                                turnPicture(wantPixels);
+                                presentPicture();
+                                if (amendAheadBegun) {
+                                    hw.EndAhead();
+                                }
+                                boardNsSeen = boardTime.ns;
+                                boardCountSeen = boardTime.count;
+                            }
+                            if (due) {
+                                earlySettle();
+                            }
+                            continue;
+                        }
+                        if (due && early.pending) {
+                            earlySettle();
+                        }
+                        if (step == port::EarlyStep::Start) {
+                            early.frames++;
+                            early.started = true;
+                            early.aheadNs = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(next - at).count());
+                            break;
+                        }
+                    }
+                    const auto to = std::min(next, std::chrono::steady_clock::now() + slice);
+                    if (awake::Mode() >= 2 || (awake::Mode() == 1 && to > next - std::chrono::milliseconds(3))) {
+                        awake::SpinWhile([&]() { return std::chrono::steady_clock::now() >= to; });
+                    } else {
+                        std::this_thread::sleep_until(to);
+                    }
+                }
+            } else if (!aheadKept.frames.empty() && aheadEarlyOn) {
                 waitAhead(next); // (the same, and the frames ahead run again early if the controls change)
             } else {
                 awake::PaceUntil(next); // (slept, or the last of it spun: Processor between frames, port/keep_awake.h)
@@ -5582,6 +6095,11 @@ int main(int argc, char **argv) {
         } else if (now - next > frameTime * 4) {
             next = now; // (fell behind: start again from now)
         }
+    }
+    earlySettle();
+    if (early.frames) {
+        fprintf(stderr, "early frame: %llu frames started early by a press (%llu amended)\n",
+                static_cast<unsigned long long>(early.frames), static_cast<unsigned long long>(early.agains));
     }
     arcade.Close(); // (the desktop's mode as it was)
     sceneExport.StopClip(true); // (a scene clip still recording: its frames so far kept, its writers done before the end)

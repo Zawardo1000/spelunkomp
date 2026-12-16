@@ -186,7 +186,12 @@ launcher::Description describe_game(const char *config) {
     d.online.game = keep(get("id"));
     d.online.delay_argument = "--net-delay"; // (the host's choice, told to the one joining in the welcome: port/netplay.cpp)
 #ifndef __ANDROID__ // (a phone: its one screen, full)
-    d.display = {{"fullscreen", "Full screen", "F11 switches while playing.", false, nullptr}};
+#ifdef LAUNCHER_COLLECTION
+    constexpr bool kOneForAll = true;  // (a collection's Full screen is one for every game: Toggle::global)
+#else
+    constexpr bool kOneForAll = false;  // (a one-game app keeps it where it always had it)
+#endif
+    d.display = {{"fullscreen", "Full screen", "F11 switches while playing.", false, nullptr, kOneForAll}};  // (a window unless asked)
     // (the Shader's Your own: the player's presets, in the shaders folder every game shares, beside launcher.ini)
     d.own_shaders = {"shader", spelunk::kYourOwnShader};
 #endif

@@ -36,7 +36,7 @@ public:
     // Run-ahead: from BeginJournal the areas written are kept first as they were; Rollback puts them back. Two journals
     // can be kept at once, each from its own moment (online play's rollback: port/netplay.h); EndJournal ends one
     // without putting anything back
-    static constexpr int kJournals = 2;
+    static constexpr int kJournals = 4;
     void BeginJournal(int which = 0);
     void Rollback(int which = 0);
     void EndJournal(int which);
@@ -74,7 +74,7 @@ private:
     // two are the same but in m_stale, the areas the other one has not had yet (the last pass's, and what was written
     // into VRAM since), which the next pass brings first; m_staleAll: all of it (one copy). Everything that reads VRAM
     // reads m_vram, whichever texture it is now
-    SDL_GPUTexture *m_vram = nullptr, *m_work = nullptr, *m_backup = nullptr, *m_backup2 = nullptr;
+    SDL_GPUTexture *m_vram = nullptr, *m_work = nullptr, *m_backup[kJournals] = {};
     std::vector<Rect> m_stale;
     bool m_staleAll = true;
     void Stale(const Rect &area);

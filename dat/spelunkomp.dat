@@ -320,6 +320,37 @@
 		<rom name="u10102.bin" size="4194304" crc="e28d6855" sha1="7001a6e298c6a1fcceb79586bf5f4bf0f30027f6"/>
 		<rom name="u10103.bin" size="4194304" crc="0fe91b8e" sha1="8b71ebeef5e4d2b00fdaaab97776d74e1c96dc59"/>
 	</game>
+	<game name="guwanges" cloneof="guwange" romof="guwange">
+		<description>Guwange (Japan, 2000 7/ 7 Special Ver 13:22)</description>
+		<year>1999</year>
+		<manufacturer>Cave (Atlus license)</manufacturer>
+		<rom name="gu-u0127b.bin" size="524288" crc="64667d2e" sha1="a5893eb38e309e2bced4a46559f02850ab39afe7"/>
+		<rom name="gu-u0129b.bin" size="524288" crc="a99c6b6c" sha1="614a3cd1de9b325f73e461eaf250ff9cf773f4a5"/>
+		<rom name="u0462.bin" merge="u0462.bin" size="4194304" crc="b3d75691" sha1="71d8dae92be1542a3cff50efeec0bf3c14ab59f5"/>
+		<rom name="u083.bin" merge="u083.bin" size="8388608" crc="adc4b9c4" sha1="3f9fb004e19187bbfa87ddfe8cfc69740656a1bd"/>
+		<rom name="u082.bin" merge="u082.bin" size="8388608" crc="3d75876c" sha1="705b8c2dbdc31e9516f429969f87988beec796d7"/>
+		<rom name="u086.bin" merge="u086.bin" size="4194304" crc="188e4f81" sha1="626074d81782a6de0b52406331b4b8561d3e36f5"/>
+		<rom name="u085.bin" merge="u085.bin" size="4194304" crc="a7d5659e" sha1="10abac022ebe106a3ca7186ff18ca2757f903033"/>
+		<rom name="eeprom-guwange.bin" merge="eeprom-guwange.bin" size="128" crc="c3174959" sha1="29b5c94722756481e4f84bfd75dee15fdb5c8cf7"/>
+		<rom name="u101.bin" merge="u101.bin" size="8388608" crc="0369491f" sha1="ca6b1345506f13a17c9bace01637d1f61a278644"/>
+		<rom name="u10102.bin" merge="u10102.bin" size="4194304" crc="e28d6855" sha1="7001a6e298c6a1fcceb79586bf5f4bf0f30027f6"/>
+		<rom name="u10103.bin" merge="u10103.bin" size="4194304" crc="0fe91b8e" sha1="8b71ebeef5e4d2b00fdaaab97776d74e1c96dc59"/>
+	</game>
+	<game name="hotdogst">
+		<description>Hotdog Storm (Korea)</description>
+		<year>1996</year>
+		<manufacturer>Marble (Ace International license)</manufacturer>
+		<rom name="mp3.u29" size="524288" crc="1f4e5479" sha1="5c3d7b36b1eda4c87c53e4f7cf89951cc5bcc871"/>
+		<rom name="mp4.u28" size="524288" crc="6f1c3c4b" sha1="ab4e4d9b2ef74a2eefda718e120bef05fd0346ff"/>
+		<rom name="mp1.u65" size="524288" crc="4868be1b" sha1="32b8234b19fdbe07fa5057fa7965e36807e35e77"/>
+		<rom name="mp9.u55" size="2097152" crc="258d49ec" sha1="f39e30c82d8f680f248e1eb59d7c5acb479fa277"/>
+		<rom name="mp8.u54" size="2097152" crc="bdb4d7b8" sha1="0dd490988aa84b0e9a21ade5fd606b03eca13f6c"/>
+		<rom name="eeprom-hotdogst.u14" size="128" crc="12b4f934" sha1="5b28d8fbd78869db78ce49e541a9d65558841966"/>
+		<rom name="mp7.u56" size="524288" crc="87c21c50" sha1="fc0eea79abdd96edb4fa2c7047aaa728ef838234"/>
+		<rom name="mp6.u61" size="524288" crc="4dafb288" sha1="4756259adfe49ba42cde25e7902655b0f0731a6c"/>
+		<rom name="mp5.u64" size="524288" crc="9b26458c" sha1="acef62422fa3f92e6ca1eba0ee6fb914cd1ee190"/>
+		<rom name="mp2.u19" size="262144" crc="ff979ebe" sha1="4cb80086cfdc69a321c7f75455cef89e20488b76"/>
+	</game>
 	<game name="ibara">
 		<description>Ibara (Japan, 2005/03/22 MASTER VER.., '06. 3. 7 ver.)</description>
 		<year>2005</year>

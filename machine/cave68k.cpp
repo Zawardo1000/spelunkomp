@@ -35,6 +35,10 @@ namespace {
         // layer 2's tiles; the 68000 reset again a millisecond after power on)
         {"agallet", 0x10, 0xFF, 0x50, {0x80, 0x88, 0x90, 0xFF}, 0xB8, {0xA0, 0xA8, 0xB0, 0xFF}, 0x40, 0x60, 0x70, 100, 0x8000, 0, false,
          0xFF, false, true, CaveZ80::Kind::AirGallet, false, 0xFF, true, true, true, {0x11, 0x41, 0x51}},
+        // (Hotdog Storm, Marble 1996: a Z80 at 4 MHz with a YM2203 and an OKI at 2 MHz, its latch at A8006E; three
+        // layers of 8 x 8 tiles at 880000, 900000 and 980000; palette at 408000; 384 x 240, rotated 90 degrees)
+        {"hotdogst", 0x30, 0xFF, 0xF0, {0x88, 0x90, 0x98, 0xFF}, 0xA8, {0xB0, 0xB8, 0xC0, 0xFF}, 0x40, 0xC8, 0xD0, 2000, 0x8000, 0, false,
+         0xFF, false, true, CaveZ80::Kind::Hotdogst},
     };
 } // namespace
 
@@ -151,15 +155,21 @@ void Cave68k::RunFrame() {
     m_vblankIrq = true;
     UpdateIrq(m_frameStart);
     const uint16_t bank = video.spriteRegs[4] & 3;
-    pictures += bank != m_bankBefore || m_spriteWrites != 0;
+    listSwapped = bank != m_bankBefore;
+    spritesWritten = m_spriteWrites != 0;
+    pictures += listSwapped || spritesWritten;
     m_bankBefore = bank;
     m_spriteWrites = 0;
-    if (!noPicture) {
+    if (!noPicture && !oneFrameLess) {
         video.LatchSprites();
     }
     video.listBefore = bank; // (a sprite chip that shows a list a frame late: Mazinger Z's)
     if (map->z80) {
         RunFrameZ80();
+        if (oneFrameLess && !noPicture) {
+            video.LatchSprites();
+            video.Draw(m_picture.data());
+        }
         m_frameStart += frameCycles;
         frame++;
         return;
@@ -174,7 +184,7 @@ void Cave68k::RunFrame() {
     auto run = [&](uint64_t until, bool exact) {
         if (!drawn && blank <= until) {
             cpu.Run(blank, mode, exact); // (exactly where an interrupt follows: not past it to a block's end)
-            if (!noPicture) {
+            if (!noPicture && !oneFrameLess) {
                 video.Draw(m_picture.data());
             }
             drawn = true;
@@ -210,6 +220,10 @@ void Cave68k::RunFrame() {
         run(to, step == kSoundSteps || soundSoon);
         RunSoundTo(to);
         UpdateIrq(to);
+    }
+    if (oneFrameLess && !noPicture) {
+        video.LatchSprites();
+        video.Draw(m_picture.data());
     }
     m_frameStart += frameCycles;
     frame++;
@@ -248,7 +262,7 @@ void Cave68k::RunFrameZ80() {
                 UpdateIrq(at);
                 blankEndAt = kNever;
             } else {
-                if (!noPicture) {
+                if (!noPicture && !oneFrameLess) {
                     video.Draw(m_picture.data());
                 }
                 pictureAt = kNever;

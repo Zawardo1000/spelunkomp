@@ -7,15 +7,81 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- **Online: crossed invitations connect**: when two players invite each other to the same game at about the same
-  moment, the second one's game joins the first one's match instead of both hosting and waiting.
+- **Preferred side online**: the Online page's **Preferred side** (No preference, Player 1, Player 2) picks the player
+  you are in a match, hosting or joining. A player with a preference gets it; both wanting the same one, it is picked at
+  random and the chat says so; neither, the host is player 1 as before. Both copies need this version.
+- **Quit to launcher, one key or button**: the launcher's Controllers page has a new row for it, empty until you give it
+  one. Pressed, the game quits at once and the launcher is back, as the menu's Quit game does.
+- **The mouse pointer hides while it is still**: two seconds after it last moved, in the game; it comes back as soon as
+  the mouse moves, and stays while the menu, a leave question, the chat or the CRT picture adjustment is open.
+- **One frame less for the CV1000 and PGM games** (experimental; Game > Input latency): a press shows a whole frame
+  sooner, 16.7 ms on the CV1000 and 16.9 ms on the PGM, with the game itself exactly as it was, as the Cave 68000 games
+  already had. The PGM games rest it while Hit boxes are shown.
+- **Covers as side art**: two more choices on the Side art picture row (Display > Side art)
+  (recomp-common #189). **Cover** shows the cover the launcher shows for the game on both sides of the picture, and **Two
+  covers** its next cover on the right. The covers are the ones the launcher downloads (Tools > Covers), or your own; a
+  game downloads nothing itself.
+- **Launcher: messages from the developer**: news about the port (online play being down, say) in a strip like the new
+  version's, with Dismiss until the launcher is next opened, or for good with "Do not show again". Read from GitHub when
+  the launcher opens, with the update check, and switched off with it.
+
+### Fixed
+
+- **A black window with a shader on, once the picture or the menu grew past a size**, on PCs whose graphics driver
+  forces antialiasing (an override in the NVIDIA control panel): the picture is now drawn to the window, never copied,
+  which such a window refuses at any size but its own.
+- **The Speed graph and Speed readout show the slowdown of the Cave 68000 games** (DoDonPachi, DonPachi, ESP Ra.De.,
+  Guwange and the others): they stayed at 100% through it, as a game that is late still writes sprites. A frame is now
+  late when the game has not swapped its sprite lists. Hotdog Storm, which never swaps them, is measured as before.
+- **The FPS graph no longer goes red with Early frame on** when no frame was late: the frame after one started early
+  keeps its place on the board's clock, and the longer gap before it was taken for a drop.
+
+## 0.11.0-beta.1
+
+Two more games, Hotdog Storm and Guwange Blue Label, and less input lag: a Game > Input latency page with Early
+frame, One frame less and a run-ahead that works online. Online shows each match's ping, and on Android shaders no
+longer slow a game down and a game comes back with its picture.
+
+### Added
+
+- **Hotdog Storm** (`hotdogst`, Marble / Ace International, 1996), on Cave's first 68000 board: free play, score
+  saving and side art.
+- **Guwange Blue Label** (`guwanges`, the 2000 7/7 Special Ver. of Guwange): training mode (stages 1 to 7, boss
+  jump, hit boxes, the rank and score-by-stage gadgets), board settings, side art and score saving.
+- **Game > Input latency** in the in-game menu, on every board, online too:
+  - **Run-ahead** up to 3 frames, never more than the game's own lag allows, and each player's own choice online.
+  - **Early frame** (experimental): a press starts the next frame at once, rather than at its turn.
+  - **One frame less** (experimental; the Cave 68000 games): the picture is drawn from the frame's end, a whole
+    frame sooner, with the game itself exactly as it was.
 - **Online: ping for open matches and waiting room players**: the lobby shows "Ping ~38 ms" for each open match, and
   the waiting room beside each player's flag, a guess from where each of you is, so you can pick whom to join or invite.
-- **Recording time** at the top, in a corner or off (Replays page), for the REC clock while a replay records.
+- **Online: crossed invitations connect**: when two players invite each other to the same game at about the same
+  moment, the second one's game joins the first one's match instead of both hosting and waiting.
 - **Today's ranking from kept** (the Board page, off by default): the CV1000 games' attract show and title have
   only *today's* ranking, which the board makes anew from the game's own names at every power on, so a score you
   saved was only in the test menu. On, today's begins as your kept ranking. In Mushihimesama, Espgaluda II, the
   Futari games, Matsuri, Deathsmiles and MegaBlack Label, the Dai-Fukkatsu games, Akai Katana and SaiDaiOuJou.
+- **Deathsmiles and MegaBlack Label have two Rapid shot controls**, one for each direction.
+- **Recording time** at the top, in a corner or off (Replays page), for the REC clock while a replay records.
+- **Shoulder buttons change tabs** (the launcher's Controllers page, on by default): off, they no longer change tab
+  in the launcher or the in-game menu.
+
+### Changed
+
+- **Full screen is one setting for every game** in the collection: switched on for one game, every game starts
+  full screen. It starts as the game played last had it.
+- **The launcher's Library** has its tiles laid out anew, the open tab is marked by its underline alone, long menu
+  texts scroll, Training and Cheats have Reset all, and clicking a game you share with a waiting room player picks
+  it for the invitation (recomp-common synced).
+
+### Fixed
+
+- **Coins and Start that never counted**: a game closed during its very first start could keep half-written board
+  settings (seen in Espgaluda II). Nothing is saved now until a new board is past its first boot.
+- **Shaders on Android slowed games down**, Muchi Muchi Pork! most: they now run on a thread of their own.
+- **A black screen on Android** when coming back to a game that was put aside.
+- **Covers on Android** download: each stopped with "the answer was 0".
+- **The 68000's rarer cases**: the time a divide by zero takes, illegal instructions and privilege checks (#198).
 
 ## 0.10.4-beta.1
 
