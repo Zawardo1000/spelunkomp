@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
+//
 // Preferred side (the Online page's, each player's own): which player the host is in a match of two, from what each
 // of the two wants. 0 no preference, 1 player 1, 2 player 2. Kept apart from netplay.cpp so that a test can run it
 // (tests/side_preference_test.cpp).
