@@ -931,9 +931,9 @@ int Netplay::Waiting(NetGame &game, std::string &error) {
                     theirName = name;
                     TakeTheirFeatures(theirOwn);
                     chunksHad = 0;
-                    // The sides, by what each wants (Preferred side). Not when the host has played while it waited (its
-                    // player is in the game already: player 1, as ever)
-                    sidesByPreference = !settings.solo;
+                    // The sides, by what each wants (Preferred side). A host that played while it waited too: the
+                    // match starts from the board's reset all the same (MatchComing)
+                    sidesByPreference = true;
                     local = sidesByPreference ? HostPlayer(wantedSide, theirSide, (std::random_device()() & 1) != 0) : 0;
                     remote = 1 - local;
                     if (sidesByPreference && (wantedSide || theirSide)) {

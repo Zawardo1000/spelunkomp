@@ -197,8 +197,7 @@ namespace {
             // (each player's own, said in the hello; the host gives the sides from both: Netplay::Waiting, port/side_preference.h)
             {"online_side", "Online", "Preferred side",
              "The side you play in a match of two, hosting or joining. If only one player picks a side, they get it; if both "
-             "pick the same one, it's chosen at random. With No preference on both, the host is player 1. Not when you host "
-             "from the in-game menu and play while you wait: you are player 1 then.",
+             "pick the same one, it's chosen at random. With No preference on both, the host is player 1.",
              0, {"No preference", "Player 1", "Player 2"}},
             {"online_ping", "Online", "Ping",
              "In an online match, at the bottom of the picture: the time a packet takes to the other player's machine and back.",
