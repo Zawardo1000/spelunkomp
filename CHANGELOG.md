@@ -9,7 +9,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 - **Battle Garegga** (`bgaregga`, Raizing / Eighting, 1996), the first game from beyond Cave's boards, on Toaplan's
   second board (docs/TOAPLAN2.md, issue #240): free play, straight to the title, the board's DIP switches on the Board
-  page (the region Japan by default), and the training tools, run-ahead and online play every board has.
+  page (the region Japan by default), and the training tools, run-ahead and online play every board has. It has every
+  game's own training features (Start at stage, Straight to the boss, Out of harm, Bombs and Ships never run out, Hit
+  boxes), kept rankings and side art.
 - **Sorcer Striker** (`sstriker`, Raizing, 1993) and **Kingdom Grandprix** (`kingdmgp`, Raizing / Eighting, 1994) on
   the same board, as the Raizing FPGA core runs them: free play, straight to the title, the board's DIP switches on the
   Board page, and the training tools, run-ahead and online play every board has.

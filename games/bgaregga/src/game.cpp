@@ -1,17 +1,161 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
-// Battle Garegga: the game's own features (free play: runtime/shmup.h).
+// Battle Garegga: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
+#include "../../../runtime/native68k.h"
 #include "../../../runtime/shmup.h"
 #include "bgaregga.h"
 
 namespace spelunk {
+
+namespace {
+    uint8_t &Byte(Board &board, uint32_t address) {
+        return board.ram[address & 0xFFFF];
+    }
+
+    // A word or long where the 68000 reads it: the program's ROM below 100000, work RAM at 100000 (0 elsewhere)
+    uint32_t Word(const Board &board, uint32_t address) {
+        address &= 0xFFFFFE;
+        if (address < board.program.size()) {
+            return static_cast<uint32_t>(board.program[address] << 8 | board.program[address + 1]);
+        }
+        if ((address & 0xFF0000) == 0x100000) {
+            return static_cast<uint32_t>(board.ram[address & 0xFFFF] << 8 | board.ram[(address + 1) & 0xFFFF]);
+        }
+        return 0;
+    }
+    int Signed(const Board &board, uint32_t address) {
+        return static_cast<int16_t>(Word(board, address));
+    }
+    uint32_t Long(const Board &board, uint32_t address) {
+        return Word(board, address) << 16 | Word(board, address + 2);
+    }
+
+    // A box of the game's (four words at `box`: half along, offset along, half across, offset across) for an object at
+    // `along`, `across`, in the board's pixels: x up the stage from the picture's left as the board draws it (before
+    // it is turned), y across it from the top, the view's place taken off. Its far edges are those the game's own
+    // compare stops before
+    HitBox Box(const Board &board, uint32_t box, uint32_t along, uint32_t across, HitBox::Kind kind) {
+        const uint32_t view = Word(board, bgaregga::kView);
+        const float halfAlong = static_cast<float>(Signed(board, box)) / 128.0f, halfAcross = static_cast<float>(Signed(board, box + 4)) / 128.0f;
+        // (16-bit sums, as the game's: a position is a word, and one past the field's end comes round)
+        const float x = static_cast<float>(static_cast<int16_t>(along + Signed(board, box + 2))) / 128.0f;
+        const float y = static_cast<float>(static_cast<int16_t>(across + Signed(board, box + 6) - view)) / 128.0f;
+        return {x - halfAlong, y - halfAcross, x + halfAlong, y + halfAcross, kind};
+    }
+
+    // Where the ship's box is: two indexes, each a word table's offset to the next table (00B784)
+    uint32_t Look(const Board &board, uint32_t record, int table, int first, int second) {
+        uint32_t at = Long(board, record + static_cast<uint32_t>(table)) & 0xFFFFFF;
+        at += static_cast<uint32_t>(Signed(board, at + Word(board, record + static_cast<uint32_t>(first))));
+        at += static_cast<uint32_t>(Signed(board, at + Word(board, record + static_cast<uint32_t>(second))));
+        return at;
+    }
+
+    // Game::hitBoxes: as the game's tests (00B28C) see them after the frame
+    void HitBoxes(const Board &board, std::vector<HitBox> &out) {
+        using namespace bgaregga;
+        // The enemies: each box of the chain, the kinds by what the tests do with them
+        const uint32_t enemies = Word(board, kEnemyCount);
+        for (uint32_t n = 0; n <= enemies && n < 64; n++) {
+            const uint32_t at = kEnemies + n * kEnemySize;
+            const uint8_t flags = board.ram[at & 0xFFFF];
+            if (!(flags & (kHitsShip | kShotsHurt)) || (board.ram[(at + 1) & 0xFFFF] & kNotTested) ||
+                board.ram[(at + kEnemyShown) & 0xFFFF] < board.ram[(at + kEnemyFrom) & 0xFFFF]) {
+                continue;
+            }
+            const HitBox::Kind kind = flags & kHitsShip ? HitBox::Body : HitBox::Ground;
+            const uint32_t along = Word(board, at + kEnemyAlong), across = Word(board, at + kEnemyAcross);
+            uint32_t box = Long(board, at + kBoxes) & 0xFFFFFF;
+            for (int i = 0; i < 16 && Word(board, box) != 0; i++, box += 10) {
+                out.push_back(Box(board, box, along, across, kind));
+            }
+        }
+        // The bullets
+        const uint32_t bullets = Word(board, kBulletCount);
+        for (uint32_t n = 0; n <= bullets && n < 256; n++) {
+            const uint32_t at = kBullets + n * kBulletSize;
+            if (!(board.ram[at & 0xFFFF] & kHitsShip)) {
+                continue;
+            }
+            const uint32_t box = Long(board, at + kBoxes) & 0xFFFFFF;
+            if (Word(board, box) != 0) {
+                out.push_back(Box(board, box, Word(board, at + kEnemyAlong), Word(board, at + kEnemyAcross), HitBox::Bullet));
+            }
+        }
+        // Player 1's shots, and its options'
+        auto shots = [&](uint32_t from, uint32_t count) {
+            for (uint32_t n = 0; n <= count && n < 64; n++) {
+                const uint32_t at = from + n * kShotSize;
+                const uint32_t box = Long(board, at + kBoxes) & 0xFFFFFF;
+                if ((board.ram[at & 0xFFFF] & kShotOn) && Word(board, box) != 0) {
+                    out.push_back(Box(board, box, Word(board, at + kShotAlong), Word(board, at + kShotAcross), HitBox::Shot));
+                }
+            }
+        };
+        shots(kShots, Word(board, kShotCount));
+        for (uint32_t g = 0; g <= Word(board, kOptionCount) && g < 8; g++) {
+            shots(kOptions + g * kOptionGroup, Word(board, kOptionShots));
+        }
+        // The ship, while it is in play (bit 15 of its first word: 00B2CA)
+        if (Word(board, kPlayer1) & 0x8000) {
+            const uint32_t box = Look(board, kPlayer1, kShipBoxes, kShipLook1, kShipLook2);
+            out.push_back(Box(board, box, Word(board, kPlayer1 + kShipAlong), Word(board, kPlayer1 + kShipAcross), HitBox::Ship));
+        }
+    }
+} // namespace
 
 const Game &ThisGame() {
     static const Game game = [] {
         shmup::Facts f;
         // (a credit put in its memory leaves it at "insert coin": a coin as the board sees one wakes it)
         f.coinAtStart = true;
-        return shmup::MakeGame(bgaregga::kCredits, f);
+        f.stages = {"Stage 1 (Valley)", "Stage 2 (Plateau)", "Stage 3 (Factory)", "Stage 4 (Cloud)",
+                    "Stage 5 (Plant)", "Stage 6 (Base)", "Stage 7 (Airport)"};
+        // A real game's first stage's command: its stage word (the mode's byte, then the stage, 0 before the first) is
+        // 0. The attract show's demonstration has the stage at 0x8F, and a later stage's command comes with the stage
+        // before's number there
+        f.newGame = shmup::HookAt(bgaregga::kMapCommand);
+        f.stageWord = bgaregga::kMode;
+        f.beginStage = shmup::HookAt(bgaregga::kStageStart);
+        f.newGameStage = [](M68K &cpu, Board &board, int stage) {
+            using namespace bgaregga;
+            // (only the first stage's command as the script comes to it, the stage chosen a later one)
+            if (stage <= 0 || stage >= kStages || cpu.a[5] != kStageScript[0] + 2) {
+                return;
+            }
+            // The script sent on to the stage's own command, as if the stages before it were played: its map, tune,
+            // enemies and boss; and the count one short of it (the stage's start adds the one)
+            cpu.a[5] = kStageScript[stage] + 2;
+            Byte(board, kStage) = static_cast<uint8_t>(stage);
+        };
+        f.ships = bgaregga::kShips;
+        f.shipsKept = 1; // (the count is of the ships besides the one flown)
+        f.bombs = bgaregga::kBombStock;
+        f.bombsHeld = 1;
+        f.safeFrames = bgaregga::kSafeFrames;
+        f.safeFramesHeld = 2; // (1 after the game's own count that frame: its bit 1 clear, the ship as it looks)
+        f.safeFramesBytes = 1;
+        f.bossOn = [](const Board &board) {
+            const uint8_t tune = board.ram[bgaregga::kTune & 0xFFFF];
+            return tune == bgaregga::kBossTune || tune == bgaregga::kBigBossTune;
+        };
+        f.hitBoxes = HitBoxes;
+        f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
+        Game g = shmup::MakeGame(bgaregga::kCredits, f);
+        // (the shared features, then: a bomb stock filled again is drawn again)
+        static void (*const shared)(Board &, const std::vector<int> &) = g.beforeFrame;
+        g.beforeFrame = [](Board &board, const std::vector<int> &values) {
+            const uint8_t before = Byte(board, bgaregga::kBombStock), safe = Byte(board, bgaregga::kSafeFrames);
+            shared(board, values);
+            if (Byte(board, bgaregga::kBombStock) != before) {
+                Byte(board, bgaregga::kBombStockDrawn) = 0xFF;
+            }
+            // (a ship already hit, turned on now, is left to the game: its next one is out of harm)
+            if (safe == bgaregga::kSafeHit) {
+                Byte(board, bgaregga::kSafeFrames) = safe;
+            }
+        };
+        return g;
     }();
     return game;
 }

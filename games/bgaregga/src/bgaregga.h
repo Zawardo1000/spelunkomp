@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
-// Battle Garegga (bgaregga, Raizing / Eighting, 1996): what is where in its memory.
+// Battle Garegga (bgaregga, Raizing / Eighting, 1996): what is where in its memory, with how each was found.
+// (Found 2026-12-16 by RAM dumps of headless runs, the interpreter's watch on the bytes that changed, and the code
+// that reads each.)
 #pragma once
 
 #include <cstdint>
@@ -10,5 +12,84 @@ namespace spelunk::bgaregga {
 // The credits, a byte of work RAM (found 2026-12-15: three coins at the title, the byte that went 1, 2, 3; 10CA33
 // follows it)
 constexpr uint32_t kCredits = 0x1000AC;
+
+// --- Each player's record (0xF8 bytes: player 1's at 101598, player 2's at 101690; 0034C6 clears both) ---
+constexpr uint32_t kPlayer1 = 0x101598, kPlayer2 = 0x101690;
+// The bombs (two counts, 029494 spends them): full bombs in stock at +0xEA (0 to 4) and the gauge at +0xEC, the
+// pieces of one more (0 to 40, 0x28: drawn as the strip of ticks under the picture, 0094E0). A new game has none in
+// stock and the gauge at 20 (00101E). A bomb fires one from stock unless the gauge is full or the stock empty; then it
+// fires the gauge as it is, its pieces the bomb's strength, and empties it. A bomb item fills the gauge a piece at a
+// time, and a full gauge goes into the stock (028FDE). The byte after each count (+0xEB, +0xED) is set when it changes,
+// for the strip and the stock's picture to be drawn again
+constexpr uint32_t kBombStock = kPlayer1 + 0xEA, kBombStockDrawn = kPlayer1 + 0xEB;
+constexpr uint32_t kBombGauge = kPlayer1 + 0xEC, kBombGaugeDrawn = kPlayer1 + 0xED;
+constexpr int kBombStockMost = 4, kBombGaugeFull = 0x28;
+// The ships in stock besides the one flown (+0xEE: set from the board's Lives setting at a new game, 000F90; a ship
+// lost takes one, 028DD4, unless there are 6 or more, the setting's Infinite; at 0 the next ship lost ends the game,
+// 028E20)
+constexpr uint32_t kShips = kPlayer1 + 0xEE;
+// The frames the ship is still out of harm for (+0xF0: 0xF0 as a new ship comes in, 000EA2, less one a frame, 028A1E;
+// 0xFF from a hit until the next ship, not counted). The hit test passes the ship by while it is not 0 (028ECC); while
+// it counts, its bit 1 picks the ship's look, the blink (028A34: 0 the ship's own). Found: the record's bytes read
+// every five frames through a ship lost
+constexpr uint32_t kSafeFrames = kPlayer1 + 0xF0;
+constexpr uint8_t kSafeHit = 0xFF;
+
+// --- The stages ---
+// The game is run by a script of its own (each command a word, 00E6F8 reads them: the script's place kept in RAM,
+// kMainScript, a5 while a command runs), one script from the first stage to the last. Each stage begins with command
+// 0824 and the stage's number (a word: 1 to 7): its handler (00EA18, entered with a5 at the number) loads the stage's
+// map (00DA76; its number kept in kMap) and goes on from there, to the stage's tune (command 0858), its enemies and its
+// boss. A stage's start a little later (command at 00ED60) adds one to kStage, the stage being played (1 for the
+// first; 0x8F in the attract show's demonstration), and shows its number and name. Found: a long game played with the
+// board's Lives at Infinite, the two bytes read every 200 frames; the commands by the script's bytes at each a5 there
+constexpr uint32_t kMapCommand = 0x00EA18, kStageStart = 0x00ED60, kMainScript = 0x10A6BC;
+constexpr uint32_t kStage = 0x10A6B3, kMap = 0x10A6B4;
+// The game's mode (Harder, Extended, Special, Direct: the codes entered at the title), a byte before kStage
+constexpr uint32_t kMode = 0x10A6B2;
+constexpr int kStages = 7;
+// Where each stage's command 0824 is in the script (its handler is entered with a5 2 past it)
+constexpr uint32_t kStageScript[kStages] = {0x0533DE, 0x053EB6, 0x05484E, 0x0559E2, 0x055E06, 0x0575DC, 0x059CD8};
+
+// --- The music ---
+// The tune asked for last (002D12 sends a tune's number to the Z80 and keeps it here). A stage's boss is on while
+// its tune plays: 0x0A, or 0x0B for the bosses of stages 3, 5 and 6 (a stage's own tune is its number plus 2, 0xF2 the
+// music faded). Found: the byte read every 200 frames through a long game, the stages' bosses on the pictures
+constexpr uint32_t kTune = 0x10A690;
+constexpr uint8_t kBossTune = 0x0A, kBigBossTune = 0x0B;
+
+// --- What hits what (the game's own tests, 00B28C: each frame half of them, by the frame count's low bit) ---
+// Positions are words in 128ths of a pixel: "along" up the stage (0 at the picture's bottom; the board's picture,
+// before it is turned, has it from its left) and "across" it (from the left, as the cabinet's player sees it). The
+// field is wider than the picture: the view's place across it is kView (the second scroll layer's, 0x1000C8 is
+// taken from the across positions before an object is drawn, 004B08), so an object's pixel across the picture is
+// (across - view) / 128.
+// A box is four words: its half size along, its centre's offset along from the object's position, its half size
+// across, its offset across. Two boxes meet when their centres are less than the sum of their half sizes apart on
+// both (a compare as unsigned: 00B3D4).
+constexpr uint32_t kView = 0x1000C8;
+// The ship (player 1's record): its position along at +0x2C and across at +0x7E; its box, found by two indexes into
+// tables (+0xA: a long, the table; +0x14 and +0x16: the indexes, its look's), as 00B784 finds it
+constexpr int kShipAlong = 0x2C, kShipAcross = 0x7E, kShipBoxes = 0x0A, kShipLook1 = 0x14, kShipLook2 = 0x16;
+// The enemies: 0x70-byte records from 1047C8, as many as kEnemyCount says, plus one. Flags in their first byte: bit 3
+// hits the ship (00B7B4), bit 1 is hurt by the shots (00B3AC; bit 0 by the bomb, 00B544); the second byte's bit 6
+// takes it out of the tests, and so does +0x24 below +0x6C. Their boxes are a chain at +0x1A (a long: boxes of five
+// words, the fifth's place the next box's, the chain ending where a half size along is 0), at the position +0x2A
+// along and +0x2C across
+constexpr uint32_t kEnemies = 0x1047C8, kEnemyCount = 0x101594;
+constexpr int kEnemySize = 0x70, kBoxes = 0x1A, kEnemyAlong = 0x2A, kEnemyAcross = 0x2C;
+constexpr int kEnemyShown = 0x24, kEnemyFrom = 0x6C;
+constexpr uint8_t kHitsShip = 0x08, kShotsHurt = 0x02, kNotTested = 0x40;
+// The enemies' bullets: 0x3C-byte records from 106AC8, kBulletCount of them plus one; bit 3 of the first byte while
+// one hits the ship (00B89A); one box at +0x1A, the position as an enemy's (bit 0: the bomb clears it, 00B6C0)
+constexpr uint32_t kBullets = 0x106AC8, kBulletCount = 0x101596;
+constexpr int kBulletSize = 0x3C;
+// Player 1's shots (00B2B8: kShotCount of them plus one, 0x34 bytes each from 1018C8) and its options' (00B30A: from
+// 101F48, kOptionCount groups plus one, 0xD0 bytes apart, of kOptionShots shots plus one, 0x34 bytes each): bit 3 of
+// the first byte while one is in flight; one box at +0x1A, the position +0x26 along and +0x28 across (00B378). Found:
+// the records read with the shot held. (Player 1's bomb is the 0x2E-byte records from 1025C8, 00B4A8, not drawn)
+constexpr uint32_t kShots = 0x1018C8, kShotCount = 0x10CA3A, kOptions = 0x101F48, kOptionCount = 0x10CA38, kOptionShots = 0x10CA3C;
+constexpr int kShotSize = 0x34, kOptionGroup = 0xD0, kShotAlong = 0x26, kShotAcross = 0x28;
+constexpr uint8_t kShotOn = 0x08;
 
 } // namespace spelunk::bgaregga

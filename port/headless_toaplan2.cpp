@@ -8,6 +8,7 @@
 //   --cpu interpreter|blocks|native|check   how the game's code is run
 //   --shot FRAME:file.png   (--raw-shots: as the board draws it, 320 x 240)
 //   --dump-ram FRAME:file   --dump-program FILE   --dump-z80 FRAME:file
+//   --features NAME[=VALUE],...   the game's features on (runtime/game.h)   --boxes FRAME:file   its hit boxes then
 //   --press FRAME:COUNT:BITS[:PLAYER]   --system FRAME:COUNT:BITS   --auto SEED[:FROM]
 //   --poke FROM:ADDRESS:VALUE[:BYTES]   --poke-at FRAME:ADDRESS:VALUE[:BYTES]
 //   --dips A:B:C                       the DIP switches (hex) in place of game.cfg's
@@ -16,6 +17,7 @@
 //   SPELUNK_WATCH=lo-hi   SPELUNK_TRACE_AT=ADDRESS,...   SPELUNK_FRAME_DUMP=FILE[:DIV]
 #include "../machine/read_file.h"
 #include "../machine/toaplan2.h"
+#include "../runtime/game.h"
 #include "../runtime/native68k.h"
 #include "../runtime/native_z80.h"
 #include "../runtime/romset.h"
@@ -67,7 +69,8 @@ int main(int argc, char **argv) {
     std::vector<int16_t> wav;
     uint64_t frames = 600, autoSeed = 0, autoFrom = 400;
     bool autoPlay = false, rawShots = false;
-    std::map<uint64_t, std::string> shots, dumps, z80Dumps, saveStates;
+    std::map<uint64_t, std::string> shots, dumps, z80Dumps, saveStates, boxDumps;
+    std::string featureList;
     std::vector<Held> held;
     std::string frameLog, ramLog;
     uint32_t spinAt = 1;
@@ -111,6 +114,10 @@ int main(int argc, char **argv) {
             rawShots = true;
         } else if (a == "--dump-ram") {
             frameAnd(dumps);
+        } else if (a == "--features") {
+            featureList = next();
+        } else if (a == "--boxes") {
+            frameAnd(boxDumps);
         } else if (a == "--dump-z80") {
             frameAnd(z80Dumps);
         } else if (a == "--z80") {
@@ -191,6 +198,31 @@ int main(int argc, char **argv) {
     board->mode = cpuMode == "interpreter" ? M68K::Mode::Interpreter : cpuMode == "blocks" ? M68K::Mode::Blocks : cpuMode == "check" ? M68K::Mode::Check
                                                                                                                   : M68K::Mode::Native;
     board->cpu.recording = !entriesPath.empty();
+    // The game's features, when asked for (none: the board alone, as the checks run it): --features name[=value],...
+    std::vector<int> features(AllFeatures().size(), 0);
+    const bool withGame = !featureList.empty() || !boxDumps.empty();
+    for (size_t from = 0; !featureList.empty() && from <= featureList.size();) {
+        const size_t comma = featureList.find(',', from);
+        std::string name = featureList.substr(from, comma == std::string::npos ? std::string::npos : comma - from);
+        int value = 1;
+        if (const size_t equals = name.find('='); equals != std::string::npos) {
+            value = atoi(name.c_str() + equals + 1);
+            name.resize(equals);
+        }
+        if (const size_t at = FeatureIndex(name); at < features.size()) {
+            features[at] = value;
+        } else {
+            fprintf(stderr, "no feature %s\n", name.c_str());
+            return 2;
+        }
+        if (comma == std::string::npos) {
+            break;
+        }
+        from = comma + 1;
+    }
+    if (withGame && ThisGame().start) {
+        ThisGame().start(*board);
+    }
     board->z80.z80Mode = z80Mode == "interpreter" ? Z80::Mode::Interpreter : Z80::Mode::Native;
     board->z80.z80.recording = !z80EntriesPath.empty();
     if (const char *watch = getenv("SPELUNK_WATCH")) {
@@ -362,6 +394,16 @@ int main(int argc, char **argv) {
                 }
             }
         }
+        if (withGame) {
+            // (a game run unseen to where a mode begins: the controls are the game's, as in the game program)
+            if (const int bits = ThisGame().unseen ? ThisGame().unseen(*board, features) : -1; bits >= 0) {
+                board->inputs[0] = static_cast<uint32_t>(bits);
+                board->inputs[1] = board->system = 0;
+            }
+            if (ThisGame().beforeFrame) {
+                ThisGame().beforeFrame(*board, features);
+            }
+        }
         static unsigned long long traceFrom = 0, traceTo = 0;
         static FILE *traceOut = [] {
             const char *v = getenv("SPELUNK_CYCLE_TRACE");
@@ -377,6 +419,19 @@ int main(int argc, char **argv) {
         }
         board->RunFrame();
         const uint64_t done = board->frame;
+        if (withGame && ThisGame().afterFrame) {
+            ThisGame().afterFrame(*board, features);
+        }
+        if (const auto it = boxDumps.find(done); it != boxDumps.end() && ThisGame().hitBoxes) {
+            std::vector<HitBox> boxes;
+            ThisGame().hitBoxes(*board, boxes);
+            if (FILE *out = fopen(it->second.c_str(), "w")) {
+                for (const HitBox &b : boxes) {
+                    fprintf(out, "%d %.3f %.3f %.3f %.3f\n", static_cast<int>(b.kind), b.x0, b.y0, b.x1, b.y1);
+                }
+                fclose(out);
+            }
+        }
         if (!wavPath.empty()) {
             wav.insert(wav.end(), board->SoundOut().begin(), board->SoundOut().end());
         }

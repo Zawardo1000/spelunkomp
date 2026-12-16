@@ -33,6 +33,9 @@ games whose sound is on a V25 (Batsugun, Dogyuun, V-Five, Fix Eight) after them.
   its cycles). Hashes and sound are the same as with the Z80 interpreted.
 - **Free play** puts a coin in for the player at Start (arcade::CoinAtStart): a credit written to its memory alone
   leaves the title at "insert coin".
+- **The training features from the game's facts**, all five (docs/TRAINING.md has how each was found): Start at
+  stage at all seven stages, Straight to the boss, Out of harm, Bombs and Ships never run out, Hit boxes. Its
+  rankings are kept (`scores.bin`), and its side art is the title and the ship select.
 - **The board's settings** are its DIP switches (`dip B:low-high` in game.cfg's board options: bank 0 is SW1, 1 SW2,
   2 SW3 and the region jumper). A new board's region is Japan.
 
