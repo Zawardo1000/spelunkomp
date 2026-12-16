@@ -1882,6 +1882,18 @@ int main(int argc, char **argv) {
         int frames = 0, dropped = 0, empty = 0;
     } audioSeen;
     int audioSteady = 0; // (frames in a row whose sound was handed over: an empty queue after many is a gap heard)
+    // More waiting, after a gap heard: a machine whose frames are sometimes later than the 10 ms covers (run-ahead's
+    // frames run again on a change of the controls, in the heaviest games, SaiDaiOuJou's bosses) gets 5 ms more a gap,
+    // up to 30 ms more, and gives it back 5 ms at a time after a minute with no gap: docs/LAG.md's Sound
+    double audioMore = 0;
+    int audioClean = 0;
+    // (when what waited after the last frame's sound was handed over runs out: a frame's sound coming later is a gap
+    // heard. Told by the time, not by the stream's count, which never reaches 0: SDL keeps a few samples back for its
+    // converter)
+    uint64_t audioDryAt = 0;
+    // SPELUNK_LATE_EVERY=N (a check's): every Nth frame held up 25 ms before its sound is handed over, as a frame run
+    // again for run-ahead on a slow machine is
+    const int lateEvery = getenv("SPELUNK_LATE_EVERY") ? atoi(getenv("SPELUNK_LATE_EVERY")) : 0;
     openAudio();
 
     // ---- The training tools: the practice point and rewind (the board's own way of keeping a moment) ----
@@ -5834,13 +5846,30 @@ int main(int argc, char **argv) {
         // faster (the Speed row) it is played slower or faster by as much, as cps2recomp does; stopped, a frame on plays
         // its own frame's.
         const recomp::layout::Speed rate = recomp::layout::SpeedOf(speed);
+        if (lateEvery > 0 && frameCount % static_cast<uint64_t>(lateEvery) == 0) {
+            SDL_DelayNS(25000000);
+        }
         if (audio && !muted && !fast && !unseen && !booting) {
             // (a device taking bigger blocks, Android's, needs more waiting: a block must find what it takes)
-            const double kAudioWaiting = audioFrames > 256 ? 0.006 + audioFrames / 48000.0 : 0.010, kAudioMost = std::max(0.045, kAudioWaiting + 0.035);
+            const double audioBase = audioFrames > 256 ? 0.006 + audioFrames / 48000.0 : 0.010;
+            const double kAudioWaiting = audioBase + audioMore, kAudioMost = std::max(0.045, kAudioWaiting + 0.035);
             const double bfiScale = bfiActive && bfi.Cadence().effectiveHz > 0 ? bfi.Cadence().effectiveHz / kArcadeBoard.rate : 1.0;
             const double pace = paused ? 1.0 : static_cast<double>(rate.frames) / rate.ticks * bfiScale;
             const double waiting = SDL_GetAudioStreamQueued(audio) / (2.0 * audioRate) / pace;
-            audioSeen.empty += audioSteady > 60 && waiting <= 0;
+            const uint64_t audioNow = SDL_GetTicksNS();
+            const bool gap = audioSteady > 60 && audioDryAt && audioNow > audioDryAt;
+            audioSeen.empty += gap;
+            if (gap) {
+                audioMore = std::min(audioMore + 0.005, 0.030);
+                audioClean = 0;
+                if (audioLog) {
+                    fprintf(stderr, "audio: frame %llu: ran dry, %.0f ms waits from now\n", static_cast<unsigned long long>(frameCount),
+                            (audioBase + audioMore) * 1000);
+                }
+            } else if (audioMore > 0 && ++audioClean >= 3600) {
+                audioMore = std::max(0.0, audioMore - 0.005);
+                audioClean = 0;
+            }
             if (waiting > kAudioMost) {
                 audioSeen.dropped++;
             } else {
@@ -5849,6 +5878,7 @@ int main(int argc, char **argv) {
                 soundFilter.Apply(hw.Sound().data(), hw.Sound().size(), features[soundFilterAt], audioRate);
                 SDL_PutAudioStreamData(audio, hw.Sound().data(), static_cast<int>(hw.Sound().size() * 2));
             }
+            audioDryAt = audioNow + static_cast<uint64_t>(SDL_GetAudioStreamQueued(audio) / (2.0 * audioRate) / pace * 1e9);
             audioSeen.least = std::min(audioSeen.least, waiting);
             audioSeen.most = std::max(audioSeen.most, waiting);
             audioSeen.sum += waiting;
@@ -5856,6 +5886,7 @@ int main(int argc, char **argv) {
             audioSteady = paused ? 0 : audioSteady + 1;
         } else {
             audioSteady = 0;
+            audioDryAt = 0;
         }
         if (!soundLog.empty()) {
             static FILE *soundFile = fopen(soundLog.c_str(), "wb");

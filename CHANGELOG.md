@@ -61,6 +61,9 @@ the in-game menu, and save states from a gamepad button.
 
 ### Fixed
 
+- **Sound crackle with run-ahead in the heaviest games** (SaiDaiOuJou's bosses): a frame run again for run-ahead on a
+  change of the controls could come later than the sound waiting covered, and the sound ran dry. Now, after a gap, more
+  sound waits (5 ms more a gap, 30 ms at most), given back after a minute with none.
 - **Covers for Kingdom Grandprix, Hotdog Storm and Pink Sweets: Suicide Club**, which libretro's MAME flyers do not
   have, now come from its FBNeo ones (Kingdom Grandprix also as Shippu Mahou Daisakusen); DoDonPachi Dai-Ou-Jou Blue
   Label shows Dai-Ou-Jou's.
