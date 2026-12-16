@@ -12,6 +12,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
   page (the region Japan by default), and the training tools, run-ahead and online play every board has. It has every
   game's own training features (Start at stage, Straight to the boss, Out of harm, Bombs and Ships never run out, Hit
   boxes), kept rankings and side art.
+- **Sorcer Striker** (`sstriker`, Raizing, 1993) and **Kingdom Grandprix** (`kingdmgp`, Raizing / Eighting, 1994) on
+  the same board, as the Raizing FPGA core runs them: free play, straight to the title, the board's DIP switches on the
+  Board page, and the training tools, run-ahead and online play every board has.
 - **The mouse pointer hides while it is still**: two seconds after it last moved, in the game; it comes back as soon as
   the mouse moves, and stays while the menu, a leave question, the chat or the CRT picture adjustment is open.
 - **One frame less for the CV1000 and PGM games** (experimental; Game > Input latency): a press shows a whole frame

@@ -44,6 +44,7 @@ Gp9001::Gp9001()
 void Gp9001::Reset() {
     address = 0;
     reg = 0;
+    lastRead = 0;
     std::memset(scroll, 0, sizeof scroll);
     std::memset(flip, 0, sizeof flip);
     // (the scroll registers as the chip's reset leaves them: each 0 written, the sprites' with their offset)
@@ -55,10 +56,12 @@ uint16_t Gp9001::Read(uint32_t offset, bool sideRun) {
     switch (offset & 0xC) {
     case 0x4: {
         const uint16_t at = address & 0x1FFF;
+        const uint16_t value = vram[at >= 0x1C00 ? at - 0x400 : at];
         if (!sideRun) {
             address++;
+            lastRead = value;
         }
-        return vram[at >= 0x1C00 ? at - 0x400 : at];
+        return value;
     }
     default: return 0xFFFF; // (the status at 0xC is the board's: it knows the time)
     }
@@ -171,7 +174,8 @@ void Gp9001::Draw(uint32_t *out) const {
                 continue;
             }
             drawn++;
-            const uint8_t priority = static_cast<uint8_t>((attributes >> 8) & 0x0F);
+            // (Sorcer Striker's board as the Raizing FPGA core draws it: each sprite a priority higher, 15 wrapping to 0)
+            const uint8_t priority = static_cast<uint8_t>(((attributes >> 8) + (spritePriorityUp ? 1 : 0)) & 0x0F);
             uint32_t code = (static_cast<uint32_t>(attributes & 3) << 16) | list[offs + 1];
             const uint32_t colour = (attributes >> 2) & 0x3F;
             const int width = ((list[offs + 2] & 0x0F) + 1) * 8, height = ((list[offs + 3] & 0x0F) + 1) * 8;
@@ -297,6 +301,7 @@ void Gp9001::Serialize(Archive &ar) {
     ar.Pod(spriteScroll);
     ar.Pod(flip);
     ar.Pod(spriteWrites);
+    ar.Pod(lastRead);
 }
 
 } // namespace spelunk

@@ -24,10 +24,14 @@ Toaplan2::Toaplan2()
 }
 
 bool Toaplan2::SetBoard(const std::string &name) {
-    if (name != "bgaregga") {
+    if (name != "bgaregga" && name != "sstriker" && name != "kingdmgp") {
         return false;
     }
     boardName = name;
+    // (Sorcer Striker's board and Kingdom Grandprix's, Mahou Daisakusen's and Shippu Mahou Daisakusen's in MAME)
+    m_sstriker = name == "sstriker" || name == "kingdmgp";
+    m_kingdmgp = name == "kingdmgp";
+    video.spritePriorityUp = name == "sstriker";
     return true;
 }
 
@@ -40,7 +44,7 @@ void Toaplan2::Reset() {
     z80.oki.romSize[0] = static_cast<uint32_t>(soundRom.size());
     z80.oki.rom[1] = nullptr;
     z80.oki.romSize[1] = 0;
-    z80.Reset(CaveZ80::Kind::Garegga);
+    z80.Reset(m_sstriker ? CaveZ80::Kind::Mahoudai : CaveZ80::Kind::Garegga);
     video.Reset();
     m_irq = false;
     m_frameStart = 0;
@@ -55,6 +59,15 @@ void Toaplan2::UpdateIrq(uint64_t at) {
         cpu.budget = std::min(cpu.budget, cpu.cycles);
     }
     cpu.SetInterruptLevel(level, at);
+}
+
+// (Sorcer Striker's board and Kingdom Grandprix's, as the FPGA core has them: the interrupt is down once the 68000
+// takes it)
+void Toaplan2::InterruptAck(unsigned) {
+    if (m_sstriker) {
+        m_irq = false;
+        cpu.SetInterruptLevel(0);
+    }
 }
 
 void Toaplan2::RunFrame() {
@@ -161,6 +174,11 @@ uint16_t Toaplan2::Read16(uint32_t address) {
     if (address >= 0x300000 && address < 0x300010) {
         const uint32_t offset = address & 0xC;
         if (offset == 0xC) {
+            if (m_sstriker) {
+                // (Sorcer Striker's and Kingdom Grandprix's boards, as the FPGA core has them: the chip's answer to the last read of its memory;
+                // the core's own status, 1 while the blank's interrupt waits, comes after it and is never seen)
+                return video.lastRead;
+            }
             // (the status: 1 from line 230 to 246)
             const unsigned line = Line(cpu.ReadTime());
             return line >= 230 && line <= 246 ? 1 : 0;
@@ -226,10 +244,16 @@ void Toaplan2::WriteByteOrWord(uint32_t address, uint16_t value, uint16_t mask) 
         }
         return;
     }
+    if (m_kingdmgp && address == 0x21C01C && (mask & 0x00FF)) {
+        // (Kingdom Grandprix: the coin counters' byte, whose bit 4 picks which half of the OKI's 512 KB it sees)
+        RunSoundTo(cpu.WriteTime());
+        z80.SetOkiHalf((value >> 4) & 1);
+        return;
+    }
     if (address >= 0x300000 && address < 0x300010) {
         const uint32_t offset = address & 0xC;
         video.Write(offset, value, mask);
-        if (offset == 0xC && ((video.reg & 0x7F) == 0x0E || (video.reg & 0x7F) == 0x0F)) {
+        if (!m_sstriker && offset == 0xC && ((video.reg & 0x7F) == 0x0E || (video.reg & 0x7F) == 0x0F)) {
             // (registers 0E and 0F answer the blank's interrupt)
             m_irq = false;
             UpdateIrq();
@@ -253,7 +277,7 @@ void Toaplan2::WriteByteOrWord(uint32_t address, uint16_t value, uint16_t mask) 
         }
         return;
     }
-    if (address == 0x600000 && (mask & 0x00FF)) {
+    if (address == 0x600000 && (mask & 0x00FF) && !m_sstriker) {
         // A byte for the Z80: its side brought up to now and the byte latched. The Raizing FPGA core then holds the
         // 68000's bus cycle until the Z80 acknowledges the byte (its write to E00C): the Z80 is run on to that, and
         // the 68000 waits as long (never more than a frame: a Z80 that does not answer leaves the board's 68000 held)
