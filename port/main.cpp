@@ -1441,6 +1441,39 @@ int main(int argc, char **argv) {
         window = makeWindow(opengl, x, y, w, h, full);
         return window != nullptr;
     };
+    // The preset's own settings (the menu's Shader settings page, recomp-common/shader_params.h): kept for each preset in
+    // settings.ini by its key, the Shader's choice ("crt-lottes"), Your own's preset by its name or --shader's file; set in
+    // the chain each time a preset is loaded. shaderValues: each parameter's value now, in Parameters()' order
+    std::vector<float> shaderValues;
+    bool shaderRowsStale = false; // (the menu's rows to be made again for another preset, after what the menu is doing now)
+    auto shaderKey = [&]() -> std::string {
+        if (!shaderFile.empty()) {
+            return "file:" + recomp::shaders::Utf8(recomp::shaders::PathOf(shaderFile).filename());
+        }
+        const int value = features[shaderAt];
+        if (value == kYourOwnShader) {
+            return "own:" + (ownShader.empty() ? recomp::shaders::Utf8(recomp::shaders::PathOf(preset).filename()) : ownShader);
+        }
+        return value >= 0 && value < static_cast<int>(kShaderCount) ? kShaderIds[value] : "";
+    };
+    auto applyShaderSettings = [&]() {
+        shaderValues.clear();
+        shaderRowsStale = true;
+        if (!shading) {
+            return;
+        }
+        recomp::Ini ini(settingsPath);
+        if (!settingsPath.empty()) {
+            ini.load();
+        }
+        const std::vector<recomp::shaders::Parameter> &parameters = shading->Parameters();
+        shaderValues = recomp::shaders::Values(ini, shaderKey(), parameters);
+        for (size_t i = 0; i < parameters.size(); i++) {
+            if (shaderValues[i] != parameters[i].initial) {
+                shading->SetParameter(parameters[i].name, shaderValues[i]);
+            }
+        }
+    };
     // The picture's way into the window: through `preset` if there is one and it can be made (else as without one, in
     // a window that is not OpenGL's), or the GPU's own, or SDL's renderer
     auto openPresenter = [&]() {
@@ -1451,6 +1484,7 @@ int main(int argc, char **argv) {
                 made->framesPerSecond = 1e9f / static_cast<float>(Hw::kFrameTime.count());
                 shading = std::move(made);
                 overlayStale = true;
+                applyShaderSettings();
                 return true;
             }
             fprintf(stderr, "shader %s: %s; the picture is drawn without it\n", preset.c_str(), why.c_str());
@@ -1473,6 +1507,8 @@ int main(int argc, char **argv) {
     };
     auto closePresenter = [&]() {
         shading.reset();
+        shaderValues.clear();
+        shaderRowsStale = true;
         touch.Stale(); // (the next presenter is given the controls' picture again)
         gadgetsStale = true;
         if (touchTexture) {
@@ -1526,6 +1562,7 @@ int main(int argc, char **argv) {
             std::string why;
             if (shading->Load(next, why)) {
                 preset = next;
+                applyShaderSettings();
             } else {
                 fprintf(stderr, "shader %s: %s; the one before is kept\n", next.c_str(), why.c_str());
                 while (!why.empty() && why.back() == '.') {
@@ -2292,6 +2329,21 @@ int main(int argc, char **argv) {
         menuConfig.features[ownAt].choices = ownChoices.labels;
         menuConfig.features[ownAt].description = recomp::shaders::MenuDescription(folders.shared, folders.game);
     };
+    // The Shader settings page's rows, after the game's features (at shaderRowAt and on): the preset drawing now's
+    // parameters, made again when it changes (before the menu is configured: never while it is calling the host)
+    const size_t shaderRowAt = rowFeature.size();
+    std::vector<recomp::shaders::Row> shaderRows;
+    auto shaderSettingsRows = [&]() {
+        menuConfig.features.resize(std::min(menuConfig.features.size(), shaderRowAt));
+        shaderRows = recomp::shaders::RowsOf(shading ? shading->Parameters() : std::vector<recomp::shaders::Parameter>());
+        shaderRows.resize(std::min(shaderRows.size(), shaderValues.size()));
+        if (menuConfig.features.size() == shaderRowAt) {
+            for (const recomp::shaders::Row &row : shaderRows) {
+                menuConfig.features.push_back({recomp::shaders::kParametersPage, row.title, row.description, row.steps.labels});
+            }
+        }
+        shaderRowsStale = false;
+    };
     // (the Replay slot's row: what each slot holds now)
     auto replaySlotRow = [&]() {
         for (size_t at = 0; at < menuConfig.features.size(); at++) {
@@ -2334,10 +2386,31 @@ int main(int argc, char **argv) {
             if (at == ownAt) {
                 return ownChoices.IndexOf(ownShader);
             }
+            if (at >= shaderRowAt) {
+                const size_t k = at - shaderRowAt;
+                return k < shaderRows.size() && k < shaderValues.size() ? shaderRows[k].steps.IndexOf(shaderValues[k]) : 0;
+            }
             const size_t i = menuFeature(at);
             return attract && attractOff(i) ? attractOwn[i] : features[i];
         };
         mc.setValue = [&, setFeature](size_t at, int v) {
+            if (at >= shaderRowAt) {
+                // (a Shader settings row: the chain's value at once, and kept for this preset)
+                const size_t k = at - shaderRowAt;
+                if (!shading || shaderRowsStale || k >= shaderRows.size() || k >= shaderValues.size() || k >= shading->Parameters().size()) {
+                    return;
+                }
+                const recomp::shaders::Parameter &parameter = shading->Parameters()[k];
+                shaderValues[k] = shaderRows[k].steps.ValueAt(v);
+                shading->SetParameter(parameter.name, shaderValues[k]);
+                if (!settingsPath.empty()) {
+                    recomp::Ini ini(settingsPath);
+                    ini.load();
+                    recomp::shaders::Keep(ini, shaderKey(), parameter, shaderValues[k]);
+                    ini.save();
+                }
+                return;
+            }
             if (at == ownAt) {
                 ownShader = ownChoices.NameAt(v);
                 if (!settingsPath.empty()) {
@@ -2405,6 +2478,9 @@ int main(int argc, char **argv) {
         // (no Board page: the board's settings are the launcher's, a card on the game's page)
         // (the Gadgets page under Display: the panels beside the picture, each on or off, port/gadgets.h; for any play,
         // not only training)
+        // (the Shader settings page under Display: the preset drawing now's own settings, recomp-common/shader_params.h;
+        // with no shader it has no rows, and is not there)
+        mc.pages.push_back({recomp::shaders::kParametersPage, recomp::layout::kDisplay, recomp::shaders::kParametersPageDescription, false});
         mc.pages.push_back({kGadgetsPage, recomp::layout::kDisplay,
                             "Panels beside the picture, in the space a wide window leaves at its sides, each on or off: the game's "
                             "hidden counters, the score each stage made, the game's speed, this machine's frame rate, the controls held."});
@@ -2467,7 +2543,11 @@ int main(int argc, char **argv) {
             recomp::Ini preset("");
             recomp::SetPreset(preset, AllFeatures(), "enhanced");
             std::vector<int> defaults = recomp::FeatureValues(preset, AllFeatures());
-            mc.defaultValue = [defaults = std::move(defaults), ownAt, menuFeature](size_t at) {
+            mc.defaultValue = [&, defaults = std::move(defaults), ownAt, menuFeature](size_t at) {
+                if (at >= shaderRowAt) {
+                    // (a Shader settings row: the preset's own value)
+                    return at - shaderRowAt < shaderRows.size() ? shaderRows[at - shaderRowAt].steps.initial : 0;
+                }
                 return at == ownAt || menuFeature(at) >= defaults.size() ? 0 : defaults[menuFeature(at)];
             };
         }
@@ -2752,6 +2832,7 @@ int main(int argc, char **argv) {
         TurnTo(picture.data(), turnNow(), frozenW, frozenH, frozen);
         standMenu();
         ownMenuRow(); // (the presets there now)
+        shaderSettingsRows(); // (the preset drawing now's settings)
         replaySlotRow();
         menu.Configure(menuConfig);
         menuConfigured = true;
@@ -4321,6 +4402,7 @@ int main(int argc, char **argv) {
     auto stateKey = [&](unsigned press) {
         if (!menuConfigured) {
             ownMenuRow();
+            shaderSettingsRows();
             menu.Configure(menuConfig); // (the menu's slot words need its slotInfo, before it is first opened)
             menuConfigured = true;
         }
@@ -4379,6 +4461,11 @@ int main(int argc, char **argv) {
                 aheadKept.again++;
             }
         }
+        // (another preset chosen in the open menu: its Shader settings rows, now that the menu has done with the choice)
+        if (shaderRowsStale && menu.IsOpen()) {
+            shaderSettingsRows();
+            menu.Configure(menuConfig);
+        }
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             idleMouse.Event(e);
@@ -4433,6 +4520,7 @@ int main(int argc, char **argv) {
             } else if (kHotkeys && !menu.IsOpen() && !net && hotkeys.Any() && !hotkeys.Find(recomp::sdl::HotkeyOf(e)).empty()) {
                 if (!menuConfigured) {
                     ownMenuRow();
+                    shaderSettingsRows();
                     menu.Configure(menuConfig); // (the menu's options, for Step, before it is first opened)
                     menuConfigured = true;
                 }

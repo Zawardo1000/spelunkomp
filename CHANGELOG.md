@@ -7,6 +7,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Shader settings while playing**: Display > Shader settings lists the shader's own settings (scanline strength, mask,
+  curve, brightness and the rest, as its maker named them) and changes the picture as you step them. Each shader keeps
+  its own, and Default puts a row back to the shader's value.
 - **Battle Garegga** (`bgaregga`, Raizing / Eighting, 1996), the first game from beyond Cave's boards, on Toaplan's
   second board (docs/TOAPLAN2.md, issue #240): free play, straight to the title, the board's DIP switches on the Board
   page (the region Japan by default), and the training tools, run-ahead and online play every board has. It has every

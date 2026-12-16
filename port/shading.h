@@ -28,6 +28,8 @@
 
 #include <SDL3/SDL.h>
 
+#include "../recomp-common/shader_params.h"
+
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
@@ -52,6 +54,14 @@ public:
     const std::string &Preset() const {
         return m_preset;
     }
+    // The preset's parameters (its passes' `#pragma parameter`s, each once, its own value as the preset sets it), as
+    // Load found them: the menu's Shader settings page (recomp-common/shader_params.h). None with a librashader that
+    // cannot list them
+    const std::vector<recomp::shaders::Parameter> &Parameters() const {
+        return m_parameters;
+    }
+    // A parameter's value in the preset drawing now, from the next picture on
+    void SetParameter(const std::string &name, float value);
     // The board's frames a second (the presets that move with time count them)
     float framesPerSecond = 60.0f;
     // Shows a picture (`width` x `height` pixels, each red, green, blue and a spare byte in memory) in the
@@ -128,6 +138,7 @@ private:
     bool m_vsync = false; // (SetVsync's)
     void *m_chain = nullptr; // (librashader's libra_gl_filter_chain_t)
     std::string m_preset;
+    std::vector<recomp::shaders::Parameter> m_parameters;
     // (the picture's texture, and the one the preset draws into, of `where`'s size, unturned; a framebuffer for each)
     uint32_t m_picture = 0, m_drawn = 0, m_pictureFrame = 0, m_drawnFrame = 0;
     int m_width = 0, m_height = 0, m_drawnWidth = 0, m_drawnHeight = 0;
