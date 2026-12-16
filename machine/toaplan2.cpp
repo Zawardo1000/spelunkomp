@@ -24,12 +24,14 @@ Toaplan2::Toaplan2()
 }
 
 bool Toaplan2::SetBoard(const std::string &name) {
-    if (name != "bgaregga" && name != "sstriker") {
+    if (name != "bgaregga" && name != "sstriker" && name != "kingdmgp") {
         return false;
     }
     boardName = name;
-    m_sstriker = name == "sstriker";
-    video.spritePriorityUp = m_sstriker;
+    // (Sorcer Striker's board and Kingdom Grandprix's, Mahou Daisakusen's and Shippu Mahou Daisakusen's in MAME)
+    m_sstriker = name == "sstriker" || name == "kingdmgp";
+    m_kingdmgp = name == "kingdmgp";
+    video.spritePriorityUp = name == "sstriker";
     return true;
 }
 
@@ -59,7 +61,8 @@ void Toaplan2::UpdateIrq(uint64_t at) {
     cpu.SetInterruptLevel(level, at);
 }
 
-// (Sorcer Striker's board, as the FPGA core has it: the interrupt is down once the 68000 takes it)
+// (Sorcer Striker's board and Kingdom Grandprix's, as the FPGA core has them: the interrupt is down once the 68000
+// takes it)
 void Toaplan2::InterruptAck(unsigned) {
     if (m_sstriker) {
         m_irq = false;
@@ -172,7 +175,7 @@ uint16_t Toaplan2::Read16(uint32_t address) {
         const uint32_t offset = address & 0xC;
         if (offset == 0xC) {
             if (m_sstriker) {
-                // (Sorcer Striker's board, as the FPGA core has it: the chip's answer to the last read of its memory;
+                // (Sorcer Striker's and Kingdom Grandprix's boards, as the FPGA core has them: the chip's answer to the last read of its memory;
                 // the core's own status, 1 while the blank's interrupt waits, comes after it and is never seen)
                 return video.lastRead;
             }
@@ -239,6 +242,12 @@ void Toaplan2::WriteByteOrWord(uint32_t address, uint16_t value, uint16_t mask) 
             RunSoundTo(cpu.WriteTime());
             z80.SharedRam()[((address - 0x218000) >> 1) & 0x1FFF] = static_cast<uint8_t>(value);
         }
+        return;
+    }
+    if (m_kingdmgp && address == 0x21C01C && (mask & 0x00FF)) {
+        // (Kingdom Grandprix: the coin counters' byte, whose bit 4 picks which half of the OKI's 512 KB it sees)
+        RunSoundTo(cpu.WriteTime());
+        z80.SetOkiHalf((value >> 4) & 1);
         return;
     }
     if (address >= 0x300000 && address < 0x300010) {

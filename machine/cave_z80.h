@@ -83,6 +83,12 @@ public:
     uint8_t *SharedRam() {
         return m_ram.data();
     }
+    // (Kingdom Grandprix's board) which 256 KB half of the OKI's ROM it sees
+    void SetOkiHalf(unsigned half) {
+        for (int bank = 0; bank < 4; bank++) {
+            oki.SetBank(bank, static_cast<uint8_t>(half * 4 + bank));
+        }
+    }
 
     void Serialize(Archive &ar);
     // (for a hash of the board: what this side holds that decides what it does next)
