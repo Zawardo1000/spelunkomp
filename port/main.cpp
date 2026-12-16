@@ -135,6 +135,7 @@ constexpr const char *kInLauncher[] = {
     "renderer",                                                                          // how the picture is drawn
     "crt_output", "crt_display",                                                         // the arcade monitor's mode
     "online_ping", "online_delay", "online_hide_names",                                  // how a match shows
+    "online_side",                                                                       // set before hosting or joining
     "screen", "menu_orientation", "scanline_direction",                                  // how the monitor stands
     "boot", "keep_awake",                                                                // how the game starts and runs
     "scene_clip_length",                                                                 // export sizes
@@ -4538,6 +4539,12 @@ int main(int argc, char **argv) {
                 bootUnseen(net.get()); // (straight to the title, as the host has it: both sides alike)
                 localIn = false;
                 frameCount = 0;
+                // (this player wanted a side and hasn't it: the other wanted it too, and the host picked at random)
+                if (const int wanted = net->SideWanted(); wanted && net->SidesByPreference() && net->Local() != wanted - 1) {
+                    netScreen.Told(wanted == 1 ? "Both players wanted player 1, so the sides were picked at random: you're player 2."
+                                               : "Both players wanted player 2, so the sides were picked at random: you're player 1.",
+                                   tick);
+                }
                 fprintf(stderr, "online: player 1 %s, player 2 %s\n", net->Name(0).empty() ? "(no name)" : net->Name(0).c_str(),
                         net->Name(1).empty() ? "(no name)" : net->Name(1).c_str());
             }

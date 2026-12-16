@@ -7,6 +7,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Preferred side online**: the Online page's **Preferred side** (No preference, Player 1, Player 2) picks the player
+  you are in a match, hosting or joining. A player with a preference gets it; both wanting the same one, it is picked at
+  random and the chat says so; neither, the host is player 1 as before. Both copies need this version.
 - **Quit to launcher, one key or button**: the launcher's Controllers page has a new row for it, empty until you give it
   one. Pressed, the game quits at once and the launcher is back, as the menu's Quit game does.
 - **The mouse pointer hides while it is still**: two seconds after it last moved, in the game; it comes back as soon as
