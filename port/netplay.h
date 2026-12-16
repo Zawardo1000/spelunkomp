@@ -104,7 +104,7 @@ public:
     static constexpr int kDefaultPort = 7845;
     // The packets' layout (2: each player's own autofire in the hello and the welcome); two copies must have the same
     // to play, and the lobby shows only matches of this one (the launcher asks with it too)
-    static constexpr int kProtocol = 3; // (3: each packet of controls says the sender's Reset game, and how many have been done)
+    static constexpr int kProtocol = 4; // (3: each packet of controls says the sender's Reset game, and how many have been done; 4: the hello says the side its player wants, Preferred side, and the welcome which player the joining side is)
     // The number said to the introduction service for kProtocol, which lists a lobby's matches and a waiting room's
     // players by it: this toolkit's own (4000 and up; the CPS-3 toolkit's are 3000 and up, cps2recomp's under 100), so that its
     // lobby and waiting room are its games' alone, though the service is the same
@@ -184,6 +184,14 @@ public:
     }
     uint64_t Silent() const;
     // This side's player (0: player 1)
+    // The side this player wanted (Preferred side: 0 none, 1 player 1, 2 player 2), and whether the sides of this match were
+    // given by what each wanted (not when the host's player was already in the game it played while it waited)
+    int SideWanted() const {
+        return wantedSide;
+    }
+    bool SidesByPreference() const {
+        return sidesByPreference;
+    }
     int Local() const {
         return local;
     }
@@ -305,7 +313,9 @@ private:
     void Punched(const NetAddress &from);
     std::string Addresses() const; // (this side's, as JSON)
     NetAddress peer;
-    int local = 0, remote = 1;
+    int local = 0, remote = 1; // (this side's player and the other's: the host's, from Preferred side, in Waiting; the joining side's, from the welcome)
+    int wantedSide = 0;        // (this player's Preferred side: 0 none, 1 player 1, 2 player 2)
+    bool sidesByPreference = false; // (the sides of this match were given by what each wanted: the host's welcome says so)
     int delay = kDefaultDelay;
     std::array<uint16_t, kInputs> localInput{}, remoteInput{};
     uint64_t localUpTo = 0;  // this side's controls are known for the frames before this

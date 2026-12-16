@@ -9,7 +9,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 - **Shader settings while playing**: Display > Shader settings lists the shader's own settings (scanline strength, mask,
   curve, brightness and the rest, as its maker named them) and changes the picture as you step them. Each shader keeps
-  its own, and Default puts a row back to the shader's value
+  its own, and Default puts a row back to the shader's value.
+- **Preferred side online**: the Online page's **Preferred side** (No preference, Player 1, Player 2) picks the player
+  you are in a match, hosting or joining. A player with a preference gets it; both wanting the same one, it is picked at
+  random and the chat says so; neither, the host is player 1 as before. Both copies need this version.
 - **Quit to launcher, one key or button**: the launcher's Controllers page has a new row for it, empty until you give it
   one. Pressed, the game quits at once and the launcher is back, as the menu's Quit game does.
 - **The mouse pointer hides while it is still**: two seconds after it last moved, in the game; it comes back as soon as
@@ -27,6 +30,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **A black window with a shader on, once the picture or the menu grew past a size**, on PCs whose graphics driver
+  forces antialiasing (an override in the NVIDIA control panel): the picture is now drawn to the window, never copied,
+  which such a window refuses at any size but its own.
 - **The Speed graph and Speed readout show the slowdown of the Cave 68000 games** (DoDonPachi, DonPachi, ESP Ra.De.,
   Guwange and the others): they stayed at 100% through it, as a game that is late still writes sprites. A frame is now
   late when the game has not swapped its sprite lists. Hotdog Storm, which never swaps them, is measured as before.
