@@ -5,8 +5,23 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 0.12.0-beta.1
+
+Three games from beyond Cave's boards: Battle Garegga, Sorcer Striker and Kingdom Grandprix on Toaplan's second
+board, matched frame by frame against the Raizing FPGA core, Garegga with every training feature and the other two
+with hit boxes. Shader settings while playing, black frame insertion on 120 Hz and faster screens, Set up buttons in
+the in-game menu, and save states from a gamepad button.
+
 ### Added
 
+- **Black frame insertion** (Display > Black frame insertion): on a screen of 120 Hz or faster (180, 240, 360 Hz and
+  up), black frames between the game's frames clear its motion blur. Sharpest shows one lit frame in each game frame,
+  Brighter half of them. It rests while the menu is open, paused or fast forwarding.
+- **Set up buttons in the in-game menu** (Controls page): pick a controller, then press the button you want for each
+  control as it lights up on a picture of the panel, as in the launcher.
+- **Save states from a gamepad button**: Save state, Load state and the slot before or after can be given buttons on
+  the Controllers page. Each slot shows the stage, the score, when it was saved and a small picture of the screen.
+  A game's folder now goes inside Spelunkomp's own (`Spelunkomp/Games/<game>`); folders from before are moved in once.
 - **Shader settings while playing**: Display > Shader settings lists the shader's own settings (scanline strength, mask,
   curve, brightness and the rest, as its maker named them) and changes the picture as you step them. Each shader keeps
   its own, and Default puts a row back to the shader's value.
