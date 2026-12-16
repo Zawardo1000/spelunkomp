@@ -278,10 +278,21 @@ void Toaplan2::WriteByteOrWord(uint32_t address, uint16_t value, uint16_t mask) 
         return;
     }
     if (address == 0x600000 && (mask & 0x00FF) && !m_sstriker) {
-        // A byte for the Z80: its side brought up to now, the byte latched, and time for it to take it
-        RunSoundTo(cpu.cycles);
+        // A byte for the Z80: its side brought up to now and the byte latched. The Raizing FPGA core then holds the
+        // 68000's bus cycle until the Z80 acknowledges the byte (its write to E00C): the Z80 is run on to that, and
+        // the 68000 waits as long (never more than a frame: a Z80 that does not answer leaves the board's 68000 held)
+        const uint64_t at = cpu.WriteTime();
+        RunSoundTo(at);
         z80.Command(value & 0xFF);
-        RunSoundTo(cpu.cycles + kCommandCycles);
+        uint64_t to = at;
+        while (z80.CommandWaits() && to < at + kFrameCycles) {
+            to += 64;
+            RunSoundTo(to);
+        }
+        if (!z80.CommandWaits()) {
+            const uint64_t answered = z80.AcknowledgedAt() * z80.CpuCyclesPerCycle() + kAcknowledgeCycles;
+            cpu.cycles += answered > at ? answered - at : 0;
+        }
         return;
     }
 }

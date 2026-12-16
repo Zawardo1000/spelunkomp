@@ -82,7 +82,8 @@ public:
     static constexpr uint64_t kFrameNanoseconds = kFrameCycles * 1000 / 16; // 16,832,000
     // (the Z80's side brought up to the 68000's time this often in a frame, and when a byte is written to it)
     static constexpr unsigned kZ80Steps = 64;
-    static constexpr uint64_t kCommandCycles = 800; // (50 microseconds)
+    // (the 68000's bus cycle ends this long after the Z80's acknowledging write, in the FPGA core)
+    static constexpr uint64_t kAcknowledgeCycles = 0;
     uint64_t frame = 0;
     // Frames in which the game wrote a new sprite list (its own speed: one a frame when it keeps up)
     uint32_t pictures = 0;
