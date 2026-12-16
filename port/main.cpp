@@ -140,7 +140,7 @@ constexpr const char *kInLauncher[] = {
     "crt_output", "crt_display",                                                         // the arcade monitor's mode
     "online_ping", "online_delay", "online_hide_names",                                  // how a match shows
     "online_side",                                                                       // set before hosting or joining
-    "screen", "menu_orientation", "scanline_direction",                                  // how the monitor stands
+    "screen", "menu_orientation",                                                        // how the monitor stands
     "boot", "keep_awake",                                                                // how the game starts and runs
     "scene_clip_length",                                                                 // export sizes
     "display_borderless",                                                                // how full screen is made
@@ -149,8 +149,9 @@ constexpr const char *kInLauncher[] = {
 // Your own's preset is chosen from the shaders folder it opens (a tester, 2026-12-07: "impossible to find" there); and
 // the slowdown, which takes effect on the next frame (setTiming, before each one), so a slow device can try Light or
 // Lighter in a busy scene (the user, 2026-12-09). Online it is the host's, and fixed for the match
-// (fixedForMatch)
-constexpr const char *kInBoth[] = {"shader", "slowdown"};
+// (fixedForMatch). And the scanline direction, beside the shader it turns (the user, 2026-12-16: "that option should
+// be in the in game menu"); read as each frame is shown, so a change shows at once
+constexpr const char *kInBoth[] = {"shader", "scanline_direction", "slowdown"};
 bool InGameMenu(const recomp::FeatureInfo &feature) {
     const std::string name = feature.name, category = feature.category;
     if (category == recomp::layout::kBoard || category == "Arcade monitor") {
@@ -3957,7 +3958,7 @@ int main(int argc, char **argv) {
             int ow = 0, oh = 0;
             SDL_GetWindowSizeInPixels(window, &ow, &oh);
             const int lines = features[linesAt];
-            const bool across = lines == 2 || (lines == 0 && ow > oh);
+            const bool across = lines == 2 || (lines == 1 && ow > oh); // (Vertical 0, Auto 1, Horizontal 2)
             const bool stand = across && turn;
             if (!shadeReading) {
                 shadePicture = picture;

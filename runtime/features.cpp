@@ -51,18 +51,19 @@ namespace {
               "Scanlines: strong", "Scanlines: OSSC", "Scanlines: dark", "xBRZ", "ScaleFX", "Your own"},
              {kShaderIds, kShaderIds + kShaderCount},
              {kShaderNumbered, kShaderNumbered + sizeof kShaderNumbered / sizeof kShaderNumbered[0]}},
-            // (kept by name: before Auto, 0 was Vertical, the default, and 1 Horizontal. An old 0 is read as Auto, the
-            // default now, and 1 as Horizontal; Vertical is written with no number, which an older build reads as its
-            // default, Vertical)
+            // (kept by name. Vertical is the default again (the user, 2026-12-16: the lines should run as on the
+            // cabinet); Auto, the default from #28 to 0.12.0's betas, took its id "auto" with it, so a file that says auto
+            // (which is every file that never chose: the default was written out) is read by its number, 0, which has
+            // always meant Vertical; Auto chosen from now on is "by-screen", which an older build reads as its own default)
             {"scanline_direction", "Display", "Scanline direction",
-             "Which way a shader's lines run in a game made for a monitor on its side. Auto: as the screen is shaped. The "
-             "picture stood up on a screen wider than tall, the lines run across it, as on an ordinary monitor; on a screen "
-             "taller than wide (one turned on its side, a phone held upright) or As the cabinet, they run as on the cabinet. "
-             "Vertical: always as on the cabinet, whose monitor was turned on its side, so its lines run up and down the "
-             "picture (the shader draws the board's picture as it sends it, and that is then stood up). Horizontal: always "
-             "the picture stood up first and then shaded, so the lines run across the screen. A game made for an upright "
-             "monitor (Akai Katana, Deathsmiles) is the same any way.",
-             0, {"Auto", "Vertical", "Horizontal"}, {"auto", "vertical", "horizontal"}, {"auto", "horizontal"}},
+             "Which way a shader's lines run in a game made for a monitor on its side. Vertical (the default): as on the "
+             "cabinet, whose monitor was turned on its side, so its lines run up and down the picture (the shader draws the "
+             "board's picture as it sends it, and that is then stood up). Auto: as the screen is shaped. The picture stood "
+             "up on a screen wider than tall, the lines run across it, as on an ordinary monitor; on a screen taller than "
+             "wide (one turned on its side, a phone held upright) or As the cabinet, they run as on the cabinet. "
+             "Horizontal: always the picture stood up first and then shaded, so the lines run across the screen. A game "
+             "made for an upright monitor (Akai Katana, Deathsmiles) is the same any way.",
+             0, {"Vertical", "Auto", "Horizontal"}, {"vertical", "by-screen", "horizontal"}, {"vertical", "horizontal"}},
             // (kept by name: before Auto the numbers were Off and the frames, 0 to 4, and they still are; Auto is written
             // with no number, which an older build reads as its default, Off. port/auto_ahead.h)
             {"run_ahead", kInputLatencyPage, "Run-ahead",
