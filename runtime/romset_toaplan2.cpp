@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
-// A Toaplan 2 board's set (machine/toaplan2.h): the program in two halves (the even bytes, the odd), the Z80's
+// A Toaplan 2 board's set (machine/toaplan2.h): the program in two halves (the even bytes, the odd) or one, the Z80's
 // program, the video chip's tiles (files one after another, as MAME's region has them), the text layer's tiles and the
 // OKI's samples; the board's DIP switches as game.cfg sets them.
 #include "../machine/toaplan2.h"
@@ -8,6 +8,7 @@
 #include "romset_source.h"
 
 #include <sstream>
+#include <utility>
 
 namespace spelunk {
 
@@ -87,19 +88,25 @@ bool LoadSet(const std::string &where, const GameConfig &config, Toaplan2 &board
             }
             return true;
         };
-        // The program: the even bytes and the odd
+        // The program: the even bytes and the odd; or one 16-bit ROM, each word's low byte first (Sorcer Striker's)
         std::vector<std::vector<uint8_t>> halves;
         if (!files("program", halves)) {
             continue;
         }
-        if (halves.size() != 2 || halves[0].size() != halves[1].size()) {
+        if (halves.size() == 1 && halves[0].size() % 2 == 0) {
+            board.program = halves[0];
+            for (size_t n = 0; n < board.program.size(); n += 2) {
+                std::swap(board.program[n], board.program[n + 1]);
+            }
+        } else if (halves.size() != 2 || halves[0].size() != halves[1].size()) {
             missing = "program";
             continue;
-        }
-        board.program.assign(halves[0].size() * 2, 0);
-        for (size_t n = 0; n < halves[0].size(); n++) {
-            board.program[n * 2] = halves[0][n];
-            board.program[n * 2 + 1] = halves[1][n];
+        } else {
+            board.program.assign(halves[0].size() * 2, 0);
+            for (size_t n = 0; n < halves[0].size(); n++) {
+                board.program[n * 2] = halves[0][n];
+                board.program[n * 2 + 1] = halves[1][n];
+            }
         }
         std::vector<uint8_t> tiles, text;
         if (!joined("z80", board.z80.rom) || !joined("tiles", tiles) || !joined("sound", board.soundRom)) {

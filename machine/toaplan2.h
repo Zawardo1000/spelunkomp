@@ -142,6 +142,8 @@ private:
         uint32_t run = 0;
         uint16_t address = 0;
     } m_side;
+    bool m_sstriker = false; // (Sorcer Striker's board: board = sstriker)
+    void InterruptAck(unsigned level) override;
     void UpdateIrq(uint64_t at);
     void UpdateIrq() {
         UpdateIrq(cpu.cycles);

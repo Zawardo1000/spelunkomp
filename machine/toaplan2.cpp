@@ -24,10 +24,12 @@ Toaplan2::Toaplan2()
 }
 
 bool Toaplan2::SetBoard(const std::string &name) {
-    if (name != "bgaregga") {
+    if (name != "bgaregga" && name != "sstriker") {
         return false;
     }
     boardName = name;
+    m_sstriker = name == "sstriker";
+    video.spritePriorityUp = m_sstriker;
     return true;
 }
 
@@ -40,7 +42,7 @@ void Toaplan2::Reset() {
     z80.oki.romSize[0] = static_cast<uint32_t>(soundRom.size());
     z80.oki.rom[1] = nullptr;
     z80.oki.romSize[1] = 0;
-    z80.Reset(CaveZ80::Kind::Garegga);
+    z80.Reset(m_sstriker ? CaveZ80::Kind::Mahoudai : CaveZ80::Kind::Garegga);
     video.Reset();
     m_irq = false;
     m_frameStart = 0;
@@ -55,6 +57,14 @@ void Toaplan2::UpdateIrq(uint64_t at) {
         cpu.budget = std::min(cpu.budget, cpu.cycles);
     }
     cpu.SetInterruptLevel(level, at);
+}
+
+// (Sorcer Striker's board, as the FPGA core has it: the interrupt is down once the 68000 takes it)
+void Toaplan2::InterruptAck(unsigned) {
+    if (m_sstriker) {
+        m_irq = false;
+        cpu.SetInterruptLevel(0);
+    }
 }
 
 void Toaplan2::RunFrame() {
@@ -161,6 +171,11 @@ uint16_t Toaplan2::Read16(uint32_t address) {
     if (address >= 0x300000 && address < 0x300010) {
         const uint32_t offset = address & 0xC;
         if (offset == 0xC) {
+            if (m_sstriker) {
+                // (Sorcer Striker's board, as the FPGA core has it: the chip's answer to the last read of its memory;
+                // the core's own status, 1 while the blank's interrupt waits, comes after it and is never seen)
+                return video.lastRead;
+            }
             // (the status: 1 from line 230 to 246)
             const unsigned line = Line(cpu.ReadTime());
             return line >= 230 && line <= 246 ? 1 : 0;
@@ -229,7 +244,7 @@ void Toaplan2::WriteByteOrWord(uint32_t address, uint16_t value, uint16_t mask) 
     if (address >= 0x300000 && address < 0x300010) {
         const uint32_t offset = address & 0xC;
         video.Write(offset, value, mask);
-        if (offset == 0xC && ((video.reg & 0x7F) == 0x0E || (video.reg & 0x7F) == 0x0F)) {
+        if (!m_sstriker && offset == 0xC && ((video.reg & 0x7F) == 0x0E || (video.reg & 0x7F) == 0x0F)) {
             // (registers 0E and 0F answer the blank's interrupt)
             m_irq = false;
             UpdateIrq();
@@ -253,7 +268,7 @@ void Toaplan2::WriteByteOrWord(uint32_t address, uint16_t value, uint16_t mask) 
         }
         return;
     }
-    if (address == 0x600000 && (mask & 0x00FF)) {
+    if (address == 0x600000 && (mask & 0x00FF) && !m_sstriker) {
         // A byte for the Z80: its side brought up to now, the byte latched, and time for it to take it
         RunSoundTo(cpu.cycles);
         z80.Command(value & 0xFF);
