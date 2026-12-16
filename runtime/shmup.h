@@ -35,6 +35,9 @@ struct Facts {
     // Free play (a 68000 board's: the credit at Start, runtime/arcade.h): 0, or Start is pressed again for the player
     // this many frames apart until the game has taken the credit (a game that answers the first with its title)
     uint32_t startAgain = 0;
+    // Free play's press of Start puts a coin in for the player (arcade::CoinAtStart), for a game a credit in its memory
+    // does not wake
+    bool coinAtStart = false;
 
     // --- How a game is begun at another stage (CV1000) ---
     // The game's routines that begin a new game take the stage (0 for the first) in a register: each one's address

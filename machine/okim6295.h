@@ -40,6 +40,9 @@ public:
     // The Z80 boards' paging instead (Mazinger Z, Air Gallet: machine/cave_z80.h): no NMK112, each chip's 256 KB two
     // halves of 128 KB, each set to any 128 KB of its ROM
     bool halves = false;
+    // (with the NMK112: whether a chip's phrase table is paged with the banks, a quarter with each. DonPachi's second
+    // chip; Battle Garegga's one)
+    bool pagedTable[2] = {false, true};
     void SetHalves(int chip, uint8_t low, uint8_t high);
     // One sample of a chip's own (a 132nd of its clock), for a board that mixes the chips itself: its four voices
     // added, each 12 bits

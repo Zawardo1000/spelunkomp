@@ -418,6 +418,11 @@ public:
         pc = returnAddress;
         Exception(32 + number, returnAddress, -1);
     }
+    // (lines 1010 and 1111: the exceptions through vectors 10 and 11, the instruction's own address stacked)
+    void LineException(unsigned vector, uint32_t address) {
+        pc = address;
+        Exception(vector, address, -1);
+    }
     void ReturnFromException() {
         const uint16_t sr = Pop16();
         pc = Pop32();

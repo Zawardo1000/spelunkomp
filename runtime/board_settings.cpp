@@ -79,7 +79,9 @@ namespace {
         const size_t colon = place.find(':');
         const std::string at = place.substr(0, colon), bits = colon == std::string::npos ? "" : place.substr(colon + 1);
         bool ok = false;
-        if (kind == "eeprom") {
+        // ("dip B:low-high": a Toaplan 2 board's DIP switches, bank B of the three, the same as an EEPROM's word to the
+        // store: machine/toaplan2.h)
+        if (kind == "eeprom" || kind == "dip") {
             setting.ram = false;
             setting.bytes = 2;
             ok = Number(at, setting.at, 10) && setting.at < 256 && Bits(bits, 16, setting.low, setting.high);
@@ -92,7 +94,7 @@ namespace {
                  Bits(bits, static_cast<int>(setting.bytes) * 8, setting.low, setting.high);
         }
         if (!ok) {
-            problem = what + ": where is \"eeprom W:low-high\" (a word 0 to 255) or \"ram ADDRESS.b:low-high\" (or .w; the address in hex), "
+            problem = what + ": where is \"eeprom W:low-high\" (a word 0 to 255), \"dip B:low-high\" or \"ram ADDRESS.b:low-high\" (or .w; the address in hex), "
                              "not \"" + where + "\"";
             return false;
         }

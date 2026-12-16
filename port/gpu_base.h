@@ -53,6 +53,8 @@ public:
     }
     // Shows a picture made on the CPU (32 bits a pixel, red in the low byte) instead of the screen
     void PresentPicture(const uint32_t *pixels, int width, int height, const SDL_FRect &to);
+    // Shows a pure black frame into the window (for high-refresh black frame insertion, port/bfi.h)
+    void PresentBlack();
     // The window drawn into from now on, the one before let go of; none: no window (presents show nothing). The device
     // and all it holds stay. False if the window will not do (and there is then none)
     bool SetWindow(SDL_Window *window);

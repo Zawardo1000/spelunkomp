@@ -1,0 +1,3 @@
+# The checks' play: after the boot and story, a coin, start, then the shot held and the stick moved (the region
+# Japan, as a new board)
+--dips 00:00:01 --system 2300:6:4 --system 2400:6:0x10 --press 2500:8000:0x10 --press 2800:120:4 --press 3100:120:8 --press 3400:200:1 --press 3800:150:2 --press 4200:20:0x20

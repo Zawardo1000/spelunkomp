@@ -6,6 +6,7 @@
 #include "../machine/cave68k.h"
 #include "../machine/cv1000.h"
 #include "../machine/pgm.h"
+#include "../machine/toaplan2.h"
 
 #include <memory>
 
@@ -44,6 +45,10 @@ bool CheckSetFor(const char *text, const std::string &path, std::string &message
     // (the collection's launcher checks every game's set, whatever its hardware)
     if (config["hardware"] == "pgm") {
         auto board = std::make_unique<Pgm>();
+        return LoadSet(path, config, *board, message);
+    }
+    if (config["hardware"] == "toaplan2") {
+        auto board = std::make_unique<Toaplan2>();
         return LoadSet(path, config, *board, message);
     }
     if (config["hardware"] == "cave68k") {

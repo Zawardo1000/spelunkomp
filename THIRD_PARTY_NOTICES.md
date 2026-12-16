@@ -57,6 +57,15 @@ paging of the sample ROMs. The sound side of Mazinger Z's and Air Gallet's board
 memory and ports, the latches between the two CPUs, the chips' clocks and their shares of the mix) and the rule that
 unscrambles Mazinger Z's sprite ROM (runtime/romset.cpp) are from `cave.cpp` too.
 
+## MAME: Toaplan's second board (BSD-3-Clause, as above)
+
+The memory map, interrupts, inputs and frame timing of Toaplan's second board as Raizing's Battle Garegga has it
+(machine/toaplan2.*), the GP9001 video chip's registers, memory, sprites, layers and priorities (machine/gp9001.*), the
+text layer and its line select and line scroll, and the sound side's memory, latches and chip clocks (machine/cave_z80.*)
+were written with MAME's `src/mame/toaplan/raizing.cpp` (Quench, Yochizo, David Haywood), `gp9001.cpp` (Quench, David
+Haywood) and `toaplan_txtilemap.cpp` (Quench, Yochizo, David Haywood) as the reference; the OKI's paging with
+`src/devices/machine/nmk112.cpp` (Alex W. Jackson), as for DonPachi.
+
 ## ymfm (BSD-3-Clause)
 
 Yamaha FM synthesis by Aaron Giles, [ymfm](https://github.com/aaronsgiles/ymfm) revision 81aec25, copyright (c) 2021

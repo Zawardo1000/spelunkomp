@@ -51,10 +51,10 @@ uint8_t OkiPair::Byte(int chip, uint32_t at) const {
         return rom[chip][((static_cast<uint32_t>(m_banks[chip * 4 + (at >> 17)]) << 17) | (at & 0x1FFFF)) % romSize[chip]];
     }
     // (the second chip's phrase table is paged a quarter at a time with the banks; the rest a 64 KB bank at a time)
-    const unsigned bank = chip == 1 && at < 0x400 ? at >> 8 : at >> 16;
+    const unsigned bank = pagedTable[chip] && at < 0x400 ? at >> 8 : at >> 16;
     const uint32_t pages = romSize[chip] >> 16;
     const uint32_t page = m_banks[chip * 4 + bank] % pages;
-    const uint32_t from = (page << 16) | (chip == 1 && at < 0x400 ? at : at & 0xFFFF);
+    const uint32_t from = (page << 16) | (pagedTable[chip] && at < 0x400 ? at : at & 0xFFFF);
     return rom[chip][from];
 }
 

@@ -187,6 +187,7 @@ namespace {
         void(GL_CALL *BlendFunc)(GLenum, GLenum);
         void(GL_CALL *ActiveTexture)(GLenum);
         void(GL_CALL *Viewport)(GLint, GLint, GLsizei, GLsizei);
+        void(GL_CALL *Finish)();
         bool Load() {
             bool all = true;
             auto take = [&](auto &function, const char *symbol) {
@@ -229,6 +230,7 @@ namespace {
             take(BlendFunc, "glBlendFunc");
             take(ActiveTexture, "glActiveTexture");
             take(Viewport, "glViewport");
+            take(Finish, "glFinish");
             return all;
         }
     } gl;
@@ -463,6 +465,7 @@ void Shading::Close() {
     m_overlay = m_layer = m_program = m_array = 0;
     m_overlayWidth = m_overlayHeight = m_layerWidth = m_layerHeight = 0;
     m_width = m_height = m_drawnWidth = m_drawnHeight = 0;
+    m_hasLast = false;
 }
 
 bool Shading::Load(const std::string &preset, std::string &error) {
@@ -647,9 +650,87 @@ void Shading::ShowNow(const uint32_t *pixels, int width, int height, const SDL_F
     if (m_layer) {
         Lay(m_layer, 0, 0, windowWidth, windowHeight, 0, true);
     }
+    m_lastWhere = where;
+    m_lastTurn = turn;
+    m_lastShaded = shade && m_chain != nullptr && m_drawn != 0;
+    m_lastOverlay = overlay;
+    m_hasLast = true;
     if (keepLast) {
         Keep();
     }
+    SDL_GL_SwapWindow(m_window);
+}
+
+void Shading::Repeat() {
+    Wait();
+    if (Away()) {
+        return;
+    }
+    SDL_GetWindowSizeInPixels(m_window, &m_windowWidth, &m_windowHeight);
+    Do([&] { RepeatNow(); });
+}
+
+void Shading::RepeatNow() {
+    if (!m_context || !m_hasLast) {
+        return;
+    }
+    MakeCurrent();
+    const int windowWidth = m_windowWidth, windowHeight = m_windowHeight;
+    gl.Disable(GL_SCISSOR_TEST);
+    gl.BindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    gl.Viewport(0, 0, windowWidth, windowHeight);
+    gl.ClearColor(0, 0, 0, 1);
+    gl.Clear(GL_COLOR_BUFFER_BIT);
+    if (m_backdrop && m_lastWhere.w >= 1 && m_lastWhere.h >= 1) {
+        Backdrop(m_lastWhere, m_lastTurn, windowWidth, windowHeight);
+        gl.Viewport(0, 0, windowWidth, windowHeight);
+    }
+    const int left = static_cast<int>(std::lround(m_lastWhere.x)), right = static_cast<int>(std::lround(m_lastWhere.x + m_lastWhere.w));
+    const int top = windowHeight - static_cast<int>(std::lround(m_lastWhere.y)), foot = windowHeight - static_cast<int>(std::lround(m_lastWhere.y + m_lastWhere.h));
+    if (m_lastShaded && m_drawn) {
+        if (!m_lastTurn) {
+            gl.BindFramebuffer(GL_READ_FRAMEBUFFER, m_drawnFrame);
+            gl.BlitFramebuffer(0, 0, m_drawnWidth, m_drawnHeight, left, top, right, foot, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        } else {
+            Lay(m_drawn, left, foot, right - left, top - foot, m_lastTurn, false);
+        }
+    } else if (m_picture) {
+        if (!m_lastTurn) {
+            gl.BindFramebuffer(GL_READ_FRAMEBUFFER, m_pictureFrame);
+            gl.BlitFramebuffer(0, 0, m_width, m_height, left, top, right, foot, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+        } else {
+            Lay(m_picture, left, foot, right - left, top - foot, m_lastTurn, false);
+        }
+    }
+    gl.BindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+    if (m_lastOverlay && m_overlay) {
+        Lay(m_overlay, left, foot, right - left, top - foot, 0, true);
+    }
+    if (m_layer) {
+        Lay(m_layer, 0, 0, windowWidth, windowHeight, 0, true);
+    }
+    SDL_GL_SwapWindow(m_window);
+}
+
+void Shading::ShowBlack(bool sync) {
+    Wait();
+    if (Away()) {
+        return;
+    }
+    SDL_GetWindowSizeInPixels(m_window, &m_windowWidth, &m_windowHeight);
+    Do([&] { ShowBlackNow(sync); });
+}
+
+void Shading::ShowBlackNow(bool) {
+    if (!m_context) {
+        return;
+    }
+    MakeCurrent();
+    gl.Disable(GL_SCISSOR_TEST);
+    gl.BindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    gl.Viewport(0, 0, m_windowWidth, m_windowHeight);
+    gl.ClearColor(0, 0, 0, 1);
+    gl.Clear(GL_COLOR_BUFFER_BIT);
     SDL_GL_SwapWindow(m_window);
 }
 

@@ -92,6 +92,11 @@ namespace {
              "a full frame (16.9 ms) less input lag at no extra processor cost, and the game itself runs identically. The "
              "sprites are then in step with the background, which on the board is a frame ahead of them. Not while Hit boxes "
              "are shown. Online too, each player's own.",
+#elif defined(SPELUNK_TOAPLAN2)
+             "The board copies the sprite list a game has made at the start of the next frame's blank, so the sprites the game "
+             "writes during a frame are not shown until the next frame. On, the list is copied and drawn at the end of the "
+             "frame instead: a full frame (16.8 ms) less input lag at no extra processor cost, and the game itself runs "
+             "identically. Online too, each player's own.",
 #elif defined(SPELUNK_CAVE68K)
              "The board normally latches the sprite list at the start of the frame, so the sprites the game writes during the "
              "frame are not shown until the next frame. On, the sprites are latched and drawn at the end of the frame instead: "
@@ -129,8 +134,8 @@ namespace {
              "and the sum. Your screen's own delay comes on top. The game plays exactly the same with it on.",
              0, {}},
             {"fps_counter", "Display", "FPS counter",
-             "The frames shown each second, in the top right corner: 60 on the CV1000, 59 on the PGM, 57 on Cave's 68000 "
-             "board, as the board's own screen. Fewer means this machine is not keeping up (run-ahead's frames, a heavy "
+             "The frames shown each second, in the top right corner: 60 on the CV1000, 59 on the PGM and Toaplan's "
+             "second board, 57 on Cave's 68000 board, as the board's own screen. Fewer means this machine is not keeping up (run-ahead's frames, a heavy "
              "shader, a slow processor). The game's own slowdown is not counted here (the board's screen goes on at its "
              "rate): Speed readout shows that.",
              0, {}},
@@ -216,6 +221,13 @@ namespace {
              "PGM games taller and narrower than the cabinet did. With Whole pixels, the picture's long side is a whole "
              "multiple of the board's pixels and the short side is made to the 4:3 shape.",
              0, {"As the cabinet (4:3)", "Square pixels"}},
+            {"black_frame_insertion", "Display", "Black frame insertion",
+             "Clears motion blur on a 120 Hz or faster screen (120, 180, 240, 360 Hz and up) by inserting pure black frames "
+             "between each game frame, synced to the display's refreshes. Sharpest: one lit refresh and the rest black (1 lit, "
+             "1 black at 120 Hz; 1 lit, 3 black at 240 Hz). Brighter: half the refreshes lit and half black on 180 Hz and faster "
+             "screens (the same as Sharpest at 120 Hz). Full screen switches to the display's highest suitable refresh rate if "
+             "the desktop is lower. Off on a 60 Hz screen, on an arcade monitor, and online.",
+             0, {"Off", "Sharpest (1 lit frame)", "Brighter (half lit)"}},
             // (renderer: read once as the game starts, port/main.cpp; --software is Software whatever this says)
             {"renderer", "Display", "Renderer",
              "How the board's picture is drawn. GPU: by the graphics chip. Software: by the processor, as the board's own "

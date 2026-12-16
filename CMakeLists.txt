@@ -68,6 +68,10 @@ add_library(spelunk_machine STATIC
   machine/z80.cpp
   runtime/recomp_z80.cpp
   runtime/romset_pgm.cpp
+  # Toaplan's second board (Raizing's and Eighting's games too: a 68000, the GP9001, a Z80 for sound)
+  machine/toaplan2.cpp
+  machine/gp9001.cpp
+  runtime/romset_toaplan2.cpp
 )
 set_source_files_properties(third_party/ymfm_opn.cpp third_party/ymfm_ssg.cpp third_party/ymfm_adpcm.cpp third_party/ymfm_opm.cpp
                             PROPERTIES COMPILE_OPTIONS "-w")
@@ -85,20 +89,24 @@ target_link_libraries(spelunk_machine PUBLIC ZLIB::ZLIB recomp_archive)
 # The game's game.cfg, built into the programs; and every game's (the collection's launcher)
 set(GAME mushisam CACHE STRING "the game whose translations are linked in")
 file(READ ${CMAKE_SOURCE_DIR}/games/${GAME}/game.cfg GAME_CFG_TEXT)
-# The game's hardware: a CV1000 (an SH-3; game.cfg names none), one of Cave's 68000 boards (hardware = cave68k) or
-# IGS's PGM (hardware = pgm: a 68000 too, so SPELUNK_CAVE68K as well)
+# The game's hardware: a CV1000 (an SH-3; game.cfg names none), one of Cave's 68000 boards (hardware = cave68k),
+# IGS's PGM (hardware = pgm: a 68000 too, so SPELUNK_CAVE68K as well) or Toaplan's second board (hardware = toaplan2:
+# the same)
 string(REGEX MATCH "\nhardware = ([^\n]*)" _ "\n${GAME_CFG_TEXT}")
 set(HARDWARE "${CMAKE_MATCH_1}")
 if(NOT HARDWARE)
   set(HARDWARE cv1000)
 endif()
 set(M68K_BOARD OFF)
-if(HARDWARE STREQUAL cave68k OR HARDWARE STREQUAL pgm)
+if(HARDWARE STREQUAL cave68k OR HARDWARE STREQUAL pgm OR HARDWARE STREQUAL toaplan2)
   set(M68K_BOARD ON)
   add_compile_definitions(SPELUNK_CAVE68K)
 endif()
 if(HARDWARE STREQUAL pgm)
   add_compile_definitions(SPELUNK_PGM)
+endif()
+if(HARDWARE STREQUAL toaplan2)
+  add_compile_definitions(SPELUNK_TOAPLAN2)
 endif()
 # (a Cave 68000 board that shows more than 320 across: Mazinger Z's 384)
 string(REGEX MATCH "\nscreen_width = ([0-9]+)" _ "\n${GAME_CFG_TEXT}")
@@ -145,6 +153,8 @@ target_include_directories(spelunk_game_config PRIVATE ${CMAKE_BINARY_DIR}/gener
 
 if(HARDWARE STREQUAL pgm)
   add_executable(spelunk-headless port/headless_pgm.cpp)
+elseif(HARDWARE STREQUAL toaplan2)
+  add_executable(spelunk-headless port/headless_toaplan2.cpp)
 elseif(HARDWARE STREQUAL cave68k)
   add_executable(spelunk-headless port/headless68k.cpp)
 else()
@@ -152,12 +162,15 @@ else()
 endif()
 target_link_libraries(spelunk-headless spelunk_machine spelunk_gen spelunk_game_config)
 if(NOT HARDWARE STREQUAL cave68k)
-  # (the PGM and CV1000 runners can run the game's features too: --features, and --boxes on the PGM's)
+  # (the PGM, Toaplan 2 and CV1000 runners can run the game's features too: --features, and --boxes on the PGM's and Toaplan 2's)
   target_link_libraries(spelunk-headless spelunk_game)
 endif()
 
 # The ARM7 interpreter's self-test (tests/arm7_test.cpp; tools/check_arm.sh runs it): built only when asked for
 add_executable(arm7-test EXCLUDE_FROM_ALL tests/arm7_test.cpp machine/arm7.cpp)
+# Black frame insertion cadence & high-refresh mode selection tests (tests/bfi_test.cpp): built only when asked for
+add_executable(bfi-test EXCLUDE_FROM_ALL tests/bfi_test.cpp)
+target_link_libraries(bfi-test PRIVATE SDL3::SDL3)
 # The 68000 interpreter's self-test (tests/m68k_test.cpp: issue #198's cases): built only when asked for
 add_executable(m68k-test EXCLUDE_FROM_ALL tests/m68k_test.cpp machine/m68k.cpp runtime/no_blocks68k.cpp)
 # Run-ahead's Auto on made-up frame times (tests/auto_ahead_test.cpp, port/auto_ahead.h): built only when asked for
@@ -220,6 +233,8 @@ target_link_libraries(rapid-shot-test spelunk_game spelunk_machine spelunk_gen s
 
 if(HARDWARE STREQUAL pgm)
   set(GAME_GPU port/gpu_pgm.cpp)
+elseif(HARDWARE STREQUAL toaplan2)
+  set(GAME_GPU port/gpu_toaplan2.cpp)
 elseif(HARDWARE STREQUAL cave68k)
   set(GAME_GPU port/gpu68k.cpp)
 else()

@@ -6,6 +6,14 @@
 //
 //   Mazinger Z (1994):  Z80 at 4 MHz, YM2203 at 4 MHz, one OKI at 1.056 MHz
 //   Air Gallet (1996):  Z80 at 8 MHz, YM2151 at 4 MHz, two OKIs at 2.112 MHz   (Sailor Moon's board)
+//   Hotdog Storm (1996): Z80 at 4 MHz, YM2203 at 4 MHz, one OKI at 2 MHz
+//   Battle Garegga (1996, Raizing's Toaplan 2 board: machine/toaplan2.h): Z80 at 4 MHz, YM2151 at 4 MHz, one OKI at
+//     2 MHz whose ROM is paged in 64 KB banks as an NMK112 pages it (a GAL on this board). The chips are in the
+//     Z80's memory, not on its ports; the 68000 writes a byte into a latch, which raises the Z80's interrupt until
+//     the Z80 acknowledges it, and the two share the Z80's 8 KB of RAM (machine/toaplan2.h)
+//   Sorcer Striker (1993, the same board, Mahoudai kind): Z80 at 4 MHz, YM2151 at 3.375 MHz, one OKI at 1 MHz whose
+//     256 KB is not paged. No latch: the two talk through the shared RAM alone, and the Z80's interrupt is the
+//     YM2151's timers. The Z80 waits while the YM2151 is busy, as the Raizing FPGA core has it
 //
 // The 68000 writes a 16-bit command into a latch, which raises the Z80's NMI; the Z80 answers with bytes the 68000
 // reads back in the order they were written (32 are kept, as MAME keeps them: the two sides talk closely).
@@ -31,7 +39,7 @@ class Archive;
 
 class CaveZ80 : public Z80Bus {
 public:
-    enum class Kind { Mazinger, AirGallet, Hotdogst };
+    enum class Kind { Mazinger, AirGallet, Hotdogst, Garegga, Mahoudai };
 
     CaveZ80();
     ~CaveZ80() override;
@@ -71,6 +79,24 @@ public:
         return AnswerWaits(ahead) ? m_latches.answers[(m_latches.first + ahead) & 31] : 0xFF;
     }
     void TakeAnswer();
+    // (Battle Garegga's board) whether the latched byte waits to be acknowledged, and when the Z80 did (its cycles:
+    // the acknowledging write, near the end of its 13-cycle LD (E00C),A)
+    bool CommandWaits() const {
+        return m_latches.pending != 0;
+    }
+    uint64_t AcknowledgedAt() const {
+        return m_acknowledgedAt;
+    }
+    // (Battle Garegga's board) the Z80's RAM, which the 68000 reads and writes too (8 KB, at the Z80's C000)
+    uint8_t *SharedRam() {
+        return m_ram.data();
+    }
+    // (Kingdom Grandprix's board) which 256 KB half of the OKI's ROM it sees
+    void SetOkiHalf(unsigned half) {
+        for (int bank = 0; bank < 4; bank++) {
+            oki.SetBank(bank, static_cast<uint8_t>(half * 4 + bank));
+        }
+    }
 
     void Serialize(Archive &ar);
     // (for a hash of the board: what this side holds that decides what it does next)
@@ -103,6 +129,7 @@ private:
     struct Chips;
     std::unique_ptr<Chips> m;
     Kind m_kind = Kind::Mazinger;
+    uint64_t m_acknowledgedAt = 0;
     std::vector<uint8_t> m_ram; // 8 KB (Mazinger Z: 2 KB at C000 and 2 KB at F800)
     struct Latches {
         uint16_t command = 0;
@@ -113,6 +140,13 @@ private:
         uint8_t pad[2] = {};
     } m_latches;
     int RamAt(uint16_t address) const;
+    bool IrqLine() const;
+    // (Raizing's boards: Battle Garegga's, and Sorcer Striker's, which MAME calls Mahou Daisakusen's)
+    bool Raizing() const {
+        return m_kind == Kind::Garegga || m_kind == Kind::Mahoudai;
+    }
+    uint8_t GareggaRead(uint16_t address);
+    void GareggaWrite(uint16_t address, uint8_t value);
 };
 
 } // namespace spelunk
