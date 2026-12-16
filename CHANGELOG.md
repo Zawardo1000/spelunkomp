@@ -38,6 +38,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Sound crackle with run-ahead in the heaviest games** (SaiDaiOuJou's bosses): a frame run again for run-ahead on a
+  change of the controls could come later than the sound waiting covered, and the sound ran dry. Now, after a gap, more
+  sound waits (5 ms more a gap, 30 ms at most), given back after a minute with none.
 - **A black window with a shader on, once the picture or the menu grew past a size**, on PCs whose graphics driver
   forces antialiasing (an override in the NVIDIA control panel): the picture is now drawn to the window, never copied,
   which such a window refuses at any size but its own.
