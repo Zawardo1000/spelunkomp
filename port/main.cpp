@@ -166,7 +166,7 @@ int MenuRank(const std::string &name) {
         "autofire_1", "autofire_2", "autofire_3", "autofire_4", "autofire_5", "autofire_6",
         "shader", "aspect", "scaling", "black_frame_insertion", "overlay_opacity", "fps_counter", "input_lag", // Display
         "sound_filter",                                                                              // Sound
-        "start_stage", "to_boss", "out_of_harm", "endless_ships", "endless_bombs", "practice_point", "rewind", "fast_forward",
+        "start_stage", "to_boss", "out_of_harm", "endless_ships", "endless_bombs", "practice_point", "rewind", "rewind_countdown", "fast_forward",
         "input_display", "speed_readout", "readouts", "hit_boxes",                                   // Training
         "gadgets", "side_art", "side_art_picture", "side_art_size", "side_art_blur",                 // Gadgets, Side art
     };
@@ -3202,6 +3202,12 @@ int main(int argc, char **argv) {
     const size_t resumeCountdownAt = FeatureIndex("resume_countdown");
     uint64_t resumeAt = 0;
     bool menuWasOpen = false;
+    // (and the Training page's Countdown after rewind: the same countdown, started when rewind is let go. Its choice's
+    // number is an index into 0, 1, 3 and 5 seconds. It is kept only while the game stands as it was left: any other
+    // jump of the board, or a tool pressed, ends it)
+    const size_t rewindCountdownAt = FeatureIndex("rewind_countdown");
+    bool resumeAfterRewind = false;
+    uint64_t resumeFrame = 0;
     auto stop = [&](bool on) {
         paused = on;
         steps = 0;
@@ -4427,6 +4433,27 @@ int main(int argc, char **argv) {
     };
     // The mouse pointer hidden while it is still (recomp-common's idle_cursor.h), kept while something takes the mouse
     recomp::sdl::IdleMouse idleMouse;
+    // The countdown over the held picture, for the menu's and rewind's: draws it, shows it and waits a frame's time, the
+    // game's own clock started over (this time is not the game's)
+    auto showResuming = [&](uint64_t left) {
+        touch.Read(false); // (a tap in the countdown is over with it, as it would be in play)
+        lag.pressedAt = 0; // (a press in it waits for the game, not for the port)
+        int w = 0, h = 0;
+        canvasSize(w, h);
+        hud.Begin(w, h, menuTurnNow(), compactMenu());
+        hud.Opacity(overlayOpacity());
+        hud.Text(0.5f, 0.45f, 0, "RESUMING IN " + std::to_string(left), 0xFFB469FFu); // (pink: red in the low byte)
+        hud.Changed();
+        hw.SetOverlay(hud);
+        if (shading) {
+            shading->SetOverlay(hud.pixels.data(), hud.width, hud.height);
+        }
+        turnPicture(!useGpu && !shading);
+        presentPicture();
+        SDL_Delay(16);
+        next = std::chrono::steady_clock::now();
+        arcade.Menu(); // (held: as the menu's time)
+    };
     while (running) {
         idleMouse.Frame(menu.IsOpen() || buttonSetup.IsOpen() || crtPicture.IsOpen() || netScreen.leaving || netScreen.Typing());
         const uint64_t workFrom = SDL_GetTicksNS() - aheadPastNs; // (with an early run's time past the frame's)
@@ -4937,35 +4964,35 @@ int main(int argc, char **argv) {
             controls.MenuClosed();
             const int seconds = resumeCountdownAt < features.size() ? features[resumeCountdownAt] : 0;
             resumeAt = seconds > 0 ? SDL_GetTicksNS() + static_cast<uint64_t>(seconds) * 1000000000ull : 0;
+            resumeAfterRewind = false; // (after the menu, its own countdown alone)
         }
         controls.FollowHeldOver();
         if (netOn || paused || board->frame == 0) {
             resumeAt = 0; // (nothing to be ready for: a match, which waits for nobody, a game stopped, a board just made anew)
         }
+        if (resumeAt && resumeAfterRewind) {
+            // (rewind's countdown ends where the player does something with the game: rewind again, which goes on
+            // further back, a tool, or the board moved by a state loaded or the like)
+            SDL_PumpEvents();
+            const bool *keys = SDL_GetKeyboardState(nullptr);
+            const uint32_t toolBits = controls.scripted[0] | controls.scripted[1] |
+                                      (port::BoundBits(table, bindings, 0, keys, controls.pads[0]) & ~controls.heldOver[0]) |
+                                      (port::BoundBits(table, bindings, 1, keys, controls.pads[1]) & ~controls.heldOver[1]);
+            if ((toolBits & (port::kRewindBit | port::kPointBackBit | port::kPointSetBit | port::kReplayBit | port::kFastBit)) ||
+                board->frame != resumeFrame || replayRun.playing) {
+                resumeAt = 0;
+            }
+        }
         if (resumeAt) {
             const uint64_t now = SDL_GetTicksNS();
             if (now < resumeAt) {
-                touch.Read(false); // (a tap in the countdown is over with it, as it would be in play)
-                lag.pressedAt = 0; // (a press in it waits for the game, not for the port)
-                const uint64_t left = (resumeAt - now + 999999999ull) / 1000000000ull; // (the seconds still to wait)
-                int w = 0, h = 0;
-                canvasSize(w, h);
-                hud.Begin(w, h, menuTurnNow(), compactMenu());
-                hud.Opacity(overlayOpacity());
-                hud.Text(0.5f, 0.45f, 0, "RESUMING IN " + std::to_string(left), 0xFFB469FFu); // (pink: red in the low byte)
-                hud.Changed();
-                hw.SetOverlay(hud);
-                if (shading) {
-                    shading->SetOverlay(hud.pixels.data(), hud.width, hud.height);
-                }
-                turnPicture(!useGpu && !shading);
-                presentPicture();
-                SDL_Delay(16);
-                next = std::chrono::steady_clock::now();
-                arcade.Menu(); // (held: as the menu's time)
+                showResuming((resumeAt - now + 999999999ull) / 1000000000ull); // (the seconds still to wait)
                 continue;
             }
             resumeAt = 0;
+        }
+        if (!resumeAt) {
+            resumeAfterRewind = false;
         }
         if (stepTestAt && frameCount == stepTestAt && !paused) {
             fprintf(stderr, "step test: stopped at frame %llu, %llu frames on one at a time\n", static_cast<unsigned long long>(frameCount),
@@ -5163,7 +5190,19 @@ int main(int argc, char **argv) {
             }
             hw.Sound().clear();
         } else {
+            // (let go after rewinding: the countdown, if the Training page has one, before the game goes on; not online,
+            // not in a replay file's playback, not stopped. The frame this pass would run waits for it)
+            const int choice = rewindCountdownAt < features.size() ? features[rewindCountdownAt] : 0;
+            static const int kRewindCountdownSeconds[] = {0, 1, 3, 5};
+            const int seconds = choice > 0 && choice < 4 ? kRewindCountdownSeconds[choice] : 0;
+            const bool countdown = rewindHeld > 0 && seconds > 0 && rewindOn && !netOn && !paused && !replayRun.playing;
             rewindHeld = rewoundMoments = 0;
+            if (countdown) {
+                resumeAt = SDL_GetTicksNS() + static_cast<uint64_t>(seconds) * 1000000000ull;
+                resumeAfterRewind = true;
+                resumeFrame = board->frame;
+                continue;
+            }
         }
 
         setTiming();
