@@ -38,6 +38,9 @@ struct Gp9001 {
 
     // --- the chip, as the game has left it ---
     std::vector<uint16_t> vram;          // 0x2000 words, as above
+    // (the last word the game read from the chip's memory: the Raizing FPGA core answers a read of the status with it)
+    uint16_t lastRead = 0;
+    bool spritePriorityUp = false;       // (Sorcer Striker's board: each sprite's priority one higher, as the FPGA core has it)
     std::vector<uint16_t> spriteBuffer;  // the list as copied at the last blank (1,024 words)
     std::vector<uint16_t> palette;       // 2,048 words: xBBBBBGGGGGRRRRR
     std::vector<uint16_t> textRam;       // 4,096 words: the text layer's tiles (64 x 32) and what follows them
