@@ -9,8 +9,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 Three games from beyond Cave's boards: Battle Garegga, Sorcer Striker and Kingdom Grandprix on Toaplan's second
 board, matched frame by frame against the Raizing FPGA core, Garegga with every training feature and the other two
-with hit boxes. Shader settings while playing, black frame insertion on 120 Hz and faster screens, Set up buttons in the in-game menu, and save states
-from a gamepad button.
+with hit boxes. Shader settings while playing, black frame insertion on 120 Hz and faster screens, Set up buttons in
+the in-game menu, and save states from a gamepad button.
 
 ### Added
 
