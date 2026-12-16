@@ -62,6 +62,10 @@ it); over the internet, the host's public address with UDP port 7845 forwarded t
 
 - **Each player presses Start to come in**, as at the arcade: the first to press plays alone until the other presses
   theirs. "PRESS START TO JOIN" shows until you have.
+- **Preferred side** (the Online page's, each player's own: No preference, Player 1, Player 2): the player you are. One who
+  picks a side gets it; if both pick the same one it is chosen at random (the chat says so); with neither, the host is
+  player 1. The host playing while it waits (the menu's Host a match) stays player 1. The hello says the wish and the
+  welcome says which player the joining side is (protocol 4).
 - **Each player plays with their own player 1 controls** (keys and player 1's gamepad: the launcher's Controllers page says which), and sees the game as their own
   settings have it (the Display page: the screen's turn, the scaling), and hears it as theirs have it (the Sound
   page's Sound filter).
