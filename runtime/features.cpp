@@ -221,6 +221,13 @@ namespace {
              "PGM games taller and narrower than the cabinet did. With Whole pixels, the picture's long side is a whole "
              "multiple of the board's pixels and the short side is made to the 4:3 shape.",
              0, {"As the cabinet (4:3)", "Square pixels"}},
+            {"black_frame_insertion", "Display", "Black frame insertion",
+             "Clears motion blur on a 120 Hz or faster screen (120, 180, 240, 360 Hz and up) by inserting pure black frames "
+             "between each game frame, synced to the display's refreshes. Sharpest: one lit refresh and the rest black (1 lit, "
+             "1 black at 120 Hz; 1 lit, 3 black at 240 Hz). Brighter: half the refreshes lit and half black on 180 Hz and faster "
+             "screens (the same as Sharpest at 120 Hz). Full screen switches to the display's highest suitable refresh rate if "
+             "the desktop is lower. Off on a 60 Hz screen, on an arcade monitor, and online.",
+             0, {"Off", "Sharpest (1 lit frame)", "Brighter (half lit)"}},
             // (renderer: read once as the game starts, port/main.cpp; --software is Software whatever this says)
             {"renderer", "Display", "Renderer",
              "How the board's picture is drawn. GPU: by the graphics chip. Software: by the processor, as the board's own "

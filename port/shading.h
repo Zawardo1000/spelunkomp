@@ -59,6 +59,10 @@ public:
     // drawn larger than the game's picture) only fitted, smoothly. `turn`: quarter turns clockwise, after the preset,
     // of what it drew (`where` is the turned picture's place). `overlay`: the overlay over it (SetOverlay)
     void Show(const uint32_t *pixels, int width, int height, const SDL_FRect &where, bool shade, int turn, bool overlay);
+    // Shows the last frame drawn by Show/ShowLater again without re-uploading or re-running the shader (Brighter BFI on 180Hz+)
+    void Repeat();
+    // Shows a pure black frame into the window (for high-refresh black frame insertion, port/bfi.h); `sync` finishes the swap
+    void ShowBlack(bool sync = false);
     // The same for the game's picture, through the preset and with the overlay, made ready by `picture`, which gives its
     // pixels and size (nullptr: nothing is shown) and which the shader's thread calls where there is one (Threaded); this
     // then returns at once, after any picture before it has been shown. What `picture` uses must not be touched before Wait
@@ -112,8 +116,13 @@ private:
     void Do(const std::function<void()> &job);  // (done when it returns)
     bool LoadNow(const std::string &preset, std::string &error);
     void ShowNow(const uint32_t *pixels, int width, int height, const SDL_FRect &where, bool shade, int turn, bool overlay);
+    void RepeatNow();
+    void ShowBlackNow(bool sync);
     void TextureNow(uint32_t &texture, int &haveWidth, int &haveHeight, const uint32_t *pixels, int width, int height, int filter);
     int m_windowWidth = 0, m_windowHeight = 0; // (the window's pixels, asked on the caller's thread for each picture)
+    SDL_FRect m_lastWhere{};
+    int m_lastTurn = 0;
+    bool m_lastShaded = false, m_lastOverlay = false, m_hasLast = false;
     SDL_Window *m_window = nullptr;
     SDL_GLContext m_context = nullptr;
     bool m_vsync = false; // (SetVsync's)
