@@ -442,6 +442,7 @@ void M68K::RunChecked(uint64_t until, bool exact) {
         }
         g_interpreterWrites.clear();
         check::noting = true;
+        const uint64_t heldBefore = boardHeld;
         do {
             m_cycles = 0;
             ExecuteOne();
@@ -470,6 +471,7 @@ void M68K::RunChecked(uint64_t until, bool exact) {
             }
         }
         const Regs after = save();
+        native.cycles += boardHeld - heldBefore;
         if (!(native == after) || split != g_interpreterWrites) {
             fprintf(stderr, "translated block at %06X differs from the interpreter (after %llu blocks checked)\n", before.pc,
                     static_cast<unsigned long long>(g_blocksChecked));

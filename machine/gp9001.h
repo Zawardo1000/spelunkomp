@@ -41,6 +41,12 @@ struct Gp9001 {
     // (the last word the game read from the chip's memory: the Raizing FPGA core answers a read of the status with it)
     uint16_t lastRead = 0;
     bool spritePriorityUp = false;       // (Sorcer Striker's board: each sprite's priority one higher, as the FPGA core has it)
+    // (Batrider's board: the tiles in 16 banks of 32,768 8 x 8 tiles, eight of them picked by the board's bank
+    // registers; a tile number's top three bits say which of the eight, as the FPGA core fetches them, at the time drawn)
+    bool banked = false;
+    uint8_t objectBank[8] = {};
+    // (Batrider's board: the text layer's tiles are RAM, copied from work RAM at power on: 1,024 tiles of 32 bytes)
+    void TextTilesFromRam(const uint8_t *bigEndian, size_t bytes);
     std::vector<uint16_t> spriteBuffer;  // the list as copied at the last blank (1,024 words)
     std::vector<uint16_t> palette;       // 2,048 words: xBBBBBGGGGGRRRRR
     std::vector<uint16_t> textRam;       // 4,096 words: the text layer's tiles (64 x 32) and what follows them

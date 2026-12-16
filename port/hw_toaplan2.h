@@ -83,9 +83,10 @@ struct Hw {
     bool PutFlash(const std::vector<uint8_t> &) {
         return false;
     }
-    // Work RAM, at 100000: the game's score table is there, and lost at power off (runtime/score_table.h)
+    // Work RAM, at 100000 (Batrider's board: 200000): the game's score table is there, and lost at power off
+    // (runtime/score_table.h)
     uint8_t *ScoreRam(uint32_t &base) {
-        base = 0x100000;
+        base = board->cpu.ramBase;
         return board->ram.data();
     }
     uint32_t SampleRate() const {

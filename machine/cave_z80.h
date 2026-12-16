@@ -14,6 +14,10 @@
 //   Sorcer Striker (1993, the same board, Mahoudai kind): Z80 at 4 MHz, YM2151 at 3.375 MHz, one OKI at 1 MHz whose
 //     256 KB is not paged. No latch: the two talk through the shared RAM alone, and the Z80's interrupt is the
 //     YM2151's timers. The Z80 waits while the YM2151 is busy, as the Raizing FPGA core has it
+//   Armed Police Batrider (1998, the same board, Batrider kind): Z80 at 5.33 MHz, YM2151 at 4 MHz, two OKIs at
+//     3.2 MHz, both paged as an NMK112 pages them, each its own 1 MB. The chips are on the Z80's ports. No shared RAM:
+//     the 68000 writes two latches, each write raising the Z80's NMI and holding the 68000 until the Z80 answers (its
+//     write to port 46); the Z80 writes two latches back, and raises the 68000's interrupt (level 4) through port 44
 //
 // The 68000 writes a 16-bit command into a latch, which raises the Z80's NMI; the Z80 answers with bytes the 68000
 // reads back in the order they were written (32 are kept, as MAME keeps them: the two sides talk closely).
@@ -39,7 +43,7 @@ class Archive;
 
 class CaveZ80 : public Z80Bus {
 public:
-    enum class Kind { Mazinger, AirGallet, Hotdogst, Garegga, Mahoudai };
+    enum class Kind { Mazinger, AirGallet, Hotdogst, Garegga, Mahoudai, Batrider };
 
     CaveZ80();
     ~CaveZ80() override;
@@ -60,10 +64,10 @@ public:
     void Reset(Kind kind, uint64_t cpuCycles = 0);
     // The Z80's cycles in a second, and how many of the 68000's 16 MHz cycles one is
     uint64_t Hz() const {
-        return m_kind == Kind::AirGallet ? 8000000 : 4000000;
+        return m_kind == Kind::AirGallet ? 8000000 : m_kind == Kind::Batrider ? 5333333 : 4000000;
     }
     unsigned CpuCyclesPerCycle() const {
-        return m_kind == Kind::AirGallet ? 2 : 4;
+        return m_kind == Kind::AirGallet ? 2 : m_kind == Kind::Batrider ? 3 : 4;
     }
     // Brings the Z80 and the chips up to the 68000's time (its cycles since reset)
     void RunTo(uint64_t cpuCycles);
@@ -86,6 +90,21 @@ public:
     }
     uint64_t AcknowledgedAt() const {
         return m_acknowledgedAt;
+    }
+    // (Armed Police Batrider's board) the 68000's latches: a byte written to latch 0 or 1 (and the NMI raised, the 68000
+    // held until the Z80 answers: `nmi`), the Z80's two answers, and whether it has asked for the 68000's interrupt
+    // since this was last asked (its time then, in the Z80's cycles)
+    void BatriderLatch(int which, uint8_t value, bool nmi);
+    uint8_t BatriderAnswer(int which) const {
+        return m_latches.answers[which & 1];
+    }
+    bool TakeSoundIrq(uint64_t &at) {
+        if (!m_soundIrq) {
+            return false;
+        }
+        at = m_soundIrqAt;
+        m_soundIrq = false;
+        return true;
     }
     // (Battle Garegga's board) the Z80's RAM, which the 68000 reads and writes too (8 KB, at the Z80's C000)
     uint8_t *SharedRam() {
@@ -130,6 +149,8 @@ private:
     std::unique_ptr<Chips> m;
     Kind m_kind = Kind::Mazinger;
     uint64_t m_acknowledgedAt = 0;
+    bool m_soundIrq = false;
+    uint64_t m_soundIrqAt = 0;
     std::vector<uint8_t> m_ram; // 8 KB (Mazinger Z: 2 KB at C000 and 2 KB at F800)
     struct Latches {
         uint16_t command = 0;
@@ -145,6 +166,9 @@ private:
     bool Raizing() const {
         return m_kind == Kind::Garegga || m_kind == Kind::Mahoudai;
     }
+    uint8_t BatriderIn(uint8_t port);
+    void SoundIrq();
+    void BatriderOut(uint8_t port, uint8_t value);
     uint8_t GareggaRead(uint16_t address);
     void GareggaWrite(uint16_t address, uint8_t value);
 };

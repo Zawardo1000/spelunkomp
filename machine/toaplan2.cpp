@@ -24,10 +24,16 @@ Toaplan2::Toaplan2()
 }
 
 bool Toaplan2::SetBoard(const std::string &name) {
-    if (name != "bgaregga" && name != "sstriker" && name != "kingdmgp") {
+    if (name != "bgaregga" && name != "sstriker" && name != "kingdmgp" && name != "batrider") {
         return false;
     }
     boardName = name;
+    m_batrider = name == "batrider";
+    cpu.ramBase = m_batrider ? 0x200000 : 0x100000;
+    video.banked = m_batrider;
+    video.hasText = video.hasText || m_batrider;
+    cpu.accessWait = m_batrider ? &Toaplan2::BatriderWait : nullptr;
+    cpu.accessWaitBoard = this;
     // (Sorcer Striker's board and Kingdom Grandprix's, Mahou Daisakusen's and Shippu Mahou Daisakusen's in MAME)
     m_sstriker = name == "sstriker" || name == "kingdmgp";
     m_kingdmgp = name == "kingdmgp";
@@ -44,9 +50,21 @@ void Toaplan2::Reset() {
     z80.oki.romSize[0] = static_cast<uint32_t>(soundRom.size());
     z80.oki.rom[1] = nullptr;
     z80.oki.romSize[1] = 0;
-    z80.Reset(m_sstriker ? CaveZ80::Kind::Mahoudai : CaveZ80::Kind::Garegga);
+    if (m_batrider) {
+        // (two OKIs, each its own half of the samples)
+        const uint32_t half = static_cast<uint32_t>(soundRom.size() / 2);
+        z80.oki.romSize[0] = z80.oki.romSize[1] = half;
+        z80.oki.rom[1] = soundRom.data() + half;
+    }
+    z80.Reset(m_batrider ? CaveZ80::Kind::Batrider : m_sstriker ? CaveZ80::Kind::Mahoudai : CaveZ80::Kind::Garegga);
     video.Reset();
+    if (m_batrider) {
+        std::memset(video.objectBank, 0, sizeof video.objectBank);
+        video.textPixels.assign(0x8000 * 2, 0);
+    }
     m_irq = false;
+    m_soundIrq = false;
+    m_busRequest = 0;
     m_frameStart = 0;
     frame = 0;
     pictures = 0;
@@ -54,7 +72,8 @@ void Toaplan2::Reset() {
 }
 
 void Toaplan2::UpdateIrq(uint64_t at) {
-    const uint8_t level = m_irq ? 4 : 0;
+    // (Batrider's: the blank's on IPL1, the Z80's on IPL2, so both at once are level 6)
+    const uint8_t level = m_batrider ? (m_irq ? 2 : 0) | (m_soundIrq ? 4 : 0) : m_irq ? 4 : 0;
     if (level > cpu.InterruptLevel()) {
         cpu.budget = std::min(cpu.budget, cpu.cycles);
     }
@@ -64,6 +83,12 @@ void Toaplan2::UpdateIrq(uint64_t at) {
 // (Sorcer Striker's board and Kingdom Grandprix's, as the FPGA core has them: the interrupt is down once the 68000
 // takes it)
 void Toaplan2::InterruptAck(unsigned) {
+    if (m_batrider) {
+        // (jtframe_virq: any acknowledgement clears both)
+        m_irq = m_soundIrq = false;
+        cpu.SetInterruptLevel(0);
+        return;
+    }
     if (m_sstriker) {
         m_irq = false;
         cpu.SetInterruptLevel(0);
@@ -81,17 +106,20 @@ void Toaplan2::RunFrame() {
     // The interrupt now, at the blank's start; the picture as the next blank begins. Between, the Z80's side is
     // brought up to the 68000's time at fixed steps
     uint64_t irqAt = m_frameStart;
-    for (unsigned step = 1; step <= kZ80Steps; step++) {
-        const uint64_t to = m_frameStart + kFrameCycles * step / kZ80Steps;
+    const unsigned steps = m_batrider ? kZ80StepsBatrider : kZ80Steps;
+    for (unsigned step = 1; step <= steps; step++) {
+        const uint64_t to = m_frameStart + kFrameCycles * step / steps;
         if (irqAt <= to) {
             cpu.Run(irqAt, mode, true); // (exact to the interrupt: where the board raises it)
             RunSoundTo(irqAt);
+            TakeSoundIrq();
             m_irq = true;
             UpdateIrq(irqAt);
             irqAt = kNever;
         }
-        cpu.Run(to, mode, step == kZ80Steps);
+        cpu.Run(to, mode, step == steps);
         RunSoundTo(to);
+        TakeSoundIrq();
     }
     if (oneFrameLess) {
         video.LatchSprites();
@@ -133,6 +161,9 @@ uint16_t Toaplan2::Fetch16(uint32_t address) {
 
 uint16_t Toaplan2::Read16(uint32_t address) {
     address &= 0xFFFFFE;
+    if (m_batrider) {
+        return BatriderRead16(address);
+    }
     auto word = [](const std::vector<uint8_t> &memory, uint32_t at) { return static_cast<uint16_t>((memory[at] << 8) | memory[at + 1]); };
     if (address < 0x100000) {
         return address + 1 < program.size() ? word(program, address) : 0;
@@ -214,6 +245,10 @@ uint16_t Toaplan2::Read16(uint32_t address) {
 
 uint8_t Toaplan2::Read8(uint32_t address) {
     address &= 0xFFFFFF;
+    if (m_batrider) {
+        const uint16_t word = BatriderRead16(address & 0xFFFFFE);
+        return static_cast<uint8_t>((address & 1) ? word : word >> 8);
+    }
     if (address < 0x100000) {
         return address < program.size() ? program[address] : 0;
     }
@@ -225,6 +260,10 @@ uint8_t Toaplan2::Read8(uint32_t address) {
 }
 
 void Toaplan2::WriteByteOrWord(uint32_t address, uint16_t value, uint16_t mask) {
+    if (m_batrider) {
+        BatriderWrite(address, value, mask);
+        return;
+    }
     auto combine = [&](uint16_t &into) { into = static_cast<uint16_t>((into & ~mask) | (value & mask)); };
     if (address >= 0x100000 && address < 0x110000) {
         const uint32_t at = address & 0xFFFE;
@@ -291,7 +330,9 @@ void Toaplan2::WriteByteOrWord(uint32_t address, uint16_t value, uint16_t mask) 
         }
         if (!z80.CommandWaits()) {
             const uint64_t answered = z80.AcknowledgedAt() * z80.CpuCyclesPerCycle() + kAcknowledgeCycles;
-            cpu.cycles += answered > at ? answered - at : 0;
+            const uint64_t held = answered > at ? answered - at : 0;
+            cpu.cycles += held;
+            cpu.boardHeld += held;
         }
         return;
     }
@@ -368,6 +409,10 @@ void Toaplan2::Serialize(Archive &ar) {
     ar.Pod(pictures);
     ar.Pod(systemHeld);
     ar.Pod(featureWords);
+    if (m_batrider) {
+        ar.Pod(m_soundIrq);
+        ar.Pod(m_busRequest);
+    }
     if (!ar.Saving()) {
         UpdateIrq();
     }

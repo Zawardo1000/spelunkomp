@@ -134,6 +134,10 @@ public:
         }
     }
     uint64_t waitsCounted = 0; // (all the waits since reset: the headless runners' --frame-log)
+    // (cycles a board holds the CPU for in a write of its own, not through DataWait: Toaplan 2's latches to the Z80,
+    // which wait for the Z80's answer. The check build's side run makes no writes, so it adds these to the translated
+    // block's time before comparing it with the interpreter's)
+    uint64_t boardHeld = 0;
     // When a MOVE to memory makes its write: the bus cycle comes just before the instruction's last prefetch, 8 cycles
     // from its end (a long's high word 12). A board that takes a write when the bus makes it (the YMZ280B: a key-on
     // that lands just after one of the chip's ticks is the next tick's) uses this while it is not before `cycles` (the
