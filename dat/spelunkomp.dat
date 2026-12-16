@@ -33,6 +33,20 @@
 		<rom name="u23" size="4194304" crc="34a67e24" sha1="78a7e82123b86311f1116a80c39f147b8b695549"/>
 		<rom name="u24" size="4194304" crc="10760fed" sha1="b70f4506c00f3901ff38f5efd4b897af1afc7a0c"/>
 	</game>
+	<game name="bgaregga">
+		<description>Battle Garegga (Europe / USA / Japan / Asia) (Sat Feb 3 1996)</description>
+		<year>1996</year>
+		<manufacturer>Raizing / Eighting</manufacturer>
+		<rom name="prg0.bin" size="524288" crc="f80c2fc2" sha1="a9aac5c7f5439b6fe8d1b3db1fb02a27cc28fdf6"/>
+		<rom name="prg1.bin" size="524288" crc="2ccfdd1e" sha1="7a9f11f851854f3f8389b9c3c0906ebb8dc28712"/>
+		<rom name="rom5.bin" size="1048576" crc="f6d49863" sha1="3a3c354852adad06e8a051511abfab7606bce382"/>
+		<rom name="rom4.bin" size="2097152" crc="b333d81f" sha1="5481465f1304334fd55798be2f44324c57c2dbcb"/>
+		<rom name="rom3.bin" size="2097152" crc="51b9ebfb" sha1="30e0c326f5175aa436df8dba08f6f4e08130b92f"/>
+		<rom name="rom2.bin" size="2097152" crc="b330e5e2" sha1="5d48e9d56f99d093b6390e0af1609fd796df2d35"/>
+		<rom name="rom1.bin" size="2097152" crc="7eafdd70" sha1="7c8da8e86c3f9491719b1d7d5d285568d7614f38"/>
+		<rom name="snd.bin" size="131072" crc="68632952" sha1="fb834db83157948e2b420b6051102a9c6ac3969b"/>
+		<rom name="text.u81" size="32768" crc="e67fd534" sha1="987d0edffc2c243a13d4567319ea3d185eaadbf8"/>
+	</game>
 	<game name="ddonpach">
 		<description>DoDonPachi (World, 1997 2/ 5 Master Ver.)</description>
 		<year>1997</year>
@@ -395,6 +409,18 @@
 		<rom name="cave_m04701b032.u17" merge="cave_m04701b032.u17" size="4194304" crc="b46e22d1" sha1="670853dc485942fb96380568494bdf3235f446ee"/>
 		<rom name="ket_defaults.nv" merge="ket_defaults.nv" size="131072" crc="3ca892d8" sha1="67430df5217e453ae8140c5653deeadfad8fa684"/>
 	</game>
+	<game name="kingdmgp">
+		<description>Kingdom Grandprix</description>
+		<year>1994</year>
+		<manufacturer>Raizing / Eighting</manufacturer>
+		<rom name="ma02rom1.bin" size="524288" crc="a678b149" sha1="8c1a631e023dbba0a3fa6cd1b7d10dec1663213a"/>
+		<rom name="ma02rom0.bin" size="524288" crc="f226a212" sha1="526acf3d05fdc88054a772fbea3de2af532bf3d2"/>
+		<rom name="ma02rom6.bin" size="524288" crc="199e7cae" sha1="0f5e13cc8ec42c80bb4bbff90aba29cdb15213d4"/>
+		<rom name="ma02rom3.bin" size="2097152" crc="0e797142" sha1="a480ccd151e49b886d3175a6deff56e1f2c26c3e"/>
+		<rom name="ma02rom4.bin" size="2097152" crc="72a6fa53" sha1="ce92e65205b84361cfb90305a61e9541b5c4dc2f"/>
+		<rom name="ma02rom2.bin" size="65536" crc="dde8a57e" sha1="f522a3f17e229c71512464349760a9e27778bf6a"/>
+		<rom name="ma02rom5.eng" size="32768" crc="8c28460b" sha1="0aed170762f6044896a7e608df60bbd37c583a71"/>
+	</game>
 	<game name="matsuri15">
 		<description>Mushihime-Sama Matsuri Ver 1.5 (Japan, 2011/5/23 CAVEMATSURI VER1.5)</description>
 		<year>2011</year>
@@ -460,5 +486,16 @@
 		<rom name="suicideclub.u2" size="138412032" crc="32324608" sha1="cec1416c943520cb3f91eb295e2ba864a0db7d45"/>
 		<rom name="u23" merge="u23" size="4194304" crc="4b82d250" sha1="ee98dbc3f791efb6d58f3945bcb2044667ae7978"/>
 		<rom name="u24" merge="u24" size="4194304" crc="e93f0627" sha1="6f5ec0ade87f7fc42a58a8f125557a4d1f3f187d"/>
+	</game>
+	<game name="sstriker">
+		<description>Sorcer Striker</description>
+		<year>1993</year>
+		<manufacturer>Raizing</manufacturer>
+		<rom name="ra-ma_01_01.u65" size="524288" crc="708fd51d" sha1="167186d4cf13af37ec0fa6a59c738c54dbbf3c7c"/>
+		<rom name="ra-ma01-rom1.u57" size="262144" crc="6edb2ab8" sha1="e3032e8eda2686f30df4b7a088c5a4d4d45782ed"/>
+		<rom name="ra-ma01-rom2.u2" size="1048576" crc="54e2bd95" sha1="341359dd46152615675bb90e8a184216c8feebff"/>
+		<rom name="ra-ma01-rom3.u1" size="1048576" crc="21cd378f" sha1="e1695bccec949d18b1c03e9c42dca384554b0d7c"/>
+		<rom name="ra-ma-01_02.u66" size="65536" crc="eabfa46d" sha1="402c99ebf88f9025f74f0a28ced22b7882a65eb3"/>
+		<rom name="ra-ma-01_05.u81" size="32768" crc="88b58841" sha1="1d16b538c11a291bd1f46a510bfbd6259b45a0b5"/>
 	</game>
 </datafile>

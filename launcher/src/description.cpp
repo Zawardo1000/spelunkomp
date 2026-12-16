@@ -259,7 +259,7 @@ const launcher::Collection &launcher::describe_collection() {
             const std::string released = spelunk::GameConfigValueIn(game.config, "released");
             one.released = released.empty() ? nullptr : words.emplace_back(released).c_str();
             const std::string hardware = spelunk::GameConfigValueIn(game.config, "hardware");
-            one.hardware = hardware == "cave68k" ? "Cave 68000" : hardware == "pgm" ? "IGS PGM" : "CV1000";
+            one.hardware = hardware == "cave68k" ? "Cave 68000" : hardware == "pgm" ? "IGS PGM" : hardware == "toaplan2" ? "Toaplan 2" : "CV1000";
             // (the Library's grouping: the series it is of (a pill), the game it is another version or a mod of (folded
             // into that game's tile), a mod's maker and the page its patch is had from)
             const auto value = [&](const char *key) -> const char * {

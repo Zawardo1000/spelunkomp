@@ -92,6 +92,11 @@ namespace {
              "a full frame (16.9 ms) less input lag at no extra processor cost, and the game itself runs identically. The "
              "sprites are then in step with the background, which on the board is a frame ahead of them. Not while Hit boxes "
              "are shown. Online too, each player's own.",
+#elif defined(SPELUNK_TOAPLAN2)
+             "The board copies the sprite list a game has made at the start of the next frame's blank, so the sprites the game "
+             "writes during a frame are not shown until the next frame. On, the list is copied and drawn at the end of the "
+             "frame instead: a full frame (16.8 ms) less input lag at no extra processor cost, and the game itself runs "
+             "identically. Online too, each player's own.",
 #elif defined(SPELUNK_CAVE68K)
              "The board normally latches the sprite list at the start of the frame, so the sprites the game writes during the "
              "frame are not shown until the next frame. On, the sprites are latched and drawn at the end of the frame instead: "
@@ -129,8 +134,8 @@ namespace {
              "and the sum. Your screen's own delay comes on top. The game plays exactly the same with it on.",
              0, {}},
             {"fps_counter", "Display", "FPS counter",
-             "The frames shown each second, in the top right corner: 60 on the CV1000, 59 on the PGM, 57 on Cave's 68000 "
-             "board, as the board's own screen. Fewer means this machine is not keeping up (run-ahead's frames, a heavy "
+             "The frames shown each second, in the top right corner: 60 on the CV1000, 59 on the PGM and Toaplan's "
+             "second board, 57 on Cave's 68000 board, as the board's own screen. Fewer means this machine is not keeping up (run-ahead's frames, a heavy "
              "shader, a slow processor). The game's own slowdown is not counted here (the board's screen goes on at its "
              "rate): Speed readout shows that.",
              0, {}},

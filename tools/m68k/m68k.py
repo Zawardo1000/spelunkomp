@@ -288,6 +288,10 @@ def _decode(insn, dec, op):
     def logic(expr, sz):
         return "c.Logic(%s, %d);" % (expr, sz)
 
+    if group in (0xA, 0xF):
+        # (lines 1010 and 1111: the exceptions through vectors 10 and 11, with the instruction's own address stacked.
+        # Some games' calls: Battle Garegga's handlers read the word and go where it says)
+        return by_interpreter(insn, dec, "line-%s $%04X" % ("a" if group == 0xA else "f", op), flow="end")
     if group == 0:
         if op & 0x0100 and mode == 1:
             # movep: every other byte of memory to or from a data register
