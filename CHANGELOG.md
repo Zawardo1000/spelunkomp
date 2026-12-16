@@ -15,6 +15,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Sorcer Striker** (`sstriker`, Raizing, 1993) and **Kingdom Grandprix** (`kingdmgp`, Raizing / Eighting, 1994) on
   the same board, as the Raizing FPGA core runs them: free play, straight to the title, the board's DIP switches on the
   Board page, and the training tools, run-ahead and online play every board has.
+- **Preferred side online**: the Online page's **Preferred side** (No preference, Player 1, Player 2) picks the player
+  you are in a match, hosting or joining. A player with a preference gets it; both wanting the same one, it is picked at
+  random and the chat says so; neither, the host is player 1 as before. Both copies need this version.
+- **Quit to launcher, one key or button**: the launcher's Controllers page has a new row for it, empty until you give it
+  one. Pressed, the game quits at once and the launcher is back, as the menu's Quit game does.
 - **The mouse pointer hides while it is still**: two seconds after it last moved, in the game; it comes back as soon as
   the mouse moves, and stays while the menu, a leave question, the chat or the CRT picture adjustment is open.
 - **One frame less for the CV1000 and PGM games** (experimental; Game > Input latency): a press shows a whole frame
@@ -30,6 +35,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **A black window with a shader on, once the picture or the menu grew past a size**, on PCs whose graphics driver
+  forces antialiasing (an override in the NVIDIA control panel): the picture is now drawn to the window, never copied,
+  which such a window refuses at any size but its own.
 - **The Speed graph and Speed readout show the slowdown of the Cave 68000 games** (DoDonPachi, DonPachi, ESP Ra.De.,
   Guwange and the others): they stayed at 100% through it, as a game that is late still writes sprites. A frame is now
   late when the game has not swapped its sprite lists. Hotdog Storm, which never swaps them, is measured as before.
