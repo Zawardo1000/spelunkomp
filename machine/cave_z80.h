@@ -76,6 +76,14 @@ public:
         return AnswerWaits(ahead) ? m_latches.answers[(m_latches.first + ahead) & 31] : 0xFF;
     }
     void TakeAnswer();
+    // (Battle Garegga's board) whether the latched byte waits to be acknowledged, and when the Z80 did (its cycles:
+    // the acknowledging write, near the end of its 13-cycle LD (E00C),A)
+    bool CommandWaits() const {
+        return m_latches.pending != 0;
+    }
+    uint64_t AcknowledgedAt() const {
+        return m_acknowledgedAt;
+    }
     // (Battle Garegga's board) the Z80's RAM, which the 68000 reads and writes too (8 KB, at the Z80's C000)
     uint8_t *SharedRam() {
         return m_ram.data();
@@ -112,6 +120,7 @@ private:
     struct Chips;
     std::unique_ptr<Chips> m;
     Kind m_kind = Kind::Mazinger;
+    uint64_t m_acknowledgedAt = 0;
     std::vector<uint8_t> m_ram; // 8 KB (Mazinger Z: 2 KB at C000 and 2 KB at F800)
     struct Latches {
         uint16_t command = 0;

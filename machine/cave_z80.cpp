@@ -444,6 +444,7 @@ void CaveZ80::GareggaWrite(uint16_t address, uint8_t value) {
     case 0xE00A: m_latches.bank = value & 0x0F; break;
     case 0xE00C:
         m_latches.pending = 0;
+        m_acknowledgedAt = z80.cycles + 11;
         z80.SetInterruptLine(IrqLine());
         break;
     default: break; // (E00E: the coin counters)

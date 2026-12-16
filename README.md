@@ -188,6 +188,8 @@ boards and the FPGA cores made from them:
   author published: the 68000 and the sprite copies within 0.005% of the board, the video memory's waits within 0.5%
   on 231 of 268 results. Run beside that core, simulated, through each game's heaviest slowdown, Ketsui, Espgaluda and
   Dai-Ou-Jou Black Label drop the same frames as the core; Dai-Ou-Jou's stage 5 is two frames apart in 8,250.
+- **Toaplan's second board**: run beside the Raizing FPGA core, simulated, over 20,600 frames of Battle Garegga's
+  play, the port drops the same 327 frames as the core ([docs/TOAPLAN2.md](docs/TOAPLAN2.md)).
 
 Not compared yet: the sound against a real board, and the input lag against a real board. The details, and how each
 number was measured, are in [docs/SLOWDOWN.md](docs/SLOWDOWN.md), [docs/BOARD-VIDEO.md](docs/BOARD-VIDEO.md) and

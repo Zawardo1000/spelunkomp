@@ -3,7 +3,8 @@
 The board of Toaplan's later games (from Truxton II, 1992), which Raizing (Eighting) built its own shooting games on
 too, from Mahou Daisakusen in 1993: a 68000 at 16 MHz with 64 KB of work RAM, the GP9001 video chip (three tile
 layers of 16 x 16 tiles and up to 256 sprites, 2,048 colours), and on Raizing's boards a text layer of 8 x 8 tiles
-and a Z80 for sound with a YM2151 and an OKI MSM6295. Its frame is 262 lines of 64 microseconds: 59.64 Hz.
+and a Z80 for sound with a YM2151 and an OKI MSM6295. Its frame, as the Raizing FPGA core makes it, is 263 lines of
+432 pixels at 6.75 MHz (64 microseconds a line): 59.41 Hz.
 
 The toolkit's fourth hardware, and its first not from Cave: `hardware = toaplan2` in game.cfg, with `board =` for the
 game's memory map (`bgaregga` so far). The build defines `SPELUNK_CAVE68K` (everything that is the 68000's is
@@ -35,11 +36,31 @@ games whose sound is on a V25 (Batsugun, Dogyuun, V-Five, Fix Eight) after them.
 - **The board's settings** are its DIP switches (`dip B:low-high` in game.cfg's board options: bank 0 is SW1, 1 SW2,
   2 SW3 and the region jumper). A new board's region is Japan.
 
+## The board's timing, against the FPGA core
+
+No real board's refresh rate or slowdown has been measured that we know of, so the reference is psomashekar's
+Raizing_FPGA (its `garegga` core, which runs Garegga, Sorcer Striker and Kingdom Grandprix), simulated with Verilator
+from its own Verilog, its 68000 (fx68k) and SDRAM included. The port has the core's timing:
+
+- 263 lines a frame; the 68000's interrupt as the vertical blank starts (line 239, pixel 319), down when the 68000
+  takes it; the line counter at 21C03C read from the beam, its vsync bit set on line 0 only and its hsync bit never
+  (the core leaves the video's sync positions unconnected: an oversight of the core's, which Garegga's waits notice).
+- A byte from the 68000 to the Z80 (600000) holds the 68000's bus cycle until the Z80 acknowledges it (its write to
+  E00C): 1,500 cycles and more at times. Without that wait the port ran ahead of the core by that much in busy frames.
+
+Garegga, from one input script (a coin, Start, the shot held, the stick moving, a bomb now and then; infinite lives,
+the region Europe), RAM hashed every frame on both sides (2026-12-16):
+
+- **Dropped frames** (vertical blanks in which the game's loop counter at 0x100028 did not move), frames 3,700 to
+  20,600: 327 in the core, 327 in the port, every one the same frame.
+- **RAM**: all 64 KB the same on all but 260 of the 20,600 frames; none of those stretches lasts more than 4 frames,
+  and the state is the same again after each.
+
+What the core does not have is the board's own wait states (its 68000 runs without them, as MAME's does): the
+slowdown is the core's, to the frame, not yet a real board's.
+
 ## Still to do
 
 - The GP9001 drawn by the GPU itself, and the scene export and side art's layers, as the other boards have.
-- The board's timing checked against a real board. Against MAME 0.289 it is the same: over 40,000 frames of play
-  from one input script, both drop 366 frames, 361 of them the same frames and the other 5 within 8 frames, with RAM
-  byte-for-byte alike before and after (2026-12-15, PR #260). But neither MAME nor the Raizing FPGA core models the
-  board's wait states, and the FPGA core has 263 lines a frame to MAME's 262, so MAME is not yet proven right either.
+- The board's timing checked against a real board (above: it is the FPGA core's).
 - Batrider and Bakraid: their text layer in RAM, the sprite banks, Bakraid's YMZ280B and EEPROM.
