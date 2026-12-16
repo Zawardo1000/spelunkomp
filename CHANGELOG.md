@@ -32,7 +32,8 @@ from a gamepad button.
   boxes), kept rankings and side art.
 - **Sorcer Striker** (`sstriker`, Raizing, 1993) and **Kingdom Grandprix** (`kingdmgp`, Raizing / Eighting, 1994) on
   the same board, as the Raizing FPGA core runs them: free play, straight to the title, the board's DIP switches on the
-  Board page, and the training tools, run-ahead and online play every board has.
+  Board page, the training tools, run-ahead and online play every board has, and Hit boxes: the ship, the bullets,
+  the enemies (a boss's own boxes, as its test reads them) and the shots, as the games test them.
 - **Preferred side online**: the Online page's **Preferred side** (No preference, Player 1, Player 2) picks the player
   you are in a match, hosting or joining. A player with a preference gets it; both wanting the same one, it is picked at
   random and the chat says so; neither, the host is player 1 as before. Both copies need this version.
@@ -51,8 +52,20 @@ from a gamepad button.
   version's, with Dismiss until the launcher is next opened, or for good with "Do not show again". Read from GitHub when
   the launcher opens, with the update check, and switched off with it.
 
+### Changed
+
+- **Scanline direction is back in the in-game menu** (Display, beside the shader it turns), as well as the launcher's
+  Settings, and **Vertical is the default again**: a shader's lines run down the picture, as on the cabinet's monitor
+  turned on its side, whatever shape the screen is. Auto is still there to choose. A game left at the old default
+  (Auto) is Vertical now; Horizontal, chosen, is kept.
+
 ### Fixed
 
+- **Covers for Kingdom Grandprix, Hotdog Storm and Pink Sweets: Suicide Club**, which libretro's MAME flyers do not
+  have, now come from its FBNeo ones (Kingdom Grandprix also as Shippu Mahou Daisakusen); DoDonPachi Dai-Ou-Jou Blue
+  Label shows Dai-Ou-Jou's.
+- **The launcher no longer flickers on a VRR screen** (#270): it draws every frame while it is in front, where it
+  dropped to 4 frames a second whenever the mouse was still.
 - **A black window with a shader on, once the picture or the menu grew past a size**, on PCs whose graphics driver
   forces antialiasing (an override in the NVIDIA control panel): the picture is now drawn to the window, never copied,
   which such a window refuses at any size but its own.
