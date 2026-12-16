@@ -42,8 +42,7 @@ No real board's refresh rate or slowdown has been measured that we know of, so t
 Raizing_FPGA (its `garegga` core, which runs Garegga, Sorcer Striker and Kingdom Grandprix), simulated with Verilator
 from its own Verilog, its 68000 (fx68k) and SDRAM included. The port has the core's timing:
 
-- 263 lines a frame; the 68000's interrupt as the vertical blank starts (line 239, pixel 319), down when the 68000
-  takes it; the line counter at 21C03C read from the beam, its vsync bit set on line 0 only and its hsync bit never
+- 263 lines a frame; the 68000's interrupt as the vertical blank starts (line 239, pixel 319); the line counter at 21C03C read from the beam, its vsync bit set on line 0 only and its hsync bit never
   (the core leaves the video's sync positions unconnected: an oversight of the core's, which Garegga's waits notice).
 - A byte from the 68000 to the Z80 (600000) holds the 68000's bus cycle until the Z80 acknowledges it (its write to
   E00C): 1,500 cycles and more at times. Without that wait the port ran ahead of the core by that much in busy frames.
