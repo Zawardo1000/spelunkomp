@@ -64,7 +64,8 @@ slowdown is the core's, to the frame, not yet a real board's.
 ## Sorcer Striker and Kingdom Grandprix
 
 Raizing's first two games on the board (`board = sstriker`, `board = kingdmgp`; MAME's Mahou Daisakusen and Shippu
-Mahou Daisakusen), as the Raizing FPGA core runs them, where it differs from Battle Garegga's:
+Mahou Daisakusen), as the Raizing FPGA core runs them, where it differs from Battle Garegga's. Their training
+feature is Hit boxes (runtime/raizing_boxes.h: the two test hits the same way; docs/TRAINING.md has the places).
 
 - **Sound**: no latch from the 68000; the two talk through the Z80's RAM alone. The Z80's interrupt is the YM2151's
   timers. The YM2151 runs at 3.375 MHz (27 / 32 of the Z80's clock: the sound side counts time in 27ths of a Z80 cycle)
