@@ -228,8 +228,11 @@ def directly(insn, mem, nxt):
     if op == 0x4E73:  # rte
         return ["if (!c.supervisor) {", "    c.Interpret(0x%Xu);" % insn.addr, "    return;", "}",
                 "c.ReturnFromException();", "c.cycles += 20;"]
+    if op >> 12 in (0xA, 0xF):  # lines 1010 and 1111: the exception, the instruction's own address stacked
+        return ["c.LineException(%d, 0x%Xu);" % (10 if op >> 12 == 0xA else 11, insn.addr), "c.cycles += 34;"]
     if op & 0xFFF0 == 0x4E40:  # trap #n
-        return ["c.Trap(%d, 0x%Xu);" % (op & 15, nxt), "c.cycles += 38;"]
+        # (34 cycles, as the interpreter and the 68000's manual have them: Battle Garegga's were the first traps met)
+        return ["c.Trap(%d, 0x%Xu);" % (op & 15, nxt), "c.cycles += 34;"]
     if op == 0x46FC:  # move #value,sr
         value = (mem[insn.addr + 2] << 8) | mem[insn.addr + 3]
         return ["if (!c.supervisor) {", "    c.Interpret(0x%Xu);" % insn.addr, "    return;", "}",

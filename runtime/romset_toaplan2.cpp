@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
+// A Toaplan 2 board's set (machine/toaplan2.h): the program in two halves (the even bytes, the odd) or one, the Z80's
+// program, the video chip's tiles (files one after another, as MAME's region has them), the text layer's tiles and the
+// OKI's samples; the board's DIP switches as game.cfg sets them.
+#include "../machine/toaplan2.h"
+#include "romset.h"
+#include "romset_source.h"
+
+#include <sstream>
+#include <utility>
+
+namespace spelunk {
+
+using namespace romset;
+
+namespace {
+    // The video chip's tiles: the region's two halves each hold two of a pixel's four bits, a tile's rows two bytes
+    // each (bit 7 the leftmost pixel); a 16 x 16 tile of 64 bytes is four 8 x 8 ones of 16 (MAME's layout for the
+    // GP9001). Made into a byte a pixel, 8 x 8 tiles of 64 bytes
+    std::vector<uint8_t> Gp9001Pixels(const std::vector<uint8_t> &region) {
+        const size_t half = region.size() / 2, tiles = half / 16;
+        std::vector<uint8_t> out(tiles * 64);
+        for (size_t t = 0; t < tiles; t++) {
+            for (int y = 0; y < 8; y++) {
+                const uint8_t b0 = region[t * 16 + y * 2], b1 = region[t * 16 + y * 2 + 1];
+                const uint8_t b2 = region[half + t * 16 + y * 2], b3 = region[half + t * 16 + y * 2 + 1];
+                for (int x = 0; x < 8; x++) {
+                    const int bit = 7 - x;
+                    out[t * 64 + y * 8 + x] = static_cast<uint8_t>(((b0 >> bit) & 1) | (((b1 >> bit) & 1) << 1) | (((b2 >> bit) & 1) << 2) |
+                                                                   (((b3 >> bit) & 1) << 3));
+                }
+            }
+        }
+        return out;
+    }
+    // The text layer's tiles: 4 bits a pixel packed, the leftmost pixel in a byte's high half, 4 bytes a row
+    std::vector<uint8_t> TextPixels(const std::vector<uint8_t> &region) {
+        std::vector<uint8_t> out(region.size() * 2);
+        for (size_t n = 0; n < region.size(); n++) {
+            out[n * 2] = region[n] >> 4;
+            out[n * 2 + 1] = region[n] & 15;
+        }
+        return out;
+    }
+} // namespace
+
+bool LoadSet(const std::string &where, const GameConfig &config, Toaplan2 &board, std::string &error) {
+    auto value = [&](const char *key) {
+        const auto it = config.find(key);
+        return it == config.end() ? std::string() : it->second;
+    };
+    const std::string set = value("rom_set");
+    std::string missing, first;
+    for (const std::string &place : Places(where, set, value("rom_parent"))) {
+        Source source;
+        if (!source.Open(place)) {
+            continue;
+        }
+        source.OpenParents(place, where, value("rom_parent"));
+        if (first.empty()) {
+            first = missing;
+        }
+        missing.clear();
+        // The files `key` lists (name:crc), one after another
+        auto files = [&](const char *key, std::vector<std::vector<uint8_t>> &into) {
+            std::istringstream list(value(key));
+            std::string one, name;
+            uint32_t crc = 0;
+            while (list >> one) {
+                std::vector<uint8_t> data;
+                if (!ParseFile(one, name, crc) || !source.FindAny(crc, data)) {
+                    missing = name.empty() ? key : name;
+                    return false;
+                }
+                into.push_back(std::move(data));
+            }
+            return true;
+        };
+        auto joined = [&](const char *key, std::vector<uint8_t> &into) {
+            std::vector<std::vector<uint8_t>> parts;
+            if (!files(key, parts)) {
+                return false;
+            }
+            into.clear();
+            for (const auto &part : parts) {
+                into.insert(into.end(), part.begin(), part.end());
+            }
+            return true;
+        };
+        // The program: the even bytes and the odd; or one 16-bit ROM, each word's low byte first (Sorcer Striker's)
+        std::vector<std::vector<uint8_t>> halves;
+        if (!files("program", halves)) {
+            continue;
+        }
+        if (halves.size() == 1 && halves[0].size() % 2 == 0) {
+            board.program = halves[0];
+            for (size_t n = 0; n < board.program.size(); n += 2) {
+                std::swap(board.program[n], board.program[n + 1]);
+            }
+        } else if (halves.size() != 2 || halves[0].size() != halves[1].size()) {
+            missing = "program";
+            continue;
+        } else {
+            board.program.assign(halves[0].size() * 2, 0);
+            for (size_t n = 0; n < halves[0].size(); n++) {
+                board.program[n * 2] = halves[0][n];
+                board.program[n * 2 + 1] = halves[1][n];
+            }
+        }
+        std::vector<uint8_t> tiles, text;
+        if (!joined("z80", board.z80.rom) || !joined("tiles", tiles) || !joined("sound", board.soundRom)) {
+            continue;
+        }
+        if (!value("text").empty() && !joined("text", text)) {
+            continue;
+        }
+        board.video.pixels = Gp9001Pixels(tiles);
+        board.video.hasText = !text.empty();
+        board.video.textPixels = TextPixels(text);
+        // The DIP switches (hex: the two banks, then the third with the jumpers)
+        {
+            std::istringstream dips(value("dips"));
+            for (uint16_t &d : board.dips) {
+                std::string one;
+                if (dips >> one) {
+                    d = static_cast<uint16_t>(strtoul(one.c_str(), nullptr, 16));
+                }
+            }
+        }
+        if (!board.SetBoard(value("board"))) {
+            error = "no Toaplan 2 board called " + value("board");
+            return false;
+        }
+        board.Reset();
+        return true;
+    }
+    missing = first.empty() ? missing : first;
+    error = missing.empty() ? "no " + set + " set in " + where : "the " + set + " set in " + where + " has no " + missing + " with the checksum expected" + ParentsNeeded(value("rom_parent"));
+    return false;
+}
+
+} // namespace spelunk

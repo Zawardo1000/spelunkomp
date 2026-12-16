@@ -162,7 +162,7 @@ A game's ranking is kept from one launch to the next, in the game's saves folder
   board has it off. ("Today's" ranking, in the CV1000 games that have one, begins anew at power on, as on the board:
   see below.)
 - **Where the game forgets it** (Cave's 68000 boards: DonPachi, DoDonPachi, Dangun Feveron, ESP Ra.De., Guwange, Air
-  Gallet, Mazinger Z, whose EEPROM has only the settings; and Cave's PGM games, Dai-Ou-Jou, its Black Label and Blue
+  Gallet, Mazinger Z, whose EEPROM has only the settings; Battle Garegga, whose four rankings are in work RAM; and Cave's PGM games, Dai-Ou-Jou, its Black Label and Blue
   Label, Ketsui and its IKD 2007 Special and Espgaluda, which make their ranking anew at every power on): the port keeps the table
   (`scores.bin`) and puts it back once the game has made its own. Loading a save state leaves this table as it is.
   Delete `scores.bin` for the board's own table again. Not in an online match: both sides have the game's own table,
@@ -206,7 +206,8 @@ The match has the host's board settings and free play; the training tools are of
 
 One launcher for every game: finds each game's ROM set in a folder of them (or a set dropped on its window), lists
 the games by name, release date or board, and has the Features, Controllers (keys and two gamepads, remapped) and
-Online pages. In English, Spanish and Brazilian Portuguese.
+Online pages. In English, Spanish and Brazilian Portuguese. To start one game from a command or a
+frontend, or run a cabinet from its stick: [CABINET.md](CABINET.md).
 
 ## Portable mode
 

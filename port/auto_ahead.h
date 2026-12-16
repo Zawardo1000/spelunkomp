@@ -24,6 +24,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <vector>
@@ -70,6 +71,13 @@ public:
 
     explicit AutoAhead(double frameMs)
         : m_frameMs(frameMs) {}
+    // Updates the per-frame work budget (e.g. single refresh period for double-buffered OpenGL BFI)
+    void SetFrameMs(double frameMs) {
+        if (frameMs > 0 && std::fabs(frameMs - m_frameMs) > 0.1) {
+            m_frameMs = frameMs;
+            Clear();
+        }
+    }
     // Back to the start: no frames ahead, nothing measured (Auto just chosen)
     void Reset() {
         m_level = 0;

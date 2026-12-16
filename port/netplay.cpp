@@ -15,6 +15,7 @@
 #endif
 
 #include "netplay.h"
+#include "side_preference.h"
 #include "log_later.h"
 
 #include "../recomp-common/launcher/src/online.h"
@@ -30,6 +31,7 @@
 #include <cmath>
 #include <cstring>
 #include <filesystem>
+#include <random>
 #include <thread>
 
 using namespace spelunk;
@@ -439,6 +441,9 @@ void Netplay::Welcome(NetGame &game) {
     welcome.U32(static_cast<uint32_t>(state.size()));
     welcome.Text(settings.name);
     welcome.Text(OwnFeaturesText(game));
+    // (which player the joining side is, and whether it is by what each wanted: Preferred side)
+    welcome.U8(static_cast<uint8_t>(remote));
+    welcome.U8(sidesByPreference ? 1 : 0);
     greeting = welcome.out;
 }
 
@@ -446,8 +451,13 @@ bool Netplay::Begin(NetGame &game, std::string &error) {
     if (!socket.Open(settings.hosting ? settings.port : 0, error)) {
         return false;
     }
-    local = settings.hosting ? 0 : 1;
+    local = settings.hosting ? 0 : 1; // (the host's is given when someone has come, the joining side's in the welcome: Preferred side)
     remote = 1 - local;
+    for (size_t i = 0; i < AllFeatures().size(); i++) {
+        if (AllFeatures()[i].name == "online_side") {
+            wantedSide = std::clamp(game.Feature(i), 0, 2);
+        }
+    }
     build = game.Build();
     gameId = game.GameId();
     gameTitle = game.Title();
@@ -468,6 +478,7 @@ bool Netplay::Begin(NetGame &game, std::string &error) {
         hello.Text(RECOMP_VERSION);
         hello.Text(settings.name);
         hello.Text(OwnFeaturesText(game));
+        hello.U8(static_cast<uint8_t>(wantedSide)); // (the side this player wants: Preferred side)
         greeting = hello.out;
         // A match's code (K7Q-M2X: six letters and digits), or the host's address
         joinCode = CodeOf(settings.address);
@@ -891,6 +902,7 @@ int Netplay::Waiting(NetGame &game, std::string &error) {
                 const std::string version = in.Text();
                 const std::string name = in.Text();
                 const std::string theirOwn = in.Text();
+                const int theirSide = std::clamp<int>(in.U8(), 0, 2);
                 std::string why;
                 if (protocol == kProtocol && version != RECOMP_VERSION) {
                     why = "The other player has version " + version + " and this one " RECOMP_VERSION ": both need the same version.";
@@ -919,6 +931,15 @@ int Netplay::Waiting(NetGame &game, std::string &error) {
                     theirName = name;
                     TakeTheirFeatures(theirOwn);
                     chunksHad = 0;
+                    // The sides, by what each wants (Preferred side). A host that played while it waited too: the
+                    // match starts from the board's reset all the same (MatchComing)
+                    sidesByPreference = true;
+                    local = sidesByPreference ? HostPlayer(wantedSide, theirSide, (std::random_device()() & 1) != 0) : 0;
+                    remote = 1 - local;
+                    if (sidesByPreference && (wantedSide || theirSide)) {
+                        fprintf(stderr, "online: sides by preference (the host's %d, the other's %d; 0 none)%s: the host is player %d\n", wantedSide,
+                                theirSide, wantedSide && wantedSide == theirSide ? ", the same: picked at random" : "", local + 1);
+                    }
                     Welcome(game);
                     fprintf(stderr, "online: the other player is here\n");
                 }
@@ -938,7 +959,7 @@ int Netplay::Waiting(NetGame &game, std::string &error) {
         }
         if (got >= 0) {
             lastHeard = now;
-            fprintf(stderr, "online: the match is on: you are player 1 (%d frame%s of delay)\n", delay, delay == 1 ? "" : "s");
+            fprintf(stderr, "online: the match is on: you are player %d (%d frame%s of delay)\n", local + 1, delay, delay == 1 ? "" : "s");
             return 1;
         }
         if (found && now - lastHeard > 5000) {
@@ -1035,7 +1056,7 @@ int Netplay::Waiting(NetGame &game, std::string &error) {
                     return -1;
                 }
                 lastHeard = now;
-                fprintf(stderr, "online: the match is on: you are player 2 (%d frame%s of delay)\n", delay, delay == 1 ? "" : "s");
+                fprintf(stderr, "online: the match is on: you are player %d (%d frame%s of delay)\n", local + 1, delay, delay == 1 ? "" : "s");
                 return 1;
             }
             continue;
@@ -1069,12 +1090,16 @@ int Netplay::Waiting(NetGame &game, std::string &error) {
         }
         theirName = in.Text();
         TakeTheirFeatures(in.Text());
-        if (!in.ok) {
+        const int myPlayer = in.U8(); // (this side's player: the host gave it, Preferred side)
+        sidesByPreference = in.U8() != 0;
+        if (!in.ok || myPlayer > 1) {
             error = "The host's welcome did not make sense.";
             return -1;
         }
         chunks = static_cast<uint32_t>((state.size() + kChunk - 1) / kChunk);
         had.assign(chunks, false);
+        local = myPlayer;
+        remote = 1 - local;
         welcomed = true;
         sent = 0; // (the first ack at once)
     }
@@ -1300,7 +1325,7 @@ void Netplay::KeepAlive() {
     NetAddress from;
     int got;
     while ((got = socket.Receive(packet, sizeof(packet), from)) >= 0) {
-        if (got >= 5 && !memcmp(packet, kMagic, 4) && from == peer && !(packet[4] == kWelcome && local == 1)) {
+        if (got >= 5 && !memcmp(packet, kMagic, 4) && from == peer && !(packet[4] == kWelcome && !settings.hosting)) {
             Take(packet, static_cast<size_t>(got));
         }
     }
@@ -1314,7 +1339,7 @@ bool Netplay::Ready() {
     int got;
     while ((got = socket.Receive(packet, sizeof(packet), from)) >= 0) {
         if (got >= 5 && !memcmp(packet, kMagic, 4) && from == peer) {
-            if (packet[4] == kWelcome && local == 1) {
+            if (packet[4] == kWelcome && !settings.hosting) {
                 continue; // (the host had not heard yet: our controls tell it)
             }
             Take(packet, static_cast<size_t>(got));
@@ -1490,7 +1515,7 @@ void Netplay::Frame(NetGame &game, uint16_t controls, bool hold) {
     // Reset game: every frame before this has both sides' real controls (Ready waited for them), so nothing is gone back
     // to from here; the moments kept are let go, the board made anew, and kept again as the match's first was
     if (ResetAt() && frame >= ResetAt()) {
-        resetBy = mineResetAt && (!theirResetAt || mineResetAt < theirResetAt || (mineResetAt == theirResetAt && local == 0)) ? local : remote;
+        resetBy = mineResetAt && (!theirResetAt || mineResetAt < theirResetAt || (mineResetAt == theirResetAt && settings.hosting)) ? local : remote;
         if (nextOn) {
             game.Drop(1 - anchorAt);
             nextOn = false;

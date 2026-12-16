@@ -7,6 +7,7 @@
 //   --game games/<id>/game.cfg   --roms FOLDER   --frames N
 //   --cpu interpreter|blocks|native|check   how the game's code is run (native: the translations linked in; check: a
 //                                      build with -DCHECK68K=ON, each translated block against the interpreter)
+//   --one-frame-less                   the pictures as the feature One frame less shows them
 //   --shot FRAME:file.png              the picture after that frame, stood up as the player sees it (--raw-shots: as
 //                                      the board draws it, 448 x 224)
 //   --dump-ram FRAME:file              work RAM after that frame
@@ -120,6 +121,7 @@ int main(int argc, char **argv) {
     std::vector<int16_t> wav;
     uint64_t frames = 600, autoSeed = 0, autoFrom = 400, z80EntriesFrom = 0;
     bool autoPlay = false, rawShots = false;
+    bool oneFrameLess = false; // (--one-frame-less)
     std::map<uint64_t, std::string> shots, dumps, z80Dumps, armDumps, saveStates, boxDumps;
     std::string featureList;
     std::string frameLog;
@@ -166,6 +168,8 @@ int main(int argc, char **argv) {
             cpuMode = next();
         } else if (a == "--shot") {
             frameAnd(shots);
+        } else if (a == "--one-frame-less") {
+            oneFrameLess = true;
         } else if (a == "--raw-shots") {
             rawShots = true;
         } else if (a == "--dump-ram") {
@@ -260,6 +264,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     auto board = std::make_unique<Pgm>();
+    board->video.oneFrameLess = oneFrameLess;
     if (!LoadSet(romFolder, config, *board, error)) {
         fprintf(stderr, "%s\n", error.c_str());
         return 1;

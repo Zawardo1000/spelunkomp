@@ -1,9 +1,10 @@
 # Spelunkomp
 
-Unofficial native ports of 26 of Cave's arcade shooting games (32 versions), from three of the boards they ran on (the CV1000, Cave's
-68000 board and IGS's PGM), in one collection with one launcher, for macOS, Linux (the Steam Deck included), Windows
-and Android. Each game's code is translated to C++ ahead of time and runs on the board's hardware written fresh,
-with its board's speed and slowdown, and training tools on top. You supply the games.
+Unofficial native ports of 26 of Cave's arcade shooting games (32 versions), from three of the boards they ran on (the
+CV1000, Cave's 68000 board and IGS's PGM), and of three of Raizing's on Toaplan's second board, in one
+collection with one launcher, for macOS, Linux (the Steam Deck included), Windows and Android. Each game's code is
+translated to C++ ahead of time and runs on the board's hardware written fresh, with its board's speed and slowdown,
+and training tools on top. You supply the games.
 
 **[Join me on Discord](https://discord.gg/cyVJBEgvbE)**
 
@@ -83,6 +84,7 @@ The games' names are their owners' trademarks.
 | CV1000 | Mushihimesama (and its 2011 Cave Matsuri Ver 1.5), Ibara, Ibara Kuro Black Label, Espgaluda II, Pink Sweets (and Four Horsemen's Suicide Club hack of it, MAME's pinkswtssc), Mushihimesama Futari (Ver 1.0, Ver 1.5, Black Label and its 2009 Another Ver), Muchi Muchi Pork!, Deathsmiles and MegaBlack Label, DoDonPachi Dai-Fukkatsu (Ver 1.0, Ver 1.5 and Black Label), Akai Katana, DoDonPachi SaiDaiOuJou |
 | Cave's 68000 board | DonPachi (Japan Ver 1.01 and US Ver 1.12), DoDonPachi, Dangun Feveron, ESP Ra.De., Guwange (and its Blue Label / 2000 7/7 Special Ver.); Mazinger Z, Air Gallet and Hotdog Storm, which other companies made for it |
 | IGS's PGM | DoDonPachi Dai-Ou-Jou and Black Label (and retromeister's Blue Label hack of it, made with its patcher from your Black Label set), Ketsui (and its IKD 2007 Special, Tsuneki Ikeda's version for the 2007 Cave Matsuri), Espgaluda; DoDonPachi II: Bee Storm, which IGS made under licence from Cave |
+| Toaplan's second board | Battle Garegga, Sorcer Striker and Kingdom Grandprix (Raizing / Eighting), the first of the Raizing and Toaplan games to come (issue #240) |
 
 <p align="center"><img src="docs/screenshots/bosses.jpg" width="100%" alt="Eight boss fights from the collection, as the port draws them, the screen full of bullets"></p>
 
@@ -146,13 +148,15 @@ The games' names are their owners' trademarks.
 - **A PC that only plays**: the launcher can open with the computer, full screen, straight into a game (or a random
   one of your favourites), and restart or shut the computer down from the game's menu or the launcher's
   top bar, so a stick is all it needs (the launcher's Start up card).
+  Each game also starts by itself from a command or a frontend ([more](docs/CABINET.md)).
 - **The board's settings and autofire**: a game's own test-menu settings (difficulty, lives, extends) in a Board card on its page in the launcher,
   without the test menu, autofire for each button at 30, 20 or 15 shots a second, and a Rapid shot control with its
   pressed and let-go frames your own (the PC ports' Trigger time and Interval, for the super shot), online too.
 - **Scene export**: any moment of any game saved as its layers, each a see-through PNG (the tile layers and the sprites
   by priority; the CV1000's draws in the order the game made them), or a few seconds of them, to open in 3D in the scene
   diorama ([more](docs/FEATURES.md#scene-export)).
-- Free play, straight to the title, save states, faster play (up to 8x).
+- Free play, straight to the title, faster play (up to 8x).
+- Save states, 99 slots: the menu shows each slot's stage, score, time and a small picture; save, load and change slot from a gamepad button of your choosing (Controllers page) or F5, F9, F6 and F7.
 
 <p align="center">
   <img src="docs/screenshots/ddp-boss-hitboxes.gif" width="49%" alt="DoDonPachi's stage 5 boss in motion with the hit boxes shown: the ship's small yellow core and its laser's box weaving through about two hundred bullets, each with a white dot, under the boxes of the boss's parts">
@@ -185,6 +189,8 @@ boards and the FPGA cores made from them:
   author published: the 68000 and the sprite copies within 0.005% of the board, the video memory's waits within 0.5%
   on 231 of 268 results. Run beside that core, simulated, through each game's heaviest slowdown, Ketsui, Espgaluda and
   Dai-Ou-Jou Black Label drop the same frames as the core; Dai-Ou-Jou's stage 5 is two frames apart in 8,250.
+- **Toaplan's second board**: run beside the Raizing FPGA core, simulated, over 20,600 frames of Battle Garegga's
+  play, the port drops the same 327 frames as the core ([docs/TOAPLAN2.md](docs/TOAPLAN2.md)).
 
 Not compared yet: the sound against a real board, and the input lag against a real board. The details, and how each
 number was measured, are in [docs/SLOWDOWN.md](docs/SLOWDOWN.md), [docs/BOARD-VIDEO.md](docs/BOARD-VIDEO.md) and

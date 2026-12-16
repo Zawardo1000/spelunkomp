@@ -35,6 +35,11 @@ namespace {
         PFN_libra_error_write error_write;
         PFN_libra_error_free_string error_free_string;
         PFN_libra_error_free error_free;
+        // (the preset's parameters, for the Shader settings page: none in a librashader without them)
+        PFN_libra_preset_get_runtime_params params_get;
+        PFN_libra_preset_free_runtime_params params_free;
+        PFN_libra_gl_filter_chain_set_param chain_set_param;
+        PFN_libra_gl_filter_chain_get_param chain_get_param;
     };
     const Library *TheLibrary(std::string &error) {
         static Library library;
@@ -90,6 +95,15 @@ namespace {
             take(library.error_write, "libra_error_write");
             take(library.error_free_string, "libra_error_free_string");
             take(library.error_free, "libra_error_free");
+            const bool needed = all;
+            take(library.params_get, "libra_preset_get_runtime_params");
+            take(library.params_free, "libra_preset_free_runtime_params");
+            take(library.chain_set_param, "libra_gl_filter_chain_set_param");
+            take(library.chain_get_param, "libra_gl_filter_chain_get_param");
+            if (!all) {
+                library.params_get = nullptr; // (all four, or none)
+            }
+            all = needed;
             if (!all || library.abi_version() != LIBRASHADER_CURRENT_ABI) {
                 why = std::string(name) + " is not the version the game was made for (or has no OpenGL)";
                 SDL_UnloadObject(object);
@@ -173,6 +187,7 @@ namespace {
         void(GL_CALL *BlendFunc)(GLenum, GLenum);
         void(GL_CALL *ActiveTexture)(GLenum);
         void(GL_CALL *Viewport)(GLint, GLint, GLsizei, GLsizei);
+        void(GL_CALL *Finish)();
         bool Load() {
             bool all = true;
             auto take = [&](auto &function, const char *symbol) {
@@ -215,6 +230,7 @@ namespace {
             take(BlendFunc, "glBlendFunc");
             take(ActiveTexture, "glActiveTexture");
             take(Viewport, "glViewport");
+            take(Finish, "glFinish");
             return all;
         }
     } gl;
@@ -449,6 +465,7 @@ void Shading::Close() {
     m_overlay = m_layer = m_program = m_array = 0;
     m_overlayWidth = m_overlayHeight = m_layerWidth = m_layerHeight = 0;
     m_width = m_height = m_drawnWidth = m_drawnHeight = 0;
+    m_hasLast = false;
 }
 
 bool Shading::Load(const std::string &preset, std::string &error) {
@@ -466,6 +483,21 @@ bool Shading::LoadNow(const std::string &preset, std::string &error) {
     libra_shader_preset_t made = nullptr;
     if ((error = Message(*library, library->preset_create(preset.c_str(), &made))) != "") {
         return false;
+    }
+    // (its parameters, before the chain uses the preset up: each once, the first pass's)
+    std::vector<recomp::shaders::Parameter> parameters;
+    if (library->params_get) {
+        libra_preset_param_list_t list = {};
+        if (Message(*library, library->params_get(&made, &list)).empty()) {
+            for (uint64_t i = 0; i < list.length; i++) {
+                const libra_preset_param_t &p = list.parameters[i];
+                if (!p.name || std::any_of(parameters.begin(), parameters.end(), [&](const recomp::shaders::Parameter &had) { return had.name == p.name; })) {
+                    continue;
+                }
+                parameters.push_back({p.name, p.description ? p.description : "", p.initial, p.minimum, p.maximum, p.step});
+            }
+            library->params_free(list);
+        }
     }
     filter_chain_gl_opt_t options = {};
     options.version = LIBRASHADER_CURRENT_VERSION;
@@ -487,7 +519,30 @@ bool Shading::LoadNow(const std::string &preset, std::string &error) {
     m_chain = chain;
     m_preset = preset;
     m_frame = 0;
+    // (each one's own value as the preset sets it, where the preset sets one: the chain's)
+    for (recomp::shaders::Parameter &p : parameters) {
+        float value = p.initial;
+        if (Message(*library, library->chain_get_param(Chain(m_chain), p.name.c_str(), &value)).empty()) {
+            p.initial = value;
+        }
+    }
+    m_parameters = std::move(parameters);
     return true;
+}
+
+void Shading::SetParameter(const std::string &name, float value) {
+    // (on the shader's thread where there is one, done when it returns: it is asked for only when the player changes a
+    // row or a preset is loaded, never in the frame path)
+    Do([&] {
+        std::string error;
+        const Library *library = TheLibrary(error);
+        if (library && library->chain_set_param && m_chain) {
+            const std::string failed = Message(*library, library->chain_set_param(Chain(m_chain), name.c_str(), value));
+            if (!failed.empty()) {
+                fprintf(stderr, "shader: %s = %g: %s\n", name.c_str(), static_cast<double>(value), failed.c_str());
+            }
+        }
+    });
 }
 
 bool Shading::Away() {
@@ -578,20 +633,14 @@ void Shading::ShowNow(const uint32_t *pixels, int width, int height, const SDL_F
         gl.Disable(GL_SCISSOR_TEST);
         gl.BindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
         if (failed.empty()) {
-            if (!turn) {
-                // (librashader's picture has its first row at the texture's start too, as it was given it)
-                gl.BindFramebuffer(GL_READ_FRAMEBUFFER, m_drawnFrame);
-                gl.BlitFramebuffer(0, 0, drawnWidth, drawnHeight, left, top, right, foot, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-            } else {
-                Lay(m_drawn, left, foot, right - left, top - foot, turn, false);
-            }
+            // (drawn, never blitted: a window the driver gives samples of its own (an antialiasing override in the
+            // NVIDIA control panel) takes no glBlitFramebuffer of another size, GL_INVALID_OPERATION, and stayed black)
+            Lay(m_drawn, left, foot, right - left, top - foot, turn, false);
         } else if (m_frame == 1) {
             fprintf(stderr, "shader: %s\n", failed.c_str());
         }
-    } else if (!turn) {
-        gl.BindFramebuffer(GL_READ_FRAMEBUFFER, m_pictureFrame);
-        gl.BlitFramebuffer(0, 0, width, height, left, top, right, foot, GL_COLOR_BUFFER_BIT, GL_LINEAR);
     } else {
+        // (the menu, larger than the window's picture: drawn, as above, whatever the window's samples)
         Lay(m_picture, left, foot, right - left, top - foot, turn, false);
     }
     gl.BindFramebuffer(GL_READ_FRAMEBUFFER, 0);
@@ -601,9 +650,87 @@ void Shading::ShowNow(const uint32_t *pixels, int width, int height, const SDL_F
     if (m_layer) {
         Lay(m_layer, 0, 0, windowWidth, windowHeight, 0, true);
     }
+    m_lastWhere = where;
+    m_lastTurn = turn;
+    m_lastShaded = shade && m_chain != nullptr && m_drawn != 0;
+    m_lastOverlay = overlay;
+    m_hasLast = true;
     if (keepLast) {
         Keep();
     }
+    SDL_GL_SwapWindow(m_window);
+}
+
+void Shading::Repeat() {
+    Wait();
+    if (Away()) {
+        return;
+    }
+    SDL_GetWindowSizeInPixels(m_window, &m_windowWidth, &m_windowHeight);
+    Do([&] { RepeatNow(); });
+}
+
+void Shading::RepeatNow() {
+    if (!m_context || !m_hasLast) {
+        return;
+    }
+    MakeCurrent();
+    const int windowWidth = m_windowWidth, windowHeight = m_windowHeight;
+    gl.Disable(GL_SCISSOR_TEST);
+    gl.BindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    gl.Viewport(0, 0, windowWidth, windowHeight);
+    gl.ClearColor(0, 0, 0, 1);
+    gl.Clear(GL_COLOR_BUFFER_BIT);
+    if (m_backdrop && m_lastWhere.w >= 1 && m_lastWhere.h >= 1) {
+        Backdrop(m_lastWhere, m_lastTurn, windowWidth, windowHeight);
+        gl.Viewport(0, 0, windowWidth, windowHeight);
+    }
+    const int left = static_cast<int>(std::lround(m_lastWhere.x)), right = static_cast<int>(std::lround(m_lastWhere.x + m_lastWhere.w));
+    const int top = windowHeight - static_cast<int>(std::lround(m_lastWhere.y)), foot = windowHeight - static_cast<int>(std::lround(m_lastWhere.y + m_lastWhere.h));
+    if (m_lastShaded && m_drawn) {
+        if (!m_lastTurn) {
+            gl.BindFramebuffer(GL_READ_FRAMEBUFFER, m_drawnFrame);
+            gl.BlitFramebuffer(0, 0, m_drawnWidth, m_drawnHeight, left, top, right, foot, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        } else {
+            Lay(m_drawn, left, foot, right - left, top - foot, m_lastTurn, false);
+        }
+    } else if (m_picture) {
+        if (!m_lastTurn) {
+            gl.BindFramebuffer(GL_READ_FRAMEBUFFER, m_pictureFrame);
+            gl.BlitFramebuffer(0, 0, m_width, m_height, left, top, right, foot, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+        } else {
+            Lay(m_picture, left, foot, right - left, top - foot, m_lastTurn, false);
+        }
+    }
+    gl.BindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+    if (m_lastOverlay && m_overlay) {
+        Lay(m_overlay, left, foot, right - left, top - foot, 0, true);
+    }
+    if (m_layer) {
+        Lay(m_layer, 0, 0, windowWidth, windowHeight, 0, true);
+    }
+    SDL_GL_SwapWindow(m_window);
+}
+
+void Shading::ShowBlack(bool sync) {
+    Wait();
+    if (Away()) {
+        return;
+    }
+    SDL_GetWindowSizeInPixels(m_window, &m_windowWidth, &m_windowHeight);
+    Do([&] { ShowBlackNow(sync); });
+}
+
+void Shading::ShowBlackNow(bool) {
+    if (!m_context) {
+        return;
+    }
+    MakeCurrent();
+    gl.Disable(GL_SCISSOR_TEST);
+    gl.BindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    gl.Viewport(0, 0, m_windowWidth, m_windowHeight);
+    gl.ClearColor(0, 0, 0, 1);
+    gl.Clear(GL_COLOR_BUFFER_BIT);
     SDL_GL_SwapWindow(m_window);
 }
 

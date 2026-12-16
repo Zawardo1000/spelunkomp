@@ -20,7 +20,7 @@ namespace {
     // Mazinger Z and Air Gallet: 500 Z80 cycles per OKI sample (1.056 MHz / 132 @ 4 MHz; 2.112 MHz / 132 @ 8 MHz).
     // Hotdog Storm: 264 Z80 cycles per OKI sample (2 MHz / 132 @ 4 MHz).
     constexpr uint64_t kOkiCycles = 500;
-    constexpr uint64_t kOkiCyclesHotdogst = 264;
+    constexpr uint64_t kOkiCyclesHotdogst = 264; // (Battle Garegga's too)
     // The longest the Z80 runs before the chips are looked at (a timer it has just started is seen run out no later)
     constexpr uint64_t kSlice = 256;
 } // namespace
@@ -29,8 +29,12 @@ struct CaveZ80::Chips : public ymfm::ymfm_interface {
     std::unique_ptr<ymfm::ym2203> opn; // (Mazinger Z)
     std::unique_ptr<ymfm::ym2151> opm; // (Air Gallet)
     uint64_t hz = 4000000;
-    uint64_t ymScale = 1;   // the Z80's cycles in one of the FM chip's clocks
-    uint64_t ymCycles = 24; // the Z80's cycles from one of the FM chip's samples to the next
+    // The chips' time is counted in `fine` parts of the Z80's cycle (1, but 27 on Sorcer Striker's board: its FM chip's
+    // 3.375 MHz is 27 / 32 of the Z80's 4 MHz)
+    uint64_t fine = 1;
+    uint64_t ymScale = 1;   // the parts in one of the FM chip's clocks
+    uint64_t ymCycles = 24; // the parts from one of the FM chip's samples to the next
+    uint64_t okiStep = kOkiCycles; // the parts from one of the OKIs' samples to the next
 
     // What is kept in a save state
     struct Times {
@@ -63,7 +67,7 @@ struct CaveZ80::Chips : public ymfm::ymfm_interface {
     }
 
     uint64_t OutAt() const {
-        return (t.outCount + 1) * hz / sampleRate;
+        return (t.outCount + 1) * hz * fine / sampleRate;
     }
     uint64_t NextTimer() const {
         return std::min(t.timerAt[0], t.timerAt[1]);
@@ -74,8 +78,8 @@ struct CaveZ80::Chips : public ymfm::ymfm_interface {
 
 // The chips: everything due up to the Z80's time now (timers run out, samples made)
 void CaveZ80::Chips::Run(OkiPair &oki, uint64_t now, CaveZ80::Kind kind, bool held, std::vector<int16_t> &out) {
-    const bool hasOpn = kind != CaveZ80::Kind::AirGallet;
-    const uint64_t okiStep = kind == CaveZ80::Kind::Hotdogst ? kOkiCyclesHotdogst : kOkiCycles;
+    const bool hasOpn = kind == CaveZ80::Kind::Mazinger || kind == CaveZ80::Kind::Hotdogst;
+    const int okis = kind == CaveZ80::Kind::AirGallet ? 2 : 1;
     for (;;) {
         const uint64_t at = std::min({t.timerAt[0], t.timerAt[1], t.ymAt, t.okiAt, t.outAt});
         if (at > now) {
@@ -106,7 +110,7 @@ void CaveZ80::Chips::Run(OkiPair &oki, uint64_t now, CaveZ80::Kind kind, bool he
             t.ymAt += ymCycles;
         } else if (t.okiAt == at) {
             // (the OKIs run on while held too: the Z80 reads which of their voices are playing)
-            for (int which = 0; which < (hasOpn ? 1 : 2); which++) {
+            for (int which = 0; which < okis; which++) {
                 t.okiPrev[which] = t.okiCur[which];
                 t.okiCur[which] = oki.Step(which);
             }
@@ -124,9 +128,13 @@ void CaveZ80::Chips::Run(OkiPair &oki, uint64_t now, CaveZ80::Kind kind, bool he
                     okis += t.okiPrev[which] + static_cast<int32_t>((t.okiCur[which] - t.okiPrev[which]) * into / span);
                 }
                 // The mix (MAME's shares; an OKI's 12 bits are 16 times as much in 16). Mazinger Z: FM 0.6, SSG 0.2,
-                // OKI 2.0. Hotdog Storm: FM 0.8, SSG 0.2, OKI 1.0. Air Gallet: YM2151 0.3 each, OKIs 1.0 each.
+                // OKI 2.0. Hotdog Storm: FM 0.8, SSG 0.2, OKI 1.0. Air Gallet: YM2151 0.3 each, OKIs 1.0 each. Battle
+                // Garegga: YM2151 0.3, OKI 0.6. Sorcer Striker: the FPGA core's shares, the YM2151 a quarter of the
+                // OKI (0.15, 0.6).
                 const int32_t mix = kind == CaveZ80::Kind::Mazinger   ? (fm * 6 + ssg * 2 + okis * 320) / 10
                                     : kind == CaveZ80::Kind::Hotdogst ? (fm * 8 + ssg * 2 + okis * 160) / 10
+                                    : kind == CaveZ80::Kind::Garegga  ? (fm * 3 + okis * 96) / 10
+                                    : kind == CaveZ80::Kind::Mahoudai ? (fm * 15 + okis * 960) / 100
                                                                       : (fm * 3 + okis * 160) / 10;
                 out.push_back(static_cast<int16_t>(std::clamp(mix, -32768, 32767)));
                 fmPeak = std::max({fmPeak, std::abs(fm), std::abs(ssg)});
@@ -152,7 +160,8 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
     m->opn.reset();
     m->opm.reset();
     m->hz = Hz();
-    if (kind != Kind::AirGallet) {
+    m->fine = kind == Kind::Mahoudai ? 27 : 1;
+    if (kind == Kind::Mazinger || kind == Kind::Hotdogst) {
         // (the least of ymfm's output rates: a 24th of the clock, three to an FM sample at the chip's own divider)
         m->opn = std::make_unique<ymfm::ym2203>(*m);
         m->opn->set_fidelity(ymfm::OPN_FIDELITY_MIN);
@@ -160,25 +169,41 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
         m->ymScale = 1;
         m->ymCycles = 24;
     } else {
+        // (the YM2151 at 4 MHz: Air Gallet's Z80 at twice that, Battle Garegga's at the same; Sorcer Striker's at
+        // 3.375 MHz, 32 parts of the Z80's 27)
+        const uint64_t scale = kind == Kind::Garegga ? 1 : kind == Kind::Mahoudai ? 32 : 2;
         m->opm = std::make_unique<ymfm::ym2151>(*m);
         m->opm->reset();
-        m->ymScale = 2;
-        m->ymCycles = 64 * 2;
+        m->ymScale = scale;
+        m->ymCycles = 64 * scale;
     }
-    const uint64_t now = cpuCycles / CpuCyclesPerCycle();
+    // (the OKI: 1.056 MHz or 2.112 MHz to the Z80's 4 or 8, 2 MHz to 4, and Sorcer Striker's 1 MHz: 528 cycles)
+    m->okiStep = (kind == Kind::Hotdogst || kind == Kind::Garegga ? kOkiCyclesHotdogst : kind == Kind::Mahoudai ? 528 : kOkiCycles) * m->fine;
+    const uint64_t z80Now = cpuCycles / CpuCyclesPerCycle();
+    const uint64_t now = z80Now * m->fine;
     m->t = Chips::Times{};
     m->t.now = now;
     m->t.ymAt = now + m->ymCycles;
     m->t.okiLast = now;
-    m->t.okiAt = now + (kind == Kind::Hotdogst ? kOkiCyclesHotdogst : kOkiCycles);
-    m->t.outCount = now * sampleRate / m->hz;
+    m->t.okiAt = now + m->okiStep;
+    m->t.outCount = z80Now * sampleRate / m->hz;
     m->t.outAt = m->OutAt();
-    oki.halves = true;
+    // (Battle Garegga's OKI is paged as an NMK112 pages it, its phrase table a quarter with each bank; Sorcer
+    // Striker's sees its 256 KB whole: four 64 KB banks in order)
+    oki.halves = kind != Kind::Garegga && kind != Kind::Mahoudai;
+    oki.pagedTable[0] = kind == Kind::Garegga;
     oki.Reset();
+    if (kind == Kind::Mahoudai) {
+        for (int bank = 0; bank < 4; bank++) {
+            oki.SetBank(bank, bank);
+        }
+    }
     std::fill(m_ram.begin(), m_ram.end(), 0);
     m_latches = Latches{};
+    // (the FPGA core starts the Z80's bank register at 2: its 8000 to BFFF is the program's own 8000 to BFFF)
+    m_latches.bank = kind == Kind::Mahoudai ? 2 : 0;
     z80.Reset();
-    z80.cycles = now;
+    z80.cycles = z80Now;
     z80.SetInterruptLine(false);
     std::vector<uint8_t> image;
     Image(image);
@@ -192,12 +217,17 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
 void CaveZ80::Image(std::vector<uint8_t> &image) {
     image.resize(0x10000);
     for (unsigned a = 0; a < 0x10000; a++) {
-        image[a] = Read(static_cast<uint16_t>(a));
+        // (Battle Garegga's chips are in its memory: not read for a picture of it)
+        image[a] = Raizing() && a >= 0xE000 ? 0xFF : Read(static_cast<uint16_t>(a));
     }
 }
 
 // Where an address is in the RAM (-1: not RAM). Mazinger Z's is 2 KB at C000 and 2 KB at F800; Air Gallet's 8 KB at
 // C000, again at E000
+bool CaveZ80::IrqLine() const {
+    return m_kind == Kind::Garegga ? m_latches.pending != 0 : m->t.irq;
+}
+
 int CaveZ80::RamAt(uint16_t address) const {
     if (m_kind == Kind::Mazinger) {
         return address >= 0xF800 ? 0x800 + (address & 0x7FF) : address >= 0xC000 && address < 0xC800 ? address & 0x7FF : -1;
@@ -205,10 +235,16 @@ int CaveZ80::RamAt(uint16_t address) const {
     if (m_kind == Kind::Hotdogst) {
         return address >= 0xE000 ? address & 0x1FFF : -1;
     }
+    if (Raizing()) {
+        return address >= 0xC000 && address < 0xE000 ? address & 0x1FFF : -1;
+    }
     return address >= 0xC000 ? address & 0x1FFF : -1;
 }
 
 uint8_t CaveZ80::Read(uint16_t address) {
+    if (Raizing()) {
+        return GareggaRead(address);
+    }
     if (address < 0x4000) {
         return address < rom.size() ? rom[address] : 0xFF;
     }
@@ -220,6 +256,10 @@ uint8_t CaveZ80::Read(uint16_t address) {
 }
 
 void CaveZ80::Write(uint16_t address, uint8_t value) {
+    if (Raizing() && address >= 0xE000) {
+        GareggaWrite(address, value);
+        return;
+    }
     const int at = RamAt(address);
     if (at >= 0) {
         m_ram[static_cast<size_t>(at)] = value;
@@ -229,10 +269,11 @@ void CaveZ80::Write(uint16_t address, uint8_t value) {
 void CaveZ80::RunTo(uint64_t cpuCycles) {
     const uint64_t to = cpuCycles / CpuCyclesPerCycle();
     while (z80.cycles < to) {
-        const uint64_t slice = std::max(z80.cycles + 1, std::min({to, m->NextTimer(), z80.cycles + kSlice}));
+        const uint64_t timer = m->NextTimer() == kNever ? kNever : (m->NextTimer() + m->fine - 1) / m->fine;
+        const uint64_t slice = std::max(z80.cycles + 1, std::min({to, timer, z80.cycles + kSlice}));
         z80.Run(slice, z80Mode);
-        m->Run(oki, z80.cycles, m_kind, held, out);
-        z80.SetInterruptLine(m->t.irq);
+        m->Run(oki, z80.cycles * m->fine, m_kind, held, out);
+        z80.SetInterruptLine(IrqLine());
     }
     fmPeak = m->fmPeak;
     okiPeak = m->okiPeak;
@@ -242,8 +283,8 @@ uint8_t CaveZ80::In(uint16_t port) {
     const bool mazinger = m_kind == Kind::Mazinger;
     const bool hotdogst = m_kind == Kind::Hotdogst;
     auto sync = [&] {
-        m->Run(oki, z80.cycles, m_kind, held, out);
-        m->t.now = z80.cycles;
+        m->Run(oki, z80.cycles * m->fine, m_kind, held, out);
+        m->t.now = z80.cycles * m->fine;
     };
     uint8_t value = 0xFF;
     switch (port & 0xFF) {
@@ -288,7 +329,7 @@ uint8_t CaveZ80::In(uint16_t port) {
         break;
     default: break;
     }
-    z80.SetInterruptLine(m->t.irq);
+    z80.SetInterruptLine(IrqLine());
     return value;
 }
 
@@ -296,8 +337,8 @@ void CaveZ80::Out(uint16_t port, uint8_t value) {
     const bool mazinger = m_kind == Kind::Mazinger;
     const bool hotdogst = m_kind == Kind::Hotdogst;
     auto sync = [&] {
-        m->Run(oki, z80.cycles, m_kind, held, out);
-        m->t.now = z80.cycles;
+        m->Run(oki, z80.cycles * m->fine, m_kind, held, out);
+        m->t.now = z80.cycles * m->fine;
     };
     const unsigned at = port & 0xFF;
     switch (at) {
@@ -362,10 +403,92 @@ void CaveZ80::Out(uint16_t port, uint8_t value) {
         break;
     default: break;
     }
-    z80.SetInterruptLine(m->t.irq);
+    z80.SetInterruptLine(IrqLine());
+}
+
+// Battle Garegga's Z80: its program's first 32 KB, a 16 KB bank of it (16 settings, the 128 KB twice over), its RAM,
+// then its chips: the YM2151 at E000, the OKI at E004, the OKI's banks at E006 to E008, the program's bank at E00A,
+// the latch's acknowledgement at E00C (the interrupt down), the latch at E01C and whether it waits at E01D (0: it does)
+uint8_t CaveZ80::GareggaRead(uint16_t address) {
+    if (address < 0x8000) {
+        return address < rom.size() ? rom[address] : 0xFF;
+    }
+    if (address < 0xC000) {
+        const size_t bank = m_kind == Kind::Mahoudai ? m_latches.bank : m_latches.bank & 7;
+        return rom.empty() ? 0xFF : rom[((bank << 14) | (address & 0x3FFF)) % rom.size()];
+    }
+    if (address < 0xE000) {
+        return m_ram[address & 0x1FFF];
+    }
+    auto sync = [&] {
+        m->Run(oki, z80.cycles * m->fine, m_kind, held, out);
+        m->t.now = z80.cycles * m->fine;
+    };
+    switch (address) {
+    case 0xE000:
+    case 0xE001: sync(); return m->opm->read(address & 1);
+    case 0xE004: sync(); return oki.Read(0);
+    // (Sorcer Striker's board has no latch: the FPGA core reads 0 at both)
+    case 0xE01C: return m_kind == Kind::Mahoudai ? 0 : static_cast<uint8_t>(m_latches.command);
+    case 0xE01D: return m_kind == Kind::Mahoudai ? 0 : m_latches.pending ? 0 : 1;
+    default: return 0xFF;
+    }
+}
+
+void CaveZ80::GareggaWrite(uint16_t address, uint8_t value) {
+    auto sync = [&] {
+        m->Run(oki, z80.cycles * m->fine, m_kind, held, out);
+        m->t.now = z80.cycles * m->fine;
+    };
+    switch (address) {
+    case 0xE000:
+    case 0xE001:
+        sync();
+        fmWrites++;
+        m->opm->write(address & 1, value);
+        if (m_kind == Kind::Mahoudai && (address & 1)) {
+            // (Sorcer Striker's board as the FPGA core has it: the Z80 waits while the chip says it is busy, 64 of
+            // its clocks after a value is written)
+            z80.cycles += (m->t.busyUntil - m->t.now + m->fine - 1) / m->fine;
+        }
+        break;
+    case 0xE004:
+        sync();
+        okiWrites++;
+        oki.Write(0, value);
+        break;
+    case 0xE006:
+    case 0xE007:
+    case 0xE008: {
+        // (two banks a byte, low four bits then high: E006 sets banks 0 and 1, E007 1 and 2, E008 2 and 3)
+        sync();
+        const unsigned first = address - 0xE006u;
+        oki.SetBank(static_cast<int>(first), value & 0x0F);
+        oki.SetBank(static_cast<int>(first + 1), value >> 4);
+        break;
+    }
+    case 0xE00A: m_latches.bank = value & 0x0F; break;
+    case 0xE00C:
+        if (m_kind == Kind::Mahoudai) {
+            break;
+        }
+        m_latches.pending = 0;
+        m_acknowledgedAt = z80.cycles + 11;
+        z80.SetInterruptLine(IrqLine());
+        break;
+    default: break; // (E00E: the coin counters)
+    }
 }
 
 void CaveZ80::Command(uint16_t value) {
+    if (m_kind == Kind::Garegga) {
+        // (a byte, and the Z80's interrupt line up until it acknowledges it)
+        m_latches.command = value & 0xFF;
+        m_latches.pending = 1;
+        z80.SetInterruptLine(IrqLine());
+        commands++;
+        return;
+    }
     m_latches.command = value;
     if (!m_latches.pending) {
         z80.Nmi();

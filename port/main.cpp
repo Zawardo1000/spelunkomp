@@ -27,13 +27,16 @@
 #include "../machine/board.h"
 #include "../recomp-common/arcade_screen.h"
 #include "../recomp-common/borderless.h"
+#include "../recomp-common/button_panel.h"
 #include "../recomp-common/crt_picture.h"
 #include "../recomp-common/hotkey.h"
+#include "../recomp-common/idle_cursor.h"
 #include "../recomp-common/menu.h"
 #include "../recomp-common/menu_layout.h"
 #include "../recomp-common/menu_sdl.h"
 #include "../recomp-common/menu_turn.h"
 #include "../recomp-common/own_shaders.h"
+#include "../recomp-common/state_slots.h"
 #include "../assets/icon/icon_png.h"
 #include "../runtime/board_settings.h"
 #include "../runtime/dodge.h"
@@ -45,6 +48,7 @@
 #include "../runtime/todays_ranking.h"
 #endif
 #include "../runtime/state.h"
+#include "bfi.h"
 #include "bindings.h"
 #include "build_note.h"
 #include "crash_log.h"
@@ -66,6 +70,8 @@
 #endif
 #if defined(SPELUNK_PGM)
 #include "hw_pgm.h"
+#elif defined(SPELUNK_TOAPLAN2)
+#include "hw_toaplan2.h"
 #elif defined(SPELUNK_CAVE68K)
 #include "hw_cave68k.h"
 #else
@@ -133,6 +139,7 @@ constexpr const char *kInLauncher[] = {
     "renderer",                                                                          // how the picture is drawn
     "crt_output", "crt_display",                                                         // the arcade monitor's mode
     "online_ping", "online_delay", "online_hide_names",                                  // how a match shows
+    "online_side",                                                                       // set before hosting or joining
     "screen", "menu_orientation", "scanline_direction",                                  // how the monitor stands
     "boot", "keep_awake",                                                                // how the game starts and runs
     "scene_clip_length",                                                                 // export sizes
@@ -156,7 +163,7 @@ int MenuRank(const std::string &name) {
     static const char *const kOrder[] = {
         "free_play", "slowdown", "run_ahead", "early_frame", "one_frame_less",                      // Game
         "autofire_1", "autofire_2", "autofire_3", "autofire_4", "autofire_5", "autofire_6",
-        "shader", "aspect", "scaling", "overlay_opacity", "fps_counter", "input_lag",                // Display
+        "shader", "aspect", "scaling", "black_frame_insertion", "overlay_opacity", "fps_counter", "input_lag", // Display
         "sound_filter",                                                                              // Sound
         "start_stage", "to_boss", "out_of_harm", "endless_ships", "endless_bombs", "practice_point", "rewind", "fast_forward",
         "input_display", "speed_readout", "readouts", "hit_boxes",                                   // Training
@@ -243,10 +250,12 @@ const std::vector<HitBox> &ShownHitBoxes(const Board &board) {
     now.frame = board.frame;
     now.boxes.clear();
     ThisGame().hitBoxes(board, now.boxes);
-#if defined(SPELUNK_CAVE68K) && !defined(SPELUNK_PGM)
+#if defined(SPELUNK_PGM)
+    const uint64_t picLag = Hw::kPictureLag; // (One frame less rests while the boxes are shown: beforeFrame)
+#elif defined(SPELUNK_CAVE68K)
     const uint64_t picLag = board.oneFrameLess ? 0 : Hw::kPictureLag;
 #else
-    const uint64_t picLag = Hw::kPictureLag;
+    const uint64_t picLag = Hw::kPictureLag - (board.blitter.oneFrameLess ? 1 : 0);
 #endif
     const Kept &then = kept[(board.frame - picLag) % 8];
     return then.frame == board.frame - picLag ? then.boxes : now.boxes;
@@ -602,6 +611,16 @@ int main(int argc, char **argv) {
         std::string keys, shot;
     };
     std::vector<MenuTest> menuTests;
+    // --setup-test FRAME:EVENTS:PREFIX (checks): the menu's Set up buttons opened at that frame and EVENTS (comma-separated)
+    // sent to it as a player's would be: kKEY (a key down and up, SDL's name: kZ, kReturn), dKEY (down only: held), bNAME
+    // (a gamepad button down and up, SDL's name: a, dpup, leftshoulder, start), shotNAME (PREFIX-NAME.png of the panel),
+    // proofKEY (the game's own reading of the controls with that key held: what the bindings now make of it), feedKEY
+    // (and the game is given those controls from the next frame on)
+    struct SetupTest {
+        uint64_t frame;
+        std::string events, prefix;
+    };
+    std::vector<SetupTest> setupTests;
     port::OnlineOptions online; // (--host, --join, --net-*: port/online.h)
     for (int i = 1; i < argc; i++) {
         if (online.Take(argc, argv, i)) {
@@ -689,6 +708,10 @@ int main(int argc, char **argv) {
             const std::string v = argv[++i]; // FRAME:KEYS:shot.png (u d l r c b n p: the menu's buttons, n and p the tab after and before; w the window shot; 0-9 a finger's tap at that tenth of the way down), for checks
             const size_t c1 = v.find(':'), c2 = v.find(':', c1 + 1);
             menuTests.push_back({strtoull(v.substr(0, c1).c_str(), nullptr, 0), v.substr(c1 + 1, c2 - c1 - 1), v.substr(c2 + 1)});
+        } else if (a == "--setup-test" && i + 1 < argc) {
+            const std::string v = argv[++i];
+            const size_t c1 = v.find(':'), c2 = v.find(':', c1 + 1);
+            setupTests.push_back({strtoull(v.substr(0, c1).c_str(), nullptr, 0), v.substr(c1 + 1, c2 - c1 - 1), v.substr(c2 + 1)});
         } else if (a == "--rollback-test") {
             rollbackTest = true; // (checks: every frame run first with other controls, and put back: online play's rollback)
         } else if (a == "--shader" && i + 1 < argc) {
@@ -944,6 +967,12 @@ int main(int argc, char **argv) {
     // The arcade monitor (recomp-common/arcade_screen.h): the window's full screen in the board's mode, the frames
     // synced to the screen's refreshes there with a frame delay, and the desktop's mode put back at the end
     recomp::sdl::ArcadeScreen arcade(kArcadeBoard);
+    port::Bfi bfi;
+    const size_t bfiAt = FeatureIndex("black_frame_insertion");
+    auto bfiMode = [&]() -> port::BfiMode {
+        const int v = bfiAt < features.size() ? features[bfiAt] : 0;
+        return v == 2 ? port::BfiMode::Brighter : v == 1 ? port::BfiMode::Sharpest : port::BfiMode::Off;
+    };
     // Full screen as the Display page's "Full screen as" says: SDL's full screen, or a window with no edges as large as
     // the screen (recomp-common/borderless.h). Never with the arcade monitor's modes, which always take the screen over
     recomp::sdl::BorderlessWindow borderless;
@@ -1022,7 +1051,15 @@ int main(int argc, char **argv) {
     // Before every frame the board runs, shown or not: the score table put back, today's ranking, then the game's own
     auto beforeFrame = [&]() {
         const size_t oneLessAt = FeatureIndex(ToolkitFeature::OneFrameLess);
-        hw.SetOneFrameLess(oneLessAt < features.size() && features[oneLessAt] != 0);
+        bool oneLess = oneLessAt < features.size() && features[oneLessAt] != 0;
+#ifdef SPELUNK_PGM
+        // (a PGM game's boxes are read for the picture as the board shows it, and those of the sprite list just made are
+        // only there a frame on: with Hit boxes shown the picture is the board's, so that the two line up)
+        if (const size_t boxesAt = FeatureIndex(std::string("hit_boxes")); boxesAt < features.size() && features[boxesAt]) {
+            oneLess = false;
+        }
+#endif
+        hw.SetOneFrameLess(oneLess);
         if (scores.Any() && !scoresOff) {
             scores.BeforeFrame(hw.ScoreRam(scoreBase), scoreBase);
         }
@@ -1399,9 +1436,43 @@ int main(int argc, char **argv) {
         SDL_GetWindowPosition(window, &x, &y);
         SDL_GetWindowSize(window, &w, &h);
         const bool full = isFullScreen(window);
+        bfi.ResetWindow();
         SDL_DestroyWindow(window);
         window = makeWindow(opengl, x, y, w, h, full);
         return window != nullptr;
+    };
+    // The preset's own settings (the menu's Shader settings page, recomp-common/shader_params.h): kept for each preset in
+    // settings.ini by its key, the Shader's choice ("crt-lottes"), Your own's preset by its name or --shader's file; set in
+    // the chain each time a preset is loaded. shaderValues: each parameter's value now, in Parameters()' order
+    std::vector<float> shaderValues;
+    bool shaderRowsStale = false; // (the menu's rows to be made again for another preset, after what the menu is doing now)
+    auto shaderKey = [&]() -> std::string {
+        if (!shaderFile.empty()) {
+            return "file:" + recomp::shaders::Utf8(recomp::shaders::PathOf(shaderFile).filename());
+        }
+        const int value = features[shaderAt];
+        if (value == kYourOwnShader) {
+            return "own:" + (ownShader.empty() ? recomp::shaders::Utf8(recomp::shaders::PathOf(preset).filename()) : ownShader);
+        }
+        return value >= 0 && value < static_cast<int>(kShaderCount) ? kShaderIds[value] : "";
+    };
+    auto applyShaderSettings = [&]() {
+        shaderValues.clear();
+        shaderRowsStale = true;
+        if (!shading) {
+            return;
+        }
+        recomp::Ini ini(settingsPath);
+        if (!settingsPath.empty()) {
+            ini.load();
+        }
+        const std::vector<recomp::shaders::Parameter> &parameters = shading->Parameters();
+        shaderValues = recomp::shaders::Values(ini, shaderKey(), parameters);
+        for (size_t i = 0; i < parameters.size(); i++) {
+            if (shaderValues[i] != parameters[i].initial) {
+                shading->SetParameter(parameters[i].name, shaderValues[i]);
+            }
+        }
     };
     // The picture's way into the window: through `preset` if there is one and it can be made (else as without one, in
     // a window that is not OpenGL's), or the GPU's own, or SDL's renderer
@@ -1413,6 +1484,7 @@ int main(int argc, char **argv) {
                 made->framesPerSecond = 1e9f / static_cast<float>(Hw::kFrameTime.count());
                 shading = std::move(made);
                 overlayStale = true;
+                applyShaderSettings();
                 return true;
             }
             fprintf(stderr, "shader %s: %s; the picture is drawn without it\n", preset.c_str(), why.c_str());
@@ -1435,6 +1507,8 @@ int main(int argc, char **argv) {
     };
     auto closePresenter = [&]() {
         shading.reset();
+        shaderValues.clear();
+        shaderRowsStale = true;
         touch.Stale(); // (the next presenter is given the controls' picture again)
         gadgetsStale = true;
         if (touchTexture) {
@@ -1488,6 +1562,7 @@ int main(int argc, char **argv) {
             std::string why;
             if (shading->Load(next, why)) {
                 preset = next;
+                applyShaderSettings();
             } else {
                 fprintf(stderr, "shader %s: %s; the one before is kept\n", next.c_str(), why.c_str());
                 while (!why.empty() && why.back() == '.') {
@@ -1505,6 +1580,8 @@ int main(int argc, char **argv) {
             running = false;
         }
     };
+    // Whether the window is full screen in an arcade monitor's mode (not a high-refresh BFI mode)
+    auto onArcade = [&]() { return !bfi.OwnsFullscreenMode() && arcade.OnArcade(window); };
     // Where in the window the picture goes, in the shape shapeNow gives. The Scaling feature: 0 the largest whole
     // multiple that fits, 1 as large as fits, 2 up a fixed multiple. A multiple is of the shape's long side, which is
     // the board's own pixels (with the PGM's 4:3 the short side is then stretched to the shape, its pixels whole
@@ -1512,7 +1589,7 @@ int main(int argc, char **argv) {
     auto place = [&]() {
         // (full screen at an arcade monitor's mode: the picture fills it, the monitor giving it its shape; a mode of
         // more lines than the board's, a super resolution of 240 for the PGM's 224, has them one for one in its middle)
-        if (arcade.OnArcade(window)) {
+        if (onArcade()) {
             int ow = 0, oh = 0;
             SDL_GetWindowSizeInPixels(window, &ow, &oh);
             return recomp::sdl::ArcadeLines(SDL_FRect{0, 0, static_cast<float>(ow), static_cast<float>(oh)}, oh, Hw::kHeight);
@@ -1992,7 +2069,30 @@ int main(int argc, char **argv) {
         }
         const bool wrote = fwrite(data.data(), 1, data.size(), f) == data.size();
         fclose(f);
-        return wrote && std::rename(temp.c_str(), path.c_str()) == 0;
+        if (!wrote || std::rename(temp.c_str(), path.c_str()) != 0) {
+            return false;
+        }
+        // (beside it, what the menu says of the slot: the stage and score, and the picture as the player sees it)
+        std::string where;
+        const Game &game = ThisGame();
+        if (const int stage = game.stage ? game.stage(*board) : -1; stage >= 0) {
+            where = static_cast<size_t>(stage) < game.stageNames.size() ? "Stage " + game.stageNames[static_cast<size_t>(stage)]
+                                                                        : "Stage " + std::to_string(stage + 1);
+        }
+        if (const long long score = game.score ? game.score(*board) : -1; score >= 0) {
+            std::string digits = std::to_string(score);
+            for (int at = static_cast<int>(digits.size()) - 3; at > 0; at -= 3) {
+                digits.insert(static_cast<size_t>(at), ",");
+            }
+            where += (where.empty() ? "Score " : ", score ") + digits;
+        }
+        std::vector<uint32_t> screen(static_cast<size_t>(Hw::kWidth) * Hw::kHeight), turned;
+        readScreen(screen.data());
+        int w = 0, h = 0;
+        canvasSize(w, h);
+        TurnTo(screen.data(), turnNow(), w, h, turned);
+        recomp::slots::Write(path, where, turned.data(), w, h, w, recomp::slots::Pixels::Abgr);
+        return true;
     };
     auto loadState = [&](int slot) {
         aheadForget(); // (frames run ahead are not the state's)
@@ -2140,6 +2240,13 @@ int main(int argc, char **argv) {
                                      "game, the d-pad or the arrows moving it, the shoulders or Q and E making it narrower or wider "
                                      "(the mode's own timings, never scaled). Kept for every game on this computer. Only with the "
                                      "CRT output on, on Windows."};
+    // (Set up buttons: recomp-common's button_panel.h, drawn over the menu, which stays open; the panel's buttons in one row,
+    // as many as the game has, by the game's own names for them)
+    const recomp::MenuCommand buttonSetupRow{"Controls", "Set up buttons",
+                                             "A picture of the control panel: press the button on your own stick or pad you want for "
+                                             "each one as it lights up, so the buttons are set by where they are, whatever they are "
+                                             "called or labelled. Then try them; Start keeps them. Kept as the launcher's Controllers "
+                                             "page keeps them."};
 #ifdef __ANDROID__
     const bool hasPictures = false; // (no running this program again on a phone)
 #else
@@ -2148,6 +2255,8 @@ int main(int argc, char **argv) {
     bool hostWanted = false, attractWanted = false;
     int firstGameCommand = 0, stepCommand = -1, attractCommand = -1, replayCommand = -1, sceneCommand = -1, picturesCommand = -1, crtCommand = -1;
     bool crtPictureAsked = false; // (the Arcade monitor page's CRT picture, opened at the loop's next turn)
+    int buttonSetupCommand = -1;
+    bool buttonSetupAsked = false; // (the Controls page's Set up buttons, opened at the loop's next turn)
     auto setHostRow = [&](bool hosting) {
         menuConfig.commands = {hosting ? stopRow : hostRow};
         if (ThisGame().beginNow) {
@@ -2183,6 +2292,8 @@ int main(int argc, char **argv) {
         crtCommand = static_cast<int>(menuConfig.commands.size());
         menuConfig.commands.push_back(crtRow);
 #endif
+        buttonSetupCommand = static_cast<int>(menuConfig.commands.size());
+        menuConfig.commands.push_back(buttonSetupRow);
         menu.Configure(menuConfig);
     };
     // The Display page's Your own preset, under the Shader (recomp-common/own_shaders.h): the presets in the shaders
@@ -2217,6 +2328,21 @@ int main(int argc, char **argv) {
         ownChoices = recomp::shaders::MakeChoices(recomp::shaders::Find(folders.game, folders.shared), ownShader);
         menuConfig.features[ownAt].choices = ownChoices.labels;
         menuConfig.features[ownAt].description = recomp::shaders::MenuDescription(folders.shared, folders.game);
+    };
+    // The Shader settings page's rows, after the game's features (at shaderRowAt and on): the preset drawing now's
+    // parameters, made again when it changes (before the menu is configured: never while it is calling the host)
+    const size_t shaderRowAt = rowFeature.size();
+    std::vector<recomp::shaders::Row> shaderRows;
+    auto shaderSettingsRows = [&]() {
+        menuConfig.features.resize(std::min(menuConfig.features.size(), shaderRowAt));
+        shaderRows = recomp::shaders::RowsOf(shading ? shading->Parameters() : std::vector<recomp::shaders::Parameter>());
+        shaderRows.resize(std::min(shaderRows.size(), shaderValues.size()));
+        if (menuConfig.features.size() == shaderRowAt) {
+            for (const recomp::shaders::Row &row : shaderRows) {
+                menuConfig.features.push_back({recomp::shaders::kParametersPage, row.title, row.description, row.steps.labels});
+            }
+        }
+        shaderRowsStale = false;
     };
     // (the Replay slot's row: what each slot holds now)
     auto replaySlotRow = [&]() {
@@ -2260,10 +2386,31 @@ int main(int argc, char **argv) {
             if (at == ownAt) {
                 return ownChoices.IndexOf(ownShader);
             }
+            if (at >= shaderRowAt) {
+                const size_t k = at - shaderRowAt;
+                return k < shaderRows.size() && k < shaderValues.size() ? shaderRows[k].steps.IndexOf(shaderValues[k]) : 0;
+            }
             const size_t i = menuFeature(at);
             return attract && attractOff(i) ? attractOwn[i] : features[i];
         };
         mc.setValue = [&, setFeature](size_t at, int v) {
+            if (at >= shaderRowAt) {
+                // (a Shader settings row: the chain's value at once, and kept for this preset)
+                const size_t k = at - shaderRowAt;
+                if (!shading || shaderRowsStale || k >= shaderRows.size() || k >= shaderValues.size() || k >= shading->Parameters().size()) {
+                    return;
+                }
+                const recomp::shaders::Parameter &parameter = shading->Parameters()[k];
+                shaderValues[k] = shaderRows[k].steps.ValueAt(v);
+                shading->SetParameter(parameter.name, shaderValues[k]);
+                if (!settingsPath.empty()) {
+                    recomp::Ini ini(settingsPath);
+                    ini.load();
+                    recomp::shaders::Keep(ini, shaderKey(), parameter, shaderValues[k]);
+                    ini.save();
+                }
+                return;
+            }
             if (at == ownAt) {
                 ownShader = ownChoices.NameAt(v);
                 if (!settingsPath.empty()) {
@@ -2331,6 +2478,9 @@ int main(int argc, char **argv) {
         // (no Board page: the board's settings are the launcher's, a card on the game's page)
         // (the Gadgets page under Display: the panels beside the picture, each on or off, port/gadgets.h; for any play,
         // not only training)
+        // (the Shader settings page under Display: the preset drawing now's own settings, recomp-common/shader_params.h;
+        // with no shader it has no rows, and is not there)
+        mc.pages.push_back({recomp::shaders::kParametersPage, recomp::layout::kDisplay, recomp::shaders::kParametersPageDescription, false});
         mc.pages.push_back({kGadgetsPage, recomp::layout::kDisplay,
                             "Panels beside the picture, in the space a wide window leaves at its sides, each on or off: the game's "
                             "hidden counters, the score each stage made, the game's speed, this machine's frame rate, the controls held."});
@@ -2348,7 +2498,7 @@ int main(int argc, char **argv) {
                             false});
         mc.pages.push_back({"Arcade monitor", "Display", "A CRT at the game's own resolution: set on the launcher."});
 #endif
-        // (the Input latency page under Game: Run-ahead, Early frame, and One frame less on Cave 68000)
+        // (the Input latency page under Game: Run-ahead, Early frame, and One frame less)
         mc.pages.push_back({kInputLatencyPage, "Game", "Less input lag than the board, each its own way. The game plays the same with any of them.", false});
         // (the Replays page, the Capture tab's with Scene export)
         mc.pages.push_back({kReplaysPage, "Game", "Your play recorded and played again exactly, a replay in each of its slots (not the save states').", false});
@@ -2358,7 +2508,7 @@ int main(int argc, char **argv) {
                             "has nothing, for one frame or a few seconds, to open in the scene diorama.",
                             false});
         // (autofire is changed while playing, as cps2recomp's Rapid fire: the Controls page, the launcher's Controllers page too)
-        mc.pages.push_back({"Controls", "", "The controls: autofire for each of the game's buttons, and Rapid shot's frames."});
+        mc.pages.push_back({"Controls", "", "The controls: which button does what (Set up buttons), autofire for each of the game's buttons, and Rapid shot's frames."});
         // (the standard speeds: these boards run faster than real time too, as fast forward does)
         recomp::layout::Speeds(mc, true);
         mc.speedDescription = recomp::layout::kSpeedDescription;
@@ -2372,6 +2522,7 @@ int main(int argc, char **argv) {
         mc.confirmName = recomp::sdl::kConfirmName;
         mc.closeName = recomp::sdl::kCloseName;
         mc.slots = 99; // (save states: a tester asked for more than 9)
+        mc.slotInfo = [&](int slot) { return recomp::slots::Read(statePath(slot)); }; // (the stage, when, a picture)
         // The standard layout (recomp-common/menu_layout.h): Online, Display, Game first; Alternative modes; the states;
         // the board's own rows; Reset all options, Reset game, Quit game, Resume. Speed and Mute on the Game page
         recomp::layout::Rows rows;
@@ -2392,7 +2543,11 @@ int main(int argc, char **argv) {
             recomp::Ini preset("");
             recomp::SetPreset(preset, AllFeatures(), "enhanced");
             std::vector<int> defaults = recomp::FeatureValues(preset, AllFeatures());
-            mc.defaultValue = [defaults = std::move(defaults), ownAt, menuFeature](size_t at) {
+            mc.defaultValue = [&, defaults = std::move(defaults), ownAt, menuFeature](size_t at) {
+                if (at >= shaderRowAt) {
+                    // (a Shader settings row: the preset's own value)
+                    return at - shaderRowAt < shaderRows.size() ? shaderRows[at - shaderRowAt].steps.initial : 0;
+                }
                 return at == ownAt || menuFeature(at) >= defaults.size() ? 0 : defaults[menuFeature(at)];
             };
         }
@@ -2414,7 +2569,8 @@ int main(int argc, char **argv) {
 
     const int rapidButtons = config.count("rapid_buttons") && config["rapid_buttons"] == "2" ? 2 : 1;
     const port::BoundTable &table = port::MakeBoundTable(2, config.count("buttons") ? config["buttons"] : "", rapidButtons);
-    const recomp::Bindings bindings = recomp::LoadBindings(settingsPath, table.table);
+    // (not const: the menu's Set up buttons changes them while the game runs)
+    recomp::Bindings bindings = recomp::LoadBindings(settingsPath, table.table);
     Controls controls;
     controls.table = &table;
     controls.bindings = &bindings;
@@ -2635,7 +2791,7 @@ int main(int argc, char **argv) {
     // (Start and Select of one gamepad held together: they open the menu, and close it)
     recomp::sdl::MenuChord chord;
     // (compact on the CRT itself, by itself: recomp-common/arcade_sdl.h)
-    auto compactMenu = [&]() { return arcade.OnArcade(window); };
+    auto compactMenu = [&]() { return onArcade(); };
     // The menu's own picture: the picture under it (frozen) turned back by the menu's turn, so the menu lays itself out
     // for the screen as the player has it (a monitor turned on its side: taller than wide); drawn there, then turned
     // onto the picture as shown (shown, frozenW x frozenH). Not turned: drawn on frozen as it is
@@ -2666,7 +2822,7 @@ int main(int argc, char **argv) {
     auto openMenu = [&]() {
         readScreen(picture.data());
         canvasSize(frozenW, frozenH); // (the picture's shape as shown, three times the board's size: room for the text)
-        if (arcade.OnArcade(window)) {
+        if (onArcade()) {
             // (on an arcade monitor, on the board's own pixels and lines, which a super resolution stretches across as it
             // does the game's: the compact menu's letters as the monitor shows the game's, not shrunk to a third)
             frozenW = Hw::kWidth;
@@ -2676,6 +2832,7 @@ int main(int argc, char **argv) {
         TurnTo(picture.data(), turnNow(), frozenW, frozenH, frozen);
         standMenu();
         ownMenuRow(); // (the presets there now)
+        shaderSettingsRows(); // (the preset drawing now's settings)
         replaySlotRow();
         menu.Configure(menuConfig);
         menuConfigured = true;
@@ -3072,7 +3229,10 @@ int main(int argc, char **argv) {
         case recomp::Menu::Chosen::Command:
             // (the first command: Host a match, or Stop hosting; the second: Begin at the stage; then the game's own,
             // each of which begins a new game its own way: Game::command; then Frame advance and Attract mode's Start)
-            if (chosen.id == stepCommand) {
+            if (buttonSetupCommand >= 0 && chosen.id == buttonSetupCommand) {
+                buttonSetupAsked = true; // (over the menu, which stays open: back to it after)
+                return;
+            } else if (chosen.id == stepCommand) {
                 stop(!paused);
             } else if (chosen.id == sceneCommand) {
                 saveScene();
@@ -3815,10 +3975,40 @@ int main(int argc, char **argv) {
             show(turned, turnedW, turnedH);
         }
     };
+    auto presentRepeat = [&]() {
+        if (shading) {
+            shading->Repeat();
+        } else if (useGpu) {
+            hw.PresentScreen(turnNow(), place());
+        } else if (renderer && texture) {
+            const SDL_FRect to = place();
+            SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+            SDL_RenderClear(renderer);
+            SDL_RenderTexture(renderer, texture, nullptr, &to);
+            if (touchTexture) {
+                SDL_RenderTexture(renderer, touchTexture, nullptr, nullptr);
+            }
+            SDL_RenderPresent(renderer);
+        }
+    };
+    auto presentBlack = [&](bool sync) {
+        if (shading) {
+            shading->ShowBlack(sync);
+        } else if (useGpu) {
+            hw.gpu.PresentBlack();
+        } else if (renderer) {
+            SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+            SDL_RenderClear(renderer);
+            SDL_RenderPresent(renderer);
+        }
+    };
     FILE *pictures = pictureLog.empty() ? nullptr : fopen(pictureLog.c_str(), "w");
     FILE *inputs = inputLog.empty() ? nullptr : fopen(inputLog.c_str(), "w");
     FILE *states = stateLog.empty() ? nullptr : fopen(stateLog.c_str(), "w");
     const auto frameTime = Hw::kFrameTime;
+    // (for pipelined BFI: the black subframes for the previous lit frame are presented right before the next lit frame,
+    // so the game's CPU/GPU work runs during the lit refresh and the presenter/shader runs during the black refresh)
+    bool bfiNeedBlack = false;
     // (the host's own time a frame, port/host_time.h: game.log a minute at a time, and the speed readout's second number)
     port::HostTime hostTime(std::chrono::duration<double, std::milli>(frameTime).count());
     double hostShown = 0;
@@ -4097,7 +4287,147 @@ int main(int argc, char **argv) {
         return ev.type == SDL_EVENT_KEY_UP || ev.type == SDL_EVENT_GAMEPAD_BUTTON_UP || ev.type == SDL_EVENT_GAMEPAD_AXIS_MOTION ||
                ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_MOUSE_BUTTON_UP || ev.type == SDL_EVENT_TEXT_INPUT;
     };
+    recomp::QuitPress quitPress; // (Quit to launcher: true once as its key or button goes down)
+    // Set up buttons (recomp-common's button_panel.h; the Controls page's command): the panel over the picture, the menu
+    // open beneath; drawn each frame (what is held lights up, the button asked for blinks)
+    recomp::sdl::ButtonSetup buttonSetup;
+    auto drawSetup = [&]() {
+        if (menuTurnNow() != menuTurn) {
+            standMenu();
+        }
+        if (!menuTurn) {
+            shown = frozen;
+            buttonSetup.Draw(shown.data(), frozenW, frozenH, SDL_GetTicks(), compactMenu());
+            return;
+        }
+        menuOwn = menuUnder;
+        buttonSetup.Draw(menuOwn.data(), menuW, menuH, SDL_GetTicks(), compactMenu());
+        shown.resize(frozen.size());
+        recomp::turn::TurnPixels(menuOwn.data(), menuW, menuH, menuTurn, shown.data());
+    };
+    // The steps: the stick's four ways, the game's buttons (as many as game.cfg's `buttons` names, by those
+    // names; the board's four without them), Start, and the coin, each by its place in the table
+    auto buttonSetupSteps = [&]() {
+        const auto at = [&](const char *name) {
+            for (int i = 0; i < table.table.count; i++) {
+                if (!strcmp(table.table.actions[i].name, name)) {
+                    return i;
+                }
+            }
+            return -1;
+        };
+        const std::string named = config.count("buttons") ? config["buttons"] : "";
+        const int count = named.empty() ? port::kButtons
+                                        : std::min<int>(port::kButtons, static_cast<int>(std::count(named.begin(), named.end(), '|')) + 1);
+        std::vector<std::string> names, labels;
+        std::vector<int> buttons;
+        for (int b = 0; b < count; b++) {
+            const int action = at(port::kBoundActions[port::kFirstButton + b].name);
+            const std::string name = action >= 0 ? table.table.actions[action].title : "";
+            // (on the key, in capitals: a word of up to five letters whole, a longer one's first four, two words or more
+            // their first letters as a fighting game's LP and MP: Full auto FA, Guard barrier GB; Button C as C)
+            std::string label;
+            if (name.compare(0, 7, "Button ") == 0) {
+                label = name.substr(7);
+            } else if (name.find(' ') == std::string::npos) {
+                label = name.size() <= 5 ? name : name.substr(0, 4);
+            } else {
+                for (size_t w = 0; w < name.size(); w = name.find(' ', w) == std::string::npos ? name.size() : name.find(' ', w) + 1) {
+                    label += name[w];
+                }
+            }
+            for (char &c : label) {
+                c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
+            }
+            names.push_back(name);
+            labels.push_back(label);
+            buttons.push_back(action);
+        }
+        const int directions[4] = {at("up"), at("down"), at("left"), at("right")};
+        return std::make_pair(recomp::sdl::SixButtonSteps(names, labels, directions, buttons, at("start"), at("coin")), count);
+    };
+    // (whose a gamepad is: the players' own; a check's made-up one is the first player's)
+    constexpr SDL_JoystickID kTestPad = 4242;
+    auto setupPlayerOf = [&](SDL_JoystickID id) {
+        for (int p = 0; p < 2; p++) {
+            if (controls.pads[p] && SDL_GetGamepadID(controls.pads[p]) == id) {
+                return p;
+            }
+        }
+        return !setupTests.empty() && id == kTestPad ? 0 : -1;
+    };
+    auto startButtonSetup = [&]() {
+        auto [steps, count] = buttonSetupSteps();
+        buttonSetup.Start(
+            std::move(steps), 2, setupPlayerOf,
+            [&](int player, bool gamepad, int action) {
+                return gamepad ? recomp::sdl::PanelInput{bindings.pad[player][action].button, bindings.pad[player][action].axis, SDL_SCANCODE_UNKNOWN}
+                               : recomp::sdl::PanelInput{-1, -1, bindings.key[player][action]};
+            },
+            // (up to three in one row, as on the cabinet's panel; a fourth under the first, as on a Japanese cabinet's two
+            // rows of three, so that the keys keep the width for their names)
+            count <= 3 ? recomp::sdl::PanelLayout{std::max(count, 1), 1} : recomp::sdl::PanelLayout{});
+    };
+    // (an event while it is open: true where it took it. What it sets goes into the bindings at once and into settings.ini,
+    // as the launcher's Controllers page keeps it)
+    auto buttonSetupEvent = [&](const SDL_Event &ev) {
+        switch (ev.type) {
+        case SDL_EVENT_KEY_DOWN: case SDL_EVENT_KEY_UP: case SDL_EVENT_TEXT_INPUT:
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN: case SDL_EVENT_GAMEPAD_BUTTON_UP: case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+        case SDL_EVENT_MOUSE_MOTION: case SDL_EVENT_MOUSE_BUTTON_DOWN: case SDL_EVENT_MOUSE_BUTTON_UP: case SDL_EVENT_MOUSE_WHEEL:
+            break;
+        default:
+            return false; // (a window's, a gamepad coming or going, quitting: as always)
+        }
+        const recomp::sdl::MenuPlace where = menuPlace();
+        const recomp::sdl::ButtonSetup::Result result = buttonSetup.Event(ev, window, &where);
+        if (result == recomp::sdl::ButtonSetup::Result::Done) {
+            const bool gamepad = buttonSetup.Gamepad();
+            const auto changed = recomp::sdl::ApplyButtonSetup(bindings, table.table, buttonSetup.Player(), gamepad, buttonSetup.Given());
+            if (!changed.empty() && !settingsPath.empty()) {
+                recomp::Ini file(settingsPath);
+                file.load();
+                for (const auto &[player, action] : changed) {
+                    file.set(recomp::BindingSection(gamepad, player), table.table.actions[action].name,
+                             gamepad ? recomp::PadText(bindings.pad[player][action]) : recomp::KeyText(bindings.key[player][action]));
+                }
+                file.save();
+            }
+            menu.Note(changed.empty() ? "Your buttons are as they were." : "Your buttons are set.");
+        }
+        return true;
+    };
+    recomp::StatePresses statePresses; // (Save state, Load state, the slot before and after: the player's keys or buttons)
+    // (one of those, or F5, F9, F6 and F7: as the menu's rows, and a word on the picture of the slot it was)
+    auto stateKey = [&](unsigned press) {
+        if (!menuConfigured) {
+            ownMenuRow();
+            shaderSettingsRows();
+            menu.Configure(menuConfig); // (the menu's slot words need its slotInfo, before it is first opened)
+            menuConfigured = true;
+        }
+        auto upper = [](std::string words) { // (the picture's writing has capitals alone)
+            for (char &c : words) {
+                c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
+            }
+            return words;
+        };
+        const int slot = menu.Slot();
+        if (press & recomp::kStateSave) {
+            const bool saved = saveState(slot);
+            menu.ForgetSlots();
+            say(saved ? "STATE SAVED  SLOT " + std::to_string(slot) : "STATE NOT SAVED");
+        } else if (press & recomp::kStateLoad) {
+            say(loadState(slot) ? "STATE LOADED  SLOT " + std::to_string(slot) : "NO STATE IN SLOT " + std::to_string(slot));
+        } else if (press & (recomp::kStateSlotPrev | recomp::kStateSlotNext)) {
+            menu.SetSlot(slot + (press & recomp::kStateSlotNext ? 1 : -1));
+            say(upper(menu.SlotLine(menu.Slot())));
+        }
+    };
+    // The mouse pointer hidden while it is still (recomp-common's idle_cursor.h), kept while something takes the mouse
+    recomp::sdl::IdleMouse idleMouse;
     while (running) {
+        idleMouse.Frame(menu.IsOpen() || buttonSetup.IsOpen() || crtPicture.IsOpen() || netScreen.leaving || netScreen.Typing());
         const uint64_t workFrom = SDL_GetTicksNS() - aheadPastNs; // (with an early run's time past the frame's)
         aheadPastNs = 0;
         // (Processor between frames, port/keep_awake.h: Full (0), Light (1), Off (2); Light is Full with run-ahead's 2
@@ -4131,8 +4461,14 @@ int main(int argc, char **argv) {
                 aheadKept.again++;
             }
         }
+        // (another preset chosen in the open menu: its Shader settings rows, now that the menu has done with the choice)
+        if (shaderRowsStale && menu.IsOpen()) {
+            shaderSettingsRows();
+            menu.Configure(menuConfig);
+        }
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
+            idleMouse.Event(e);
             if (net && e.type != SDL_EVENT_QUIT && e.type != SDL_EVENT_GAMEPAD_ADDED && e.type != SDL_EVENT_GAMEPAD_REMOVED) {
                 // (online: the chat and Esc's "Leave the match?" in a match; Esc gives up the wait, or closes after it)
                 if (netOn) {
@@ -4156,6 +4492,9 @@ int main(int argc, char **argv) {
                     }
                 }
                 continue;
+            }
+            if (buttonSetup.IsOpen() && buttonSetupEvent(e)) {
+                continue; // (Set up buttons: every key and gamepad event its own until it closes)
             }
             if (touch.Event(e)) {
                 continue; // (a finger: the touch controls')
@@ -4181,6 +4520,7 @@ int main(int argc, char **argv) {
             } else if (kHotkeys && !menu.IsOpen() && !net && hotkeys.Any() && !hotkeys.Find(recomp::sdl::HotkeyOf(e)).empty()) {
                 if (!menuConfigured) {
                     ownMenuRow();
+                    shaderSettingsRows();
                     menu.Configure(menuConfig); // (the menu's options, for Step, before it is first opened)
                     menuConfigured = true;
                 }
@@ -4220,14 +4560,13 @@ int main(int argc, char **argv) {
                     stop(true);
                 }
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_F5) {
-                say(saveState(menu.Slot()) ? "STATE SAVED  SLOT " + std::to_string(menu.Slot()) : "STATE NOT SAVED");
+                stateKey(recomp::kStateSave);
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_F9) {
-                say(loadState(menu.Slot()) ? "STATE LOADED  SLOT " + std::to_string(menu.Slot()) : "NO STATE IN SLOT " + std::to_string(menu.Slot()));
+                stateKey(recomp::kStateLoad);
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_F8) {
                 replayAsk(e.key.mod & SDL_KMOD_SHIFT ? 2 : 1); // (F8: Record replay or its end; Shift+F8: Play replay)
             } else if (e.type == SDL_EVENT_KEY_DOWN && (e.key.scancode == SDL_SCANCODE_F6 || e.key.scancode == SDL_SCANCODE_F7)) {
-                menu.SetSlot(menu.Slot() + (e.key.scancode == SDL_SCANCODE_F7 ? 1 : -1));
-                say("SLOT " + std::to_string(menu.Slot()));
+                stateKey(e.key.scancode == SDL_SCANCODE_F7 ? recomp::kStateSlotNext : recomp::kStateSlotPrev);
             } else if (e.type == SDL_EVENT_KEY_DOWN && (e.key.scancode == SDL_SCANCODE_MINUS || e.key.scancode == SDL_SCANCODE_EQUALS)) {
                 // (slower, faster: the menu's Speed row's speeds)
                 const int now = menu.Speed() < 0 ? recomp::layout::kFull : menu.Speed();
@@ -4278,13 +4617,31 @@ int main(int argc, char **argv) {
             handleChosen(chosen);
         }
         menuTaps.clear();
+        // Quit to launcher, a key or button of the Controllers page's (nothing until one is chosen): quits as the menu's
+        // Quit game does (not while the menu asks for a hotkey: that press is the answer)
+        {
+            int keyCount = 0;
+            const bool *quitKeys = SDL_GetKeyboardState(&keyCount);
+            if (quitPress.Step(!(menu.IsOpen() && menu.Listening() >= 0) && !buttonSetup.IsOpen() &&
+                               recomp::QuitHeld(bindings, table.table, quitKeys, keyCount, controls.pads))) {
+                keepPicture();
+                running = false;
+            }
+            // (Save state, Load state, the slot before and after: alone, not online nor with the menu open)
+            const unsigned statePress = statePresses.Step(bindings, table.table, quitKeys, keyCount, controls.pads);
+            if (statePress && !net && !menu.IsOpen()) {
+                stateKey(statePress);
+            }
+        }
         // (what the game's buttons are before the menu's are asked: a press that closes it is not among the last frame's)
         const uint32_t heldBefore[2] = {menu.IsOpen() ? controls.HostBits(0) : 0u, menu.IsOpen() ? controls.HostBits(1) : 0u};
         // The menu's buttons (not in an online match's screens, which have the events above): Start and Select together
         // open it and close it; in it, what is newly pressed, and the arrows again and again while held
         if (!net) {
             // (the touch controls' Menu opens it, and closes it)
-            if (touch.TakeMenuPress()) {
+            if (buttonSetup.IsOpen()) {
+                menuRepeat.Step(menuHeld()); // (the panel has its own buttons: the menu's are not asked, nor its chord)
+            } else if (touch.TakeMenuPress()) {
                 toggleMenu();
             } else if (chord.Step(controls.pads, 2)) {
                 toggleMenu();
@@ -4332,6 +4689,7 @@ int main(int argc, char **argv) {
             }
         }
 #endif
+        bfi.Follow(window, bfiMode(), arcadeChoices().mode != recomp::sdl::ArcadeMode::Off);
         if (!running) {
             break;
         }
@@ -4456,6 +4814,12 @@ int main(int argc, char **argv) {
                 bootUnseen(net.get()); // (straight to the title, as the host has it: both sides alike)
                 localIn = false;
                 frameCount = 0;
+                // (this player wanted a side and hasn't it: the other wanted it too, and the host picked at random)
+                if (const int wanted = net->SideWanted(); wanted && net->SidesByPreference() && net->Local() != wanted - 1) {
+                    netScreen.Told(wanted == 1 ? "Both players wanted player 1, so the sides were picked at random: you're player 2."
+                                               : "Both players wanted player 2, so the sides were picked at random: you're player 1.",
+                                   tick);
+                }
                 fprintf(stderr, "online: player 1 %s, player 2 %s\n", net->Name(0).empty() ? "(no name)" : net->Name(0).c_str(),
                         net->Name(1).empty() ? "(no name)" : net->Name(1).c_str());
             }
@@ -4513,6 +4877,16 @@ int main(int argc, char **argv) {
                 continue;
             }
         }
+        // Set up buttons asked for in the menu: over it, the menu open beneath (the game stands still)
+        if (buttonSetupAsked) {
+            buttonSetupAsked = false;
+            if (!net && menu.IsOpen()) {
+                startButtonSetup();
+            }
+        }
+        if (buttonSetup.IsOpen() && (net || !menu.IsOpen())) {
+            buttonSetup = recomp::sdl::ButtonSetup(); // (the menu gone from under it: a match begun, say)
+        }
         // The CRT picture asked for in the menu: the menu closed, the grid in place of the game (which doesn't run)
         if (crtPictureAsked) {
             crtPictureAsked = false;
@@ -4539,10 +4913,16 @@ int main(int argc, char **argv) {
             continue;
         }
         if (menu.IsOpen()) {
+            setVsync(false);
+            bfiNeedBlack = false;
             controls.menuHeld[0] = heldBefore[0];
             controls.menuHeld[1] = heldBefore[1];
             menuWasOpen = true;
-            drawMenu();
+            if (buttonSetup.IsOpen()) {
+                drawSetup();
+            } else {
+                drawMenu();
+            }
             followSideArt(); // (Side art and its rows changed in the menu: seen at once, beside it)
             show(shown, frozenW, frozenH);
             SDL_Delay(16);
@@ -4808,8 +5188,7 @@ int main(int argc, char **argv) {
         }
         // (the input lag readout's look at the game, in play, now and then: also runs when Run-ahead is on so its cap knows the game's lag)
         const bool lagSearchOn = lagOn() || features[FeatureIndex(ToolkitFeature::RunAhead)] != 0;
-        const size_t oneLessAt = FeatureIndex(ToolkitFeature::OneFrameLess);
-        const bool oneFrameLessNow = oneLessAt < features.size() && features[oneLessAt] != 0;
+        const bool oneFrameLessNow = hw.OneFrameLess();
         if (lagSearchOn != lag.wasOn || oneFrameLessNow != lag.wasOneFrameLess) {
             lag = {};
             lag.wasOn = lagSearchOn;
@@ -5342,9 +5721,18 @@ int main(int argc, char **argv) {
         // Paced by the screen (full screen at an arcade monitor's mode, Keep the board's pace off, not online; at the
         // board's speed, not a check's run): the picture waits for the screen's refresh, and the frame delay then holds
         // the next frame, its controls read where the game reads them, as late before its refresh as the work allows
-        const bool paced = arcade.Paced(window, arcadeChoices(), net != nullptr) && !fast && speed == recomp::layout::kFull &&
-                           !(stopAfter && !realTime);
-        setVsync(paced);
+        const bool paced = !bfi.OwnsFullscreenMode() && arcade.Paced(window, arcadeChoices(), net != nullptr) && !fast &&
+                           speed == recomp::layout::kFull && !(stopAfter && !realTime);
+#ifdef __APPLE__
+        // macOS WindowServer caps windowed/borderless Metal (SDL_GPU) at ~60-70 Hz even on a 120 Hz display;
+        // true SDL_WINDOW_FULLSCREEN is required for 120 Hz+ Metal BFI (OpenGL/Shading reaches 120 Hz in both).
+        const bool bfiBackendOk = shading != nullptr || !useGpu || ((SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0);
+#else
+        const bool bfiBackendOk = true;
+#endif
+        const bool bfiActive = !paced && bfiBackendOk && bfi.Cadence().active() && net == nullptr && !fast &&
+                               speed == recomp::layout::kFull && !(stopAfter && !realTime) && !unseen && !booting;
+        setVsync(paced || bfiActive);
         arcade.WorkDone();
         const bool frameCounted = !paused && !menu.IsOpen();
         uint64_t frameWorkNs = 0;
@@ -5353,8 +5741,17 @@ int main(int argc, char **argv) {
             frameWorkNs = workTo - workFrom;
             hostTime.Add(frameWorkNs, workTo);
         }
+        if (bfiActive && bfiNeedBlack) {
+            const port::BfiCadence &c = bfi.Cadence();
+            for (int i = 0; i < c.black; i++) {
+                presentBlack(false);
+            }
+            bfiNeedBlack = false;
+        } else if (!bfiActive) {
+            bfiNeedBlack = false;
+        }
         presentPicture();
-        if (paced && shading) {
+        if ((paced || bfiActive) && shading) {
             shading->Wait(); // (the screen's refresh is what paces the game)
         }
         fpsFrames++;
@@ -5402,6 +5799,10 @@ int main(int argc, char **argv) {
                 static const int kCycle[] = {0, 2, 1, 0, 1, 2}; // (every change of level: 0-2, 2-1, 1-0, 0-1, 1-2, 2-0)
                 changed = autoAhead.Force(kCycle[(frameCount / static_cast<uint64_t>(aheadCycle)) % 6], hostMs);
             } else if (frameCounted && aheadMay && !fast) {
+                const double boardFrameMs = std::chrono::duration<double, std::milli>(Hw::kFrameTime).count();
+                // Double-buffered OpenGL (Shading) with BFI must finish game work within one display refresh (8.33 ms
+                // at 120 Hz) before presenting the black subframe; cap AutoAhead's budget so it never misses a refresh.
+                autoAhead.SetFrameMs((bfiActive && shading && bfi.DisplayHz() > 0) ? (1000.0 / bfi.DisplayHz()) : boardFrameMs);
                 const double inFrame = static_cast<double>(boardTime.ns - boardNsTop) / 1e6;
                 const double each = boardTime.count > boardCountSeen
                                         ? static_cast<double>(boardTime.ns - boardNsSeen) / 1e6 / static_cast<double>(boardTime.count - boardCountSeen)
@@ -5435,7 +5836,8 @@ int main(int argc, char **argv) {
         if (audio && !muted && !fast && !unseen && !booting) {
             // (a device taking bigger blocks, Android's, needs more waiting: a block must find what it takes)
             const double kAudioWaiting = audioFrames > 256 ? 0.006 + audioFrames / 48000.0 : 0.010, kAudioMost = std::max(0.045, kAudioWaiting + 0.035);
-            const double pace = paused ? 1.0 : static_cast<double>(rate.frames) / rate.ticks;
+            const double bfiScale = bfiActive && bfi.Cadence().effectiveHz > 0 ? bfi.Cadence().effectiveHz / kArcadeBoard.rate : 1.0;
+            const double pace = paused ? 1.0 : static_cast<double>(rate.frames) / rate.ticks * bfiScale;
             const double waiting = SDL_GetAudioStreamQueued(audio) / (2.0 * audioRate) / pace;
             audioSeen.empty += audioSteady > 60 && waiting <= 0;
             if (waiting > kAudioMost) {
@@ -5502,6 +5904,59 @@ int main(int argc, char **argv) {
             } else {
                 fprintf(stderr, "side art: %s not written\n", it->second->file.c_str());
             }
+        }
+        // (--setup-test: the menu's Set up buttons played with the events given, as a player would, and its panel shot)
+        for (const SetupTest &test : setupTests) {
+            if (test.frame != frameCount) {
+                continue;
+            }
+            openMenu();
+            startButtonSetup();
+            for (size_t from = 0; from < test.events.size();) {
+                const size_t comma = test.events.find(',', from);
+                const std::string ev = test.events.substr(from, comma == std::string::npos ? std::string::npos : comma - from);
+                from = comma == std::string::npos ? test.events.size() : comma + 1;
+                const auto key = [&](const std::string &name, bool down) {
+                    SDL_Event k{};
+                    k.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+                    k.key.scancode = SDL_GetScancodeFromName(name.c_str());
+                    if (k.key.scancode == SDL_SCANCODE_UNKNOWN) {
+                        fprintf(stderr, "setup-test: no key %s\n", name.c_str());
+                    }
+                    buttonSetupEvent(k);
+                };
+                if (ev.compare(0, 1, "k") == 0 && ev.size() > 1) {
+                    key(ev.substr(1), true);
+                    key(ev.substr(1), false);
+                } else if (ev.compare(0, 1, "d") == 0 && ev.size() > 1) {
+                    key(ev.substr(1), true);
+                } else if (ev.compare(0, 1, "b") == 0 && ev.size() > 1) {
+                    SDL_Event g{};
+                    g.gbutton.which = kTestPad;
+                    g.gbutton.button = static_cast<Uint8>(SDL_GetGamepadButtonFromString(ev.c_str() + 1));
+                    g.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+                    buttonSetupEvent(g);
+                    g.type = SDL_EVENT_GAMEPAD_BUTTON_UP;
+                    buttonSetupEvent(g);
+                } else if (ev.compare(0, 4, "shot") == 0) {
+                    drawSetup();
+                    const std::string file = test.prefix + "-" + ev.substr(4) + ".png";
+                    WritePng(file.c_str(), shown.data(), static_cast<uint32_t>(frozenW), static_cast<uint32_t>(frozenH));
+                } else if (ev.compare(0, 5, "proof") == 0 || ev.compare(0, 4, "feed") == 0) {
+                    // (what the game makes of that key held: its own reading of the controls, with the bindings as they are now)
+                    static bool keys[SDL_SCANCODE_COUNT];
+                    memset(keys, 0, sizeof(keys));
+                    const std::string name = ev.substr(ev[0] == 'p' ? 5 : 4);
+                    keys[SDL_GetScancodeFromName(name.c_str())] = true;
+                    const uint32_t bits = port::BoundBits(table, bindings, 0, keys, nullptr);
+                    fprintf(stderr, "setup-test: %s held: the game is given controls 0x%03X of player 1\n", name.c_str(), bits);
+                    if (ev[0] == 'f') {
+                        held.push_back({frameCount + 1, 3, bits & 0x3FFu, 0});
+                    }
+                }
+            }
+            buttonSetup = recomp::sdl::ButtonSetup();
+            menu.Close();
         }
         for (const MenuTest &test : menuTests) {
             if (test.frame != frameCount) {
@@ -5583,6 +6038,24 @@ int main(int argc, char **argv) {
         if ((stopAfter && !realTime && !netOn && !waitingHost) || unseen) {
             continue; // (checks run as fast as the machine goes, but --real-time's; an online match's at the board's speed)
         }
+        if (bfiActive) {
+            const port::BfiCadence &c = bfi.Cadence();
+            for (int i = 1; i < c.lit; i++) {
+                presentRepeat();
+            }
+            bfiNeedBlack = true;
+            // Safeguard: if VSync did not block (e.g. window minimized/occluded or driver forced VSync off),
+            // sleep out the remaining frame time so the game never runs away uncapped.
+            const auto expected = std::chrono::nanoseconds(static_cast<int64_t>(1e9 / c.effectiveHz));
+            const auto now = std::chrono::steady_clock::now();
+            if (now - next < expected * 3 / 4) {
+                std::this_thread::sleep_until(next + expected);
+                next = std::chrono::steady_clock::now();
+            } else {
+                next = now;
+            }
+            continue;
+        }
         if (paced) {
             arcade.Shown(); // (the frame delay's wait)
             next = std::chrono::steady_clock::now();
@@ -5591,7 +6064,7 @@ int main(int argc, char **argv) {
         if (fast || speed != recomp::layout::kFull) {
             arcade.Menu(); // (not the board's pace: nothing measured)
         } else {
-            arcade.BoardPace(arcade.OnArcade(window)); // (in an arcade mode, the rate as measured goes in the log)
+            arcade.BoardPace(onArcade()); // (in an arcade mode, the rate as measured goes in the log)
         }
         next += fast ? frameTime / 6 : frameTime * rate.ticks / rate.frames;
         const auto now = std::chrono::steady_clock::now();

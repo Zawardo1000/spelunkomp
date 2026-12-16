@@ -286,12 +286,13 @@ void Igs023::Draw(uint32_t *out) {
     }
     // The sprites, the last in the list first
     if (!spritePixels.empty() && !spriteMasks.empty()) {
-        for (size_t n = shown.size(); n-- > 0;) {
-            if ((ctrl & 0x2000) && !shown[n].pri) {
+        const std::vector<Sprite> &list = OnShow();
+        for (size_t n = list.size(); n-- > 0;) {
+            if ((ctrl & 0x2000) && !list[n].pri) {
                 continue;
             }
             m_entry = static_cast<int32_t>(n);
-            DrawSprite(shown[n]);
+            DrawSprite(list[n]);
         }
     }
     // The text (4 bits a pixel, 15 clear)
@@ -355,7 +356,7 @@ void Igs023::SplitFrame(Split &out) {
 }
 
 bool Igs023::SpriteAlone(size_t which, int &x, int &y, int &w, int &h, std::vector<uint32_t> &pixels) {
-    if (which >= shown.size() || spritePixels.empty() || spriteMasks.empty()) {
+    if (which >= OnShow().size() || spritePixels.empty() || spriteMasks.empty()) {
         return false;
     }
     const size_t size = static_cast<size_t>(kWidth) * kHeight;
@@ -364,7 +365,7 @@ bool Igs023::SpriteAlone(size_t which, int &x, int &y, int &w, int &h, std::vect
     m_priority.assign(size, 0);
     m_noted = &noted;
     m_entry = 0;
-    DrawSprite(shown[which]);
+    DrawSprite(OnShow()[which]);
     m_noted = nullptr;
     m_entry = -1;
     int x0 = kWidth, y0 = kHeight, x1 = -1, y1 = -1;

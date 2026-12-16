@@ -203,6 +203,9 @@ void GpuBase::SetVsync(bool on) {
         mode = SDL_GPU_PRESENTMODE_MAILBOX;
     }
     SDL_SetGPUSwapchainParameters(m_device, m_window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, mode);
+    // Triple-buffering when VSync is on (BFI queues lit + black subframes back-to-back without stalling the CPU
+    // mid-frame, giving the game the full 16.67 ms budget even with run-ahead active).
+    SDL_SetGPUAllowedFramesInFlight(m_device, on ? 3 : 2);
 }
 
 bool GpuBase::MakeWindowPipelines() {
@@ -775,6 +778,25 @@ void GpuBase::SetWindowLayer(const uint32_t *pixels, int width, int height, bool
 void GpuBase::PresentPicture(const uint32_t *pixels, int width, int height, const SDL_FRect &to) {
     Upload(m_picture, m_pictureW, m_pictureH, pixels, width, height);
     Present(m_picturePipeline, m_picture, nullptr, to, false);
+}
+
+void GpuBase::PresentBlack() {
+    if (!m_device) {
+        return;
+    }
+    SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(m_device);
+    SDL_GPUTexture *swapchain = nullptr;
+    Uint32 sw = 0, sh = 0;
+    if (m_window && AcquireSwapchain(cmd, &swapchain, &sw, &sh) && swapchain) {
+        SDL_GPUColorTargetInfo info{};
+        info.texture = swapchain;
+        info.load_op = SDL_GPU_LOADOP_CLEAR;
+        info.store_op = SDL_GPU_STOREOP_STORE;
+        info.clear_color = {0, 0, 0, 1.0f};
+        SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(cmd, &info, 1, nullptr);
+        SDL_EndGPURenderPass(pass);
+    }
+    SDL_SubmitGPUCommandBuffer(cmd);
 }
 
 } // namespace spelunk

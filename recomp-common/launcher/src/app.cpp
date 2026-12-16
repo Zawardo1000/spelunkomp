@@ -159,6 +159,45 @@ std::filesystem::path player_folder(const char* name, const char* home_env) {
     return system_folder(name);  // where the game keeps settings.ini too
 }
 
+// A game's file as launcher.ini keeps it, as a path to read. A path from the launcher's own folder ("roms/ddonpach.zip",
+// which only portable mode writes: kept_file) is read from that folder wherever it is now; any other is as it is.
+std::string read_file(const std::string& kept) {
+    if (kept.empty() || kept.find("://") != std::string::npos) {
+        return kept;
+    }
+    const std::filesystem::path path = std::filesystem::u8path(kept);
+    if (!path.is_relative()) {
+        return kept;
+    }
+    return (recomp::InstallFolder(base_path()) / path).lexically_normal().u8string();
+}
+
+// A game's file as launcher.ini is to keep it. In portable mode (folders.h) a file inside the launcher's own folder is
+// kept as a path from that folder, with / between its parts, so the whole folder can go to another drive or computer
+// (another drive letter) and the games still find their files; any other file, and any file when portable mode is
+// off, as it is, as it always was.
+std::string kept_file(const std::string& path) {
+    if (path.empty() || recomp::PortableFolder(base_path()).empty()) {
+        return path;
+    }
+    const std::filesystem::path file = std::filesystem::u8path(path);
+    if (!file.is_absolute()) {
+        return path;
+    }
+    const std::filesystem::path from = recomp::InstallFolder(base_path()).lexically_normal();
+    const std::filesystem::path inside = file.lexically_normal().lexically_relative(from);
+    if (inside.empty() || inside.is_absolute() || *inside.begin() == "..") {
+        return path;
+    }
+    return inside.generic_u8string();
+}
+
+// The folder beside the launcher that is looked in for the games' files (and the folders in it), for a game whose file
+// is not found: a collection's sets carried with it ("roms", as in the download's folder)
+std::filesystem::path roms_beside() {
+    return recomp::InstallFolder(base_path()) / "roms";
+}
+
 // A folder as a file:// URL, for the system to open
 std::string file_url(const std::filesystem::path& folder) {
     std::string url = "file://";
@@ -206,6 +245,23 @@ struct Target {
     bool full_screen = false;  // (the game full screen, its Display switch as it is: the Start up card's game)
 };
 
+// A collection's game's folder: inside the collection's own (<collection>/Games/<name>), so the system's folder holds
+// one folder for the whole collection and not one for each of its games. Nothing makes it until the game is played or
+// set up. A game's folder beside the collection's, where the launchers before this kept it (and a game that had a
+// launcher of its own kept its things), is moved in, once; if it can't be, it is used where it is.
+std::filesystem::path collection_game_folder(const std::string& name) {
+    const std::filesystem::path collection = player_folder(LAUNCHER_GAME_NAME, LAUNCHER_HOME_ENV);
+    const std::filesystem::path leaf = std::filesystem::u8path(recomp::FolderName(name));
+    const std::filesystem::path folder = collection / "Games" / leaf, before = collection.parent_path() / leaf;
+    std::error_code error;
+    if (std::filesystem::exists(folder, error) || before == collection || !std::filesystem::is_directory(before, error)) {
+        return folder;
+    }
+    std::filesystem::create_directories(folder.parent_path(), error);
+    std::filesystem::rename(before, folder, error);
+    return error ? before : folder;
+}
+
 std::vector<Target> targets() {
     std::vector<Target> list;
     if (const launcher::Collection* collection = the_collection()) {
@@ -235,7 +291,7 @@ std::vector<Target> targets() {
             const char* own = game.home_env && *game.home_env ? std::getenv(game.home_env) : nullptr;
             target.folder = own && *own ? std::filesystem::path(own)
                             : home && *home ? std::filesystem::path(home) / game.id
-                                            : player_folder(target.folder_name.c_str(), nullptr);
+                                            : collection_game_folder(target.folder_name);
             list.push_back(target);
         }
         return list;
@@ -273,7 +329,7 @@ bool toggle_state(const recomp::Ini& prefs, const std::string& section, const la
 std::vector<std::string> arguments_for(const recomp::Ini& prefs, const Target& target) {
     const launcher::Description& about = *target.about;
     launcher::Launch launch;
-    launch.file = prefs.get(target.file_section, about.file_key);
+    launch.file = read_file(prefs.get(target.file_section, about.file_key));
     launch.file_version = prefs.get(target.file_section, std::string(about.file_key) + "_version");
     launch.folder = target.folder;
     launch.on = [&](const char* key) {
@@ -291,7 +347,7 @@ std::vector<std::string> arguments_for(const recomp::Ini& prefs, const Target& t
     launch.file_of = [&](const char* id) {
         for (const Target& other : targets()) {
             if (other.id == id) {
-                return prefs.get(other.file_section, other.about->file_key);
+                return read_file(prefs.get(other.file_section, other.about->file_key));
             }
         }
         return std::string();
@@ -644,6 +700,12 @@ static bool shoulder_tabs(const recomp::Ini& prefs) {
     return recomp::ParseMenuTabButtons(prefs.get("launcher", "menu_tabs").c_str());
 }
 
+// Whether the right face button confirms, here and in the games' menus ([launcher] menu_confirm = east), as on
+// Nintendo's; otherwise the bottom one does, as it always did
+static bool confirm_east(const recomp::Ini& prefs) {
+    return recomp::ParseMenuConfirmEast(prefs.get("launcher", "menu_confirm").c_str());
+}
+
 static void use_menu_buttons(const recomp::Ini& prefs) {
     const char* key = recomp::MenuButtonsKey(chosen_menu_buttons(prefs));
 #ifdef _WIN32
@@ -658,6 +720,21 @@ static void use_menu_buttons(const recomp::Ini& prefs) {
 #else
     setenv("RECOMP_MENU_TABS", tabs, 1);
 #endif
+    // (and which face button confirms: [launcher] menu_confirm, "east" or the bottom one; ImGui's own the same)
+    const char* confirm = confirm_east(prefs) ? "east" : "south";
+#ifdef _WIN32
+    _putenv_s("RECOMP_MENU_CONFIRM", confirm);
+#else
+    setenv("RECOMP_MENU_CONFIRM", confirm, 1);
+#endif
+    if (ImGui::GetCurrentContext()) {
+        ImGui::GetIO().ConfigNavSwapGamepadButtons = confirm_east(prefs);
+    }
+}
+
+// The face button that is Back here (the right one, or the bottom one when the right confirms)
+static ImGuiKey pad_back_key() {
+    return ImGui::GetCurrentContext() && ImGui::GetIO().ConfigNavSwapGamepadButtons ? ImGuiKey_GamepadFaceDown : ImGuiKey_GamepadFaceRight;
 }
 
 int play_directly(const std::string& id, const std::vector<std::string>& extra) {
@@ -686,7 +763,7 @@ int play_directly(const std::string& id, const std::vector<std::string>& extra) 
         // (the player's own shader presets: the shared folder, made, and the game told of it)
         recomp::shaders::Prepare(recomp::shaders::LauncherFolder(player_folder(LAUNCHER_GAME_NAME, LAUNCHER_HOME_ENV)));
     }
-    if (about.game_page && !about.check(prefs.get(target->file_section, about.file_key)).usable()) {
+    if (about.game_page && !about.check(read_file(prefs.get(target->file_section, about.file_key))).usable()) {
         say(SDL_MESSAGEBOX_INFORMATION, target->name, about.file_not_set_up);
         return 1;
     }
@@ -891,19 +968,26 @@ App::App(SDL_Window* window)
         if (prefs_.get("launcher", chosen).empty()) {
             if (one.settings.get("features", "preset").empty()) {
                 one.settings.set("features", "preset", "enhanced");
-                one.settings.save();
+                // (a collection's: kept when the game is first played or set up, so a game never played has no
+                // folder; until then it is set again each time the launcher opens)
+                if (!collection_) {
+                    one.settings.save();
+                }
             }
-            prefs_.set("launcher", chosen, "1");
-            prefs_.save();
+            if (!collection_ || std::filesystem::exists(one.settings.path())) {
+                prefs_.set("launcher", chosen, "1");
+                prefs_.save();
+            }
         }
         load_features(one);
-        std::string remembered = one.about->game_page ? prefs_.get(one.file_section, one.about->file_key) : std::string();
+        std::string remembered = one.about->game_page ? read_file(prefs_.get(one.file_section, one.about->file_key)) : std::string();
         if (!remembered.empty()) {
             use_game_file(which, remembered, true);  // (behind the window: the launcher shows at once)
         }
         // (a file the port knows of near the program, or in the folder the download was unpacked to, is looked for
         // once the check of a remembered one is done: frame(), which knows whether it turned out usable)
-        beside_wanted_ = beside_wanted_ || (one.about->game_page && one.about->find_beside);
+        beside_wanted_ = beside_wanted_ || (one.about->game_page && one.about->find_beside) ||
+                         (one.about->game_page && one.about->candidates && std::filesystem::is_directory(roms_beside()));
     }
     migrate_global_display();
     find_shared();
@@ -1839,12 +1923,17 @@ void App::use_game_file(size_t which, const std::string& path, bool starting, co
     if (one.checker.joinable()) {
         one.checker.join();
     }
-    if (path != prefs_.get(one.file_section, one.about->file_key)) {
+    // (the file launcher.ini names already, however it names it, is left as it is written there)
+    const std::string kept = prefs_.get(one.file_section, one.about->file_key);
+    const bool same = path == kept || path == read_file(kept);
+    if (!same) {
         set_file_version(one, "");  // (another file: the version is the one it is)
     }
     one.file_path = path;
     // Remember where it is; the file itself is only ever read.
-    prefs_.set(one.file_section, one.about->file_key, path);
+    if (!same) {
+        prefs_.set(one.file_section, one.about->file_key, kept_file(path));
+    }
     prefs_.save();
     if (checked) {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -1919,7 +2008,7 @@ void App::adopt_file(size_t which, const std::string& path, const launcher::File
     }
     set_file_version(one, "");
     // Remember where it is; the file itself is only ever read.
-    prefs_.set(one.file_section, one.about->file_key, path);
+    prefs_.set(one.file_section, one.about->file_key, kept_file(path));
     prefs_.save();
 }
 
@@ -1999,10 +2088,14 @@ void App::look_beside() {
     }
     beside_started_ = true;
     const std::filesystem::path install = recomp::InstallFolder(program_folder_);
+    // (and a roms folder beside the launcher, with the folders in it, for a game that is looked for by its candidates)
+    std::error_code roms_error;
+    const std::filesystem::path roms = roms_beside();
+    const bool has_roms = std::filesystem::is_directory(roms, roms_error);
     std::vector<std::pair<size_t, const launcher::Description*>> games;
     for (size_t which = 0; which < slots_.size(); which++) {
         Slot& one = *slots_[which];
-        if (!one.about->game_page || !one.about->find_beside || !one.has_program()) {
+        if (!one.about->game_page || (!one.about->find_beside && !(has_roms && one.about->candidates)) || !one.has_program()) {
             continue;
         }
         bool usable = false;
@@ -2018,13 +2111,35 @@ void App::look_beside() {
         return;
     }
     beside_running_ = true;
-    beside_ = std::thread([this, install, games] {
+    beside_ = std::thread([this, install, roms, has_roms, games] {
         std::vector<FoundBeside> found;
+        // (the roms folder's folders, read once: as a chosen folder is, find_in)
+        const std::vector<std::filesystem::path> roms_folders = has_roms ? recomp::FoldersWithin(roms) : std::vector<std::filesystem::path>();
         for (const auto& [which, about] : games) {
             if (stopping_) {
                 break;
             }
-            for (const std::filesystem::path& one : about->find_beside(install)) {
+            std::vector<std::filesystem::path> tries;
+            if (about->find_beside) {
+                tries = about->find_beside(install);
+            }
+            if (about->candidates && !roms_folders.empty()) {
+                // (a game's first candidate in any of those folders before its second in any, the nearer folder first)
+                std::vector<std::vector<std::filesystem::path>> each;
+                size_t longest = 0;
+                for (const std::filesystem::path& folder : roms_folders) {
+                    each.push_back(about->candidates(folder));
+                    longest = std::max(longest, each.back().size());
+                }
+                for (size_t n = 0; n < longest; n++) {
+                    for (const std::vector<std::filesystem::path>& in : each) {
+                        if (n < in.size()) {
+                            tries.push_back(in[n]);
+                        }
+                    }
+                }
+            }
+            for (const std::filesystem::path& one : tries) {
                 if (stopping_) {
                     break;
                 }
@@ -2669,7 +2784,7 @@ void App::set_interactive() {
 void App::pad_test_frame() {
     if (testing_pad_) {
         SDL_Gamepad* pad = SDL_GetGamepadFromID(testing_pad_);
-        const bool back = pad && SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_EAST);
+        const bool back = pad && SDL_GetGamepadButton(pad, ImGui::GetIO().ConfigNavSwapGamepadButtons ? SDL_GAMEPAD_BUTTON_SOUTH : SDL_GAMEPAD_BUTTON_EAST);
         const Uint64 now = SDL_GetTicks();
         test_back_since_ = !back ? 0 : test_back_since_ ? test_back_since_ : now;
         const bool held = back && now - test_back_since_ >= 1000;
@@ -2880,7 +2995,7 @@ void App::navigation() {
         focus_sidebar_ = true;
     }
     // Back (Esc, or a gamepad's B): from a page to the sidebar
-    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(pad_back_key(), false)) {
         if (tabbed() && in_pane && ui::focus_shown()) {
             focus_tile_ = true;  // (from the Library's pane: back to its game's tile, then to the tab)
         } else {
@@ -5437,7 +5552,7 @@ void App::tool_start(const launcher::Tool& tool) {
     tool_run_.tool = &tool;
     for (size_t i : order_) {
         Slot& one = *slots_[i];
-        if (!one.has_program() || !one.about->check(prefs_.get(one.file_section, one.about->file_key)).usable()) {
+        if (!one.has_program() || !one.about->check(read_file(prefs_.get(one.file_section, one.about->file_key))).usable()) {
             continue;
         }
         tool_run_.waiting.push_back(&one);
@@ -7245,7 +7360,7 @@ void App::browser() {
         ImGui::EndChild();
         ui::gap(12);
         bool close = ui::button("Cancel", Kind::Secondary, 110.0f) || ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-                     ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
+                     ImGui::IsKeyPressed(pad_back_key(), false);
         if (browse_folders_) {
             ImGui::SameLine(0.0f, px(10));
             if (ui::button("Use this folder", Kind::Primary, 160.0f)) {
@@ -8381,6 +8496,20 @@ void App::controllers_page(float width) {
             42.0f, 24.0f, [&] {
                 if (ui::toggle("##menu-tabs", tabs)) {
                     prefs_.set("launcher", "menu_tabs", tabs ? "0" : "1");
+                    prefs_.save();
+                    use_menu_buttons(prefs_);
+                }
+            });
+        inset_separator(width);
+        // (for a player used to Nintendo's games, where the right button is A and confirms)
+        const bool east = confirm_east(prefs_);
+        row(width, "Right face button confirms",
+            "In the menus (here and in the game) the right face button chooses and the bottom one goes back, as in "
+            "Nintendo's games. Off: the bottom one chooses, as on Xbox and PlayStation. The game's own buttons are "
+            "set above.",
+            42.0f, 24.0f, [&] {
+                if (ui::toggle("##menu-confirm", east)) {
+                    prefs_.set("launcher", "menu_confirm", east ? "south" : "east");
                     prefs_.save();
                     use_menu_buttons(prefs_);
                 }

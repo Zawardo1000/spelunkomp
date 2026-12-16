@@ -12,6 +12,8 @@ inline constexpr Entry kPortuguese[] = {
     {"Resume", "Continuar"},
     {"Back to the game.", "Volta ao jogo."},
     {"Save state", "Salvar estado"},
+    {"Slot {}", "Slot {}"},
+    {"empty", "vazio"},
     {"Keeps the game as it is now in the slot.", "Guarda o jogo como está agora no slot."},
     {"Load state", "Carregar estado"},
     {"Goes back to the game kept in the slot.", "Volta ao jogo guardado no slot."},
@@ -22,6 +24,7 @@ inline constexpr Entry kPortuguese[] = {
     {"Off", "Desligado"},
     {"Switches the game's sound off, and on again.", "Desliga o som do jogo e liga de novo."},
     {"Quit game", "Sair do jogo"},
+    {"Quit to launcher", "Voltar ao lançador"},
     {"Closes the game.", "Fecha o jogo."},
     {"Display", "Tela"},
     {"Stage", "Cenário"},
@@ -694,6 +697,9 @@ inline constexpr Entry kPortuguese[] = {
     {"Everything on this page is shared by all {} games. A game's own settings are in the THIS GAME ONLY box beside it in the Library, and in its in-game menu.", "Tudo nesta página vale para os {} jogos. As configurações próprias de um jogo ficam no quadro SÓ ESTE JOGO ao lado dele na Biblioteca, e no menu do jogo."},
     {"Training, cheats, stages, the modes and every other option are in the game's own menu while playing (Esc, or the menu button on a gamepad), and what you change there is kept for this game.", "Treino, trapaças, cenários, os modos e todas as outras opções estão no menu do próprio jogo durante a partida (Esc, ou o botão de menu do controle), e o que você muda lá fica guardado para este jogo."},
     {"Series: {}", "Série: {}"},
+    {"Shader settings", "Ajustes do shader"},
+    {"The shader's own settings, as its maker named them: how strong its scanlines are, its mask, its curve and the rest. Kept for each shader.", "Os ajustes próprios do shader, com os nomes que seu autor deu: a intensidade das scanlines, a máscara, a curvatura e o resto. Guardados para cada shader."},
+    {"{} in the shader. Its own value is {}; Default puts it back.", "{} no shader. Seu valor próprio é {}; Padrão o restaura."},
 };
 
 } // namespace recomp::i18n

@@ -79,7 +79,7 @@ public:
 
     uint8_t dipSwitches = 0; // S2 (read at 0x50)
 
-    // The 320 x 240 picture on show (the window of VRAM at the scroll position), as 32-bit pixels with red in the low
+    // The 320 x 240 picture on show (the window of VRAM at ShownX, ShownY: the scroll position), as 32-bit pixels with red in the low
     // byte
     void Picture(uint32_t *out) const;
 
@@ -114,6 +114,12 @@ public:
 
     std::vector<uint16_t> vram; // kVramWidth x kVramHeight: bit 15 opaque, then red, green, blue (5 bits each)
     uint32_t scrollX = 0, scrollY = 0, clipX = 0, clipY = 0, listAddress = 0;
+    // One frame less (Input latency): a game has its list drawn beside the picture on show, in the window its clip is
+    // set to, and scrolls there at the next frame's start. On, the picture is that window as soon as the frame is
+    // done, a frame sooner. Only where the screen looks: the registers are the game's. Not state.
+    bool oneFrameLess = false;
+    uint32_t ShownX() const { return oneFrameLess ? clipX : scrollX; }
+    uint32_t ShownY() const { return oneFrameLess ? clipY : scrollY; }
 
     void Serialize(Archive &ar);
     // Everything but VRAM's pixels (run-ahead keeps those by the rows written: below)
