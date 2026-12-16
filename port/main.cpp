@@ -27,6 +27,7 @@
 #include "../machine/board.h"
 #include "../recomp-common/arcade_screen.h"
 #include "../recomp-common/borderless.h"
+#include "../recomp-common/button_panel.h"
 #include "../recomp-common/crt_picture.h"
 #include "../recomp-common/hotkey.h"
 #include "../recomp-common/idle_cursor.h"
@@ -606,6 +607,16 @@ int main(int argc, char **argv) {
         std::string keys, shot;
     };
     std::vector<MenuTest> menuTests;
+    // --setup-test FRAME:EVENTS:PREFIX (checks): the menu's Set up buttons opened at that frame and EVENTS (comma-separated)
+    // sent to it as a player's would be: kKEY (a key down and up, SDL's name: kZ, kReturn), dKEY (down only: held), bNAME
+    // (a gamepad button down and up, SDL's name: a, dpup, leftshoulder, start), shotNAME (PREFIX-NAME.png of the panel),
+    // proofKEY (the game's own reading of the controls with that key held: what the bindings now make of it), feedKEY
+    // (and the game is given those controls from the next frame on)
+    struct SetupTest {
+        uint64_t frame;
+        std::string events, prefix;
+    };
+    std::vector<SetupTest> setupTests;
     port::OnlineOptions online; // (--host, --join, --net-*: port/online.h)
     for (int i = 1; i < argc; i++) {
         if (online.Take(argc, argv, i)) {
@@ -693,6 +704,10 @@ int main(int argc, char **argv) {
             const std::string v = argv[++i]; // FRAME:KEYS:shot.png (u d l r c b n p: the menu's buttons, n and p the tab after and before; w the window shot; 0-9 a finger's tap at that tenth of the way down), for checks
             const size_t c1 = v.find(':'), c2 = v.find(':', c1 + 1);
             menuTests.push_back({strtoull(v.substr(0, c1).c_str(), nullptr, 0), v.substr(c1 + 1, c2 - c1 - 1), v.substr(c2 + 1)});
+        } else if (a == "--setup-test" && i + 1 < argc) {
+            const std::string v = argv[++i];
+            const size_t c1 = v.find(':'), c2 = v.find(':', c1 + 1);
+            setupTests.push_back({strtoull(v.substr(0, c1).c_str(), nullptr, 0), v.substr(c1 + 1, c2 - c1 - 1), v.substr(c2 + 1)});
         } else if (a == "--rollback-test") {
             rollbackTest = true; // (checks: every frame run first with other controls, and put back: online play's rollback)
         } else if (a == "--shader" && i + 1 < argc) {
@@ -2175,6 +2190,13 @@ int main(int argc, char **argv) {
                                      "game, the d-pad or the arrows moving it, the shoulders or Q and E making it narrower or wider "
                                      "(the mode's own timings, never scaled). Kept for every game on this computer. Only with the "
                                      "CRT output on, on Windows."};
+    // (Set up buttons: recomp-common's button_panel.h, drawn over the menu, which stays open; the panel's buttons in one row,
+    // as many as the game has, by the game's own names for them)
+    const recomp::MenuCommand buttonSetupRow{"Controls", "Set up buttons",
+                                             "A picture of the control panel: press the button on your own stick or pad you want for "
+                                             "each one as it lights up, so the buttons are set by where they are, whatever they are "
+                                             "called or labelled. Then try them; Start keeps them. Kept as the launcher's Controllers "
+                                             "page keeps them."};
 #ifdef __ANDROID__
     const bool hasPictures = false; // (no running this program again on a phone)
 #else
@@ -2183,6 +2205,8 @@ int main(int argc, char **argv) {
     bool hostWanted = false, attractWanted = false;
     int firstGameCommand = 0, stepCommand = -1, attractCommand = -1, replayCommand = -1, sceneCommand = -1, picturesCommand = -1, crtCommand = -1;
     bool crtPictureAsked = false; // (the Arcade monitor page's CRT picture, opened at the loop's next turn)
+    int buttonSetupCommand = -1;
+    bool buttonSetupAsked = false; // (the Controls page's Set up buttons, opened at the loop's next turn)
     auto setHostRow = [&](bool hosting) {
         menuConfig.commands = {hosting ? stopRow : hostRow};
         if (ThisGame().beginNow) {
@@ -2218,6 +2242,8 @@ int main(int argc, char **argv) {
         crtCommand = static_cast<int>(menuConfig.commands.size());
         menuConfig.commands.push_back(crtRow);
 #endif
+        buttonSetupCommand = static_cast<int>(menuConfig.commands.size());
+        menuConfig.commands.push_back(buttonSetupRow);
         menu.Configure(menuConfig);
     };
     // The Display page's Your own preset, under the Shader (recomp-common/own_shaders.h): the presets in the shaders
@@ -2393,7 +2419,7 @@ int main(int argc, char **argv) {
                             "has nothing, for one frame or a few seconds, to open in the scene diorama.",
                             false});
         // (autofire is changed while playing, as cps2recomp's Rapid fire: the Controls page, the launcher's Controllers page too)
-        mc.pages.push_back({"Controls", "", "The controls: autofire for each of the game's buttons, and Rapid shot's frames."});
+        mc.pages.push_back({"Controls", "", "The controls: which button does what (Set up buttons), autofire for each of the game's buttons, and Rapid shot's frames."});
         // (the standard speeds: these boards run faster than real time too, as fast forward does)
         recomp::layout::Speeds(mc, true);
         mc.speedDescription = recomp::layout::kSpeedDescription;
@@ -2450,7 +2476,8 @@ int main(int argc, char **argv) {
 
     const int rapidButtons = config.count("rapid_buttons") && config["rapid_buttons"] == "2" ? 2 : 1;
     const port::BoundTable &table = port::MakeBoundTable(2, config.count("buttons") ? config["buttons"] : "", rapidButtons);
-    const recomp::Bindings bindings = recomp::LoadBindings(settingsPath, table.table);
+    // (not const: the menu's Set up buttons changes them while the game runs)
+    recomp::Bindings bindings = recomp::LoadBindings(settingsPath, table.table);
     Controls controls;
     controls.table = &table;
     controls.bindings = &bindings;
@@ -3108,7 +3135,10 @@ int main(int argc, char **argv) {
         case recomp::Menu::Chosen::Command:
             // (the first command: Host a match, or Stop hosting; the second: Begin at the stage; then the game's own,
             // each of which begins a new game its own way: Game::command; then Frame advance and Attract mode's Start)
-            if (chosen.id == stepCommand) {
+            if (buttonSetupCommand >= 0 && chosen.id == buttonSetupCommand) {
+                buttonSetupAsked = true; // (over the menu, which stays open: back to it after)
+                return;
+            } else if (chosen.id == stepCommand) {
                 stop(!paused);
             } else if (chosen.id == sceneCommand) {
                 saveScene();
@@ -4134,6 +4164,115 @@ int main(int argc, char **argv) {
                ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_MOUSE_BUTTON_UP || ev.type == SDL_EVENT_TEXT_INPUT;
     };
     recomp::QuitPress quitPress; // (Quit to launcher: true once as its key or button goes down)
+    // Set up buttons (recomp-common's button_panel.h; the Controls page's command): the panel over the picture, the menu
+    // open beneath; drawn each frame (what is held lights up, the button asked for blinks)
+    recomp::sdl::ButtonSetup buttonSetup;
+    auto drawSetup = [&]() {
+        if (menuTurnNow() != menuTurn) {
+            standMenu();
+        }
+        if (!menuTurn) {
+            shown = frozen;
+            buttonSetup.Draw(shown.data(), frozenW, frozenH, SDL_GetTicks(), compactMenu());
+            return;
+        }
+        menuOwn = menuUnder;
+        buttonSetup.Draw(menuOwn.data(), menuW, menuH, SDL_GetTicks(), compactMenu());
+        shown.resize(frozen.size());
+        recomp::turn::TurnPixels(menuOwn.data(), menuW, menuH, menuTurn, shown.data());
+    };
+    // The steps: the stick's four ways, the game's buttons (as many as game.cfg's `buttons` names, by those
+    // names; the board's four without them), Start, and the coin, each by its place in the table
+    auto buttonSetupSteps = [&]() {
+        const auto at = [&](const char *name) {
+            for (int i = 0; i < table.table.count; i++) {
+                if (!strcmp(table.table.actions[i].name, name)) {
+                    return i;
+                }
+            }
+            return -1;
+        };
+        const std::string named = config.count("buttons") ? config["buttons"] : "";
+        const int count = named.empty() ? port::kButtons
+                                        : std::min<int>(port::kButtons, static_cast<int>(std::count(named.begin(), named.end(), '|')) + 1);
+        std::vector<std::string> names, labels;
+        std::vector<int> buttons;
+        for (int b = 0; b < count; b++) {
+            const int action = at(port::kBoundActions[port::kFirstButton + b].name);
+            const std::string name = action >= 0 ? table.table.actions[action].title : "";
+            // (on the key, in capitals: a word of up to five letters whole, a longer one's first four, two words or more
+            // their first letters as a fighting game's LP and MP: Full auto FA, Guard barrier GB; Button C as C)
+            std::string label;
+            if (name.compare(0, 7, "Button ") == 0) {
+                label = name.substr(7);
+            } else if (name.find(' ') == std::string::npos) {
+                label = name.size() <= 5 ? name : name.substr(0, 4);
+            } else {
+                for (size_t w = 0; w < name.size(); w = name.find(' ', w) == std::string::npos ? name.size() : name.find(' ', w) + 1) {
+                    label += name[w];
+                }
+            }
+            for (char &c : label) {
+                c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
+            }
+            names.push_back(name);
+            labels.push_back(label);
+            buttons.push_back(action);
+        }
+        const int directions[4] = {at("up"), at("down"), at("left"), at("right")};
+        return std::make_pair(recomp::sdl::SixButtonSteps(names, labels, directions, buttons, at("start"), at("coin")), count);
+    };
+    // (whose a gamepad is: the players' own; a check's made-up one is the first player's)
+    constexpr SDL_JoystickID kTestPad = 4242;
+    auto setupPlayerOf = [&](SDL_JoystickID id) {
+        for (int p = 0; p < 2; p++) {
+            if (controls.pads[p] && SDL_GetGamepadID(controls.pads[p]) == id) {
+                return p;
+            }
+        }
+        return !setupTests.empty() && id == kTestPad ? 0 : -1;
+    };
+    auto startButtonSetup = [&]() {
+        auto [steps, count] = buttonSetupSteps();
+        buttonSetup.Start(
+            std::move(steps), 2, setupPlayerOf,
+            [&](int player, bool gamepad, int action) {
+                return gamepad ? recomp::sdl::PanelInput{bindings.pad[player][action].button, bindings.pad[player][action].axis, SDL_SCANCODE_UNKNOWN}
+                               : recomp::sdl::PanelInput{-1, -1, bindings.key[player][action]};
+            },
+            // (up to three in one row, as on the cabinet's panel; a fourth under the first, as on a Japanese cabinet's two
+            // rows of three, so that the keys keep the width for their names)
+            count <= 3 ? recomp::sdl::PanelLayout{std::max(count, 1), 1} : recomp::sdl::PanelLayout{});
+    };
+    // (an event while it is open: true where it took it. What it sets goes into the bindings at once and into settings.ini,
+    // as the launcher's Controllers page keeps it)
+    auto buttonSetupEvent = [&](const SDL_Event &ev) {
+        switch (ev.type) {
+        case SDL_EVENT_KEY_DOWN: case SDL_EVENT_KEY_UP: case SDL_EVENT_TEXT_INPUT:
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN: case SDL_EVENT_GAMEPAD_BUTTON_UP: case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+        case SDL_EVENT_MOUSE_MOTION: case SDL_EVENT_MOUSE_BUTTON_DOWN: case SDL_EVENT_MOUSE_BUTTON_UP: case SDL_EVENT_MOUSE_WHEEL:
+            break;
+        default:
+            return false; // (a window's, a gamepad coming or going, quitting: as always)
+        }
+        const recomp::sdl::MenuPlace where = menuPlace();
+        const recomp::sdl::ButtonSetup::Result result = buttonSetup.Event(ev, window, &where);
+        if (result == recomp::sdl::ButtonSetup::Result::Done) {
+            const bool gamepad = buttonSetup.Gamepad();
+            const auto changed = recomp::sdl::ApplyButtonSetup(bindings, table.table, buttonSetup.Player(), gamepad, buttonSetup.Given());
+            if (!changed.empty() && !settingsPath.empty()) {
+                recomp::Ini file(settingsPath);
+                file.load();
+                for (const auto &[player, action] : changed) {
+                    file.set(recomp::BindingSection(gamepad, player), table.table.actions[action].name,
+                             gamepad ? recomp::PadText(bindings.pad[player][action]) : recomp::KeyText(bindings.key[player][action]));
+                }
+                file.save();
+            }
+            menu.Note(changed.empty() ? "Your buttons are as they were." : "Your buttons are set.");
+        }
+        return true;
+    };
     recomp::StatePresses statePresses; // (Save state, Load state, the slot before and after: the player's keys or buttons)
     // (one of those, or F5, F9, F6 and F7: as the menu's rows, and a word on the picture of the slot it was)
     auto stateKey = [&](unsigned press) {
@@ -4163,7 +4302,7 @@ int main(int argc, char **argv) {
     // The mouse pointer hidden while it is still (recomp-common's idle_cursor.h), kept while something takes the mouse
     recomp::sdl::IdleMouse idleMouse;
     while (running) {
-        idleMouse.Frame(menu.IsOpen() || crtPicture.IsOpen() || netScreen.leaving || netScreen.Typing());
+        idleMouse.Frame(menu.IsOpen() || buttonSetup.IsOpen() || crtPicture.IsOpen() || netScreen.leaving || netScreen.Typing());
         const uint64_t workFrom = SDL_GetTicksNS() - aheadPastNs; // (with an early run's time past the frame's)
         aheadPastNs = 0;
         // (Processor between frames, port/keep_awake.h: Full (0), Light (1), Off (2); Light is Full with run-ahead's 2
@@ -4223,6 +4362,9 @@ int main(int argc, char **argv) {
                     }
                 }
                 continue;
+            }
+            if (buttonSetup.IsOpen() && buttonSetupEvent(e)) {
+                continue; // (Set up buttons: every key and gamepad event its own until it closes)
             }
             if (touch.Event(e)) {
                 continue; // (a finger: the touch controls')
@@ -4349,7 +4491,7 @@ int main(int argc, char **argv) {
         {
             int keyCount = 0;
             const bool *quitKeys = SDL_GetKeyboardState(&keyCount);
-            if (quitPress.Step(!(menu.IsOpen() && menu.Listening() >= 0) &&
+            if (quitPress.Step(!(menu.IsOpen() && menu.Listening() >= 0) && !buttonSetup.IsOpen() &&
                                recomp::QuitHeld(bindings, table.table, quitKeys, keyCount, controls.pads))) {
                 keepPicture();
                 running = false;
@@ -4366,7 +4508,9 @@ int main(int argc, char **argv) {
         // open it and close it; in it, what is newly pressed, and the arrows again and again while held
         if (!net) {
             // (the touch controls' Menu opens it, and closes it)
-            if (touch.TakeMenuPress()) {
+            if (buttonSetup.IsOpen()) {
+                menuRepeat.Step(menuHeld()); // (the panel has its own buttons: the menu's are not asked, nor its chord)
+            } else if (touch.TakeMenuPress()) {
                 toggleMenu();
             } else if (chord.Step(controls.pads, 2)) {
                 toggleMenu();
@@ -4595,6 +4739,16 @@ int main(int argc, char **argv) {
                 continue;
             }
         }
+        // Set up buttons asked for in the menu: over it, the menu open beneath (the game stands still)
+        if (buttonSetupAsked) {
+            buttonSetupAsked = false;
+            if (!net && menu.IsOpen()) {
+                startButtonSetup();
+            }
+        }
+        if (buttonSetup.IsOpen() && (net || !menu.IsOpen())) {
+            buttonSetup = recomp::sdl::ButtonSetup(); // (the menu gone from under it: a match begun, say)
+        }
         // The CRT picture asked for in the menu: the menu closed, the grid in place of the game (which doesn't run)
         if (crtPictureAsked) {
             crtPictureAsked = false;
@@ -4624,7 +4778,11 @@ int main(int argc, char **argv) {
             controls.menuHeld[0] = heldBefore[0];
             controls.menuHeld[1] = heldBefore[1];
             menuWasOpen = true;
-            drawMenu();
+            if (buttonSetup.IsOpen()) {
+                drawSetup();
+            } else {
+                drawMenu();
+            }
             followSideArt(); // (Side art and its rows changed in the menu: seen at once, beside it)
             show(shown, frozenW, frozenH);
             SDL_Delay(16);
@@ -5583,6 +5741,59 @@ int main(int argc, char **argv) {
             } else {
                 fprintf(stderr, "side art: %s not written\n", it->second->file.c_str());
             }
+        }
+        // (--setup-test: the menu's Set up buttons played with the events given, as a player would, and its panel shot)
+        for (const SetupTest &test : setupTests) {
+            if (test.frame != frameCount) {
+                continue;
+            }
+            openMenu();
+            startButtonSetup();
+            for (size_t from = 0; from < test.events.size();) {
+                const size_t comma = test.events.find(',', from);
+                const std::string ev = test.events.substr(from, comma == std::string::npos ? std::string::npos : comma - from);
+                from = comma == std::string::npos ? test.events.size() : comma + 1;
+                const auto key = [&](const std::string &name, bool down) {
+                    SDL_Event k{};
+                    k.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+                    k.key.scancode = SDL_GetScancodeFromName(name.c_str());
+                    if (k.key.scancode == SDL_SCANCODE_UNKNOWN) {
+                        fprintf(stderr, "setup-test: no key %s\n", name.c_str());
+                    }
+                    buttonSetupEvent(k);
+                };
+                if (ev.compare(0, 1, "k") == 0 && ev.size() > 1) {
+                    key(ev.substr(1), true);
+                    key(ev.substr(1), false);
+                } else if (ev.compare(0, 1, "d") == 0 && ev.size() > 1) {
+                    key(ev.substr(1), true);
+                } else if (ev.compare(0, 1, "b") == 0 && ev.size() > 1) {
+                    SDL_Event g{};
+                    g.gbutton.which = kTestPad;
+                    g.gbutton.button = static_cast<Uint8>(SDL_GetGamepadButtonFromString(ev.c_str() + 1));
+                    g.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+                    buttonSetupEvent(g);
+                    g.type = SDL_EVENT_GAMEPAD_BUTTON_UP;
+                    buttonSetupEvent(g);
+                } else if (ev.compare(0, 4, "shot") == 0) {
+                    drawSetup();
+                    const std::string file = test.prefix + "-" + ev.substr(4) + ".png";
+                    WritePng(file.c_str(), shown.data(), static_cast<uint32_t>(frozenW), static_cast<uint32_t>(frozenH));
+                } else if (ev.compare(0, 5, "proof") == 0 || ev.compare(0, 4, "feed") == 0) {
+                    // (what the game makes of that key held: its own reading of the controls, with the bindings as they are now)
+                    static bool keys[SDL_SCANCODE_COUNT];
+                    memset(keys, 0, sizeof(keys));
+                    const std::string name = ev.substr(ev[0] == 'p' ? 5 : 4);
+                    keys[SDL_GetScancodeFromName(name.c_str())] = true;
+                    const uint32_t bits = port::BoundBits(table, bindings, 0, keys, nullptr);
+                    fprintf(stderr, "setup-test: %s held: the game is given controls 0x%03X of player 1\n", name.c_str(), bits);
+                    if (ev[0] == 'f') {
+                        held.push_back({frameCount + 1, 3, bits & 0x3FFu, 0});
+                    }
+                }
+            }
+            buttonSetup = recomp::sdl::ButtonSetup();
+            menu.Close();
         }
         for (const MenuTest &test : menuTests) {
             if (test.frame != frameCount) {
