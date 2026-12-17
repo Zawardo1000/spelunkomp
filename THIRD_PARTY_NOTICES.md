@@ -64,7 +64,7 @@ The memory map, interrupts, inputs and frame timing of Toaplan's second board as
 text layer and its line select and line scroll, and the sound side's memory, latches and chip clocks (machine/cave_z80.*)
 were written with MAME's `src/mame/toaplan/raizing.cpp` (Quench, Yochizo, David Haywood), `gp9001.cpp` (Quench, David
 Haywood) and `toaplan_txtilemap.cpp` (Quench, Yochizo, David Haywood) as the reference; the OKI's paging with
-`src/devices/machine/nmk112.cpp` (Alex W. Jackson), as for DonPachi. Armed Police Batrider's board (machine/toaplan2_batrider.cpp, the tile banks
+`src/devices/machine/nmk112.cpp` (Alex W. Jackson), as for DonPachi. Armed Police Batrider's and Battle Bakraid's boards (machine/toaplan2_batrider.cpp, the tile banks
 and RAM text tiles in machine/gp9001.*, its sound side in machine/cave_z80.*) was written with MAME's
 `src/mame/toaplan/raizing_batrider.cpp` (the same authors) beside psomashekar's Raizing FPGA core (GPL-3.0), whose
 behaviour it copies where the two differ; no code of either is copied.

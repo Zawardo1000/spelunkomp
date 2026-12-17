@@ -109,9 +109,33 @@ start at the lowest rank: the port does not, nor does the sim it is compared wit
   to the translated block's time: without that, a block whose write the board held differed in its time, and the
 block check stopped there.
 
+## Battle Bakraid
+
+Eighting's 1999 game (`board = bbakraid`), the Unlimited Version with its USA program, as the Raizing FPGA core's own
+Bakraid core runs it (cores/bakraid). Its board is Batrider's (work RAM at 200000, the text layer and palette copied
+from RAM, the tile banks) with:
+
+- **Its own ports**: the Z80's answers at 500011 and 500013, the 68000's latches at 500015 and 500017, the EEPROM and
+  the Z80's bus request at 500018 (read) and 50001F (write), the Z80's interrupt cleared at 50001C.
+- **The interrupts on the next lines down**: the blank's is level 1, the Z80's level 2 (both at once, 3).
+- **A YMZ280B for all its sound** (machine/ymz280b.h, Cave's chip), on the Z80's ports 80 and 81, its samples three
+  ROMs of 4 MB. The Z80 (5.33 MHz) has 16 KB of RAM, its program unbanked to BFFF, and an interrupt every 12,000 of
+  its cycles, held until it is taken.
+- **The 68000 held until the Z80 answers**: a latch write raises the NMI; the 68000's bus cycle is held while neither
+  answer has come since the latches were written, until the Z80 writes one (port 40 or 42), as the core's two
+  acknowledge flags have it.
+- **A 93C66 EEPROM**, 512 bytes, the game's settings and high scores (machine/eeprom93c46.h, now either size). It
+  starts as the set's `eeprom-bbakraid-new.bin` (the core's MRA loads the same bytes) and is kept in the saves folder
+  as eeprom.bin.
+
+The text layer's tiles are RAM here too. The game copies its font from ROM to RAM with each word's bytes swapped, so
+the tiles read a word's low byte first; until this they read the high byte first, and Batrider's text was garbled
+the same way.
+
 ## Still to do
 
 - The GP9001 drawn by the GPU itself, and the scene export and side art's layers, as the other boards have.
 - The board's timing checked against a real board (above: it is the FPGA core's).
 - Batrider's training features.
-- Bakraid: its YMZ280B and EEPROM.
+- Bakraid's training features, and its timing against the FPGA core's Bakraid core (the sim, raizing-sim-bak, runs
+  as Batrider's did).

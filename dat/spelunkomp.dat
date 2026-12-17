@@ -49,6 +49,24 @@
 		<rom name="rom-4.bin" size="4194304" crc="bee03c94" sha1="5bc1e6769c42857c03456426b502fcb86a114f19"/>
 		<rom name="snd.u77" size="262144" crc="56682696" sha1="a372450d9a6d535123dfc31d8116074b168ab646"/>
 	</game>
+	<game name="bbakraid">
+		<description>Battle Bakraid - Unlimited Version (USA) (Tue Jun 8 1999)</description>
+		<year>1999</year>
+		<manufacturer>Eighting</manufacturer>
+		<rom name="prg0u022_usa.bin" size="524288" crc="95fb2ffd" sha1="c7f502f3945249573b66226e8bacc6a9bc230693"/>
+		<rom name="prg1u023.new" size="524288" crc="4ae9aa64" sha1="45fdf72141c4c9f24a38d4218c65874799b9c868"/>
+		<rom name="prg2u021.bin" size="524288" crc="ffba8656" sha1="6526bb65fad3384de3f301a7d1095cbf03757433"/>
+		<rom name="prg3u024.bin" size="524288" crc="834b8ad6" sha1="0dd6223bb0749819ad29811eeb04fd08d937abb0"/>
+		<rom name="rom6.829" size="4194304" crc="8848b4a0" sha1="e0dce136c5d5a4c1a92b863e57848cd5927d06f1"/>
+		<rom name="rom7.830" size="4194304" crc="d6224267" sha1="5c9b7b13effbef9f707811f84bfe50ca85e605e3"/>
+		<rom name="rom8.831" size="4194304" crc="a101dfb0" sha1="4b729b0d562e09df35438e9e6b457b8de2690a6e"/>
+		<rom name="gfxu0510.bin" size="4194304" crc="9cca3446" sha1="1123f8b8bfbe59a2c572cdf61f1ad27ff37f0f0d"/>
+		<rom name="gfxu0512.bin" size="4194304" crc="a2a281d5" sha1="d9a6623f9433ad682223f9780c26cd1523ebc5c5"/>
+		<rom name="gfxu0511.bin" size="4194304" crc="e16472c0" sha1="6068d679a8b3b65e05acd58a7ce9ead90177049f"/>
+		<rom name="gfxu0513.bin" size="4194304" crc="8bb635a0" sha1="9064f1a2d8bb88ddbca702fb8556d0dfe6a5cadc"/>
+		<rom name="eeprom-bbakraid-new.bin" size="512" crc="35c9275a" sha1="1282034adf3c7a24545fd273729867058dc93027"/>
+		<rom name="sndu0720.bin" size="131072" crc="e62ab246" sha1="00d23689dd423ecd4024c58b5903d16e890f1dff"/>
+	</game>
 	<game name="bgaregga">
 		<description>Battle Garegga (Europe / USA / Japan / Asia) (Sat Feb 3 1996)</description>
 		<year>1996</year>

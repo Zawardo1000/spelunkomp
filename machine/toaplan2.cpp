@@ -24,11 +24,13 @@ Toaplan2::Toaplan2()
 }
 
 bool Toaplan2::SetBoard(const std::string &name) {
-    if (name != "bgaregga" && name != "sstriker" && name != "kingdmgp" && name != "batrider") {
+    if (name != "bgaregga" && name != "sstriker" && name != "kingdmgp" && name != "batrider" && name != "bbakraid") {
         return false;
     }
     boardName = name;
-    m_batrider = name == "batrider";
+    m_bakraid = name == "bbakraid";
+    m_batrider = name == "batrider" || m_bakraid;
+    eeprom.c66 = eeprom.eightBit = m_bakraid;
     cpu.ramBase = m_batrider ? 0x200000 : 0x100000;
     video.banked = m_batrider;
     video.hasText = video.hasText || m_batrider;
@@ -56,7 +58,9 @@ void Toaplan2::Reset() {
         z80.oki.romSize[0] = z80.oki.romSize[1] = half;
         z80.oki.rom[1] = soundRom.data() + half;
     }
-    z80.Reset(m_batrider ? CaveZ80::Kind::Batrider : m_sstriker ? CaveZ80::Kind::Mahoudai : CaveZ80::Kind::Garegga);
+    z80.ymz.rom = soundRom.data();
+    z80.ymz.romSize = static_cast<uint32_t>(soundRom.size());
+    z80.Reset(m_bakraid ? CaveZ80::Kind::Bakraid : m_batrider ? CaveZ80::Kind::Batrider : m_sstriker ? CaveZ80::Kind::Mahoudai : CaveZ80::Kind::Garegga);
     video.Reset();
     if (m_batrider) {
         std::memset(video.objectBank, 0, sizeof video.objectBank);
@@ -73,7 +77,10 @@ void Toaplan2::Reset() {
 
 void Toaplan2::UpdateIrq(uint64_t at) {
     // (Batrider's: the blank's on IPL1, the Z80's on IPL2, so both at once are level 6)
-    const uint8_t level = m_batrider ? (m_irq ? 2 : 0) | (m_soundIrq ? 4 : 0) : m_irq ? 4 : 0;
+    // (Bakraid's: the blank's on IPL0 and the Z80's on IPL1: levels 1 and 2, both at once 3)
+    const uint8_t level = m_bakraid    ? (m_irq ? 1 : 0) | (m_soundIrq ? 2 : 0)
+                          : m_batrider ? (m_irq ? 2 : 0) | (m_soundIrq ? 4 : 0)
+                                       : m_irq ? 4 : 0;
     if (level > cpu.InterruptLevel()) {
         cpu.budget = std::min(cpu.budget, cpu.cycles);
     }
@@ -412,6 +419,9 @@ void Toaplan2::Serialize(Archive &ar) {
     if (m_batrider) {
         ar.Pod(m_soundIrq);
         ar.Pod(m_busRequest);
+    }
+    if (m_bakraid) {
+        eeprom.Serialize(ar);
     }
     if (!ar.Saving()) {
         UpdateIrq();

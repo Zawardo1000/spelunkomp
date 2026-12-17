@@ -32,6 +32,7 @@
 #pragma once
 
 #include "cave_z80.h"
+#include "eeprom93c46.h"
 #include "gp9001.h"
 #include "inputs.h"
 #include "m68k.h"
@@ -55,6 +56,11 @@ public:
     std::vector<uint8_t> ram;     // 64 KB, big-endian as the board holds it
     std::vector<uint8_t> program; // as the CPU sees it (big-endian)
     std::vector<uint8_t> soundRom;
+    // (Battle Bakraid's: a 93C66, 512 bytes, its settings and scores; its contents from game.cfg's `eeprom`)
+    Eeprom93c46 eeprom;
+    bool Bakraid() const {
+        return m_bakraid;
+    }
     // The DIP switches and jumpers as the game reads them (1: on): the two banks of eight, the third bank with the region
     uint16_t dips[3] = {0, 0, 0};
     // The sound made, 16 bits, one channel, at 44,100 a second
@@ -168,6 +174,10 @@ private:
     bool m_kingdmgp = false; // (Kingdom Grandprix's: the OKI's ROM in two halves)
     // (Armed Police Batrider's: machine/toaplan2_batrider.cpp)
     bool m_batrider = false;
+    // (Battle Bakraid's, board = bbakraid: Batrider's with its own ports, a YMZ280B and an EEPROM; m_batrider is set too)
+    bool m_bakraid = false;
+    uint16_t BakraidRead16(uint32_t address);
+    bool BakraidWrite(uint32_t address, uint16_t value, uint16_t mask);
     bool m_soundIrq = false;      // (the Z80's interrupt, level 4)
     uint16_t m_busRequest = 0;    // (the Z80 bus request as written at 500060, read back at 50000C)
     uint16_t BatriderRead16(uint32_t address);
