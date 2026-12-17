@@ -99,7 +99,7 @@ void V25::Reset() {
     m_s.ie = m_s.df = m_s.tf = 0;
     m_s.f0 = m_s.f1 = 0;
     m_s.ibrk = 1;
-    m_s.md = 1;
+    m_s.md = StartMode();
     m_s.rb = 7;
     m_s.halted = 0;
     m_s.shadow = 0;
@@ -277,6 +277,11 @@ uint8_t V25::Fetch8() {
     const uint8_t v = m_bus.Read8(((static_cast<uint32_t>(Sg(PS)) << 4) + m_s.ip) & 0xFFFFF);
     m_s.ip++;
     return v;
+}
+
+uint8_t V25::FetchOp() {
+    const uint8_t v = Fetch8();
+    return (m_opTable && !m_s.md) ? m_opTable[v] : v;
 }
 
 uint16_t V25::Fetch16() {
@@ -532,6 +537,7 @@ bool V25::Condition(int cc) const {
 void V25::Interrupt(unsigned vector) {
     Push(Psw());
     m_s.tf = m_s.ie = 0;
+    m_s.md = StartMode(); // (the chip's mode as it started: secure, with a table)
     const uint16_t off = Rd16(vector * 4);
     const uint16_t seg = Rd16(vector * 4 + 2);
     Push(Sg(PS));
@@ -544,6 +550,7 @@ void V25::Interrupt(unsigned vector) {
 void V25::BankSwitch(unsigned bank) {
     const uint16_t psw = Psw();
     m_s.tf = m_s.ie = 0;
+    m_s.md = StartMode();
     m_s.rb = bank & 7;
     SetBank16(m_s.rb, 0x04, psw);
     SetBank16(m_s.rb, 0x06, m_s.ip);
@@ -1682,7 +1689,7 @@ void V25::Execute() {
     int repKind = 0;
     uint8_t op;
     for (;;) {
-        op = Fetch8();
+        op = FetchOp();
         switch (op) {
         case 0x26: m_segOverride = DS1; Clk(2); continue;
         case 0x2E: m_segOverride = PS; Clk(2); continue;
@@ -2185,8 +2192,16 @@ void V25::Execute() {
     }
     case 0xD6: // (the V20 takes this for XLAT)
     case 0xD7: SetB(0, Rd8(Lin(DS0, static_cast<uint16_t>(W(BW) + B(0))))); Clk(10); return;
+    case 0x63: // BRKN on the chips with the table: a vector called in the native mode
+        if (m_opTable) {
+            Interrupt(Fetch8());
+            m_s.md = 1;
+            Clk(56);
+            return;
+        }
+        [[fallthrough]];
     case 0xD8: case 0xD9: case 0xDA: case 0xDB: case 0xDC: case 0xDD: case 0xDE: case 0xDF:
-    case 0x63: case 0x66: case 0x67: { // coprocessor escapes (and the undefined 63): the operand is read and nothing else happens
+    case 0x66: case 0x67: { // coprocessor escapes (and the undefined 63): the operand is read and nothing else happens
         const Rm m = DecodeRm();
         if (!m.isReg) {
             Rd8(m.addr);
@@ -2276,7 +2291,15 @@ void V25::Execute() {
         Clk(9);
         return;
     }
-    case 0xF1: Clk(2); return; // (BRKS on the chips with the decryption table; nothing here)
+    case 0xF1: // BRKS: a vector called in the secure mode (the chips with the table; nothing on the others)
+        if (m_opTable) {
+            Interrupt(Fetch8());
+            m_s.md = 0;
+            Clk(56);
+        } else {
+            Clk(2);
+        }
+        return;
     case 0xF4: m_s.halted = 1; Clk(2); return;
     case 0xF5: m_s.cf = !m_s.cf; Clk(2); return;
     case 0xF6: GroupF6(false); return;

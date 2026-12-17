@@ -4,6 +4,7 @@
 // chips are ymfm's (BSD-3-Clause, Aaron Giles).
 #include "cave_z80.h"
 
+#include "toaplan_v25_tables.h"
 #include "../runtime/native_z80.h"
 #include "../runtime/state.h"
 #include "../third_party/ymfm_opm.h"
@@ -132,8 +133,9 @@ void CaveZ80::Chips::Run(OkiPair &oki, uint64_t now, CaveZ80::Kind kind, bool he
                 // Garegga: YM2151 0.3, OKI 0.6. Sorcer Striker: the FPGA core's shares, the YM2151 a quarter of the
                 // OKI (0.15, 0.6). Armed Police Batrider: the FPGA core's shares, the YM2151 and each OKI's 14 bits
                 // alike (0.6, 2.4: the core's 0.5 each, a little louder).
-                // Batsugun: MAME's shares, the YM2151 and the OKI 0.5 each
+                // Batsugun: MAME's shares, the YM2151 and the OKI 0.5 each. V-Five: its YM2151 alone, 0.5
                 const int32_t mix = kind == CaveZ80::Kind::Mazinger   ? (fm * 6 + ssg * 2 + okis * 320) / 10
+                                    : kind == CaveZ80::Kind::Vfive    ? fm * 5 / 10
                                     : kind == CaveZ80::Kind::Batsugun ? (fm * 5 + okis * 80) / 10
                                     : kind == CaveZ80::Kind::Batrider ? (fm * 6 + okis * 24) / 10
                                     : kind == CaveZ80::Kind::Hotdogst ? (fm * 8 + ssg * 2 + okis * 160) / 10
@@ -165,8 +167,9 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
     m->opm.reset();
     m->hz = Hz();
     // (Batrider's: the Z80 at 16/3 MHz, the YM2151 at 4: thirds of a Z80 cycle, four to the chip's clock)
-    // (Batsugun's: the V25 at 16 MHz, the YM2151 at 3.375: 27ths of a V25 cycle, 128 to the chip's clock)
-    m->fine = kind == Kind::Mahoudai || kind == Kind::Batsugun ? 27 : kind == Kind::Batrider ? 3 : 1;
+    // (Batsugun's: the V25 at 16 MHz, the YM2151 at 3.375: 27ths of a V25 cycle, 128 to the chip's clock; V-Five's
+    // V25 at 10 MHz, 80)
+    m->fine = kind == Kind::Mahoudai || IsV25(kind) ? 27 : kind == Kind::Batrider ? 3 : 1;
     if (kind == Kind::Mazinger || kind == Kind::Hotdogst) {
         // (the least of ymfm's output rates: a 24th of the clock, three to an FM sample at the chip's own divider)
         m->opn = std::make_unique<ymfm::ym2203>(*m);
@@ -180,7 +183,7 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
         const uint64_t scale = kind == Kind::Garegga    ? 1
                                : kind == Kind::Mahoudai ? 32
                                : kind == Kind::Batrider ? 4
-                               : kind == Kind::Batsugun ? 27 * kV25Hz / 3375000
+                               : IsV25(kind) ? 27 * V25Hz(kind) / 3375000
                                                         : 2;
         m->opm = std::make_unique<ymfm::ym2151>(*m);
         m->opm->reset();
@@ -192,7 +195,7 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
     m->okiStep = (kind == Kind::Hotdogst || kind == Kind::Garegga ? kOkiCyclesHotdogst
                   : kind == Kind::Mahoudai                       ? 528
                   : kind == Kind::Batrider                       ? 220
-                  : kind == Kind::Batsugun                       ? 132 * kV25Hz / 4000000 // (its OKI at 4 MHz, pin 7 low)
+                  : IsV25(kind)                                  ? 132 * V25Hz(kind) / 4000000 // (its OKI at 4 MHz, pin 7 low)
                                                                  : kOkiCycles) *
                  m->fine;
     const uint64_t z80Now = cpuCycles / CpuCyclesPerCycle();
@@ -207,21 +210,23 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
     // (Battle Garegga's OKI is paged as an NMK112 pages it, its phrase table a quarter with each bank; Sorcer
     // Striker's sees its 256 KB whole: four 64 KB banks in order)
     // Batrider's two each have the table paged)
-    oki.halves = kind != Kind::Garegga && kind != Kind::Mahoudai && kind != Kind::Batrider && kind != Kind::Batsugun;
+    oki.halves = kind != Kind::Garegga && kind != Kind::Mahoudai && kind != Kind::Batrider && !IsV25(kind);
     oki.pagedTable[0] = kind == Kind::Garegga || kind == Kind::Batrider;
-    oki.pagedTable[1] = kind != Kind::Garegga && kind != Kind::Mahoudai && kind != Kind::Batsugun;
+    oki.pagedTable[1] = kind != Kind::Garegga && kind != Kind::Mahoudai && !IsV25(kind);
     oki.Reset();
-    if (kind == Kind::Mahoudai || kind == Kind::Batsugun) {
+    if (kind == Kind::Mahoudai || IsV25(kind)) {
         for (int bank = 0; bank < 4; bank++) {
             oki.SetBank(bank, bank);
         }
     }
-    m_ram.assign(kind == Kind::Batsugun ? 0x8000 : kind == Kind::Bakraid ? 0x4000 : 0x2000, 0);
+    m_ram.assign(IsV25(kind) ? 0x8000 : kind == Kind::Bakraid ? 0x4000 : 0x2000, 0);
     // (Batsugun's: the V25, held in reset until the 68000 lets it go)
     m_v25.reset();
     m_v25Held = true;
-    if (kind == Kind::Batsugun) {
+    if (IsV25(kind)) {
         m_v25 = std::make_unique<V25>(m_v25Bus);
+        // (V-Five's V25 has its opcodes scrambled: Toaplan's table for it, machine/toaplan_v25_tables.h)
+        m_v25->SetDecryption(kind == Kind::Vfive ? toaplan_v25::kNitro : nullptr);
         m_v25->Reset();
         m_v25->clocks = z80Now;
     }
@@ -244,7 +249,7 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
         z80.RaiseInterrupt();
         z80.ClearInterrupt(); // (its interrupt an edge, held until taken)
     }
-    if (kind != Kind::Batsugun) {
+    if (!IsV25(kind)) {
         std::vector<uint8_t> image;
         Image(image);
         z80.codeDiffers = Z80CodeDiffers(image.data());
@@ -256,7 +261,7 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
 }
 
 void CaveZ80::Image(std::vector<uint8_t> &image) {
-    if (m_kind == Kind::Batsugun) {
+    if (IsV25(m_kind)) {
         image = m_ram; // (Batsugun's: the V25's RAM, shared with the 68000, its 32 KB)
         return;
     }
@@ -338,7 +343,7 @@ void CaveZ80::RunTo(uint64_t cpuCycles) {
         BakraidRunTo(to);
         return;
     }
-    if (m_kind == Kind::Batsugun) {
+    if (IsV25(m_kind)) {
         BatsugunRunTo(to);
         return;
     }
@@ -789,7 +794,7 @@ void CaveZ80::Serialize(Archive &ar) {
         ar.Pod(m_soundIrqAt);
         ar.Pod(m_acknowledgedAt);
     }
-    if (m_kind == Kind::Batsugun) {
+    if (IsV25(m_kind)) {
         ar.Pod(m_v25Held);
         m_v25->Serialize(ar);
     }

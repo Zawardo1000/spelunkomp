@@ -71,7 +71,10 @@ behaviour it copies where the two differ; no code of either is copied. Batsugun'
 its V25 side in machine/cave_z80.*: the memory map, the mix of the two GP9001s, the V25's wiring) was written with
 MAME's `src/mame/toaplan/batsugun.cpp` (Quench, Yochizo, David Haywood). The NEC V25 (machine/v25.*) was written from
 the hardware's own recordings (SingleStepTests' V20 suite, MIT) with MAME's `src/devices/cpu/nec` (Bryan McPhail and
-others) read as documentation for the V25's own parts and the source of its instructions' clock counts.
+others) read as documentation for the V25's own parts and the source of its instructions' clock counts, and of its secure mode (the scrambled opcodes). V-Five's board (machine/toaplan2_batsugun.cpp, as
+Batsugun's with one GP9001) was written with MAME's `src/mame/toaplan/vfive.cpp` (the same authors); its V25's opcode
+table (machine/toaplan_v25_tables.h) is the data of MAME's `src/mame/toaplan/toaplan_v25_tables.h` (BSD-3-Clause,
+copyright its authors), a fact of the chip.
 
 ## ymfm (BSD-3-Clause)
 
