@@ -7,6 +7,7 @@
 #include "../runtime/state.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 namespace spelunk {
@@ -24,6 +25,15 @@ namespace {
     uint32_t Colour(uint16_t c) {
         const uint32_t r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31;
         return 0xFF000000u | (((b << 3) | (b >> 2)) << 16) | (((g << 3) | (g >> 2)) << 8) | ((r << 3) | (r >> 2));
+    }
+    // A colour (Colour's) in shades of `tint` (0xRRGGBB) by its brightness, lifted a little (to the power 0.8: dim
+    // silver needles show): black up to the tint at 210, then up to halfway to white, so an orb's orange rim, yellow
+    // body and white core stay three shades of it
+    uint32_t Tinted(uint32_t c, uint32_t tint) {
+        const uint32_t y = ((c & 0xFF) * 77 + ((c >> 8) & 0xFF) * 150 + ((c >> 16) & 0xFF) * 29) >> 8;
+        const uint32_t l = static_cast<uint32_t>(255.0 * std::pow(y / 255.0, 0.8));
+        auto shade = [l](uint32_t t) { return l < 210 ? t * l / 210 : t + (255 - t) * (l - 210) / 90; };
+        return 0xFF000000u | shade(tint & 0xFF) << 16 | shade((tint >> 8) & 0xFF) << 8 | shade(tint >> 16);
     }
     uint16_t SignExtend9(uint16_t v) {
         return (v & 0x8000) ? static_cast<uint16_t>(v | 0xFE00) : static_cast<uint16_t>(v & 0x1FF);
@@ -131,9 +141,15 @@ void Gp9001::LatchSprites() {
 }
 
 void Gp9001::Draw(uint32_t *out) const {
-    uint32_t colours[0x800];
+    // (from 0x800: the same entries in shades of the bullets' tint, for the pens drawn with bit 11 set: bulletTiles)
+    uint32_t colours[0x1000];
     for (unsigned n = 0; n < 0x800; n++) {
         colours[n] = Colour(palette[n]);
+    }
+    if (bulletTint) {
+        for (unsigned n = 0; n < 0x800; n++) {
+            colours[0x800 + n] = Tinted(colours[n], bulletTint);
+        }
     }
     // The picture as palette entries and the priority each pixel was drawn with (MAME's: entry 0 and 0 to begin)
     static thread_local std::vector<uint16_t> pens;
@@ -197,6 +213,7 @@ void Gp9001::Draw(uint32_t *out) const {
             const uint8_t priority = static_cast<uint8_t>(((attributes >> 8) + (spritePriorityUp ? 1 : 0)) & 0x0F);
             uint32_t code = (static_cast<uint32_t>(attributes & 3) << 16) | list[offs + 1];
             const uint32_t colour = (attributes >> 2) & 0x3F;
+            const uint16_t bullet = bulletTint && code < bulletTiles.size() && bulletTiles[code] ? 0x800 : 0;
             const int width = ((list[offs + 2] & 0x0F) + 1) * 8, height = ((list[offs + 3] & 0x0F) + 1) * 8;
             int bx, by;
             if (!(attributes & 0x4000)) {
@@ -260,7 +277,7 @@ void Gp9001::Draw(uint32_t *out) const {
                                 const size_t at = static_cast<size_t>(y) * kWidth + x;
                                 const uint8_t pixel = src[yy * 8 + xx];
                                 if (priority >= pri[at] && (pixel & 15)) {
-                                    pens[at] = static_cast<uint16_t>((colour << 4) | pixel);
+                                    pens[at] = static_cast<uint16_t>(bullet | (colour << 4) | pixel);
                                     pri[at] = priority;
                                 }
                             }
@@ -302,7 +319,7 @@ void Gp9001::Draw(uint32_t *out) const {
     }
 
     for (size_t n = 0; n < pens.size(); n++) {
-        out[n] = colours[pens[n] & 0x7FF];
+        out[n] = colours[pens[n] & 0xFFF];
     }
 }
 
