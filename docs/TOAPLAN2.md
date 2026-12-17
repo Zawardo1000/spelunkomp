@@ -132,10 +132,26 @@ The text layer's tiles are RAM here too. The game copies its font from ROM to RA
 the tiles read a word's low byte first; until this they read the high byte first, and Batrider's text was garbled
 the same way.
 
+- **Against the FPGA core**: the core's Bakraid core under Verilator over 12,000 frames of the recipe's play (coin,
+  start, the course and team picked, the shot held and the ship moving, invulnerable): the port's work RAM is
+  identical on 11,895 of the 11,999 frames compared, the last 6,299 without a break; the 104 others are 34 short
+  stretches that heal: frames 2 to 26 and 35 after power on, then none over 16 frames. Those differ in a word or a few bytes the game is writing as
+  the frame ends (a palette fill one word apart, part of the object list), a few instructions apart, and the next
+  frames agree again. As for Batrider, the sim's frame n is the port's n-1, the port's input 2 frames earlier. The
+  reference was changed twice from the core as it is, each to what a real board does:
+  - **The EEPROM's wiring** (the sim's copy of JT9346.v): for the 8-bit chip, the core declares its data wires inside
+    a generate branch, and under Verilator they connected to nothing, so the EEPROM loaded empty.
+  - **The Z80 reading its ROM with no wait**: the core keeps the Z80's program in SDRAM, shared with the 68000's
+    program and the samples, and its Z80 waited on about 9% of its clock cycles; booting, its RAM test ran 5 frames
+    longer, and the 68000 waits for the Z80's answer, so the whole game ran 5 frames late. A real board's Z80 reads an
+    EPROM and never waits: the sim reads it from block RAM.
+
+  The hash leaves out the YMZ280B's sample checksums of the boot test (on the screen and in work RAM): the core's chip
+  cannot read its ROM back (a read gives its status or 0); the real chip can, and the port's does.
+
 ## Still to do
 
 - The GP9001 drawn by the GPU itself, and the scene export and side art's layers, as the other boards have.
 - The board's timing checked against a real board (above: it is the FPGA core's).
 - Batrider's training features.
-- Bakraid's training features, and its timing against the FPGA core's Bakraid core (the sim, raizing-sim-bak, runs
-  as Batrider's did).
+- Bakraid's training features.
