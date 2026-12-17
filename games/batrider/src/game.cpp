@@ -13,6 +13,101 @@ namespace {
     size_t g_endlessAt = 0, g_harmAt = 0;
     bool g_wasOutOfHarm = false;
 
+    uint32_t Word(const Board &board, uint32_t address) {
+        address &= 0xFFFFFE;
+        if (address < board.program.size()) {
+            return static_cast<uint32_t>(board.program[address] << 8 | board.program[address + 1]);
+        }
+        if ((address & 0xFF0000) == 0x200000) {
+            return static_cast<uint32_t>(board.ram[address & 0xFFFF] << 8 | board.ram[(address + 1) & 0xFFFF]);
+        }
+        return 0;
+    }
+    int Signed(const Board &board, uint32_t address) {
+        return static_cast<int16_t>(Word(board, address));
+    }
+    uint32_t Long(const Board &board, uint32_t address) {
+        return Word(board, address) << 16 | Word(board, address + 2);
+    }
+
+    HitBox Box(const Board &board, uint32_t box, uint32_t along, uint32_t across, HitBox::Kind kind) {
+        const uint32_t view = Word(board, batrider::kView);
+        const float halfAlong = static_cast<float>(Signed(board, box)) / 128.0f, halfAcross = static_cast<float>(Signed(board, box + 4)) / 128.0f;
+        const float x = static_cast<float>(static_cast<uint16_t>(along + Signed(board, box + 2))) / 128.0f; // (unsigned: up to 0x9F80)
+        const float y = static_cast<float>(static_cast<int16_t>(across + Signed(board, box + 6) - view)) / 128.0f;
+        return {x - halfAlong, y - halfAcross, x + halfAlong, y + halfAcross, kind};
+    }
+
+    // (a box found by two indexes into tables: the long at +table, then the word offsets the two indexes pick)
+    uint32_t Look(const Board &board, uint32_t record, int table, int first, int second) {
+        uint32_t at = Long(board, record + static_cast<uint32_t>(table)) & 0xFFFFFF;
+        at += static_cast<uint32_t>(Signed(board, at + Word(board, record + static_cast<uint32_t>(first))));
+        at += static_cast<uint32_t>(Signed(board, at + Word(board, record + static_cast<uint32_t>(second))));
+        return at;
+    }
+
+    void HitBoxes(const Board &board, std::vector<HitBox> &out) {
+        using namespace batrider;
+        const uint32_t enemies = Word(board, kEnemyCount);
+        for (uint32_t n = 0; n <= enemies && n < 96; n++) {
+            const uint32_t at = kEnemies + n * kEnemySize;
+            const uint8_t flags = board.ram[at & 0xFFFF];
+            if (!(flags & (kHitsShip | kShotsHurt)) || (board.ram[(at + 1) & 0xFFFF] & kNotTested) ||
+                board.ram[(at + kEnemyShown) & 0xFFFF] < board.ram[(at + kEnemyFrom) & 0xFFFF]) {
+                continue;
+            }
+            const HitBox::Kind kind = flags & kHitsShip ? HitBox::Body : HitBox::Ground;
+            const uint32_t along = Word(board, at + kEnemyAlong), across = Word(board, at + kEnemyAcross);
+            uint32_t box = Long(board, at + kBoxes) & 0xFFFFFF;
+            for (int i = 0; i < 16 && Word(board, box) != 0; i++, box += 8) {
+                out.push_back(Box(board, box, along, across, kind));
+            }
+        }
+        const uint32_t bullets = Word(board, kBulletCount);
+        for (uint32_t n = 0; n <= bullets && n < 256; n++) {
+            const uint32_t at = kBullets + n * kBulletSize;
+            if (!(board.ram[at & 0xFFFF] & kHitsShip)) {
+                continue;
+            }
+            const uint32_t box = Long(board, at + kBoxes) & 0xFFFFFF;
+            if (Word(board, box) != 0) {
+                out.push_back(Box(board, box, Word(board, at + kBulletAlong), Word(board, at + kBulletAcross), HitBox::Bullet));
+            }
+        }
+        auto shots = [&](uint32_t from, int count, uint32_t out_) {
+            if (!board.ram[out_ & 0xFFFF]) {
+                return;
+            }
+            for (int n = 0; n < count; n++) {
+                const uint32_t at = from + static_cast<uint32_t>(n * kShotSize);
+                const uint32_t box = Long(board, at + kBoxes) & 0xFFFFFF;
+                if ((board.ram[at & 0xFFFF] & kShotOn) && Word(board, box) != 0) {
+                    out.push_back(Box(board, box, Word(board, at + kShotAlong), Word(board, at + kShotAcross), HitBox::Shot));
+                }
+            }
+        };
+        shots(kShots, kShotCount, kShotsOut);
+        shots(kMoreShots, kMoreShotCount, kMoreShotsOut);
+        if (board.ram[kSmallShotsOut & 0xFFFF]) {
+            for (int n = 0; n < kSmallShotCount; n++) {
+                const uint32_t at = kSmallShots + static_cast<uint32_t>(n * kSmallShotSize);
+                if (!(board.ram[at & 0xFFFF] & kShotOn)) {
+                    continue;
+                }
+                uint32_t box = Look(board, at, kSmallShotBoxes, kSmallShotLook1, kSmallShotLook2);
+                for (int i = 0; i < 8 && Word(board, box) != 0; i++, box += 8) {
+                    out.push_back(Box(board, box, Word(board, at + kSmallShotAlong), Word(board, at + kSmallShotAcross), HitBox::Shot));
+                }
+            }
+        }
+        if (Word(board, kPlayer1) & 0x8000) {
+            uint32_t box = Look(board, kPlayer1, kShipBoxes, kShipLook1, kShipLook2);
+            for (int i = 0; i < 8 && Word(board, box) != 0; i++, box += 8) {
+                out.push_back(Box(board, box, Word(board, kPlayer1 + kShipAlong), Word(board, kPlayer1 + kShipAcross), HitBox::Ship));
+            }
+        }
+    }
+
     // (the team goes round again: every pilot back, the first flown next, where the last was lost)
     bool PilotLost(M68K &c) {
         using namespace batrider;
@@ -53,6 +148,8 @@ const Game &ThisGame() {
         f.safeFrames = batrider::kInvulnerable;
         f.safeFramesHeld = 0xFF;
         f.safeFramesBytes = 1;
+        f.hitBoxes = HitBoxes;
+        f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(batrider::kCredits, f);
         for (size_t i = 0; i < g.features.size(); i++) {
             if (std::string(g.features[i].name) == "out_of_harm") {
