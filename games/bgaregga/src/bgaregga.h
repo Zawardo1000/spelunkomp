@@ -51,6 +51,14 @@ constexpr int kStages = 7;
 // Where each stage's command 0824 is in the script (its handler is entered with a5 2 past it)
 constexpr uint32_t kStageScript[kStages] = {0x0533DE, 0x053EB6, 0x05484E, 0x0559E2, 0x055E06, 0x0575DC, 0x059CD8};
 
+// --- The rank ---
+// A long, lower as the game gets harder (found 2026-12-17: the long that fell every frame of a game, faster with the
+// shot held, and came back up as a ship was lost). Each new game starts it at kRankEasiest (0xF00000 at power on;
+// 00F070 takes it nearer the floor after each game played, the board getting harder from one to the next); play pushes
+// it down (005430: kept between the two), never below kRankFloor (set from 10C9C6 at a new game, 000C0C: 0x200000 on a
+// new board). Bullets' speeds are made from its high word (00BBBA)
+constexpr uint32_t kRank = 0x10C9D2, kRankFloor = 0x10C9DA, kRankEasiest = 0xF00000;
+
 // --- The music ---
 // The tune asked for last (002D12 sends a tune's number to the Z80 and keeps it here). A stage's boss is on while
 // its tune plays: 0x0A, or 0x0B for the bosses of stages 3, 5 and 6 (a stage's own tune is its number plus 2, 0xF2 the

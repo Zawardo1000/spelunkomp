@@ -5,6 +5,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+
+- **Rank gadget** (Battle Garegga, Display > Gadgets): the game's rank as a graph over the last half minute and a
+  share from the easiest to its floor, as M2's port shows it.
+
 ## 0.12.0-beta.1
 
 Three games from beyond Cave's boards: Battle Garegga, Sorcer Striker and Kingdom Grandprix on Toaplan's second
