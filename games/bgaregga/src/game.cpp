@@ -151,7 +151,7 @@ const Game &ThisGame() {
         // (the shared features, then: a bomb stock filled again is drawn again)
         static void (*const shared)(Board &, const std::vector<int> &) = g.beforeFrame;
         g.beforeFrame = [](Board &board, const std::vector<int> &values) {
-            static constexpr uint32_t kTints[] = {0, 0xFF50E0, 0x40E8FF, 0x60FF60, 0xFFFFFF};
+            static constexpr uint32_t kTints[] = {0, 0xFF00FF, 0x40E8FF, 0x60FF60, 0xFFFFFF};
             const int colour = bulletColourAt < values.size() ? values[bulletColourAt] : 0;
             board.video.bulletTint = colour > 0 && colour < 5 ? kTints[colour] : 0;
             if (board.video.bulletTiles.empty()) {
