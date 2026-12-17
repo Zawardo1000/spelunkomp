@@ -100,6 +100,10 @@ start at the lowest rank: the port does not, nor does the sim it is compared wit
   writes two answers back and raises the 68000's interrupt (level 4) through port 44, which the 68000 clears at 500026.
   The blank's interrupt is level 2; any acknowledgement clears both. The mix is the core's: the YM2151 and each OKI's
   14 bits alike.
+- **Against the FPGA core**: the core's Batrider core under Verilator over 12,000 frames of the recipe's play (coin,
+  start, the course and team picked, stage 1 to 3 with the ship invulnerable): the port's work RAM is identical on
+  11,727 frames; the 273 others are 244 short stretches that heal, the longest the six frames after power on and none
+  after them over five. As for Sorcer Striker, the sim's frame n is the port's n-1, the port's input 2 frames earlier.
 - **The checks**: tools/check68k.sh passes over 7,000 frames of the recipe's play (143 million blocks compared); the
   Z80's code below 8000 is translated. The block check now adds a board's own holds (the latch waits: M68K::boardHeld)
   to the translated block's time: without that, a block whose write the board held differed in its time, and the
@@ -109,5 +113,5 @@ block check stopped there.
 
 - The GP9001 drawn by the GPU itself, and the scene export and side art's layers, as the other boards have.
 - The board's timing checked against a real board (above: it is the FPGA core's).
-- Batrider's timing against the FPGA core, run as Garegga's was; its training features.
+- Batrider's training features.
 - Bakraid: its YMZ280B and EEPROM.
