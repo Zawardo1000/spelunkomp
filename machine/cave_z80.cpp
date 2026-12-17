@@ -256,6 +256,10 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
 }
 
 void CaveZ80::Image(std::vector<uint8_t> &image) {
+    if (m_kind == Kind::Batsugun) {
+        image = m_ram; // (Batsugun's: the V25's RAM, shared with the 68000, its 32 KB)
+        return;
+    }
     image.resize(0x10000);
     for (unsigned a = 0; a < 0x10000; a++) {
         // (Battle Garegga's chips are in its memory: not read for a picture of it)
