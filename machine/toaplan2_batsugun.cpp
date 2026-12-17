@@ -140,7 +140,7 @@ void Toaplan2::BatsugunDraw() {
     if (m_vfive) {
         // (V-Five's board: the one chip)
         video.DrawPens(first.data());
-        Gp9001::Colours(first.data(), video.palette.data(), m_picture.data());
+        Gp9001::Colours(first.data(), video.palette.data(), m_picture.data(), video.bulletTint);
         return;
     }
     second.resize(first.size());

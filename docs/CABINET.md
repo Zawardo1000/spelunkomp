@@ -65,6 +65,7 @@ in-game menu.
 | Akai Katana | `akatana` |
 | Armed Police Batrider | `batrider` |
 | Batsugun | `batsugun` |
+| V-Five | `vfive` |
 | Battle Bakraid | `bbakraid` |
 | Battle Garegga | `bgaregga` |
 | Dangun Feveron | `dfeveron` |

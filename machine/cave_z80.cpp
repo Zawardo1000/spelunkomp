@@ -4,7 +4,7 @@
 // chips are ymfm's (BSD-3-Clause, Aaron Giles).
 #include "cave_z80.h"
 
-#include "toaplan_v25_tables.h"
+#include "toaplan_v25.h"
 #include "../runtime/native_z80.h"
 #include "../runtime/state.h"
 #include "../third_party/ymfm_opm.h"
@@ -225,7 +225,7 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
     m_v25Held = true;
     if (IsV25(kind)) {
         m_v25 = std::make_unique<V25>(m_v25Bus);
-        // (V-Five's V25 has its opcodes scrambled: Toaplan's table for it, machine/toaplan_v25_tables.h)
+        // (V-Five's V25 has its opcodes scrambled: Toaplan's table for it, machine/toaplan_v25.h)
         m_v25->SetDecryption(kind == Kind::Vfive ? toaplan_v25::kNitro : nullptr);
         m_v25->Reset();
         m_v25->clocks = z80Now;

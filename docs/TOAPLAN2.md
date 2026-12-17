@@ -7,7 +7,7 @@ and a Z80 for sound with a YM2151 and an OKI MSM6295. Its frame, as the Raizing 
 432 pixels at 6.75 MHz (64 microseconds a line): 59.41 Hz.
 
 The toolkit's fourth hardware, and its first not from Cave: `hardware = toaplan2` in game.cfg, with `board =` for the
-game's memory map (`bgaregga`, `sstriker`, `kingdmgp`, `batrider`, `bbakraid`, `batsugun`). The build defines `SPELUNK_CAVE68K` (everything that is the 68000's is
+game's memory map (`bgaregga`, `sstriker`, `kingdmgp`, `batrider`, `bbakraid`, `batsugun`, `vfive`). The build defines `SPELUNK_CAVE68K` (everything that is the 68000's is
 shared) and `SPELUNK_TOAPLAN2`, and `Board` is `Toaplan2` (machine/board.h). The game program's loop
 (port/main.cpp) gets what is the board's own from port/hw_toaplan2.h. Issue #240 is the plan: Battle Garegga first,
 then Armed Police Batrider and Battle Bakraid, then Mahou Daisakusen, Shippu Mahou Daisakusen and Truxton II, the
@@ -20,8 +20,8 @@ games whose sound is on a V25 (Batsugun, Dogyuun, V-Five, Fix Eight) after them.
 | The board: memory map, inputs and DIP switches, interrupts, the frame, the line counter | machine/toaplan2.* |
 | The GP9001: its memory and registers through the indirect port, sprites, layers, priorities, the text layer, the picture (the software model) | machine/gp9001.* |
 | The sound side: the Z80, its latch from the 68000, the YM2151, the OKI paged as an NMK112 pages it (Sorcer Striker's and Kingdom Grandprix's: no latch, the YM2151 at 3.375 MHz, the OKI at 1 MHz) | machine/cave_z80.* (`Kind::Garegga`, `Kind::Mahoudai`), machine/okim6295.*, third_party/ymfm* |
-| Batsugun's board: its memory map, the second GP9001 and the two chips' pictures mixed | machine/toaplan2_batsugun.cpp |
-| The NEC V25 (Batsugun's sound CPU): the V20's instructions, its internal RAM and registers, its clock divider | machine/v25.*, tools/v25test |
+| Batsugun's board: its memory map, the second GP9001 and the two chips' pictures mixed; V-Five's (one GP9001, 10 MHz) | machine/toaplan2_batsugun.cpp |
+| The NEC V25 (Batsugun's and V-Five's sound CPU): the V20's instructions, its internal RAM and registers, its clock divider, the secure mode's scrambled opcodes | machine/v25.*, machine/toaplan_v25.h (MAME's tables: third_party/toaplan_v25_tables.h), tools/v25test |
 | The set: program halves, tiles (four planes from four ROMs), text, sound | runtime/romset_toaplan2.cpp |
 | The picture on the GPU: the software model's, sent each frame, turned and stretched | port/gpu_toaplan2.*, port/shaders/screen_tp2.frag |
 | No window: runs, screenshots, hashes, entries, DIP switches (`--dips A:B:C`) | port/headless_toaplan2.cpp |
@@ -196,10 +196,39 @@ Raizing core's 263 lines).
 - **Checked**: the translated program against the interpreter over 7,000 frames of the recipe's play (coin, start,
   the shot held and the ship moving, invulnerable); each stage's start and its boss reached, on pictures.
 
+## V-Five
+
+Toaplan's 1993 game (`board = vfive`, MAME's `vfive`: the Japanese release of Grind Stormer), on its TP-027 board.
+As with Batsugun there is no FPGA core to be a reference (none of the board exists that was not written from MAME's
+driver), so the board is as MAME's vfive.cpp describes it, read as documentation.
+
+- **Batsugun's board, smaller**: one GP9001 (nothing at 500000), 16 KB of work RAM, the V25's reset on bit 4 of
+  20001D, and for sound a YM2151 alone (no OKI). The 68000 and the V25 run at 10 MHz (20 MHz halved), so the frame is
+  168,320 of the 68000's cycles (`lineCycles`: 640 a line). The frame is the shared one, 263 lines; MAME's driver has
+  262 and says that was measured on a board, which is not checked here.
+- **The V25's secure mode** (machine/v25.*, `SetDecryption`): Toaplan's V25s ran their program with its opcodes
+  scrambled. In the secure mode (where the chip starts, and where each interrupt and register bank switch puts it
+  back) each byte fetched as an opcode or a prefix is looked up in the chip's table; operands and the second byte of
+  a 0F instruction are not. BRKS (F1) enters the mode, BRKN (63) leaves it, as MAME's v25 has it. V-Five's table is
+  MAME's `nitro` table (third_party/toaplan_v25_tables.h, as MAME publishes it).
+- **The training features** (games/vfive/src): free play (a coin at Start: a credit alone does not wake the attract
+  show; Start is pressed again until the title, after its wipe, takes the credit), Start at stage (stages 2 to 6: the
+  stage word 100644 and the stage's scroll from the game's table at 42E4 set as a game begins at B9C, and 10064C set as
+  the game has it after the first stage, so the stage begins as after a ship lost, from its own scenery and with its
+  tune, not the first stage's fly-in), Straight to the boss (10211A, the scroll held for the boss at the table at 533E;
+  stage 5's boss is after a section of its own, at its scroll's 13A8: 10212A's bit 14), Out of harm (the game's own
+  invulnerability, 10214E, which SW2's bit 6 sets: set after the main loop has read the switch, at 5DE, so player 2's
+  Start does not pause the game as the switch makes it), Bombs never run out (100659: 3, as each ship has) and Ships
+  never run out (10063B), and Hit boxes: the ship, the bullets (a point each), the enemies (bit 14: they hit the ship;
+  bit 13: the shots hurt them) and the shots, as the game tests them (1F532).
+- **Checked**: the translated program against the interpreter over 7,000 frames of the recipe's play; each stage's
+  start and its boss reached, on pictures; free play from the attract show and from the title.
+
 ## Still to do
 
 - The GP9001 drawn by the GPU itself, and the scene export and side art's layers, as the other boards have.
 - The board's timing checked against a real board (above: it is the FPGA core's).
+- V-Five's 262 lines (MAME's measure) against the shared 263, and Grind Stormer's two sets (`grindstm`, `grindstma`).
 - Batsugun's older program (MAME's `batsugna`) and the Special Version (`batsugunsp`), and Batsugun's sound timing
   against a real board (the V25's instruction timing is MAME's tables').
 - Batrider's other courses (Training, Expert): Start at stage moves the first stage command wherever the game begins
