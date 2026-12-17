@@ -116,11 +116,13 @@ void Gp9001::ScrollWrite(uint16_t value, uint16_t mask) {
 void Gp9001::TextTilesFromRam(const uint8_t *bigEndian, size_t bytes) {
     textPixels.resize(bytes * 2);
     for (size_t n = 0; n + 1 < bytes; n += 2) {
+        // (a word's low byte first: the game copies its font from ROM with each word's bytes swapped, so this is the
+        // ROM's own order, as MAME's layout reads RAM held low byte first)
         const uint8_t high = bigEndian[n], low = bigEndian[n + 1];
-        textPixels[n * 2] = high >> 4;
-        textPixels[n * 2 + 1] = high & 15;
-        textPixels[n * 2 + 2] = low >> 4;
-        textPixels[n * 2 + 3] = low & 15;
+        textPixels[n * 2] = low >> 4;
+        textPixels[n * 2 + 1] = low & 15;
+        textPixels[n * 2 + 2] = high >> 4;
+        textPixels[n * 2 + 3] = high & 15;
     }
 }
 
