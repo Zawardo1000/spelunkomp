@@ -25,9 +25,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Battle Bakraid** (`bbakraid`, Eighting, 1999), the Unlimited Version, as the Raizing FPGA core's Bakraid core runs
   it: free play, straight to the title, the board's DIP switches on the Board page, its EEPROM (settings and high
   scores) kept in the saves folder, the training tools, run-ahead and online play every board has. Its training
-  features, as Batrider's: Start at stage (any of its eight maps), Straight to the
-  boss, Out of harm, Bombs and Ships never run out, and Hit
-  boxes.
+  features, as Batrider's: Start at stage (any of its eight maps), Straight to the boss, Out of harm, Bombs and Ships
+  never run out, and Hit boxes.
 - **Sorcer Striker** (`sstriker`, Raizing, 1993) and **Kingdom Grandprix** (`kingdmgp`, Raizing / Eighting, 1994) on
   the same board, as the Raizing FPGA core runs them: free play, straight to the title, the board's DIP switches on the
   Board page, the training tools, run-ahead and online play every board has, and Hit boxes: the ship, the bullets,
