@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // Battle Bakraid: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
+#include "../../../runtime/batrider_boxes.h"
 #include "../../../runtime/native68k.h"
 #include "../../../runtime/shmup.h"
 #include "bbakraid.h"
@@ -12,6 +13,17 @@ namespace {
     bool g_endlessTeam = false;
     size_t g_endlessAt = 0, g_harmAt = 0;
     bool g_wasOutOfHarm = false;
+
+    void HitBoxes(const Board &board, std::vector<HitBox> &out) {
+        using namespace bbakraid;
+        static const batrider_boxes::Places places{kView, kPlayer1, kShipAlong, kShipAcross, kShipBoxes, kShipLook1, kShipLook2,
+                                                   kEnemies, kEnemyCount, kEnemySize, kBullets, kBulletCount, kBulletSize,
+                                                   {{kShots, 0x4E, 16, kShotsOut, false},
+                                                    {kMoreShots, 0x4E, 20, kMoreShotsOut, false},
+                                                    {kOtherShots, 0x4E, 20, kOtherShotsOut, false},
+                                                    {kSmallShots, 0x2C, 64, kSmallShotsOut, true}}};
+        batrider_boxes::HitBoxes(board, places, out);
+    }
 
     // (the team flies again: where the pilot just lost was the last left, every other pilot is back, the first of them
     // flown next; a team of one flies its pilot again)
@@ -48,6 +60,8 @@ const Game &ThisGame() {
         f.safeFrames = bbakraid::kInvulnerable;
         f.safeFramesHeld = 0xFF;
         f.safeFramesBytes = 1;
+        f.hitBoxes = HitBoxes;
+        f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(bbakraid::kCredits, f);
         for (size_t i = 0; i < g.features.size(); i++) {
             if (std::string(g.features[i].name) == "out_of_harm") {

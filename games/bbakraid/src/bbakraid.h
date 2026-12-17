@@ -26,4 +26,22 @@ constexpr uint32_t kInvulnerable = 0x20F328, kSwitches3 = 0x20345F;
 // game over
 constexpr uint32_t kPilotLost = 0x030970;
 
+
+// --- What hits what (the game's own tests, 009672 on: runtime/batrider_boxes.h says how they go, as Batrider's) ---
+// Found 2026-12-17: the tests' code, by Batrider's (the same compare, 00980A). The view
+constexpr uint32_t kView = 0x2034EC;
+// The ship (player 1's record): its position along at +0x6C and across at +0x6E, its boxes by the table at +0x124
+// and the indexes at +0x04 and +0x06 (009BD4)
+constexpr int kShipAlong = 0x6C, kShipAcross = 0x6E, kShipBoxes = 0x124, kShipLook1 = 0x04, kShipLook2 = 0x06;
+// The enemies: 0x72-byte records from 208AE6, kEnemyCount of them plus one (0097CA, 009BF4)
+constexpr uint32_t kEnemies = 0x208AE6, kEnemyCount = 0x204062, kEnemySize = 0x72;
+// The enemies' bullets: 0x40-byte records from 20AE86, kBulletCount of them plus one (009CB8). (The records from
+// 2084C6 and 208226, tested at 00A016, are the items)
+constexpr uint32_t kBullets = 0x20AE86, kBulletCount = 0x204064, kBulletSize = 0x40;
+// Player 1's shots, four lists: of 0x4E-byte records 16 from 204A06 while 20DD3C is not 0 (0096B2), 20 from 204EE6
+// while 20DD3E (009704) and 20 from 2054FE while 20DD42 (009756); and 64 smaller ones of 0x2C bytes from 206C26 while
+// 20DD44 (0098FC)
+constexpr uint32_t kShots = 0x204A06, kShotsOut = 0x20DD3C, kMoreShots = 0x204EE6, kMoreShotsOut = 0x20DD3E;
+constexpr uint32_t kOtherShots = 0x2054FE, kOtherShotsOut = 0x20DD42, kSmallShots = 0x206C26, kSmallShotsOut = 0x20DD44;
+
 } // namespace spelunk::bbakraid

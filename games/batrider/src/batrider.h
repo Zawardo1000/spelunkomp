@@ -42,40 +42,22 @@ constexpr int kStages = 7;
 // Where each stage's command 0824 is in the script (its handler is entered with a5 2 past it)
 constexpr uint32_t kStageScript[kStages] = {0x0220F0, 0x023616, 0x024424, 0x02482E, 0x025D92, 0x0263F6, 0x02847E};
 
-// --- What hits what (the game's own tests, 009440 on; as Garegga's, the same boxes) ---
-// Positions are words in 128ths of a pixel, "along" up the stage and "across" it; an object's pixel across the
-// picture is (across - kView) / 128 (kView: the field's place under the picture, taken from the across positions as
-// objects are drawn). A box is four words: its half size along, its centre's offset along, its half size across,
-// its offset across. Found 2026-12-17: the tests' code, by Garegga's (the same compare, 0094CE)
+// --- What hits what (the game's own tests, 009398 on: runtime/batrider_boxes.h says how they go) ---
+// Found 2026-12-17: the tests' code, by Garegga's (the same compare, 0094CE). The view, taken from the across
+// positions as objects are drawn
 constexpr uint32_t kView = 0x2034E2;
-// The ship (player 1's record, kPlayer1: bit 15 of its first word while it is in play): its position along at +0x4A
-// and across at +0x4C; its boxes found by two indexes into tables (+0x0A: a long, the table; +0x14 and +0x16), 0098AA,
-// four words each to one whose half size along is 0 (the bullets meet any of them; an enemy's body only the first)
+// The ship (player 1's record): its position along at +0x4A and across at +0x4C, its boxes by the table at +0x0A and
+// the indexes at +0x14 and +0x16 (0098AA)
 constexpr int kShipAlong = 0x4A, kShipAcross = 0x4C, kShipBoxes = 0x0A, kShipLook1 = 0x14, kShipLook2 = 0x16;
-// The enemies: 0x72-byte records from 20869A, kEnemyCount of them plus one. First byte: bit 3 hits the ship (0098D6),
-// bit 1 is hurt by the shots (0094A6); the second byte's bit 6 takes it out of the tests, and so does +0x24 below +0x6E.
-// Their boxes run on from the long at +0x1A, four words each, to one whose half size along is 0; the position +0x2A
-// along, +0x2C across
-constexpr uint32_t kEnemies = 0x20869A, kEnemyCount = 0x204056;
-constexpr int kEnemySize = 0x72, kBoxes = 0x1A, kEnemyAlong = 0x2A, kEnemyAcross = 0x2C;
-constexpr int kEnemyShown = 0x24, kEnemyFrom = 0x6E;
-constexpr uint8_t kHitsShip = 0x08, kShotsHurt = 0x02, kNotTested = 0x40;
-// The enemies' bullets: 0x40-byte records from 20B15A, kBulletCount of them plus one; bit 3 of the first byte while
-// one hits the ship; one box at +0x1A, the position +0x2A along and +0x2C across, tested against each of the ship's
-// boxes (00998E). (The 0x38-byte records from 207DDA, tested at 009C86 the same way, are the items the ship picks up)
-constexpr uint32_t kBullets = 0x20B15A, kBulletCount = 0x204058;
-constexpr int kBulletSize = 0x40, kBulletAlong = 0x2A, kBulletAcross = 0x2C;
-// Player 1's shots, in three lists the game tests each its own way (each frame half of the tests, by the frame's
-// parity: 009398). Two of 0x4E-byte records: 24 from 20478A (while kShotsOut is not 0; 0093C8) and 20 from 20562A
-// (while kMoreShotsOut is not 0; 00941A); bit 3 of the first byte while one is in flight, its box the first at +0x1A,
-// the position +0x2A along and +0x2C across. And eighty 0x2C-byte records from 20625A (while kSmallShotsOut is not 0;
-// 0095CE): bit 3 while in flight, its boxes found as the ship's (+0x0A the table, +0x10 and +0x12 the indexes), the
-// position +0x16 along and +0x18 across
+// The enemies: 0x72-byte records from 20869A, kEnemyCount of them plus one (0094A6, 0098D6)
+constexpr uint32_t kEnemies = 0x20869A, kEnemyCount = 0x204056, kEnemySize = 0x72;
+// The enemies' bullets: 0x40-byte records from 20B15A, kBulletCount of them plus one (00998E). (The 0x38-byte records
+// from 207DDA, tested at 009C86 the same way, are the items the ship picks up)
+constexpr uint32_t kBullets = 0x20B15A, kBulletCount = 0x204058, kBulletSize = 0x40;
+// Player 1's shots, three lists (each frame the game tests half of them, by the frame's parity: 009398): 24 records
+// of 0x4E bytes from 20478A while 20E410 is not 0 (0093C8), 20 from 20562A while 20E414 (00941A), and 80 smaller ones
+// of 0x2C bytes from 20625A while 20E416 (0095CE)
 constexpr uint32_t kShots = 0x20478A, kShotsOut = 0x20E410, kMoreShots = 0x20562A, kMoreShotsOut = 0x20E414;
-constexpr int kShotCount = 24, kMoreShotCount = 20, kShotSize = 0x4E, kShotAlong = 0x2A, kShotAcross = 0x2C;
 constexpr uint32_t kSmallShots = 0x20625A, kSmallShotsOut = 0x20E416;
-constexpr int kSmallShotCount = 80, kSmallShotSize = 0x2C, kSmallShotBoxes = 0x0A, kSmallShotLook1 = 0x10, kSmallShotLook2 = 0x12,
-              kSmallShotAlong = 0x16, kSmallShotAcross = 0x18;
-constexpr uint8_t kShotOn = 0x08;
 
 } // namespace spelunk::batrider
