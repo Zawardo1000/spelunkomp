@@ -35,6 +35,19 @@ const Game &ThisGame() {
         shmup::Facts f;
         // (a coin as the board sees one at Start)
         f.coinAtStart = true;
+        f.stages = {"Stage 1 (M.City)", "Stage 2 (Airport)", "Stage 3 (Sky High)", "Stage 4 (S.System)",
+                    "Stage 5 (High-Way)", "Stage 6 (Z.City)", "Stage 7 (Building)"};
+        f.newGame = shmup::HookAt(batrider::kMapCommand);
+        f.stageWord = batrider::kRound - 1;
+        f.beginStage = shmup::HookAt(batrider::kStageBegins);
+        f.newGameStage = [](M68K &cpu, Board &board, int stage) {
+            using namespace batrider;
+            if (stage <= 0 || stage >= kStages || cpu.a[5] != kStageScript[0] + 2 || (board.ram[kDemo & 0xFFFF] & 0x80)) {
+                return;
+            }
+            cpu.a[5] = kStageScript[stage] + 2;
+            board.ram[kRound & 0xFFFF] = static_cast<uint8_t>(stage);
+        };
         f.bombs = batrider::kBombs;
         f.bombsHeld = 3;
         f.safeFrames = batrider::kInvulnerable;
