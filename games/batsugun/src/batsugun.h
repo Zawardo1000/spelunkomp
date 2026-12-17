@@ -8,6 +8,6 @@
 namespace spelunk::batsugun {
 
 // The credits (a byte)
-constexpr uint32_t kCredits = 0x100000; // (not yet found)
+constexpr uint32_t kCredits = 0x100E85; // (the low byte of the word at 100E84: 097C on)
 
 } // namespace spelunk::batsugun
