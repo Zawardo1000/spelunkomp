@@ -173,6 +173,8 @@ const Game &ThisGame() {
             const uint8_t tune = board.ram[bgaregga::kTune & 0xFFFF];
             return tune == bgaregga::kBossTune || tune == bgaregga::kBigBossTune;
         };
+        f.unlocks = {{bgaregga::kHiddenShips, 0xFF}};
+        f.unlockWords = "the four hidden ships (Gain, Chitta, Miyamoto and Bornnam) on the select screen";
         f.hitBoxes = HitBoxes;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(bgaregga::kCredits, f);

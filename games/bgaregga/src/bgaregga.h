@@ -51,6 +51,13 @@ constexpr int kStages = 7;
 // Where each stage's command 0824 is in the script (its handler is entered with a5 2 past it)
 constexpr uint32_t kStageScript[kStages] = {0x0533DE, 0x053EB6, 0x05484E, 0x0559E2, 0x055E06, 0x0575DC, 0x059CD8};
 
+// --- The hidden ships (Gain, Chitta, Miyamoto and Bornnam, from Mahou Daisakusen) ---
+// The title's code (a coin in, then up, up, down, down, left, right, left, right, A, B, C) is matched as Start is
+// pressed (00F850: the last inputs, 10008E, against the code at 0100EE), and leaves this byte 0xFF; the title clears
+// it (00F79A). The select screen alone reads it (0519EA, 051A92): the second row of ships. Found 2026-12-17: RAM on
+// the select screen with the code entered and without
+constexpr uint32_t kHiddenShips = 0x10A6A7;
+
 // --- The music ---
 // The tune asked for last (002D12 sends a tune's number to the Z80 and keeps it here). A stage's boss is on while
 // its tune plays: 0x0A, or 0x0B for the bosses of stages 3, 5 and 6 (a stage's own tune is its number plus 2, 0xF2 the
