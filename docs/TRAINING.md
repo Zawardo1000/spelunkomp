@@ -275,7 +275,7 @@ tall window).
 | DonPachi (both sets) | RANK (0 to 63, the byte the enemies' fire reads, made again as each part of a stage begins, a graph); score by stage, 1-1 to 2-5 |
 | Deathsmiles, MegaBlack Label | LEVELS (each stage so far, its place and the level chosen for it on the map, and how many were played at level 3 or above); score by stage. Its picture is wide: the panels need a window wider than 16:9 |
 | Guwange, Blue Label | RANK (0 to 63, the byte the enemies' fire reads, a graph); score by stage |
-| Battle Garegga | RANK (a graph and a share: the rank's long, 10C9D2, from the easiest a game starts at, 0xF00000, down to its floor, 0x200000 on a new board; a game after another starts nearer the floor, as the board has it) |
+| Battle Garegga | RANK (a graph and a share: the rank's long, 10C9D2, from the easiest a game starts at, 0xF00000, down to its floor, 0x200000 on a new board; a game after another starts nearer the floor, as the board has it), NEXT ITEM (the item the next drop leaves, the kills of the five to it, and the three after it: the game's cycle of 25, 02C4B0) |
 
 ## Not yet
 
