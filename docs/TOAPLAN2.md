@@ -109,6 +109,19 @@ start at the lowest rank: the port does not, nor does the sim it is compared wit
   to the translated block's time: without that, a block whose write the board held differed in its time, and the
 block check stopped there.
 
+- **The training features** (games/batrider/src): Start at stage at all seven (the script's first stage command, as
+  Garegga's, moved on to the chosen stage's: the attract show's demonstration, which plays the same script, is left
+  alone), Out of harm (the board's own invulnerability switch as the game reads it, 20F9FE, given back when the feature
+  is turned off), Bombs never run out (held at 3: the game's most is 4), Ships never run out, Straight to the boss and Hit boxes. The game's
+  lives are its team's pilots: a pilot lost is marked in the team's word and the next flies, and after the last the
+  game is over. Ships never run out is a hook where a pilot is lost (02FA5E): when it was the team's last, the whole
+  team flies again. Straight to the boss's cue is the name at the top of the picture (203E66): the game writes the
+  boss's there as it arrives (CONFRICT where M.CITY was), so a boss is on while it is not the stage's own. The stage
+  command begins each boss's part of the script as well, so Start at stage leaves it alone once the first round has
+  begun (Facts::firstStageByte). The hit boxes are the game's own tests' (009398 on,
+  Garegga's compare with records of its own sizes, runtime/batrider_boxes.h): the ship's boxes (the bullets meet any;
+  an enemy's body only the first), the enemies', the bullets' and the three lists of player 1's shots.
+
 ## Battle Bakraid
 
 Eighting's 1999 game (`board = bbakraid`), the Unlimited Version with its USA program, as the Raizing FPGA core's own
@@ -127,6 +140,12 @@ from RAM, the tile banks) with:
 - **A 93C66 EEPROM**, 512 bytes, the game's settings and high scores (machine/eeprom93c46.h, now either size). It
   starts as the set's `eeprom-bbakraid-new.bin` (the core's MRA loads the same bytes) and is kept in the saves folder
   as eeprom.bin.
+
+- **The training features** (games/bbakraid/src), as Batrider's from the same kind of code at other places: Start at
+  stage at its eight maps (FOREST to EMPIRE: past the first two, the course's route and the player choose the order,
+  so a map is begun with the round it has in the script's order), Out of harm (20F328), Bombs never run out, Ships never
+  run out (the hook where a pilot is lost, 030970: the game flies the first pilot not lost, so the team is given
+  back only when the last left is lost), Straight to the boss (the name shown, 203E72, as Batrider's) and Hit boxes (the four lists of player 1's shots).
 
 The text layer's tiles are RAM here too. The game copies its font from ROM to RAM with each word's bytes swapped, so
 the tiles read a word's low byte first; until this they read the high byte first, and Batrider's text was garbled
@@ -153,5 +172,5 @@ the same way.
 
 - The GP9001 drawn by the GPU itself, and the scene export and side art's layers, as the other boards have.
 - The board's timing checked against a real board (above: it is the FPGA core's).
-- Batrider's training features.
-- Bakraid's training features.
+- Batrider's other courses (Training, Expert): Start at stage moves the first stage command wherever the game begins
+  (the same in every course), but only the Normal course was played through.
