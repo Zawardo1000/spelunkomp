@@ -26,13 +26,13 @@ namespace {
         const uint32_t r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31;
         return 0xFF000000u | (((b << 3) | (b >> 2)) << 16) | (((g << 3) | (g >> 2)) << 8) | ((r << 3) | (r >> 2));
     }
-    // A colour (Colour's) in shades of `tint` (0xRRGGBB) by its brightness, lifted (to the power 0.7: dim silver
-    // needles show): black to the tint at half, above it only a quarter of the way to white, so a bright core keeps
-    // the tint and a dark rim stays dark
+    // A colour (Colour's) in shades of `tint` (0xRRGGBB) by its brightness, lifted a little (to the power 0.8: dim
+    // silver needles show): black up to the tint at 210, then up to halfway to white, so an orb's orange rim, yellow
+    // body and white core stay three shades of it
     uint32_t Tinted(uint32_t c, uint32_t tint) {
         const uint32_t y = ((c & 0xFF) * 77 + ((c >> 8) & 0xFF) * 150 + ((c >> 16) & 0xFF) * 29) >> 8;
-        const uint32_t l = static_cast<uint32_t>(255.0 * std::pow(y / 255.0, 0.7));
-        auto shade = [l](uint32_t t) { return l < 128 ? t * l / 128 : t + (255 - t) * (l - 128) / 508; };
+        const uint32_t l = static_cast<uint32_t>(255.0 * std::pow(y / 255.0, 0.8));
+        auto shade = [l](uint32_t t) { return l < 210 ? t * l / 210 : t + (255 - t) * (l - 210) / 90; };
         return 0xFF000000u | shade(tint & 0xFF) << 16 | shade((tint >> 8) & 0xFF) << 8 | shade(tint >> 16);
     }
     uint16_t SignExtend9(uint16_t v) {

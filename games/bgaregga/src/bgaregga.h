@@ -90,8 +90,14 @@ constexpr int kBulletSize = 0x3C;
 // table word offsets from itself to the sprites of a picture's frames, 0 at its end; and at +0x0E the sprite drawn now
 // (its attributes, bit 15 set, then its tile: 0E0432 holds 800E 4748). Found 2026-12-17: every bullet's set through
 // runs of all seven stages (3,634 bullets), all five sets' 217 sprites drawn from the ROM and looked at: needles, darts,
-// orbs and fireballs, small rockets. Left out: the big missiles of some enemies, in those enemies' own sets
+// orbs and fireballs, small rockets. The big missiles of some enemies are in those enemies' own sets: kMissileTables
 constexpr uint32_t kBulletSets[] = {0x0DFC9A, 0x0E1C5A, 0x0E29EA, 0x0E377A, 0x0E450A};
+// The missiles, in the sets of the enemies that fire them, with their pictures: only the tables of each a missile was
+// seen drawn from (+0x0A: 32 frames, its directions, and its smoke and flame) in runs of every stage and every boss
+// (the first stage's boss's at 0D5032)
+constexpr uint32_t kMissileTables[] = {0x0C1400, 0x0C1442, 0x0C1484, 0x0C14C6, 0x0C1508, 0x0C154A, 0x0C158C,
+                                       0x0C73BE, 0x0C7400, 0x0C7442, 0x0C7484, 0x0C74C6, 0x0C7508, 0x0C754A,
+                                       0x0C86CA, 0x0C870C, 0x0CEBF0, 0x0CEC32, 0x0D5032, 0x0D5074};
 // Player 1's shots (00B2B8: kShotCount of them plus one, 0x34 bytes each from 1018C8) and its options' (00B30A: from
 // 101F48, kOptionCount groups plus one, 0xD0 bytes apart, of kOptionShots shots plus one, 0x34 bytes each): bit 3 of
 // the first byte while one is in flight; one box at +0x1A, the position +0x26 along and +0x28 across (00B378). Found:

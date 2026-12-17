@@ -53,28 +53,34 @@ namespace {
         return at;
     }
 
-    // The first tile of every sprite in the bullets' sets of pictures (bgaregga::kBulletSets), by tile number
+    // The first tile of every sprite in the bullets' sets of pictures and the missiles' tables (bgaregga::kBulletSets,
+    // kMissileTables), by tile number
     std::vector<bool> BulletTiles(const Board &board) {
         std::vector<bool> tiles(1 << 18);
         size_t count = 0;
-        for (const uint32_t set : bgaregga::kBulletSets) {
-            for (int n = 0; n < Signed(board, set) / 2; n++) {
-                const uint32_t table = set + static_cast<uint32_t>(Signed(board, set + n * 2));
-                for (uint32_t at = table; Word(board, at) != 0 && at < table + 128; at += 2) {
-                    const uint32_t sprite = table + static_cast<uint32_t>(Signed(board, at));
-                    const uint32_t attributes = Word(board, sprite);
-                    // (past a set's tables some offsets lead to what is not a sprite: bit 15 clear)
-                    if (attributes & 0x8000) {
-                        const uint32_t tile = (attributes & 3) << 16 | Word(board, sprite + 2);
-                        count += !tiles[tile];
-                        tiles[tile] = true;
-                    }
+        auto table = [&](uint32_t table) {
+            for (uint32_t at = table; Word(board, at) != 0 && at < table + 128; at += 2) {
+                const uint32_t sprite = table + static_cast<uint32_t>(Signed(board, at));
+                const uint32_t attributes = Word(board, sprite);
+                // (past a set's tables some offsets lead to what is not a sprite: bit 15 clear)
+                if (attributes & 0x8000) {
+                    const uint32_t tile = (attributes & 3) << 16 | Word(board, sprite + 2);
+                    count += !tiles[tile];
+                    tiles[tile] = true;
                 }
             }
+        };
+        for (const uint32_t set : bgaregga::kBulletSets) {
+            for (int n = 0; n < Signed(board, set) / 2; n++) {
+                table(set + static_cast<uint32_t>(Signed(board, set + n * 2)));
+            }
         }
-        // (the 217 looked at when they were found: fewer, and the program is not the one they were found in)
-        if (count != 217) {
-            fprintf(stderr, "bgaregga: %zu bullet sprites found, not the 217 expected\n", count);
+        for (const uint32_t missile : bgaregga::kMissileTables) {
+            table(missile);
+        }
+        // (217 bullets' sprites and 144 missiles', each looked at when found: another count, another program)
+        if (count != 361) {
+            fprintf(stderr, "bgaregga: %zu bullet sprites found, not the 361 expected\n", count);
         }
         return tiles;
     }
