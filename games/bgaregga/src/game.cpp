@@ -5,6 +5,8 @@
 #include "../../../runtime/shmup.h"
 #include "bgaregga.h"
 
+#include <cstdio>
+
 namespace spelunk {
 
 namespace {
@@ -49,6 +51,32 @@ namespace {
         at += static_cast<uint32_t>(Signed(board, at + Word(board, record + static_cast<uint32_t>(first))));
         at += static_cast<uint32_t>(Signed(board, at + Word(board, record + static_cast<uint32_t>(second))));
         return at;
+    }
+
+    // The first tile of every sprite in the bullets' sets of pictures (bgaregga::kBulletSets), by tile number
+    std::vector<bool> BulletTiles(const Board &board) {
+        std::vector<bool> tiles(1 << 18);
+        size_t count = 0;
+        for (const uint32_t set : bgaregga::kBulletSets) {
+            for (int n = 0; n < Signed(board, set) / 2; n++) {
+                const uint32_t table = set + static_cast<uint32_t>(Signed(board, set + n * 2));
+                for (uint32_t at = table; Word(board, at) != 0 && at < table + 128; at += 2) {
+                    const uint32_t sprite = table + static_cast<uint32_t>(Signed(board, at));
+                    const uint32_t attributes = Word(board, sprite);
+                    // (past a set's tables some offsets lead to what is not a sprite: bit 15 clear)
+                    if (attributes & 0x8000) {
+                        const uint32_t tile = (attributes & 3) << 16 | Word(board, sprite + 2);
+                        count += !tiles[tile];
+                        tiles[tile] = true;
+                    }
+                }
+            }
+        }
+        // (the 217 looked at when they were found: fewer, and the program is not the one they were found in)
+        if (count != 217) {
+            fprintf(stderr, "bgaregga: %zu bullet sprites found, not the 217 expected\n", count);
+        }
+        return tiles;
     }
 
     // Game::hitBoxes: as the game's tests (00B28C) see them after the frame
@@ -155,7 +183,7 @@ const Game &ThisGame() {
             const int colour = bulletColourAt < values.size() ? values[bulletColourAt] : 0;
             board.video.bulletTint = colour > 0 && colour < 5 ? kTints[colour] : 0;
             if (board.video.bulletTiles.empty()) {
-                board.video.bulletTiles.assign(std::begin(bgaregga::kBulletTiles), std::end(bgaregga::kBulletTiles));
+                board.video.bulletTiles = BulletTiles(board);
             }
             const uint8_t before = Byte(board, bgaregga::kBombStock), safe = Byte(board, bgaregga::kSafeFrames);
             shared(board, values);

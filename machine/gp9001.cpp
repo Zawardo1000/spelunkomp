@@ -213,12 +213,7 @@ void Gp9001::Draw(uint32_t *out) const {
             const uint8_t priority = static_cast<uint8_t>(((attributes >> 8) + (spritePriorityUp ? 1 : 0)) & 0x0F);
             uint32_t code = (static_cast<uint32_t>(attributes & 3) << 16) | list[offs + 1];
             const uint32_t colour = (attributes >> 2) & 0x3F;
-            uint16_t bullet = 0;
-            if (bulletTint) {
-                for (const auto &[first, last] : bulletTiles) {
-                    bullet = code >= first && code <= last ? 0x800 : bullet;
-                }
-            }
+            const uint16_t bullet = bulletTint && code < bulletTiles.size() && bulletTiles[code] ? 0x800 : 0;
             const int width = ((list[offs + 2] & 0x0F) + 1) * 8, height = ((list[offs + 3] & 0x0F) + 1) * 8;
             int bx, by;
             if (!(attributes & 0x4000)) {

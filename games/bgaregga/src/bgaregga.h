@@ -6,7 +6,6 @@
 #pragma once
 
 #include <cstdint>
-#include <utility>
 
 namespace spelunk::bgaregga {
 
@@ -85,21 +84,14 @@ constexpr uint8_t kHitsShip = 0x08, kShotsHurt = 0x02, kNotTested = 0x40;
 // one hits the ship (00B89A); one box at +0x1A, the position as an enemy's (bit 0: the bomb clears it, 00B6C0)
 constexpr uint32_t kBullets = 0x106AC8, kBulletCount = 0x101596;
 constexpr int kBulletSize = 0x3C;
-// The bullets' sprites (the "Bullet colour" feature: machine/gp9001.h's bulletTiles), by their first tile: the
-// colour line is no help, shared with sparks and medals and moved for some enemies. A bullet's record has at +0x0E
-// (a long) the sprite it is drawn as, in the program (its attributes, then its tile: 0E0432 holds 800E 4748). Found
-// 2026-12-17: every bullet's sprite through runs of all seven stages (3,634 of them), each kind looked at on the
-// pictures. Left out as not bullets: the flashes at the guns (25DA0-25E3F) and the missiles (2E590-2E5BF, 32B40-32C2F,
-// 271E0-2721F, 298F0-2992F)
-constexpr std::pair<uint32_t, uint32_t> kBulletTiles[] = {
-    {0x24730, 0x2474F}, // the small orange needles
-    {0x25160, 0x251FF}, // silver needles and darts
-    {0x25350, 0x2535F}, // orbs
-    {0x25440, 0x2545F}, // small orange flames
-    {0x25C00, 0x25CDF}, // silver and orange needles, longer darts
-    {0x2F5B0, 0x2F5BF}, // orbs
-    {0x2FF90, 0x2FF9F}, // orbs
-};
+// The bullets' sprites (the "Bullet colour" feature: machine/gp9001.h's bulletTiles), known by their first tile: the
+// colour line is no help, shared with sparks and medals and moved for some enemies. A bullet's record has at +0x06 (a
+// long) its set of pictures: word offsets from the set to its tables (the first offset also the end of the list), each
+// table word offsets from itself to the sprites of a picture's frames, 0 at its end; and at +0x0E the sprite drawn now
+// (its attributes, bit 15 set, then its tile: 0E0432 holds 800E 4748). Found 2026-12-17: every bullet's set through
+// runs of all seven stages (3,634 bullets), all five sets' 217 sprites drawn from the ROM and looked at: needles, darts,
+// orbs and fireballs, small rockets. Left out: the big missiles of some enemies, in those enemies' own sets
+constexpr uint32_t kBulletSets[] = {0x0DFC9A, 0x0E1C5A, 0x0E29EA, 0x0E377A, 0x0E450A};
 // Player 1's shots (00B2B8: kShotCount of them plus one, 0x34 bytes each from 1018C8) and its options' (00B30A: from
 // 101F48, kOptionCount groups plus one, 0xD0 bytes apart, of kOptionShots shots plus one, 0x34 bytes each): bit 3 of
 // the first byte while one is in flight; one box at +0x1A, the position +0x26 along and +0x28 across (00B378). Found:
