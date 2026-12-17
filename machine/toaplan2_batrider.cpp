@@ -51,6 +51,9 @@ uint16_t Toaplan2::BatriderRead16(uint32_t address) {
         }
         return video.lastRead;
     }
+    if (m_bakraid && address >= 0x500008 && address < 0x500080) {
+        return BakraidRead16(address);
+    }
     if (address >= 0x500000 && address < 0x500100) {
         const uint32_t system = this->system | systemHeld;
         switch (address & 0xFE) {
@@ -100,6 +103,9 @@ void Toaplan2::BatriderWrite(uint32_t address, uint16_t value, uint16_t mask) {
     if (address < 0x500000 || address >= 0x500100) {
         return;
     }
+    if (m_bakraid && BakraidWrite(address, value, mask)) {
+        return;
+    }
     switch (address & 0xFE) {
     case 0x20:
     case 0x22: {
@@ -145,6 +151,63 @@ void Toaplan2::BatriderWrite(uint32_t address, uint16_t value, uint16_t mask) {
             video.objectBank[(address >> 1) & 7] = value & 0x0F;
         }
         return;
+    }
+}
+
+// Battle Bakraid's ports from 500008 (bakraid_cpu.v): the coin counters at 500009, the Z80's answers at 500011 and
+// 500013, the 68000's latches at 500015 and 500017, the EEPROM's data out (bit 4) and the Z80 bus request (bit 0) at
+// 500018, an unknown write at 50001A, the Z80's interrupt cleared at 50001C, the EEPROM's lines and the bus request
+// at 50001F
+uint16_t Toaplan2::BakraidRead16(uint32_t address) {
+    switch (address & 0xFE) {
+    case 0x10: return z80.BatriderAnswer(0);
+    case 0x12: return z80.BatriderAnswer(1);
+    case 0x18: return static_cast<uint16_t>((eeprom.DataOut() ? 0x10 : 0) | (m_busRequest & 1));
+    default: return 0;
+    }
+}
+
+bool Toaplan2::BakraidWrite(uint32_t address, uint16_t value, uint16_t mask) {
+    switch (address & 0xFE) {
+    case 0x08: return true;
+    case 0x14:
+    case 0x16: {
+        // A byte to the Z80's latch 0 or 1: the Z80's NMI raised, and the 68000's bus cycle held, while neither of
+        // the Z80's answers has come since its latches were written, until one does
+        if (!(mask & 0x00FF)) {
+            return true;
+        }
+        const uint64_t at = cpu.WriteTime();
+        RunSoundTo(at);
+        if (!z80.BakraidLatch((address & 0xFE) == 0x16 ? 1 : 0, static_cast<uint8_t>(value))) {
+            return true;
+        }
+        uint64_t to = at;
+        while (z80.BakraidHolding() && to < at + kFrameCycles) {
+            to += 64;
+            RunSoundTo(to);
+        }
+        if (!z80.BakraidHolding()) {
+            const uint64_t answered = z80.AnsweredAt() * z80.CpuCyclesPerCycle() + kAcknowledgeCycles;
+            const uint64_t held = answered > at ? answered - at : 0;
+            cpu.cycles += held;
+            cpu.boardHeld += held;
+        }
+        TakeSoundIrq();
+        return true;
+    }
+    case 0x1A: return true;
+    case 0x1C:
+        m_soundIrq = false;
+        UpdateIrq();
+        return true;
+    case 0x1E:
+        if (mask & 0x00FF) {
+            m_busRequest = (value >> 4) & 1;
+            eeprom.SetLines(value & 0x01, value & 0x08, value & 0x04);
+        }
+        return true;
+    default: return (address & 0xFE) >= 0x08 && (address & 0xFE) < 0x80;
     }
 }
 

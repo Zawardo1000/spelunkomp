@@ -75,13 +75,23 @@ struct Hw {
     }
     void CarryOver(Toaplan2 &fresh) {
         std::memcpy(fresh.dips, board->dips, sizeof fresh.dips);
+        std::memcpy(fresh.eeprom.words, board->eeprom.words, board->eeprom.Size());
     }
-    static constexpr const char *kFlashFile = nullptr;
+    // (Battle Bakraid's EEPROM, its settings and high scores, kept in the saves folder; the other boards keep nothing)
+    static constexpr const char *kFlashFile = "eeprom.bin";
     std::vector<uint8_t> Flash() const {
-        return {};
+        if (!board->Bakraid()) {
+            return {};
+        }
+        const uint8_t *bytes = reinterpret_cast<const uint8_t *>(board->eeprom.words);
+        return std::vector<uint8_t>(bytes, bytes + board->eeprom.Size());
     }
-    bool PutFlash(const std::vector<uint8_t> &) {
-        return false;
+    bool PutFlash(const std::vector<uint8_t> &kept) {
+        if (!board->Bakraid() || kept.size() != board->eeprom.Size()) {
+            return false;
+        }
+        std::memcpy(board->eeprom.words, kept.data(), kept.size());
+        return true;
     }
     // Work RAM, at 100000 (Batrider's board: 200000): the game's score table is there, and lost at power off
     // (runtime/score_table.h)

@@ -208,8 +208,15 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
             oki.SetBank(bank, bank);
         }
     }
-    std::fill(m_ram.begin(), m_ram.end(), 0);
+    m_ram.assign(kind == Kind::Bakraid ? 0x4000 : 0x2000, 0);
     m_latches = Latches{};
+    m_acks = 3;
+    m_holding = false;
+    m_holdingOn = 0;
+    m_nextTick = z80Now + kBakraidTick;
+    if (kind == Kind::Bakraid) {
+        ymz.Reset();
+    }
     // (the FPGA core starts the Z80's bank register at 2: its 8000 to BFFF is the program's own 8000 to BFFF)
     m_latches.bank = kind == Kind::Mahoudai || kind == Kind::Batrider ? 2 : 0;
     m_soundIrq = false;
@@ -217,6 +224,10 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
     z80.Reset();
     z80.cycles = z80Now;
     z80.SetInterruptLine(false);
+    if (kind == Kind::Bakraid) {
+        z80.RaiseInterrupt();
+        z80.ClearInterrupt(); // (its interrupt an edge, held until taken)
+    }
     std::vector<uint8_t> image;
     Image(image);
     z80.codeDiffers = Z80CodeDiffers(image.data());
@@ -241,6 +252,9 @@ bool CaveZ80::IrqLine() const {
 }
 
 int CaveZ80::RamAt(uint16_t address) const {
+    if (m_kind == Kind::Bakraid) {
+        return address >= 0xC000 ? address & 0x3FFF : -1;
+    }
     if (m_kind == Kind::Mazinger) {
         return address >= 0xF800 ? 0x800 + (address & 0x7FF) : address >= 0xC000 && address < 0xC800 ? address & 0x7FF : -1;
     }
@@ -254,6 +268,13 @@ int CaveZ80::RamAt(uint16_t address) const {
 }
 
 uint8_t CaveZ80::Read(uint16_t address) {
+    if (m_kind == Kind::Bakraid) {
+        // (its program to BFFF, not banked; its RAM, 16 KB, from C000)
+        if (address < 0xC000) {
+            return address < rom.size() ? rom[address] : 0xFF;
+        }
+        return m_ram[address & 0x3FFF];
+    }
     if (Raizing()) {
         return GareggaRead(address);
     }
@@ -291,21 +312,28 @@ void CaveZ80::Write(uint16_t address, uint8_t value) {
 
 void CaveZ80::RunTo(uint64_t cpuCycles) {
     const uint64_t to = cpuCycles / CpuCyclesPerCycle();
+    if (m_kind == Kind::Bakraid) {
+        BakraidRunTo(to);
+        return;
+    }
     while (z80.cycles < to) {
         const uint64_t timer = m->NextTimer() == kNever ? kNever : (m->NextTimer() + m->fine - 1) / m->fine;
         const uint64_t slice = std::max(z80.cycles + 1, std::min({to, timer, z80.cycles + kSlice}));
         z80.Run(slice, z80Mode);
         m->Run(oki, z80.cycles * m->fine, m_kind, held, out);
-        z80.SetInterruptLine(IrqLine());
+        Lines();
     }
     fmPeak = m->fmPeak;
     okiPeak = m->okiPeak;
 }
 
 uint8_t CaveZ80::In(uint16_t port) {
+    if (m_kind == Kind::Bakraid) {
+        return BakraidIn(static_cast<uint8_t>(port));
+    }
     if (m_kind == Kind::Batrider) {
         const uint8_t value = BatriderIn(static_cast<uint8_t>(port));
-        z80.SetInterruptLine(IrqLine());
+        Lines();
         return value;
     }
     const bool mazinger = m_kind == Kind::Mazinger;
@@ -357,14 +385,18 @@ uint8_t CaveZ80::In(uint16_t port) {
         break;
     default: break;
     }
-    z80.SetInterruptLine(IrqLine());
+    Lines();
     return value;
 }
 
 void CaveZ80::Out(uint16_t port, uint8_t value) {
+    if (m_kind == Kind::Bakraid) {
+        BakraidOut(static_cast<uint8_t>(port), value);
+        return;
+    }
     if (m_kind == Kind::Batrider) {
         BatriderOut(static_cast<uint8_t>(port), value);
-        z80.SetInterruptLine(IrqLine());
+        Lines();
         return;
     }
     const bool mazinger = m_kind == Kind::Mazinger;
@@ -436,7 +468,7 @@ void CaveZ80::Out(uint16_t port, uint8_t value) {
         break;
     default: break;
     }
-    z80.SetInterruptLine(IrqLine());
+    Lines();
 }
 
 // Armed Police Batrider's Z80's ports, as the Raizing FPGA core (batrider_sound.v) has them: 40 and 42 its answers to
@@ -498,6 +530,89 @@ void CaveZ80::BatriderOut(uint8_t port, uint8_t value) {
     }
     default: break;
     }
+}
+
+// Battle Bakraid's side (the Raizing FPGA core's bakraid_sound.v): the Z80 run to `to` (its cycles), its interrupt
+// raised every 12,000 cycles from reset, the YMZ280B brought along and its samples added to the output
+void CaveZ80::BakraidRunTo(uint64_t to) {
+    while (z80.cycles < to) {
+        const uint64_t slice = std::max(z80.cycles + 1, std::min({to, m_nextTick, z80.cycles + kSlice}));
+        z80.Run(slice, z80Mode);
+        while (z80.cycles >= m_nextTick) {
+            z80.RaiseInterrupt();
+            m_nextTick += kBakraidTick;
+        }
+    }
+    BakraidChip();
+}
+
+// (the YMZ280B brought up to the Z80's time, its samples added to the output)
+void CaveZ80::BakraidChip() {
+    ymz.held = held;
+    ymz.RunTo(z80.cycles, Hz());
+    if (!held) {
+        out.insert(out.end(), ymz.out.begin(), ymz.out.end());
+    }
+    ymz.out.clear();
+}
+
+// Its ports: 40 and 42 its answers to the 68000 (which end the 68000's wait), 44 the 68000's interrupt, 46 the NMI
+// cleared, 48 and 4A the 68000's latches, 80 the YMZ280B's register and 81 its data
+uint8_t CaveZ80::BakraidIn(uint8_t port) {
+    switch (port) {
+    case 0x48: return static_cast<uint8_t>(m_latches.command);
+    case 0x4A: return static_cast<uint8_t>(m_latches.command >> 8);
+    case 0x80:
+    case 0x81:
+        BakraidChip();
+        return ymz.Read(port & 1, false);
+    default: return 0xFF;
+    }
+}
+
+void CaveZ80::BakraidOut(uint8_t port, uint8_t value) {
+    switch (port) {
+    case 0x40:
+    case 0x42: {
+        const int which = port == 0x42 ? 1 : 0;
+        m_latches.answers[which] = value;
+        answers++;
+        if (m_holding) {
+            // (the 68000's wait ends; the answer's flag stays down if the 68000's own latch write still clears it)
+            m_holding = false;
+            m_acknowledgedAt = z80.cycles + 11;
+            if (which != m_holdingOn) {
+                m_acks |= static_cast<uint8_t>(1 << which);
+            }
+        } else {
+            m_acks |= static_cast<uint8_t>(1 << which);
+        }
+        break;
+    }
+    case 0x44: SoundIrq(); break;
+    case 0x46: m_latches.pending = 0; break;
+    case 0x80:
+    case 0x81:
+        BakraidChip();
+        fmWrites++;
+        ymz.Write(port & 1, value);
+        break;
+    default: break;
+    }
+}
+
+bool CaveZ80::BakraidLatch(int which, uint8_t value) {
+    m_latches.command = which ? static_cast<uint16_t>((m_latches.command & 0x00FF) | (value << 8))
+                              : static_cast<uint16_t>((m_latches.command & 0xFF00) | value);
+    commands++;
+    if (!m_latches.pending) {
+        z80.Nmi();
+    }
+    m_latches.pending = 1;
+    m_acks &= static_cast<uint8_t>(~(1 << which));
+    m_holding = m_acks == 0;
+    m_holdingOn = which;
+    return m_holding;
 }
 
 void CaveZ80::SoundIrq() {
@@ -588,7 +703,7 @@ void CaveZ80::GareggaWrite(uint16_t address, uint8_t value) {
         }
         m_latches.pending = 0;
         m_acknowledgedAt = z80.cycles + 11;
-        z80.SetInterruptLine(IrqLine());
+        Lines();
         break;
     default: break; // (E00E: the coin counters)
     }
@@ -599,7 +714,7 @@ void CaveZ80::Command(uint16_t value) {
         // (a byte, and the Z80's interrupt line up until it acknowledges it)
         m_latches.command = value & 0xFF;
         m_latches.pending = 1;
-        z80.SetInterruptLine(IrqLine());
+        Lines();
         commands++;
         return;
     }
@@ -643,10 +758,17 @@ void CaveZ80::Serialize(Archive &ar) {
     }
     oki.Serialize(ar);
     ar.Pod(m->t);
-    if (m_kind == Kind::Batrider) {
+    if (Batrider()) {
         ar.Pod(m_soundIrq);
         ar.Pod(m_soundIrqAt);
         ar.Pod(m_acknowledgedAt);
+    }
+    if (m_kind == Kind::Bakraid) {
+        ar.Pod(m_acks);
+        ar.Pod(m_holding);
+        ar.Pod(m_holdingOn);
+        ar.Pod(m_nextTick);
+        ymz.Serialize(ar);
     }
 }
 

@@ -54,6 +54,7 @@ public:
     // In mode 2 the vector is the low byte of the table address the device puts on the bus
     void RaiseInterrupt(uint8_t vector = 0xFF) {
         m_interrupt = true;
+        m_level = false;
         m_vector = vector;
     }
     void ClearInterrupt() {

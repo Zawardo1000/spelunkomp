@@ -67,19 +67,19 @@ struct Hw {
     SettingsStore Store() {
         SettingsStore store;
         store.words = board->eeprom.words;
-        store.wordCount = sizeof(board->eeprom.words) / sizeof(board->eeprom.words[0]);
+        store.wordCount = board->eeprom.Size() / 2;
         return store;
     }
     // The EEPROM (the game's settings and scores), kept in the saves folder
     uint8_t *Saved(size_t &size) {
-        size = sizeof(board->eeprom.words);
+        size = board->eeprom.Size();
         return reinterpret_cast<uint8_t *>(board->eeprom.words);
     }
     bool &SavedChanged() {
         return board->eeprom.changed;
     }
     void CarryOver(Cave68k &fresh) {
-        std::memcpy(fresh.eeprom.words, board->eeprom.words, sizeof(fresh.eeprom.words));
+        std::memcpy(fresh.eeprom.words, board->eeprom.words, board->eeprom.Size());
         fresh.eeprom.changed = board->eeprom.changed;
     }
     // (nothing else on this board keeps what the game writes)
