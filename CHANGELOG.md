@@ -7,6 +7,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Next item gadget** (Battle Garegga, Display > Gadgets): the item the next drop leaves (power, medal, option), the
+  kills still to go to it, and the three after it, as M2's port shows them.
 - **Bullet colour** (Battle Garegga, Display > Bullet colour): the enemies' bullets and missiles in shades of pink,
   cyan, green or white, to stand out from the explosions and the ground, as M2's Rev.2016 offers. Only the picture
   changes: replays, online play and the game itself are as before.

@@ -99,6 +99,36 @@ namespace {
         return true;
     }
 
+    // The next items of the cycle (bgaregga::kItemCycle), from the one the next drop leaves on, while a game is played
+    std::string NextItems(const Board &board) {
+        using namespace bgaregga;
+        const uint8_t stage = board.ram[kStage & 0xFFFF];
+        if (stage < 1 || stage > kStages) {
+            return std::string();
+        }
+        auto name = [](uint8_t code) -> std::string {
+            switch (code) {
+            case 0x00: return "POWER";
+            case 0x02: return "POWER+";
+            case 0x08: return "OPTION";
+            case 0x0A: return "MEDAL";
+            default: return "?";
+            }
+        };
+        // (as 02C47C moves on: one on, and back to the first at the table's end)
+        int at = board.ram[kItemNext & 0xFFFF];
+        auto next = [&] {
+            at = at + 1 < kItemCycleMost && !(board.program[kItemCycle + at + 1] & 0x80) ? at + 1 : 0;
+            return board.program[kItemCycle + at];
+        };
+        const int kills = kItemKillsEach - board.ram[kItemKills & 0xFFFF];
+        std::string text = name(next()) + "  IN " + std::to_string(kills) + "\nTHEN";
+        for (int i = 0; i < 3; i++) {
+            text += " " + name(next());
+        }
+        return text;
+    }
+
     // Game::hitBoxes: as the game's tests (00B28C) see them after the frame
     void HitBoxes(const Board &board, std::vector<HitBox> &out) {
         using namespace bgaregga;
@@ -198,7 +228,7 @@ const Game &ThisGame() {
                               "The enemies' bullets drawn in shades of another colour, to stand out from the explosions and "
                               "the ground behind them. Only the picture changes: the game plays as ever.",
                               0, {"As the game has them", "Pink", "Cyan", "Green", "White"}});
-        // (the gadgets, port/gadgets.h: the rank over time, from the game's easiest to its floor)
+        // (the gadgets, port/gadgets.h: the rank over time, from the game's easiest to its floor; the items to come)
         g.gadgets = {
             {"RANK", Gadget::Kind::Graph,
              [](const Board &board) {
@@ -210,6 +240,7 @@ const Game &ThisGame() {
                  return std::to_string(tenths / 10) + "." + std::to_string(tenths % 10) + "%";
              },
              Rank, 0xFF4070FFu},
+            {"NEXT ITEM", Gadget::Kind::Words, NextItems},
         };
         // (the shared features, then: a bomb stock filled again is drawn again)
         static void (*const shared)(Board &, const std::vector<int> &) = g.beforeFrame;

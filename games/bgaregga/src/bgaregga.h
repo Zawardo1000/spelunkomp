@@ -66,6 +66,17 @@ constexpr uint32_t kHiddenShips = 0x10A6A7;
 // new board). Bullets' speeds are made from its high word (00BBBA)
 constexpr uint32_t kRank = 0x10C9D2, kRankFloor = 0x10C9DA, kRankEasiest = 0xF00000;
 
+// --- The items' cycle ---
+// Some enemies, destroyed, count kItemKills (their ends call 02C43A: 02E6DC, 02E712, 02E748, 02C614); each fifth leaves an item and
+// starts the count again. Which item is the cycle's: kItemNext is moved on one (02C47C) and the item is kItemCycle's
+// byte there, the table's first again at its end (0xFF). The items by their codes, as the ship picks them up (028F0E):
+// 0 a piece of shot power (028F30), 2 a whole level of it (02904E), 8 an option (0290E8), 0x0A a medal (029254, its
+// worth in 109CB8); the cycle is 0, A, 0, A, 8 four times, then 0, A, 0, A, 2. Both counts are cleared at power on only
+// (000C6E), so a game goes on from the last game's place. Found 2026-12-17: the bytes that moved as items came out of
+// a stage played through, the code that reads them
+constexpr uint32_t kItemKills = 0x109CB4, kItemNext = 0x109CB5, kItemCycle = 0x02C4B0;
+constexpr int kItemKillsEach = 5, kItemCycleMost = 32;
+
 // --- The music ---
 // The tune asked for last (002D12 sends a tune's number to the Z80 and keeps it here). A stage's boss is on while
 // its tune plays: 0x0A, or 0x0B for the bosses of stages 3, 5 and 6 (a stage's own tune is its number plus 2, 0xF2 the
