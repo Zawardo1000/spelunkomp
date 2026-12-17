@@ -29,6 +29,7 @@
 #include "video_keys.h"
 #include "folders.h"
 #include "game_covers.h"
+#include "jpeg_to_png.h"
 #include "gamepads.h"
 #include "i18n.h"
 #include "icon.h"
@@ -5945,7 +5946,7 @@ void App::start_covers(bool again) {
                 break;
             }
             std::string error;
-            const launcher::Downloaded got = launcher::download_cover(game.second, game.first, error);
+            const launcher::Downloaded got = launcher::download_cover(game.second, game.first, error, launcher::jpeg_to_png);
             if (got == launcher::Downloaded::Got) {
                 covers_got_++;
             } else if (got == launcher::Downloaded::NotFound) {
