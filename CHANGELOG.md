@@ -5,6 +5,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+
+- **Hidden ships** (Battle Garegga, Game > Unlock hidden content): Gain, Chitta, Miyamoto and Bornnam on the select
+  screen without the title's code.
+
 ## 0.12.0-beta.1
 
 Three games from beyond Cave's boards: Battle Garegga, Sorcer Striker and Kingdom Grandprix on Toaplan's second
