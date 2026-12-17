@@ -5,6 +5,12 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+
+- **Bullet colour** (Battle Garegga, Display > Bullet colour): the enemies' bullets in shades of pink, cyan, green or
+  white, to stand out from the explosions and the ground, as M2's Rev.2016 offers. Only the picture changes: replays,
+  online play and the game itself are as before.
+
 ## 0.12.0-beta.1
 
 Three games from beyond Cave's boards: Battle Garegga, Sorcer Striker and Kingdom Grandprix on Toaplan's second

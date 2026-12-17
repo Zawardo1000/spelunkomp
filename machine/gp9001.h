@@ -19,6 +19,7 @@
 #pragma once
 
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 namespace spelunk {
@@ -55,6 +56,11 @@ struct Gp9001 {
     std::vector<uint16_t> textExtra;     // 1,792 words of RAM after the line scrolls (503200)
     uint16_t address = 0;  // where the next read or write of the data register goes (in words)
     uint16_t reg = 0;      // the scroll register chosen (bit 7: flipped)
+    // A display option, not the board's (not kept, not in the state or its hash): the sprites whose first tile is in
+    // one of these ranges (first, last) drawn in shades of `bulletTint` (0xRRGGBB; 0: in the game's own colours), for
+    // a game's bullets to stand out (games/bgaregga)
+    std::vector<std::pair<uint32_t, uint32_t>> bulletTiles;
+    uint32_t bulletTint = 0;
     // Each layer's scroll as written (x, y); the sprites' as the chip keeps it (the write plus its offset, sign-extended
     // from 9 bits), and which of them are flipped
     uint16_t scroll[3][2] = {};

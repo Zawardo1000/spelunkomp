@@ -142,9 +142,21 @@ const Game &ThisGame() {
         f.hitBoxes = HitBoxes;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(bgaregga::kCredits, f);
+        // (the bullets drawn in another colour: only the picture, each player's own online, as M2's Rev.2016 has it)
+        static const size_t bulletColourAt = g.features.size();
+        g.features.push_back({"bullet_colour", "Display", "Bullet colour",
+                              "The enemies' bullets drawn in shades of another colour, to stand out from the explosions and "
+                              "the ground behind them. Only the picture changes: the game plays as ever.",
+                              0, {"As the game has them", "Pink", "Cyan", "Green", "White"}});
         // (the shared features, then: a bomb stock filled again is drawn again)
         static void (*const shared)(Board &, const std::vector<int> &) = g.beforeFrame;
         g.beforeFrame = [](Board &board, const std::vector<int> &values) {
+            static constexpr uint32_t kTints[] = {0, 0xFF50E0, 0x40E8FF, 0x60FF60, 0xFFFFFF};
+            const int colour = bulletColourAt < values.size() ? values[bulletColourAt] : 0;
+            board.video.bulletTint = colour > 0 && colour < 5 ? kTints[colour] : 0;
+            if (board.video.bulletTiles.empty()) {
+                board.video.bulletTiles.assign(std::begin(bgaregga::kBulletTiles), std::end(bgaregga::kBulletTiles));
+            }
             const uint8_t before = Byte(board, bgaregga::kBombStock), safe = Byte(board, bgaregga::kSafeFrames);
             shared(board, values);
             if (Byte(board, bgaregga::kBombStock) != before) {
