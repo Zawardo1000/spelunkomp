@@ -5,7 +5,9 @@
 #include "../../../runtime/shmup.h"
 #include "bgaregga.h"
 
+#include <algorithm>
 #include <cstdio>
+#include <string>
 
 namespace spelunk {
 
@@ -83,6 +85,18 @@ namespace {
             fprintf(stderr, "bgaregga: %zu bullet sprites found, not the 361 expected\n", count);
         }
         return tiles;
+    }
+
+    // The rank as a part of the way from the easiest to the floor, while a game is played (a stage of the seven)
+    bool Rank(const Board &board, int &value, int &most) {
+        const uint32_t floor = Long(board, bgaregga::kRankFloor);
+        const uint8_t stage = board.ram[bgaregga::kStage & 0xFFFF];
+        if (stage < 1 || stage > bgaregga::kStages || floor >= bgaregga::kRankEasiest) {
+            return false;
+        }
+        most = static_cast<int>(bgaregga::kRankEasiest - floor);
+        value = std::clamp(static_cast<int>(bgaregga::kRankEasiest) - static_cast<int>(Long(board, bgaregga::kRank)), 0, most);
+        return true;
     }
 
     // Game::hitBoxes: as the game's tests (00B28C) see them after the frame
@@ -184,6 +198,19 @@ const Game &ThisGame() {
                               "The enemies' bullets drawn in shades of another colour, to stand out from the explosions and "
                               "the ground behind them. Only the picture changes: the game plays as ever.",
                               0, {"As the game has them", "Pink", "Cyan", "Green", "White"}});
+        // (the gadgets, port/gadgets.h: the rank over time, from the game's easiest to its floor)
+        g.gadgets = {
+            {"RANK", Gadget::Kind::Graph,
+             [](const Board &board) {
+                 int value, most;
+                 if (!Rank(board, value, most)) {
+                     return std::string();
+                 }
+                 const long long tenths = value * 1000LL / most;
+                 return std::to_string(tenths / 10) + "." + std::to_string(tenths % 10) + "%";
+             },
+             Rank, 0xFF4070FFu},
+        };
         // (the shared features, then: a bomb stock filled again is drawn again)
         static void (*const shared)(Board &, const std::vector<int> &) = g.beforeFrame;
         g.beforeFrame = [](Board &board, const std::vector<int> &values) {

@@ -12,6 +12,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   changes: replays, online play and the game itself are as before.
 - **Hidden ships** (Battle Garegga, Game > Unlock hidden content): Gain, Chitta, Miyamoto and Bornnam on the select
   screen without the title's code.
+- **Rank gadget** (Battle Garegga, Display > Gadgets): the game's rank as a graph over the last half minute and a
+  share from the easiest to its floor, as M2's port shows it.
 
 ## 0.12.0-beta.1
 
