@@ -166,7 +166,7 @@ int MenuRank(const std::string &name) {
         "autofire_1", "autofire_2", "autofire_3", "autofire_4", "autofire_5", "autofire_6",
         "shader", "aspect", "scaling", "black_frame_insertion", "overlay_opacity", "fps_counter", "input_lag", // Display
         "sound_filter",                                                                              // Sound
-        "start_stage", "to_boss", "out_of_harm", "endless_ships", "endless_bombs", "practice_point", "rewind", "fast_forward",
+        "start_stage", "to_boss", "out_of_harm", "endless_ships", "endless_bombs", "practice_point", "rewind", "rewind_countdown", "fast_forward",
         "input_display", "speed_readout", "readouts", "hit_boxes",                                   // Training
         "gadgets", "side_art", "side_art_picture", "side_art_size", "side_art_blur",                 // Gadgets, Side art
     };
@@ -1882,6 +1882,18 @@ int main(int argc, char **argv) {
         int frames = 0, dropped = 0, empty = 0;
     } audioSeen;
     int audioSteady = 0; // (frames in a row whose sound was handed over: an empty queue after many is a gap heard)
+    // More waiting, after a gap heard: a machine whose frames are sometimes later than the 10 ms covers (run-ahead's
+    // frames run again on a change of the controls, in the heaviest games, SaiDaiOuJou's bosses) gets 5 ms more a gap,
+    // up to 30 ms more, and gives it back 5 ms at a time after a minute with no gap: docs/LAG.md's Sound
+    double audioMore = 0;
+    int audioClean = 0;
+    // (when what waited after the last frame's sound was handed over runs out: a frame's sound coming later is a gap
+    // heard. Told by the time, not by the stream's count, which never reaches 0: SDL keeps a few samples back for its
+    // converter)
+    uint64_t audioDryAt = 0;
+    // SPELUNK_LATE_EVERY=N (a check's): every Nth frame held up 25 ms before its sound is handed over, as a frame run
+    // again for run-ahead on a slow machine is
+    const int lateEvery = getenv("SPELUNK_LATE_EVERY") ? atoi(getenv("SPELUNK_LATE_EVERY")) : 0;
     openAudio();
 
     // ---- The training tools: the practice point and rewind (the board's own way of keeping a moment) ----
@@ -3202,6 +3214,12 @@ int main(int argc, char **argv) {
     const size_t resumeCountdownAt = FeatureIndex("resume_countdown");
     uint64_t resumeAt = 0;
     bool menuWasOpen = false;
+    // (and the Training page's Countdown after rewind: the same countdown, started when rewind is let go. Its choice's
+    // number is an index into 0, 1, 3 and 5 seconds. It is kept only while the game stands as it was left: any other
+    // jump of the board, or a tool pressed, ends it)
+    const size_t rewindCountdownAt = FeatureIndex("rewind_countdown");
+    bool resumeAfterRewind = false;
+    uint64_t resumeFrame = 0;
     auto stop = [&](bool on) {
         paused = on;
         steps = 0;
@@ -4427,6 +4445,27 @@ int main(int argc, char **argv) {
     };
     // The mouse pointer hidden while it is still (recomp-common's idle_cursor.h), kept while something takes the mouse
     recomp::sdl::IdleMouse idleMouse;
+    // The countdown over the held picture, for the menu's and rewind's: draws it, shows it and waits a frame's time, the
+    // game's own clock started over (this time is not the game's)
+    auto showResuming = [&](uint64_t left) {
+        touch.Read(false); // (a tap in the countdown is over with it, as it would be in play)
+        lag.pressedAt = 0; // (a press in it waits for the game, not for the port)
+        int w = 0, h = 0;
+        canvasSize(w, h);
+        hud.Begin(w, h, menuTurnNow(), compactMenu());
+        hud.Opacity(overlayOpacity());
+        hud.Text(0.5f, 0.45f, 0, "RESUMING IN " + std::to_string(left), 0xFFB469FFu); // (pink: red in the low byte)
+        hud.Changed();
+        hw.SetOverlay(hud);
+        if (shading) {
+            shading->SetOverlay(hud.pixels.data(), hud.width, hud.height);
+        }
+        turnPicture(!useGpu && !shading);
+        presentPicture();
+        SDL_Delay(16);
+        next = std::chrono::steady_clock::now();
+        arcade.Menu(); // (held: as the menu's time)
+    };
     while (running) {
         idleMouse.Frame(menu.IsOpen() || buttonSetup.IsOpen() || crtPicture.IsOpen() || netScreen.leaving || netScreen.Typing());
         const uint64_t workFrom = SDL_GetTicksNS() - aheadPastNs; // (with an early run's time past the frame's)
@@ -4937,35 +4976,35 @@ int main(int argc, char **argv) {
             controls.MenuClosed();
             const int seconds = resumeCountdownAt < features.size() ? features[resumeCountdownAt] : 0;
             resumeAt = seconds > 0 ? SDL_GetTicksNS() + static_cast<uint64_t>(seconds) * 1000000000ull : 0;
+            resumeAfterRewind = false; // (after the menu, its own countdown alone)
         }
         controls.FollowHeldOver();
         if (netOn || paused || board->frame == 0) {
             resumeAt = 0; // (nothing to be ready for: a match, which waits for nobody, a game stopped, a board just made anew)
         }
+        if (resumeAt && resumeAfterRewind) {
+            // (rewind's countdown ends where the player does something with the game: rewind again, which goes on
+            // further back, a tool, or the board moved by a state loaded or the like)
+            SDL_PumpEvents();
+            const bool *keys = SDL_GetKeyboardState(nullptr);
+            const uint32_t toolBits = controls.scripted[0] | controls.scripted[1] |
+                                      (port::BoundBits(table, bindings, 0, keys, controls.pads[0]) & ~controls.heldOver[0]) |
+                                      (port::BoundBits(table, bindings, 1, keys, controls.pads[1]) & ~controls.heldOver[1]);
+            if ((toolBits & (port::kRewindBit | port::kPointBackBit | port::kPointSetBit | port::kReplayBit | port::kFastBit)) ||
+                board->frame != resumeFrame || replayRun.playing) {
+                resumeAt = 0;
+            }
+        }
         if (resumeAt) {
             const uint64_t now = SDL_GetTicksNS();
             if (now < resumeAt) {
-                touch.Read(false); // (a tap in the countdown is over with it, as it would be in play)
-                lag.pressedAt = 0; // (a press in it waits for the game, not for the port)
-                const uint64_t left = (resumeAt - now + 999999999ull) / 1000000000ull; // (the seconds still to wait)
-                int w = 0, h = 0;
-                canvasSize(w, h);
-                hud.Begin(w, h, menuTurnNow(), compactMenu());
-                hud.Opacity(overlayOpacity());
-                hud.Text(0.5f, 0.45f, 0, "RESUMING IN " + std::to_string(left), 0xFFB469FFu); // (pink: red in the low byte)
-                hud.Changed();
-                hw.SetOverlay(hud);
-                if (shading) {
-                    shading->SetOverlay(hud.pixels.data(), hud.width, hud.height);
-                }
-                turnPicture(!useGpu && !shading);
-                presentPicture();
-                SDL_Delay(16);
-                next = std::chrono::steady_clock::now();
-                arcade.Menu(); // (held: as the menu's time)
+                showResuming((resumeAt - now + 999999999ull) / 1000000000ull); // (the seconds still to wait)
                 continue;
             }
             resumeAt = 0;
+        }
+        if (!resumeAt) {
+            resumeAfterRewind = false;
         }
         if (stepTestAt && frameCount == stepTestAt && !paused) {
             fprintf(stderr, "step test: stopped at frame %llu, %llu frames on one at a time\n", static_cast<unsigned long long>(frameCount),
@@ -5163,7 +5202,19 @@ int main(int argc, char **argv) {
             }
             hw.Sound().clear();
         } else {
+            // (let go after rewinding: the countdown, if the Training page has one, before the game goes on; not online,
+            // not in a replay file's playback, not stopped. The frame this pass would run waits for it)
+            const int choice = rewindCountdownAt < features.size() ? features[rewindCountdownAt] : 0;
+            static const int kRewindCountdownSeconds[] = {0, 1, 3, 5};
+            const int seconds = choice > 0 && choice < 4 ? kRewindCountdownSeconds[choice] : 0;
+            const bool countdown = rewindHeld > 0 && seconds > 0 && rewindOn && !netOn && !paused && !replayRun.playing;
             rewindHeld = rewoundMoments = 0;
+            if (countdown) {
+                resumeAt = SDL_GetTicksNS() + static_cast<uint64_t>(seconds) * 1000000000ull;
+                resumeAfterRewind = true;
+                resumeFrame = board->frame;
+                continue;
+            }
         }
 
         setTiming();
@@ -5834,13 +5885,30 @@ int main(int argc, char **argv) {
         // faster (the Speed row) it is played slower or faster by as much, as cps2recomp does; stopped, a frame on plays
         // its own frame's.
         const recomp::layout::Speed rate = recomp::layout::SpeedOf(speed);
+        if (lateEvery > 0 && frameCount % static_cast<uint64_t>(lateEvery) == 0) {
+            SDL_DelayNS(25000000);
+        }
         if (audio && !muted && !fast && !unseen && !booting) {
             // (a device taking bigger blocks, Android's, needs more waiting: a block must find what it takes)
-            const double kAudioWaiting = audioFrames > 256 ? 0.006 + audioFrames / 48000.0 : 0.010, kAudioMost = std::max(0.045, kAudioWaiting + 0.035);
+            const double audioBase = audioFrames > 256 ? 0.006 + audioFrames / 48000.0 : 0.010;
+            const double kAudioWaiting = audioBase + audioMore, kAudioMost = std::max(0.045, kAudioWaiting + 0.035);
             const double bfiScale = bfiActive && bfi.Cadence().effectiveHz > 0 ? bfi.Cadence().effectiveHz / kArcadeBoard.rate : 1.0;
             const double pace = paused ? 1.0 : static_cast<double>(rate.frames) / rate.ticks * bfiScale;
             const double waiting = SDL_GetAudioStreamQueued(audio) / (2.0 * audioRate) / pace;
-            audioSeen.empty += audioSteady > 60 && waiting <= 0;
+            const uint64_t audioNow = SDL_GetTicksNS();
+            const bool gap = audioSteady > 60 && audioDryAt && audioNow > audioDryAt;
+            audioSeen.empty += gap;
+            if (gap) {
+                audioMore = std::min(audioMore + 0.005, 0.030);
+                audioClean = 0;
+                if (audioLog) {
+                    fprintf(stderr, "audio: frame %llu: ran dry, %.0f ms waits from now\n", static_cast<unsigned long long>(frameCount),
+                            (audioBase + audioMore) * 1000);
+                }
+            } else if (audioMore > 0 && ++audioClean >= 3600) {
+                audioMore = std::max(0.0, audioMore - 0.005);
+                audioClean = 0;
+            }
             if (waiting > kAudioMost) {
                 audioSeen.dropped++;
             } else {
@@ -5849,6 +5917,7 @@ int main(int argc, char **argv) {
                 soundFilter.Apply(hw.Sound().data(), hw.Sound().size(), features[soundFilterAt], audioRate);
                 SDL_PutAudioStreamData(audio, hw.Sound().data(), static_cast<int>(hw.Sound().size() * 2));
             }
+            audioDryAt = audioNow + static_cast<uint64_t>(SDL_GetAudioStreamQueued(audio) / (2.0 * audioRate) / pace * 1e9);
             audioSeen.least = std::min(audioSeen.least, waiting);
             audioSeen.most = std::max(audioSeen.most, waiting);
             audioSeen.sum += waiting;
@@ -5856,6 +5925,7 @@ int main(int argc, char **argv) {
             audioSteady = paused ? 0 : audioSteady + 1;
         } else {
             audioSteady = 0;
+            audioDryAt = 0;
         }
         if (!soundLog.empty()) {
             static FILE *soundFile = fopen(soundLog.c_str(), "wb");

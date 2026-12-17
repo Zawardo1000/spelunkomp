@@ -171,6 +171,11 @@ namespace {
              "Hold the rewind button (R, a gamepad's left trigger) and the game runs backwards through its last minute or "
              "so; let go and play on from there. For taking a pattern again from just before it went wrong.",
              0, {}},
+            // (port/main.cpp's rewindCountdownSeconds: the choice's number is an index into 0, 1, 3 and 5 seconds)
+            {"rewind_countdown", kTrainingPage, "Countdown after rewind",
+             "When you let go of rewind, the game waits this long with a countdown over it before it goes on from there, so "
+             "you are ready. Off: it goes on at once.",
+             0, {"Off", "1 second", "3 seconds", "5 seconds"}},
             {"fast_forward", kTrainingPage, "Fast forward",
              "Hold the fast forward button (Tab, a gamepad's right trigger) and the game runs several times as fast, without "
              "its sound: for getting through to the part you want to practise.",

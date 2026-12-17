@@ -7,6 +7,33 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Next item gadget** (Battle Garegga, Display > Gadgets): the item the next drop leaves (power, medal, option), the
+  kills still to go to it, and the three after it, as M2's port shows them.
+- **Bullet colour** (Battle Garegga, Display > Bullet colour): the enemies' bullets and missiles in shades of pink,
+  cyan, green or white, to stand out from the explosions and the ground, as M2's Rev.2016 offers. Only the picture
+  changes: replays, online play and the game itself are as before.
+- **Hidden ships** (Battle Garegga, Game > Unlock hidden content): Gain, Chitta, Miyamoto and Bornnam on the select
+  screen without the title's code.
+- **Rank gadget** (Battle Garegga, Display > Gadgets): the game's rank as a graph over the last half minute and a
+  share from the easiest to its floor, as M2's port shows it.
+
+## 0.12.0-beta.1
+
+Three games from beyond Cave's boards: Battle Garegga, Sorcer Striker and Kingdom Grandprix on Toaplan's second
+board, matched frame by frame against the Raizing FPGA core, Garegga with every training feature and the other two
+with hit boxes. Shader settings while playing, black frame insertion on 120 Hz and faster screens, Set up buttons in
+the in-game menu, and save states from a gamepad button.
+
+### Added
+
+- **Black frame insertion** (Display > Black frame insertion): on a screen of 120 Hz or faster (180, 240, 360 Hz and
+  up), black frames between the game's frames clear its motion blur. Sharpest shows one lit frame in each game frame,
+  Brighter half of them. It rests while the menu is open, paused or fast forwarding.
+- **Set up buttons in the in-game menu** (Controls page): pick a controller, then press the button you want for each
+  control as it lights up on a picture of the panel, as in the launcher.
+- **Save states from a gamepad button**: Save state, Load state and the slot before or after can be given buttons on
+  the Controllers page. Each slot shows the stage, the score, when it was saved and a small picture of the screen.
+  A game's folder now goes inside Spelunkomp's own (`Spelunkomp/Games/<game>`); folders from before are moved in once.
 - **Shader settings while playing**: Display > Shader settings lists the shader's own settings (scanline strength, mask,
   curve, brightness and the rest, as its maker named them) and changes the picture as you step them. Each shader keeps
   its own, and Default puts a row back to the shader's value.
@@ -63,6 +90,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Sound crackle with run-ahead in the heaviest games** (SaiDaiOuJou's bosses): a frame run again for run-ahead on a
+  change of the controls could come later than the sound waiting covered, and the sound ran dry. Now, after a gap, more
+  sound waits (5 ms more a gap, 30 ms at most), given back after a minute with none.
 - **Covers for Kingdom Grandprix, Hotdog Storm and Pink Sweets: Suicide Club**, which libretro's MAME flyers do not
   have, now come from its FBNeo ones (Kingdom Grandprix also as Shippu Mahou Daisakusen); DoDonPachi Dai-Ou-Jou Blue
   Label shows Dai-Ou-Jou's.

@@ -55,6 +55,11 @@ struct Gp9001 {
     std::vector<uint16_t> textExtra;     // 1,792 words of RAM after the line scrolls (503200)
     uint16_t address = 0;  // where the next read or write of the data register goes (in words)
     uint16_t reg = 0;      // the scroll register chosen (bit 7: flipped)
+    // A display option, not the board's (not kept, not in the state or its hash): the sprites whose first tile is set
+    // here (by tile number) drawn in shades of `bulletTint` (0xRRGGBB; 0: in the game's own colours), for a game's
+    // bullets to stand out (games/bgaregga)
+    std::vector<bool> bulletTiles;
+    uint32_t bulletTint = 0;
     // Each layer's scroll as written (x, y); the sprites' as the chip keeps it (the write plus its offset, sign-extended
     // from 9 bits), and which of them are flipped
     uint16_t scroll[3][2] = {};
@@ -73,10 +78,11 @@ struct Gp9001 {
     void LatchSprites();
     // The picture: 320 x 240, 32 bits a pixel, red in the low byte
     void Draw(uint32_t *out) const;
-    // The picture as palette entries (11 bits; 0 where nothing was drawn), for a board that mixes two chips' pictures
+    // The picture as palette entries (11 bits, and bit 11 for a bullet to be tinted; 0 where nothing was drawn), for a
+    // board that mixes two chips' pictures
     void DrawPens(uint16_t *pens) const;
-    // Palette entries made colours, through a palette of 2,048 words
-    static void Colours(const uint16_t *pens, const uint16_t *palette, uint32_t *out);
+    // Palette entries made colours, through a palette of 2,048 words (bit 11 set: in shades of `tint`, if not 0)
+    static void Colours(const uint16_t *pens, const uint16_t *palette, uint32_t *out, uint32_t tint = 0);
     // (for the tools: how many sprites the last picture had)
     mutable uint32_t spritesDrawn = 0;
 
