@@ -27,6 +27,20 @@ constexpr uint32_t kInvulnerable = 0x20F328, kSwitches3 = 0x20345F;
 constexpr uint32_t kPilotLost = 0x030970;
 
 
+// --- The stages ---
+// The script of Batrider's (and Garegga's) kind: each stage begins with command 0824 and its map's number; the
+// command's handler (00D2CA, a5 at the number) adds one to kRound (1 for the first) and loads the map (kMap: 1 FOREST,
+// 2 DESERT, 3 CLOUD, 4 NAVAL, 5 SEA SIDE, 6 VALLEY, 7 RAILROAD, 8 EMPIRE, the names the game shows). The course
+// branches: the stages after the first two are played in an order of the course's and the player's choosing (one
+// game went FOREST, DESERT, SEA SIDE, NAVAL). The attract show's demonstration plays the script from the same place
+// (kDemo's bit 7 set then). Found 2026-12-17: the handler traced through a long game, the script's 0824 commands by its
+// bytes
+constexpr uint32_t kMapCommand = 0x00D2CA, kStageBegins = 0x00D2FC;
+constexpr uint32_t kRound = 0x20DFCB, kMap = 0x20DFCC, kDemo = 0x20DFBF;
+constexpr int kStages = 8;
+// Where each map's command 0824 is in the script (its handler is entered with a5 2 past it)
+constexpr uint32_t kStageScript[kStages] = {0x02490C, 0x024ABC, 0x0250F0, 0x0254E6, 0x026246, 0x0267F0, 0x026F5C, 0x027594};
+
 // --- What hits what (the game's own tests, 009672 on: runtime/batrider_boxes.h says how they go, as Batrider's) ---
 // Found 2026-12-17: the tests' code, by Batrider's (the same compare, 00980A). The view
 constexpr uint32_t kView = 0x2034EC;

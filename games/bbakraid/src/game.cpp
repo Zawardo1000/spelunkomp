@@ -55,6 +55,18 @@ const Game &ThisGame() {
         shmup::Facts f;
         // (a coin as the board sees one at Start)
         f.coinAtStart = true;
+        f.stages = {"Forest", "Desert", "Cloud", "Naval", "Sea Side", "Valley", "Railroad", "Empire"};
+        f.newGame = shmup::HookAt(bbakraid::kMapCommand);
+        f.stageWord = bbakraid::kRound - 1;
+        f.beginStage = shmup::HookAt(bbakraid::kStageBegins);
+        f.newGameStage = [](M68K &cpu, Board &board, int stage) {
+            using namespace bbakraid;
+            if (stage <= 0 || stage >= kStages || cpu.a[5] != kStageScript[0] + 2 || (board.ram[kDemo & 0xFFFF] & 0x80)) {
+                return;
+            }
+            cpu.a[5] = kStageScript[stage] + 2;
+            board.ram[kRound & 0xFFFF] = static_cast<uint8_t>(stage);
+        };
         f.bombs = bbakraid::kBombs;
         f.bombsHeld = 3;
         f.safeFrames = bbakraid::kInvulnerable;
