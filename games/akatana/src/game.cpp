@@ -123,6 +123,30 @@ namespace {
         }
         return n;
     }
+    // Player 1's gold coins (akatana.h's items): how many, and what they would score if they reached the ship now
+    void Coins(const Board &board, int &count, long long &worth) {
+        using namespace akatana;
+        count = 0;
+        worth = 0;
+        int guard = 0;
+        for (uint32_t item = Long(board, kItemList); item && guard < 2000; item = Long(board, item + kItemNext), guard++) {
+            if (Long(board, item + kItemRoutine) == kCoinRoutine && Long(board, item + kItemKind) <= kCoinKindsTo &&
+                Long(board, item + kItemPlayer) == 0) {
+                count++;
+                worth += Long(board, item + kItemValue);
+            }
+        }
+    }
+    std::string Grouped(long long n) {
+        std::string digits = std::to_string(n), out;
+        for (size_t i = 0; i < digits.size(); i++) {
+            if (i && (digits.size() - i) % 3 == 0) {
+                out += ',';
+            }
+            out += digits[i];
+        }
+        return out;
+    }
 } // namespace
 
 const Game &ThisGame() {
@@ -146,8 +170,9 @@ const Game &ThisGame() {
         f.hitBoxes = BoxesNow;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(akatana::kCredits, f);
-        // (the gadgets, port/gadgets.h: Phantom form's energy as a number, against the most it can be now; and the score
-        // and stage, for the score by stage)
+        // (the gadgets, port/gadgets.h: Phantom form's energy as a number, against the most it can be now; the gold
+        // coins Phantom form's kills leave, and what they score if Phantom form is left now; and the score and stage,
+        // for the score by stage)
         g.gadgets = {
             {"ENERGY", Gadget::Kind::Meter,
              [](const Board &board) {
@@ -165,6 +190,16 @@ const Game &ThisGame() {
                  return Playing(board);
              },
              0xFF40FF80u},
+            {"COINS", Gadget::Kind::Words,
+             [](const Board &board) {
+                 if (!Playing(board)) {
+                     return std::string();
+                 }
+                 int count;
+                 long long worth;
+                 Coins(board, count, worth);
+                 return std::to_string(count) + "  WORTH " + Grouped(worth);
+             }},
         };
         g.score = [](const Board &board) -> long long { return Playing(board) ? Score(board) : -1; };
         g.stage = [](const Board &board) { return Playing(board) ? static_cast<int>(std::min<uint32_t>(Long(board, akatana::kStage), 5)) : -1; };

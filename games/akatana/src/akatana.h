@@ -92,4 +92,31 @@ constexpr uint32_t kStage = 0x0C7E674Cu;
 // picture showed 103,770)
 constexpr uint32_t kScore = kRecord + 0x84;
 
+// --- Phantom form's gold coins (found 2026-12-17 by RAM dumps and watches of headless play in Phantom form) ---
+// (This, the arcade game, has no katana parts: Phantom form's kills leave gold coins, which circle the phantom and are
+// scored when Phantom form is left by a second press of button 4; the katana parts and steel katanas are Akai Katana
+// Shin's, the Xbox 360 arrangement. No counter of parts was seen in player 1's record across Phantom-form kills.)
+// The items (coins and energy orbs alike) are a list in a pool of 2,000 of 0x154 bytes: kItemList (a fixed place, put
+// in the code's literals, 0x0C226BA0) holds the first, and each item's next is at + 4. Found from the coins' scoring:
+// the routine that scores a coin reaching the ship (0x0C22A030) passes its + kItemValue to the score's adder
+// (0x0C1F8B20, which kScore takes its additions from)
+constexpr uint32_t kItemList = 0x0CA46890u;
+constexpr uint32_t kItemNext = 4;
+// An item's own routine (+ 0x118): 0x0C228A60 for coins and energy orbs (each frame it puts the coin's worth in
+// kItemValue, from a table by its kind and size at 0x0C4D8924, and counts it to its player in 0x0CA46888)
+constexpr uint32_t kItemRoutine = 0x118;
+constexpr uint32_t kCoinRoutine = 0x0C228A60u;
+// Its kind (+ 0xB0): 0 for the coins seen in Phantom form, 4 the energy orbs a tapped shot's kills leave (worth 0);
+// the table gives 0 to 2 a worth (0 and 2: 100, 1,000, 10,000; 1: 100, 500, 2,000) and 3 and 4 none
+constexpr uint32_t kItemKind = 0xB0;
+constexpr uint32_t kCoinKindsTo = 2;
+// Its player (+ 0x114: 0 player 1's, -1 for items of no player), its size (+ 0x8C: 0, 1, 2, a coin growing as it
+// circles: 100, then 1,000, then 10,000 in kind 0, until it goes red and is gone unscored), and its worth (+ 0x50, 32
+// bits). Checked: 18 coins in the list worth 97,200 in all, and leaving Phantom form scored those 18, 97,200 (the
+// adder's breaks, one a coin); with Phantom form kept on the coins grew from 68,400 to 160,000 and then went, 16 to 0
+// in 400 frames, none scored
+constexpr uint32_t kItemPlayer = 0x114;
+constexpr uint32_t kItemSize = 0x8C;
+constexpr uint32_t kItemValue = 0x50;
+
 } // namespace spelunk::akatana

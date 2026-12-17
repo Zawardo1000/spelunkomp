@@ -180,6 +180,37 @@ const Game &ThisGame() {
                  return lines + "LV" + std::to_string(kLevelHighest) + (std::size(kLevelNames) > 4 ? "+" : "") + " STAGES " +
                         std::to_string(highest);
              }},
+            // (the item counter against its 1000, and Power-up while it runs)
+            {"COUNTER", Gadget::Kind::Meter,
+             [](const Board &board) {
+                 using namespace deathsml;
+                 if (!Playing(board)) {
+                     return std::string();
+                 }
+                 return std::to_string(Long(board, kCounter)) + " / " + std::to_string(kCounterFull) +
+                        (Word(board, kPowerUp) != 0 ? " POWER-UP" : "");
+             },
+             [](const Board &board, int &value, int &most) {
+                 value = static_cast<int>(std::min<uint32_t>(Long(board, deathsml::kCounter), deathsml::kCounterFull));
+                 most = deathsml::kCounterFull;
+                 return Playing(board);
+             }},
+            // (the overall counter, against its cap)
+            {"OVERALL", Gadget::Kind::Words, [](const Board &board) {
+                 using namespace deathsml;
+                 return Playing(board) ? std::to_string(Long(board, kOverall)) + " / " + std::to_string(kOverallMost) : std::string();
+             }},
+            // (whether Death Mode is on, and until it is, the stages chosen at level 3 on the way to it)
+            {"DEATH MODE", Gadget::Kind::Words, [](const Board &board) {
+                 using namespace deathsml;
+                 if (!Playing(board)) {
+                     return std::string();
+                 }
+                 if (Word(board, kDeathMode) != 0) {
+                     return std::string("ON");
+                 }
+                 return "OFF  LV3 STAGES " + std::to_string(Long(board, kLevel3Stages)) + " / " + std::to_string(kDeathModeAfter);
+             }},
         };
         g.score = [](const Board &board) -> long long { return Playing(board) ? Score(board) : -1; };
         g.stage = [](const Board &board) { return Playing(board) ? StageNow(board) : -1; };

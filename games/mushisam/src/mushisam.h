@@ -100,4 +100,30 @@ constexpr uint32_t kItemsKind0 = 0x0C1ED3A0u, kItemsKind2 = 0x0C1ED3A8u, kItemsK
 constexpr uint32_t kExtend = 0x0C1ED3CCu;
 constexpr uint32_t kExtendList = 0x0C1ED3D4u, kExtendTaken = 0x0C1ED3E0u, kExtendEvery = 0x0C1ED3E4u;
 
+// --- The rank (found 2026-12-17: a dump of the same moment with and without a bomb used differed in a word that fell
+// by 4, 0x0C1EDA20; SPELUNK_WATCH on it led to the code that makes it and the one that reads it) ---
+// The game's rank (32 bits): made again each frame by 0x0C05F890 (called with the game record 0x0C1ECFD0; it does
+// nothing while the word at 0x0C26FF30 is set) as the larger of the two players' parts, plus the frames counted at
+// kRankFrames over 512, plus the stage's base (kRankBase); then cut to the mode's most: 208 in Original, 232 in Maniac,
+// 248 in Ultra, 255 there from the 4th stage on (the stage word 0x0C1ED044 over 2). Checked: it was base + part + time
+// at each of four dumps (37, 33, 34, 38), and with the base poked to 250 and the mode and stage poked it came to 208,
+// 232, 248 and 255. With the base poked to 207 the enemies fired about twice the bullets of the same 500 frames at 24
+// (237 bullet-frames against 114, the bullet count read every 10 frames)
+constexpr uint32_t kRank = 0x0C26FF28u;
+// The players' parts (32 bits each, made each frame by 0x0C05F9E0 from the player's record, kShipRecord for player 1):
+// 4 x the bombs (+12) + 3 x the word at +16 + 2 x the word at +20 + 3 x the word at +24. Those three are written by the
+// item code (0x0C0996D6-0x0C099762): +20 is a count to 7 raised by one an item (copied from the word at +44 of the ship's object), +16 one to 4 and
+// +24 another, all three left unnamed (what each item is was not checked). 12 as a game begins (three bombs); it fell
+// 12 to 8 as a bomb was used; 0x0C05ED20 puts the bombs back to 3 and +16 and +24 to 0 (seen once, in a run where
+// ships were lost)
+constexpr uint32_t kRankPart1 = 0x0C1EDA20u, kRankPart2 = 0x0C1EDA24u;
+// The frames played (32 bits, one more each frame by the rank's routine; 0 as a game begins, 0x0C05CA2C) and the base
+// (set as a stage begins by 0x0C05F950 from a table at 0x0C1C6F68, 16 bytes for each stage and mode, the first word
+// read: Original 24, 44, 64, 53, 48 by stage; Maniac 128, 136, 144, 240, 240; Ultra 208, 224, 240, 255, 255). Only the
+// default Difficulty (2) was played: whether the board's Difficulty changes any of it was not checked
+constexpr uint32_t kRankFrames = 0x0C1ED054u, kRankBase = 0x0C1ED058u;
+constexpr uint32_t kRankStage = 0x0C1ED044u; // (the stage the routine tests, from 0: a copy of kBeginStage's argument)
+constexpr int kRankMost[] = {208, 232, 248};
+constexpr int kUltra = 2, kUltraLateStage = 3, kUltraLateMost = 255;
+
 } // namespace spelunk::mushisam

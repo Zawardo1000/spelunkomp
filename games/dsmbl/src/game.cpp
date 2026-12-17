@@ -173,6 +173,37 @@ const Game &ThisGame() {
                  return lines + "LV" + std::to_string(kLevelHighest) + (std::size(kLevelNames) > 4 ? "+" : "") + " STAGES " +
                         std::to_string(highest);
              }},
+            // (the item counter against its 1000, and Power-up while it runs (HALF: begun from 500 to 999))
+            {"COUNTER", Gadget::Kind::Meter,
+             [](const Board &board) {
+                 using namespace dsmbl;
+                 if (!Playing(board)) {
+                     return std::string();
+                 }
+                 const char *power = !Long(board, kPowerUp) ? "" : Long(board, kHalfPowerUp) ? " HALF POWER-UP" : " POWER-UP";
+                 return std::to_string(Long(board, kCounter)) + "/" + std::to_string(kCounterFull) + power;
+             },
+             [](const Board &board, int &value, int &most) {
+                 value = static_cast<int>(std::min<uint32_t>(Long(board, dsmbl::kCounter), dsmbl::kCounterFull));
+                 most = dsmbl::kCounterFull;
+                 return Playing(board);
+             }},
+            // (the overall counter, against its cap)
+            {"OVERALL", Gadget::Kind::Words, [](const Board &board) {
+                 using namespace dsmbl;
+                 return Playing(board) ? std::to_string(Long(board, kOverall)) + " / " + std::to_string(kOverallMost) : std::string();
+             }},
+            // (whether Death Mode is on, and until it is, the stages chosen at level 3 or 999 on the way to it)
+            {"DEATH MODE", Gadget::Kind::Words, [](const Board &board) {
+                 using namespace dsmbl;
+                 if (!Playing(board)) {
+                     return std::string();
+                 }
+                 if (Long(board, kDeathMode) != 0) {
+                     return std::string("ON");
+                 }
+                 return "OFF  LV3+ STAGES " + std::to_string(Long(board, kLevel3Stages)) + " / " + std::to_string(kDeathModeAfter);
+             }},
         };
         g.score = [](const Board &board) -> long long { return Playing(board) ? Score(board) : -1; };
         g.stage = [](const Board &board) { return Playing(board) ? StageNow(board) : -1; };

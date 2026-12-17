@@ -7,6 +7,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **More gadgets** (Display > Gadgets): Mushihimesama's rank as a graph and what it is made of; Espgaluda II's
+  Kakusei multiplier (to 100, 500 in a Zesshikai); Futari's counters in every set (the counter and the total, or
+  Maniac's and God's multiplier and its meter); Akai Katana's gold coins and what they would score now; Deathsmiles'
+  and MegaBlack Label's item counter and Power-up, the overall counter, and Death Mode.
 - **Next item gadget** (Battle Garegga, Display > Gadgets): the item the next drop leaves (power, medal, option), the
   kills still to go to it, and the three after it, as M2's port shows them.
 - **Bullet colour** (Battle Garegga, Display > Bullet colour): the enemies' bullets and missiles in shades of pink,

@@ -5,6 +5,7 @@
 #include "mushisam.h"
 
 #include <algorithm>
+#include <iterator>
 #include <string>
 
 namespace spelunk {
@@ -88,6 +89,16 @@ namespace {
         }
         return out;
     }
+    // The most the rank goes to in the mode played (the rank's routine cuts it there)
+    int RankMost(const Board &board) {
+        using namespace mushisam;
+        const uint32_t mode = Long(board, kMode);
+        if (mode >= std::size(kRankMost)) {
+            return 255;
+        }
+        return static_cast<int>(mode) == kUltra && Long(board, kRankStage) >= static_cast<uint32_t>(kUltraLateStage) ? kUltraLateMost
+                                                                                                                  : kRankMost[mode];
+    }
     // The score the next extra ship comes at (0: none left)
     uint32_t NextExtend(const Board &board) {
         using namespace mushisam;
@@ -115,10 +126,31 @@ const Game &ThisGame() {
         f.hitBoxes = HitBoxes;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(mushisam::kCredits, f);
-        // (the gadgets, port/gadgets.h: the counter of Maniac and Ultra, the items taken, the next extra
-        // ship; and the score and stage, for the score by stage. No rank was found: see PROGRESS.md)
+        // (the gadgets, port/gadgets.h: the rank and what it is made of, the counter of Maniac and Ultra, the items
+        // taken, the next extra ship; and the score and stage, for the score by stage)
         using Kind = Gadget::Kind;
         g.gadgets = {
+            {"RANK", Kind::Graph,
+             [](const Board &board) {
+                 return Playing(board) ? std::to_string(Long(board, mushisam::kRank)) + " / " + std::to_string(RankMost(board)) : std::string();
+             },
+             [](const Board &board, int &value, int &most) {
+                 most = RankMost(board);
+                 value = static_cast<int>(std::min<uint32_t>(Long(board, mushisam::kRank), static_cast<uint32_t>(most)));
+                 return Playing(board);
+             },
+             0xFF4070FFu},
+            // (what the rank is made of: the stage's base, the ship's part, the time played)
+            {"RANK FROM", Kind::Words,
+             [](const Board &board) {
+                 using namespace mushisam;
+                 if (!Playing(board)) {
+                     return std::string();
+                 }
+                 const uint32_t ship = std::max(Long(board, kRankPart1), Long(board, kRankPart2));
+                 return "BASE " + std::to_string(Long(board, kRankBase)) + "  SHIP " + std::to_string(ship) + "\nTIME " +
+                        std::to_string(Long(board, kRankFrames) >> 9);
+             }},
             {"COUNTER", Kind::Graph,
              [](const Board &board) {
                  return Playing(board) && Long(board, mushisam::kMode) ? "+" + std::to_string(Long(board, mushisam::kCounter)) : std::string();

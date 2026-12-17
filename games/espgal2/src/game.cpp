@@ -23,6 +23,17 @@ namespace {
     bool Playing(const Board &board) {
         return Long(board, espgal2::kGameOn) == 1 && board.ram[espgal2::kShipRecord & (SH3::kRamSize - 1)] != 0;
     }
+    // In Kakusei (Overmode and Zesshikai too); a Zesshikai on (the game's test, 0x0C066E10: either player's), and the
+    // multiplier's most then
+    bool Kakusei(const Board &board) {
+        return Playing(board) && board.ram[espgal2::kKakusei & (SH3::kRamSize - 1)];
+    }
+    bool Zesshikai(const Board &board) {
+        return Long(board, espgal2::kZesshikai) != 0 || Long(board, espgal2::kZesshikai2) != 0;
+    }
+    int KakuseiMost(const Board &board) {
+        return Zesshikai(board) ? espgal2::kZesshikaiMost : espgal2::kKakuseiMost;
+    }
     bool Overmode(const Board &board) {
         using namespace espgal2;
         return Playing(board) && board.ram[kKakusei & (SH3::kRamSize - 1)] && Long(board, kGems) == 0;
@@ -103,10 +114,26 @@ const Game &ThisGame() {
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         f.safeFramesHeld = 0xDA;
         Game g = shmup::MakeGame(espgal2::kCredits, f);
-        // (the gadgets, port/gadgets.h: Overmode's level and its way to the next, the gold; and the score and stage, for
-        // the score by stage)
+        // (the gadgets, port/gadgets.h: Kakusei's multiplier, Overmode's level and its way to the next, the gold; and the
+        // score and stage, for the score by stage)
         using Kind = Gadget::Kind;
         g.gadgets = {
+            {"KAKUSEI", Kind::Meter,
+             [](const Board &board) {
+                 using namespace espgal2;
+                 if (!Kakusei(board)) {
+                     return std::string();
+                 }
+                 return "x" + std::to_string(std::clamp(static_cast<int>(Long(board, kKakuseiMultiplier)), 1, KakuseiMost(board))) + " / " +
+                        std::to_string(KakuseiMost(board)) + (Zesshikai(board) ? "  ZESSHIKAI" : "");
+             },
+             [](const Board &board, int &value, int &most) {
+                 using namespace espgal2;
+                 most = KakuseiMost(board);
+                 value = std::clamp(static_cast<int>(Long(board, kKakuseiMultiplier)), 0, most);
+                 return Kakusei(board);
+             },
+             0xFF40FFFFu},
             {"OVER LEVEL", Kind::Meter,
              [](const Board &board) {
                  using namespace espgal2;
