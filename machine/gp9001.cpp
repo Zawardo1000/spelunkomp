@@ -111,6 +111,21 @@ void Gp9001::ScrollWrite(uint16_t value, uint16_t mask) {
     // (0x0E and 0x0F also answer the blank's interrupt: the board's, machine/toaplan2.cpp)
 }
 
+// The text tiles as the 68000 wrote them, a word at a time: 4 bits a pixel, a row two words; in a word, the pixels are
+// the low byte's low half, its high half, then the high byte's (MAME's layout for Batrider's RAM tiles)
+void Gp9001::TextTilesFromRam(const uint8_t *bigEndian, size_t bytes) {
+    textPixels.resize(bytes * 2);
+    for (size_t n = 0; n + 1 < bytes; n += 2) {
+        // (a word's low byte first: the game copies its font from ROM with each word's bytes swapped, so this is the
+        // ROM's own order, as MAME's layout reads RAM held low byte first)
+        const uint8_t high = bigEndian[n], low = bigEndian[n + 1];
+        textPixels[n * 2] = low >> 4;
+        textPixels[n * 2 + 1] = low & 15;
+        textPixels[n * 2 + 2] = high >> 4;
+        textPixels[n * 2 + 3] = high & 15;
+    }
+}
+
 void Gp9001::LatchSprites() {
     std::memcpy(spriteBuffer.data(), vram.data() + 0x1800, 0x400 * 2);
 }
@@ -143,7 +158,11 @@ void Gp9001::Draw(uint32_t *out) const {
                 if (!tiles) {
                     continue;
                 }
-                const uint32_t piece = (tile * 4 + ((ry >> 3) & 1) * 2 + ((rx >> 3) & 1)) % tiles;
+                uint32_t piece = tile * 4 + ((ry >> 3) & 1) * 2 + ((rx >> 3) & 1);
+                if (banked) {
+                    piece = (static_cast<uint32_t>(objectBank[(piece >> 15) & 7]) << 15) | (piece & 0x7FFF);
+                }
+                piece %= tiles;
                 const uint8_t pixel = pixels[piece * 64 + (ry & 7) * 8 + (rx & 7)];
                 if (!(pixel & 15)) {
                     continue;
@@ -226,7 +245,8 @@ void Gp9001::Draw(uint32_t *out) const {
                     }
                     const int px = flipX ? bx - dx : bx + dx;
                     if (tiles) {
-                        const uint8_t *src = &pixels[static_cast<size_t>(code % tiles) * 64];
+                        const uint32_t piece = banked ? (static_cast<uint32_t>(objectBank[(code >> 15) & 7]) << 15) | (code & 0x7FFF) : code;
+                        const uint8_t *src = &pixels[static_cast<size_t>(piece % tiles) * 64];
                         for (int yy = 0; yy < 8; yy++) {
                             const int y = py + (flipY ? 7 - yy : yy);
                             if (y < 0 || y >= kHeight) {
@@ -302,6 +322,10 @@ void Gp9001::Serialize(Archive &ar) {
     ar.Pod(flip);
     ar.Pod(spriteWrites);
     ar.Pod(lastRead);
+    if (banked) {
+        ar.Pod(objectBank);
+        ar.Vec(textPixels);
+    }
 }
 
 } // namespace spelunk

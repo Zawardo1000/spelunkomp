@@ -70,6 +70,7 @@ add_library(spelunk_machine STATIC
   runtime/romset_pgm.cpp
   # Toaplan's second board (Raizing's and Eighting's games too: a 68000, the GP9001, a Z80 for sound)
   machine/toaplan2.cpp
+  machine/toaplan2_batrider.cpp
   machine/gp9001.cpp
   runtime/romset_toaplan2.cpp
 )

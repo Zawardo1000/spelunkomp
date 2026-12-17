@@ -30,6 +30,11 @@ the in-game menu, and save states from a gamepad button.
   page (the region Japan by default), and the training tools, run-ahead and online play every board has. It has every
   game's own training features (Start at stage, Straight to the boss, Out of harm, Bombs and Ships never run out, Hit
   boxes), kept rankings and side art.
+- **Armed Police Batrider** (`batrider`, Raizing / Eighting, 1998) on the same board, as the Raizing FPGA core's
+  Batrider core runs it (its USA program, the one the core loads): free play, straight to the title, the board's DIP
+  switches on the Board page, the training tools, run-ahead and online play every board has. Its board differs from
+  Garegga's: the text layer's tiles and the palette are copied from work RAM (the 68000 waits while they are), the tiles
+  are banked, and the sound side has two OKIs and talks to the 68000 through four latches.
 - **Sorcer Striker** (`sstriker`, Raizing, 1993) and **Kingdom Grandprix** (`kingdmgp`, Raizing / Eighting, 1994) on
   the same board, as the Raizing FPGA core runs them: free play, straight to the title, the board's DIP switches on the
   Board page, the training tools, run-ahead and online play every board has, and Hit boxes: the ship, the bullets,

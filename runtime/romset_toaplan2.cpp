@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
-// A Toaplan 2 board's set (machine/toaplan2.h): the program in two halves (the even bytes, the odd) or one, the Z80's
-// program, the video chip's tiles (files one after another, as MAME's region has them), the text layer's tiles and the
-// OKI's samples; the board's DIP switches as game.cfg sets them.
+// A Toaplan 2 board's set (machine/toaplan2.h): the program in pairs of halves (the even bytes, the odd) or one, the
+// Z80's program, the video chip's tiles (files one after another, as MAME's region has them), the text layer's tiles
+// (none on Batrider's board: RAM) and the OKIs' samples (Batrider's two, one after the other); the board's DIP switches
+// as game.cfg sets them.
 #include "../machine/toaplan2.h"
 #include "romset.h"
 #include "romset_source.h"
@@ -98,14 +99,24 @@ bool LoadSet(const std::string &where, const GameConfig &config, Toaplan2 &board
             for (size_t n = 0; n < board.program.size(); n += 2) {
                 std::swap(board.program[n], board.program[n + 1]);
             }
-        } else if (halves.size() != 2 || halves[0].size() != halves[1].size()) {
+        } else if (halves.size() % 2 != 0) {
             missing = "program";
             continue;
         } else {
-            board.program.assign(halves[0].size() * 2, 0);
-            for (size_t n = 0; n < halves[0].size(); n++) {
-                board.program[n * 2] = halves[0][n];
-                board.program[n * 2 + 1] = halves[1][n];
+            // (each pair the even bytes and the odd of the next part: Batrider's 2 MB is two pairs)
+            board.program.clear();
+            bool same = true;
+            for (size_t pair = 0; pair < halves.size(); pair += 2) {
+                const auto &even = halves[pair], &odd = halves[pair + 1];
+                same = same && even.size() == odd.size();
+                for (size_t n = 0; n < even.size() && n < odd.size(); n++) {
+                    board.program.push_back(even[n]);
+                    board.program.push_back(odd[n]);
+                }
+            }
+            if (!same) {
+                missing = "program";
+                continue;
             }
         }
         std::vector<uint8_t> tiles, text;

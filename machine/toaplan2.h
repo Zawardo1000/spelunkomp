@@ -15,8 +15,20 @@
 //   500000  the text layer's tiles, 502000 its line selects, 503000 its line scrolls, then RAM up to 503FFF
 //   600001  the sound latch
 //
-// The memory map, the clocks, the frame's timing and the interrupt are as MAME's raizing.cpp and gp9001.cpp describe
-// them (BSD-3-Clause; Quench, Yochizo, David Haywood): see THIRD_PARTY_NOTICES.md.
+// Armed Police Batrider's board (board = batrider), as the Raizing FPGA core's batrider core has it:
+//   000000  the program (2 MB)               200000  work RAM (64 KB: the text layer, its tiles and the palette
+//   300000  the Z80's program, a byte a word          are copied from its first 32 KB by the board, below)
+//   400000  the GP9001 (its registers in the other order: scroll data, register, data at 8 and A, address at C)
+//   500000  the players   500002  coins, starts, test and the third DIP bank   500004  the first two banks
+//   500006  the video's line counter   500008, 50000A  the Z80's answers   50000C  the Z80 bus request as written
+//   500020, 500022  the latches to the Z80   500026  the Z80's interrupt cleared   500060  the Z80 bus request
+//   500080  the text layer's tiles copied from RAM (once, at power on)
+//   500082  the text layer, its line selects and scrolls and the palette copied from RAM (each frame: the 68000 waits)
+//   5000C0  the eight banks of 32,768 tiles the sprites' and layers' tile numbers pick from
+//   Interrupts: level 2 at the blank's start, level 4 the Z80's; any acknowledgement clears both.
+//
+// The memory map, the clocks, the frame's timing and the interrupt are as MAME's raizing.cpp, raizing_batrider.cpp and
+// gp9001.cpp describe them (BSD-3-Clause; Quench, Yochizo, David Haywood): see THIRD_PARTY_NOTICES.md.
 #pragma once
 
 #include "cave_z80.h"
@@ -82,6 +94,11 @@ public:
     static constexpr uint64_t kFrameNanoseconds = kFrameCycles * 1000 / 16; // 16,832,000
     // (the Z80's side brought up to the 68000's time this often in a frame, and when a byte is written to it)
     static constexpr unsigned kZ80Steps = 64;
+    // (Batrider's: the Z80 raises the 68000's interrupt, seen when its side is brought up: often, 1,024 times a frame)
+    static constexpr unsigned kZ80StepsBatrider = 1024;
+    // (Batrider's copy of the text layer and palette from RAM, 0x1A00 words at 3 of the core's 94.5 MHz clocks each,
+    // holds the 68000 off the bus: in its 16 MHz cycles)
+    static constexpr uint64_t kTextCopyCycles = 0x1A00 * 3 * 16 * 2 / 189;
     // (the 68000's bus cycle ends this long after the Z80's acknowledging write, in the FPGA core)
     static constexpr uint64_t kAcknowledgeCycles = 0;
     uint64_t frame = 0;
@@ -118,6 +135,10 @@ public:
     void Write16(uint32_t address, uint16_t value) override;
     uint16_t Fetch16(uint32_t address) override;
     bool IsMemory(uint32_t address) const override {
+        if (m_batrider) {
+            // (the program, work RAM and the Z80's program; everything else is the board's)
+            return address < 0x210000 || (address >= 0x300000 && address < 0x380000);
+        }
         // (the video chip's data register moves on; the Z80 changes its RAM; the line counter changes with time)
         return address < 0x200000 || (address >= 0x400000 && address < 0x600000);
     }
@@ -145,6 +166,15 @@ private:
     } m_side;
     bool m_sstriker = false; // (Sorcer Striker's board, board = sstriker, and Kingdom Grandprix's, board = kingdmgp)
     bool m_kingdmgp = false; // (Kingdom Grandprix's: the OKI's ROM in two halves)
+    // (Armed Police Batrider's: machine/toaplan2_batrider.cpp)
+    bool m_batrider = false;
+    bool m_soundIrq = false;      // (the Z80's interrupt, level 4)
+    uint16_t m_busRequest = 0;    // (the Z80 bus request as written at 500060, read back at 50000C)
+    uint16_t BatriderRead16(uint32_t address);
+    void BatriderWrite(uint32_t address, uint16_t value, uint16_t mask);
+    void BatriderCopyText(bool tiles);
+    static uint32_t BatriderWait(const void *board, uint32_t address, uint64_t cycles, bool write);
+    void TakeSoundIrq();
     void InterruptAck(unsigned level) override;
     void UpdateIrq(uint64_t at);
     void UpdateIrq() {

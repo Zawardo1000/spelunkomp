@@ -7,7 +7,7 @@ and a Z80 for sound with a YM2151 and an OKI MSM6295. Its frame, as the Raizing 
 432 pixels at 6.75 MHz (64 microseconds a line): 59.41 Hz.
 
 The toolkit's fourth hardware, and its first not from Cave: `hardware = toaplan2` in game.cfg, with `board =` for the
-game's memory map (`bgaregga`, `sstriker`, `kingdmgp`). The build defines `SPELUNK_CAVE68K` (everything that is the 68000's is
+game's memory map (`bgaregga`, `sstriker`, `kingdmgp`, `batrider`). The build defines `SPELUNK_CAVE68K` (everything that is the 68000's is
 shared) and `SPELUNK_TOAPLAN2`, and `Board` is `Toaplan2` (machine/board.h). The game program's loop
 (port/main.cpp) gets what is the board's own from port/hw_toaplan2.h. Issue #240 is the plan: Battle Garegga first,
 then Armed Police Batrider and Battle Bakraid, then Mahou Daisakusen, Shippu Mahou Daisakusen and Truxton II, the
@@ -80,8 +80,38 @@ feature is Hit boxes (runtime/raizing_boxes.h: the two test hits the same way; d
   its text ROM is the English one (Japan's is Shippu Mahou Daisakusen's set).
 - **The code**: both translate as Garegga's does (tools/check68k.sh passes over 7,000 frames; the Z80's below 8000).
 
+## Armed Police Batrider
+
+Raizing's 1998 game (`board = batrider`), as the Raizing FPGA core's own Batrider core runs it (cores/batrider), with
+its USA program, the one the core's MRA loads (the MRA also patches the program to boot as the Special Version and to
+start at the lowest rank: the port does not, nor does the sim it is compared with). Its board differs from Garegga's:
+
+- **Work RAM at 200000**, 64 KB. The text layer, its line selects and scrolls and the palette are not the 68000's to
+  write: the board copies them from the first 0x3400 bytes of work RAM when the game writes 500082 (each frame), and
+  the 68000 is off the bus while it does (0x1A00 words, 3,381 of its cycles: M68K::accessWait, so translated code
+  counts it too). The text layer's tiles are RAM as well, copied once at power on (500080).
+- **The tiles in banks**: 16 banks of 32,768 8 x 8 tiles, eight of them chosen at 5000C0 to 5000CF; a tile number's
+  top three bits say which of the eight. The core fetches with the banks as they are when it draws.
+- **The video chip's registers in the other order** (400000 the scroll data, 4 the register, 8 and A the data, C the
+  address); a read of the data does not move the address on, and any other read answers the last word read.
+- **The sound side**: a Z80 at 5.33 MHz, the YM2151 and two OKIs (3.2 MHz), each OKI paged by the NMK112 with its
+  table, all on the Z80's ports. The 68000 writes two latches (500020, 500022), each raising the Z80's NMI and holding
+  the 68000 until the Z80 answers at port 46 (for 500020, only when the byte written is 55, as the core has it); the Z80
+  writes two answers back and raises the 68000's interrupt (level 4) through port 44, which the 68000 clears at 500026.
+  The blank's interrupt is level 2; any acknowledgement clears both. The mix is the core's: the YM2151 and each OKI's
+  14 bits alike.
+- **Against the FPGA core**: the core's Batrider core under Verilator over 12,000 frames of the recipe's play (coin,
+  start, the course and team picked, stage 1 to 3 with the ship invulnerable): the port's work RAM is identical on
+  11,727 frames; the 273 others are 244 short stretches that heal, the longest the six frames after power on and none
+  after them over five. As for Sorcer Striker, the sim's frame n is the port's n-1, the port's input 2 frames earlier.
+- **The checks**: tools/check68k.sh passes over 7,000 frames of the recipe's play (143 million blocks compared); the
+  Z80's code below 8000 is translated. The block check now adds a board's own holds (the latch waits: M68K::boardHeld)
+  to the translated block's time: without that, a block whose write the board held differed in its time, and the
+block check stopped there.
+
 ## Still to do
 
 - The GP9001 drawn by the GPU itself, and the scene export and side art's layers, as the other boards have.
 - The board's timing checked against a real board (above: it is the FPGA core's).
-- Batrider and Bakraid: their text layer in RAM, the sprite banks, Bakraid's YMZ280B and EEPROM.
+- Batrider's training features.
+- Bakraid: its YMZ280B and EEPROM.

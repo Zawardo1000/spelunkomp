@@ -63,6 +63,7 @@ in-game menu.
 | --- | --- |
 | Air Gallet | `agallet` |
 | Akai Katana | `akatana` |
+| Armed Police Batrider | `batrider` |
 | Battle Garegga | `bgaregga` |
 | Dangun Feveron | `dfeveron` |
 | Deathsmiles | `deathsml` |
