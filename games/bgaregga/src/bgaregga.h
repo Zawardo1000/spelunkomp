@@ -51,6 +51,13 @@ constexpr int kStages = 7;
 // Where each stage's command 0824 is in the script (its handler is entered with a5 2 past it)
 constexpr uint32_t kStageScript[kStages] = {0x0533DE, 0x053EB6, 0x05484E, 0x0559E2, 0x055E06, 0x0575DC, 0x059CD8};
 
+// --- The hidden ships (Gain, Chitta, Miyamoto and Bornnam, from Mahou Daisakusen) ---
+// The title's code (a coin in, then up, up, down, down, left, right, left, right, A, B, C) is matched as Start is
+// pressed (00F850: the last inputs, 10008E, against the code at 0100EE), and leaves this byte 0xFF; the title clears
+// it (00F79A). The select screen alone reads it (0519EA, 051A92): the second row of ships. Found 2026-12-17: RAM on
+// the select screen with the code entered and without
+constexpr uint32_t kHiddenShips = 0x10A6A7;
+
 // --- The rank ---
 // A long, lower as the game gets harder (found 2026-12-17: the long that fell every frame of a game, faster with the
 // shot held, and came back up as a ship was lost). Each new game starts it at kRankEasiest (0xF00000 at power on;
@@ -92,6 +99,20 @@ constexpr uint8_t kHitsShip = 0x08, kShotsHurt = 0x02, kNotTested = 0x40;
 // one hits the ship (00B89A); one box at +0x1A, the position as an enemy's (bit 0: the bomb clears it, 00B6C0)
 constexpr uint32_t kBullets = 0x106AC8, kBulletCount = 0x101596;
 constexpr int kBulletSize = 0x3C;
+// The bullets' sprites (the "Bullet colour" feature: machine/gp9001.h's bulletTiles), known by their first tile: the
+// colour line is no help, shared with sparks and medals and moved for some enemies. A bullet's record has at +0x06 (a
+// long) its set of pictures: word offsets from the set to its tables (the first offset also the end of the list), each
+// table word offsets from itself to the sprites of a picture's frames, 0 at its end; and at +0x0E the sprite drawn now
+// (its attributes, bit 15 set, then its tile: 0E0432 holds 800E 4748). Found 2026-12-17: every bullet's set through
+// runs of all seven stages (3,634 bullets), all five sets' 217 sprites drawn from the ROM and looked at: needles, darts,
+// orbs and fireballs, small rockets. The big missiles of some enemies are in those enemies' own sets: kMissileTables
+constexpr uint32_t kBulletSets[] = {0x0DFC9A, 0x0E1C5A, 0x0E29EA, 0x0E377A, 0x0E450A};
+// The missiles, in the sets of the enemies that fire them, with their pictures: only the tables of each a missile was
+// seen drawn from (+0x0A: 32 frames, its directions, and its smoke and flame) in runs of every stage and every boss
+// (the first stage's boss's at 0D5032)
+constexpr uint32_t kMissileTables[] = {0x0C1400, 0x0C1442, 0x0C1484, 0x0C14C6, 0x0C1508, 0x0C154A, 0x0C158C,
+                                       0x0C73BE, 0x0C7400, 0x0C7442, 0x0C7484, 0x0C74C6, 0x0C7508, 0x0C754A,
+                                       0x0C86CA, 0x0C870C, 0x0CEBF0, 0x0CEC32, 0x0D5032, 0x0D5074};
 // Player 1's shots (00B2B8: kShotCount of them plus one, 0x34 bytes each from 1018C8) and its options' (00B30A: from
 // 101F48, kOptionCount groups plus one, 0xD0 bytes apart, of kOptionShots shots plus one, 0x34 bytes each): bit 3 of
 // the first byte while one is in flight; one box at +0x1A, the position +0x26 along and +0x28 across (00B378). Found:
