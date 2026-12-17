@@ -71,6 +71,9 @@ add_library(spelunk_machine STATIC
   # Toaplan's second board (Raizing's and Eighting's games too: a 68000, the GP9001, a Z80 for sound)
   machine/toaplan2.cpp
   machine/toaplan2_batrider.cpp
+  machine/toaplan2_batsugun.cpp
+  # (Batsugun's board: a NEC V25 for sound and the switches)
+  machine/v25.cpp
   machine/gp9001.cpp
   runtime/romset_toaplan2.cpp
 )

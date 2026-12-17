@@ -73,6 +73,10 @@ struct Gp9001 {
     void LatchSprites();
     // The picture: 320 x 240, 32 bits a pixel, red in the low byte
     void Draw(uint32_t *out) const;
+    // The picture as palette entries (11 bits; 0 where nothing was drawn), for a board that mixes two chips' pictures
+    void DrawPens(uint16_t *pens) const;
+    // Palette entries made colours, through a palette of 2,048 words
+    static void Colours(const uint16_t *pens, const uint16_t *palette, uint32_t *out);
     // (for the tools: how many sprites the last picture had)
     mutable uint32_t spritesDrawn = 0;
 

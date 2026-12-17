@@ -34,6 +34,7 @@
 #pragma once
 
 #include "okim6295.h"
+#include "v25.h"
 #include "ymz280b.h"
 #include "z80.h"
 
@@ -47,7 +48,7 @@ class Archive;
 
 class CaveZ80 : public Z80Bus {
 public:
-    enum class Kind { Mazinger, AirGallet, Hotdogst, Garegga, Mahoudai, Batrider, Bakraid };
+    enum class Kind { Mazinger, AirGallet, Hotdogst, Garegga, Mahoudai, Batrider, Bakraid, Batsugun };
 
     CaveZ80();
     ~CaveZ80() override;
@@ -69,11 +70,18 @@ public:
     void Reset(Kind kind, uint64_t cpuCycles = 0);
     // The Z80's cycles in a second, and how many of the 68000's 16 MHz cycles one is
     uint64_t Hz() const {
-        return m_kind == Kind::AirGallet ? 8000000 : Batrider() ? 5333333 : 4000000;
+        return m_kind == Kind::Batsugun ? kV25Hz : m_kind == Kind::AirGallet ? 8000000 : Batrider() ? 5333333 : 4000000;
     }
     unsigned CpuCyclesPerCycle() const {
-        return m_kind == Kind::AirGallet ? 2 : Batrider() ? 3 : 4;
+        return m_kind == Kind::Batsugun ? static_cast<unsigned>(16000000 / kV25Hz) : m_kind == Kind::AirGallet ? 2 : Batrider() ? 3 : 4;
     }
+    // (Batsugun's board: the V25's cycles in a second, its 16 MHz clock)
+    static constexpr uint64_t kV25Hz = 16000000;
+    // (Batsugun's board) the DIP switches the V25 reads at its ports (the board's: SW1, SW2, the region jumpers)
+    const uint16_t *dips = nullptr;
+    // (Batsugun's board) the V25 held in reset (bit 5 of the 68000's 20001D, 0), or let go and begun from its reset at
+    // the 68000's time `cpuCycles`
+    void HoldV25(bool hold, uint64_t cpuCycles);
     // Brings the Z80 and the chips up to the 68000's time (its cycles since reset)
     void RunTo(uint64_t cpuCycles);
 
@@ -144,6 +152,10 @@ public:
         mix(&z80.iy, sizeof z80.iy);
         mix(&z80.cycles, sizeof z80.cycles);
         mix(&m_latches, sizeof m_latches);
+        if (m_v25) {
+            mix(&m_v25->clocks, sizeof m_v25->clocks);
+            mix(&m_v25Held, sizeof m_v25Held);
+        }
     }
     // (for the tools) the Z80's memory as it sees it now, 64 KB; and how many commands and answers there have been
     void Image(std::vector<uint8_t> &image);
@@ -203,6 +215,18 @@ private:
     void BatriderOut(uint8_t port, uint8_t value);
     uint8_t GareggaRead(uint16_t address);
     void GareggaWrite(uint16_t address, uint8_t value);
+    // (Batsugun's board: the V25, its memory and ports as the board wires them)
+    struct V25Side : V25Bus {
+        CaveZ80 &side;
+        explicit V25Side(CaveZ80 &side) : side(side) {}
+        uint8_t Read8(uint32_t address) override;
+        void Write8(uint32_t address, uint8_t value) override;
+        uint8_t ReadPort(int which) override;
+    };
+    V25Side m_v25Bus{*this};
+    std::unique_ptr<V25> m_v25;
+    bool m_v25Held = true;
+    void BatsugunRunTo(uint64_t to);
 };
 
 } // namespace spelunk

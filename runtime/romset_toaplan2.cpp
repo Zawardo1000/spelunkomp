@@ -120,10 +120,15 @@ bool LoadSet(const std::string &where, const GameConfig &config, Toaplan2 &board
                 continue;
             }
         }
-        std::vector<uint8_t> tiles, text;
+        std::vector<uint8_t> tiles, tiles2, text;
         if (!joined("z80", board.z80.rom) || !joined("tiles", tiles) || !joined("sound", board.soundRom)) {
             continue;
         }
+        // (Batsugun's board: the second video chip's own tiles)
+        if (!value("tiles2").empty() && !joined("tiles2", tiles2)) {
+            continue;
+        }
+        board.video2.pixels = Gp9001Pixels(tiles2);
         if (!value("text").empty() && !joined("text", text)) {
             continue;
         }

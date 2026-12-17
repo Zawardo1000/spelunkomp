@@ -67,7 +67,11 @@ Haywood) and `toaplan_txtilemap.cpp` (Quench, Yochizo, David Haywood) as the ref
 `src/devices/machine/nmk112.cpp` (Alex W. Jackson), as for DonPachi. Armed Police Batrider's and Battle Bakraid's boards (machine/toaplan2_batrider.cpp, the tile banks
 and RAM text tiles in machine/gp9001.*, its sound side in machine/cave_z80.*) was written with MAME's
 `src/mame/toaplan/raizing_batrider.cpp` (the same authors) beside psomashekar's Raizing FPGA core (GPL-3.0), whose
-behaviour it copies where the two differ; no code of either is copied.
+behaviour it copies where the two differ; no code of either is copied. Batsugun's board (machine/toaplan2_batsugun.cpp,
+its V25 side in machine/cave_z80.*: the memory map, the mix of the two GP9001s, the V25's wiring) was written with
+MAME's `src/mame/toaplan/batsugun.cpp` (Quench, Yochizo, David Haywood). The NEC V25 (machine/v25.*) was written from
+the hardware's own recordings (SingleStepTests' V20 suite, MIT) with MAME's `src/devices/cpu/nec` (Bryan McPhail and
+others) read as documentation for the V25's own parts and the source of its instructions' clock counts.
 
 ## ymfm (BSD-3-Clause)
 
