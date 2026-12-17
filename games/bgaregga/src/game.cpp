@@ -5,6 +5,10 @@
 #include "../../../runtime/shmup.h"
 #include "bgaregga.h"
 
+#include <algorithm>
+#include <cstdio>
+#include <string>
+
 namespace spelunk {
 
 namespace {
@@ -49,6 +53,80 @@ namespace {
         at += static_cast<uint32_t>(Signed(board, at + Word(board, record + static_cast<uint32_t>(first))));
         at += static_cast<uint32_t>(Signed(board, at + Word(board, record + static_cast<uint32_t>(second))));
         return at;
+    }
+
+    // The first tile of every sprite in the bullets' sets of pictures and the missiles' tables (bgaregga::kBulletSets,
+    // kMissileTables), by tile number
+    std::vector<bool> BulletTiles(const Board &board) {
+        std::vector<bool> tiles(1 << 18);
+        size_t count = 0;
+        auto table = [&](uint32_t table) {
+            for (uint32_t at = table; Word(board, at) != 0 && at < table + 128; at += 2) {
+                const uint32_t sprite = table + static_cast<uint32_t>(Signed(board, at));
+                const uint32_t attributes = Word(board, sprite);
+                // (past a set's tables some offsets lead to what is not a sprite: bit 15 clear)
+                if (attributes & 0x8000) {
+                    const uint32_t tile = (attributes & 3) << 16 | Word(board, sprite + 2);
+                    count += !tiles[tile];
+                    tiles[tile] = true;
+                }
+            }
+        };
+        for (const uint32_t set : bgaregga::kBulletSets) {
+            for (int n = 0; n < Signed(board, set) / 2; n++) {
+                table(set + static_cast<uint32_t>(Signed(board, set + n * 2)));
+            }
+        }
+        for (const uint32_t missile : bgaregga::kMissileTables) {
+            table(missile);
+        }
+        // (217 bullets' sprites and 144 missiles', each looked at when found: another count, another program)
+        if (count != 361) {
+            fprintf(stderr, "bgaregga: %zu bullet sprites found, not the 361 expected\n", count);
+        }
+        return tiles;
+    }
+
+    // The rank as a part of the way from the easiest to the floor, while a game is played (a stage of the seven)
+    bool Rank(const Board &board, int &value, int &most) {
+        const uint32_t floor = Long(board, bgaregga::kRankFloor);
+        const uint8_t stage = board.ram[bgaregga::kStage & 0xFFFF];
+        if (stage < 1 || stage > bgaregga::kStages || floor >= bgaregga::kRankEasiest) {
+            return false;
+        }
+        most = static_cast<int>(bgaregga::kRankEasiest - floor);
+        value = std::clamp(static_cast<int>(bgaregga::kRankEasiest) - static_cast<int>(Long(board, bgaregga::kRank)), 0, most);
+        return true;
+    }
+
+    // The next items of the cycle (bgaregga::kItemCycle), from the one the next drop leaves on, while a game is played
+    std::string NextItems(const Board &board) {
+        using namespace bgaregga;
+        const uint8_t stage = board.ram[kStage & 0xFFFF];
+        if (stage < 1 || stage > kStages) {
+            return std::string();
+        }
+        auto name = [](uint8_t code) -> std::string {
+            switch (code) {
+            case 0x00: return "POWER";
+            case 0x02: return "POWER+";
+            case 0x08: return "OPTION";
+            case 0x0A: return "MEDAL";
+            default: return "?";
+            }
+        };
+        // (as 02C47C moves on: one on, and back to the first at the table's end)
+        int at = board.ram[kItemNext & 0xFFFF];
+        auto next = [&] {
+            at = at + 1 < kItemCycleMost && !(board.program[kItemCycle + at + 1] & 0x80) ? at + 1 : 0;
+            return board.program[kItemCycle + at];
+        };
+        const int kills = kItemKillsEach - board.ram[kItemKills & 0xFFFF];
+        std::string text = name(next()) + "  IN " + std::to_string(kills) + "\nTHEN";
+        for (int i = 0; i < 3; i++) {
+            text += " " + name(next());
+        }
+        return text;
     }
 
     // Game::hitBoxes: as the game's tests (00B28C) see them after the frame
@@ -139,12 +217,40 @@ const Game &ThisGame() {
             const uint8_t tune = board.ram[bgaregga::kTune & 0xFFFF];
             return tune == bgaregga::kBossTune || tune == bgaregga::kBigBossTune;
         };
+        f.unlocks = {{bgaregga::kHiddenShips, 0xFF}};
+        f.unlockWords = "the four hidden ships (Gain, Chitta, Miyamoto and Bornnam) on the select screen";
         f.hitBoxes = HitBoxes;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(bgaregga::kCredits, f);
+        // (the bullets drawn in another colour: only the picture, each player's own online, as M2's Rev.2016 has it)
+        static const size_t bulletColourAt = g.features.size();
+        g.features.push_back({"bullet_colour", "Display", "Bullet colour",
+                              "The enemies' bullets drawn in shades of another colour, to stand out from the explosions and "
+                              "the ground behind them. Only the picture changes: the game plays as ever.",
+                              0, {"As the game has them", "Pink", "Cyan", "Green", "White"}});
+        // (the gadgets, port/gadgets.h: the rank over time, from the game's easiest to its floor; the items to come)
+        g.gadgets = {
+            {"RANK", Gadget::Kind::Graph,
+             [](const Board &board) {
+                 int value, most;
+                 if (!Rank(board, value, most)) {
+                     return std::string();
+                 }
+                 const long long tenths = value * 1000LL / most;
+                 return std::to_string(tenths / 10) + "." + std::to_string(tenths % 10) + "%";
+             },
+             Rank, 0xFF4070FFu},
+            {"NEXT ITEM", Gadget::Kind::Words, NextItems},
+        };
         // (the shared features, then: a bomb stock filled again is drawn again)
         static void (*const shared)(Board &, const std::vector<int> &) = g.beforeFrame;
         g.beforeFrame = [](Board &board, const std::vector<int> &values) {
+            static constexpr uint32_t kTints[] = {0, 0xFF00FF, 0x40E8FF, 0x60FF60, 0xFFFFFF};
+            const int colour = bulletColourAt < values.size() ? values[bulletColourAt] : 0;
+            board.video.bulletTint = colour > 0 && colour < 5 ? kTints[colour] : 0;
+            if (board.video.bulletTiles.empty()) {
+                board.video.bulletTiles = BulletTiles(board);
+            }
             const uint8_t before = Byte(board, bgaregga::kBombStock), safe = Byte(board, bgaregga::kSafeFrames);
             shared(board, values);
             if (Byte(board, bgaregga::kBombStock) != before) {

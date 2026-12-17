@@ -191,6 +191,14 @@ Now (port/main.cpp's Sound):
 - **Slowed or faster** (the Speed row), the stream is played slower or faster by as much, as cps2recomp does (before,
   the sound was off away from full speed). Stopped, a frame on plays that frame's sound. Fast forward is silent.
 
+- **More waits after a gap.** A frame later than the 10 ms covers (on a slower machine, a frame run again for
+  run-ahead on a change of the controls in the heaviest games, SaiDaiOuJou's bosses) leaves the device nothing to play:
+  a crackle. After each such gap 5 ms more waits, up to 30 ms more, given back 5 ms at a time after a minute with no
+  gap; a machine that never runs dry keeps the 10 ms. A gap is told by the time (the frame's sound coming after what
+  waited would have run out), not by the stream's count, which never reaches 0 (SDL keeps a few samples back for its
+  converter: before, the log's "ran dry" never counted one). `SPELUNK_LATE_EVERY=N` holds every Nth frame up 25 ms
+  to try it.
+
 In these runs the sound never ran dry (a gap heard: nothing waiting when a frame's sound came, after a second of
 steady play) and no frame's sound was left out. About one frame (15 ms) is left: the device's buffer and the margin
 that keeps it from running dry when the host is a few milliseconds late with a frame.

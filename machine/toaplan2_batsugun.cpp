@@ -146,7 +146,7 @@ void Toaplan2::BatsugunDraw() {
             first[n] = b;
         }
     }
-    Gp9001::Colours(first.data(), video.palette.data(), m_picture.data());
+    Gp9001::Colours(first.data(), video.palette.data(), m_picture.data(), video.bulletTint);
 }
 
 } // namespace spelunk
