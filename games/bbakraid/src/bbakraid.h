@@ -37,6 +37,9 @@ constexpr uint32_t kPilotLost = 0x030970;
 // bytes
 constexpr uint32_t kMapCommand = 0x00D2CA, kStageBegins = 0x00D2FC;
 constexpr uint32_t kRound = 0x20DFCB, kMap = 0x20DFCC, kDemo = 0x20DFBF;
+// The name at the top of the picture (eight text-layer words), written by 00DF7A from the name table: the stage's at
+// its start, a boss's as it arrives (Straight to the boss's cue: runtime/batrider_boxes.h)
+constexpr uint32_t kNameShown = 0x203E72, kNames = 0x00DF9E;
 constexpr int kStages = 8;
 // Where each map's command 0824 is in the script (its handler is entered with a5 2 past it)
 constexpr uint32_t kStageScript[kStages] = {0x02490C, 0x024ABC, 0x0250F0, 0x0254E6, 0x026246, 0x0267F0, 0x026F5C, 0x027594};

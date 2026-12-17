@@ -50,6 +50,7 @@ const Game &ThisGame() {
                     "Stage 5 (High-Way)", "Stage 6 (Z.City)", "Stage 7 (Building)"};
         f.newGame = shmup::HookAt(batrider::kMapCommand);
         f.stageWord = batrider::kRound - 1;
+        f.firstStageByte = batrider::kRound;
         f.beginStage = shmup::HookAt(batrider::kStageBegins);
         f.newGameStage = [](M68K &cpu, Board &board, int stage) {
             using namespace batrider;
@@ -64,6 +65,9 @@ const Game &ThisGame() {
         f.safeFrames = batrider::kInvulnerable;
         f.safeFramesHeld = 0xFF;
         f.safeFramesBytes = 1;
+        f.bossOn = [](const Board &board) {
+            return batrider_boxes::NameIsNotTheStages(board, batrider::kNameShown, batrider::kNames, batrider::kMap);
+        };
         f.hitBoxes = HitBoxes;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(batrider::kCredits, f);

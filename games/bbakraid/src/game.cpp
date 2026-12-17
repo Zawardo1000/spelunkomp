@@ -58,6 +58,7 @@ const Game &ThisGame() {
         f.stages = {"Forest", "Desert", "Cloud", "Naval", "Sea Side", "Valley", "Railroad", "Empire"};
         f.newGame = shmup::HookAt(bbakraid::kMapCommand);
         f.stageWord = bbakraid::kRound - 1;
+        f.firstStageByte = bbakraid::kRound;
         f.beginStage = shmup::HookAt(bbakraid::kStageBegins);
         f.newGameStage = [](M68K &cpu, Board &board, int stage) {
             using namespace bbakraid;
@@ -72,6 +73,9 @@ const Game &ThisGame() {
         f.safeFrames = bbakraid::kInvulnerable;
         f.safeFramesHeld = 0xFF;
         f.safeFramesBytes = 1;
+        f.bossOn = [](const Board &board) {
+            return batrider_boxes::NameIsNotTheStages(board, bbakraid::kNameShown, bbakraid::kNames, bbakraid::kMap);
+        };
         f.hitBoxes = HitBoxes;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(bbakraid::kCredits, f);

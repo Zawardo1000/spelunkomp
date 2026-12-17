@@ -126,4 +126,22 @@ inline void HitBoxes(const Board &board, const Places &at, std::vector<HitBox> &
     }
 }
 
+// A boss is on (the training feature Straight to the boss) while the name the game shows at the top of the picture is
+// not the stage's own: at a boss's arrival the game writes the boss's name there (Batrider's CONFRICT where M.CITY
+// was). The name is eight characters of text-layer words in work RAM (`shown`: the character in each word's low byte);
+// the stage's, eight bytes in the program's name table (`table`: a word offset from the table for each name, by the
+// map's number)
+inline bool NameIsNotTheStages(const Board &board, uint32_t shown, uint32_t table, uint32_t map) {
+    const uint32_t name = table + Word(board, table + Byte(board, map) * 2u);
+    bool blank = true, same = true;
+    for (uint32_t i = 0; i < 8; i++) {
+        const uint8_t c = Byte(board, shown + i * 2 + 1);
+        const uint32_t at = name + i;
+        const uint8_t own = at < board.program.size() ? board.program[at] : 0;
+        blank = blank && (c == ' ' || c == 0);
+        same = same && c == own;
+    }
+    return !blank && !same;
+}
+
 } // namespace spelunk::batrider_boxes

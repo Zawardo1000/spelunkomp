@@ -38,6 +38,9 @@ constexpr uint32_t kPilotLost = 0x02FA5E;
 // invulnerability switch on, the script's 0824 commands by its bytes
 constexpr uint32_t kMapCommand = 0x010B50, kStageBegins = 0x011BEA;
 constexpr uint32_t kRound = 0x20E6A9, kMap = 0x20E6AA, kDemo = 0x20E69D;
+// The name at the top of the picture (eight text-layer words), written by 011BEA from the name table: the stage's at
+// its start, a boss's as it arrives (Straight to the boss's cue: runtime/batrider_boxes.h)
+constexpr uint32_t kNameShown = 0x203E66, kNames = 0x011C0C;
 constexpr int kStages = 7;
 // Where each stage's command 0824 is in the script (its handler is entered with a5 2 past it)
 constexpr uint32_t kStageScript[kStages] = {0x0220F0, 0x023616, 0x024424, 0x02482E, 0x025D92, 0x0263F6, 0x02847E};

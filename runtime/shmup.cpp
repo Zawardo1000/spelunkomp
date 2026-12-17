@@ -178,6 +178,9 @@ void Install(Board &board, const Facts &facts) {
             return false; // (nothing for the training features to do: with them off, nothing here touches the game)
         }
         if (f.newGameStage) {
+            if (f.firstStageByte && Read(b, f.firstStageByte, 1) != 0) {
+                return false; // (a later stage's, or a boss's, part of the script)
+            }
             f.newGameStage(c, b, g_stage);
             Beginning(b) = f.sendOn && (f.sendOnStages >> g_stage & 1) ? kSendOn : kBegun;
             return false;
