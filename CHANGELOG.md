@@ -7,6 +7,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Bullet colour** (Battle Garegga, Display > Bullet colour): the enemies' bullets and missiles in shades of pink,
+  cyan, green or white, to stand out from the explosions and the ground, as M2's Rev.2016 offers. Only the picture
+  changes: replays, online play and the game itself are as before.
 - **Hidden ships** (Battle Garegga, Game > Unlock hidden content): Gain, Chitta, Miyamoto and Bornnam on the select
   screen without the title's code.
 

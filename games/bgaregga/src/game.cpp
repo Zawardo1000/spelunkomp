@@ -5,6 +5,8 @@
 #include "../../../runtime/shmup.h"
 #include "bgaregga.h"
 
+#include <cstdio>
+
 namespace spelunk {
 
 namespace {
@@ -49,6 +51,38 @@ namespace {
         at += static_cast<uint32_t>(Signed(board, at + Word(board, record + static_cast<uint32_t>(first))));
         at += static_cast<uint32_t>(Signed(board, at + Word(board, record + static_cast<uint32_t>(second))));
         return at;
+    }
+
+    // The first tile of every sprite in the bullets' sets of pictures and the missiles' tables (bgaregga::kBulletSets,
+    // kMissileTables), by tile number
+    std::vector<bool> BulletTiles(const Board &board) {
+        std::vector<bool> tiles(1 << 18);
+        size_t count = 0;
+        auto table = [&](uint32_t table) {
+            for (uint32_t at = table; Word(board, at) != 0 && at < table + 128; at += 2) {
+                const uint32_t sprite = table + static_cast<uint32_t>(Signed(board, at));
+                const uint32_t attributes = Word(board, sprite);
+                // (past a set's tables some offsets lead to what is not a sprite: bit 15 clear)
+                if (attributes & 0x8000) {
+                    const uint32_t tile = (attributes & 3) << 16 | Word(board, sprite + 2);
+                    count += !tiles[tile];
+                    tiles[tile] = true;
+                }
+            }
+        };
+        for (const uint32_t set : bgaregga::kBulletSets) {
+            for (int n = 0; n < Signed(board, set) / 2; n++) {
+                table(set + static_cast<uint32_t>(Signed(board, set + n * 2)));
+            }
+        }
+        for (const uint32_t missile : bgaregga::kMissileTables) {
+            table(missile);
+        }
+        // (217 bullets' sprites and 144 missiles', each looked at when found: another count, another program)
+        if (count != 361) {
+            fprintf(stderr, "bgaregga: %zu bullet sprites found, not the 361 expected\n", count);
+        }
+        return tiles;
     }
 
     // Game::hitBoxes: as the game's tests (00B28C) see them after the frame
@@ -144,9 +178,21 @@ const Game &ThisGame() {
         f.hitBoxes = HitBoxes;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(bgaregga::kCredits, f);
+        // (the bullets drawn in another colour: only the picture, each player's own online, as M2's Rev.2016 has it)
+        static const size_t bulletColourAt = g.features.size();
+        g.features.push_back({"bullet_colour", "Display", "Bullet colour",
+                              "The enemies' bullets drawn in shades of another colour, to stand out from the explosions and "
+                              "the ground behind them. Only the picture changes: the game plays as ever.",
+                              0, {"As the game has them", "Pink", "Cyan", "Green", "White"}});
         // (the shared features, then: a bomb stock filled again is drawn again)
         static void (*const shared)(Board &, const std::vector<int> &) = g.beforeFrame;
         g.beforeFrame = [](Board &board, const std::vector<int> &values) {
+            static constexpr uint32_t kTints[] = {0, 0xFF00FF, 0x40E8FF, 0x60FF60, 0xFFFFFF};
+            const int colour = bulletColourAt < values.size() ? values[bulletColourAt] : 0;
+            board.video.bulletTint = colour > 0 && colour < 5 ? kTints[colour] : 0;
+            if (board.video.bulletTiles.empty()) {
+                board.video.bulletTiles = BulletTiles(board);
+            }
             const uint8_t before = Byte(board, bgaregga::kBombStock), safe = Byte(board, bgaregga::kSafeFrames);
             shared(board, values);
             if (Byte(board, bgaregga::kBombStock) != before) {
