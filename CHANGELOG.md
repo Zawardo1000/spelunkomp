@@ -7,6 +7,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Psikyo's SH-2 boards, with Strikers 1945 II, Strikers 1945 III and Dragon Blaze.** The SH-2 is the CV1000's SH-3
+  core built as an SH-2, its translated code checked against the interpreter; the PS6406B's sprites, scaling layers
+  and blending, and the YMF278B's music, are new. Free play; the board's slowdown is not modelled yet
+  ([docs/PSIKYOSH.md](docs/PSIKYOSH.md)).
 - **More gadgets** (Display > Gadgets): Mushihimesama's rank as a graph and what it is made of; Espgaluda II's
   Kakusei multiplier (to 100, 500 in a Zesshikai); Futari's counters in every set (the counter and the total, or
   Maniac's and God's multiplier and its meter); Akai Katana's gold coins and what they would score now; Deathsmiles'

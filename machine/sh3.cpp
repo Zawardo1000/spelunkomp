@@ -179,6 +179,7 @@ SH3::SH3() {
     Reset();
 }
 
+#ifndef SPELUNK_SH2 // (the SH-2 build has its own: sh2_onchip.cpp)
 // Power on: privileged, the second register bank, interrupts blocked, running from the start of the boot flash
 void SH3::Reset() {
     R.fill(0);
@@ -194,6 +195,7 @@ void SH3::Reset() {
     eventAt = ~0ull;
     RecalcInterrupts();
 }
+#endif // !SPELUNK_SH2
 
 void SH3::Watch(uint32 a, uint32 v, unsigned size) {
     const uint32 p = a & 0x1FFFFFFFu;
@@ -235,6 +237,7 @@ void SH3::SetSR(uint32 value) {
     RecalcInterrupts();
 }
 
+#ifndef SPELUNK_SH2 // (the SH-2 build has its own: sh2_onchip.cpp)
 // ---------------------------------------------------------------------------------------------------------
 // Interrupts and exceptions
 
@@ -305,6 +308,7 @@ void SH3::TakeException(uint32 code, uint32 returnPc) {
     SetSR(GetSR() | kSrMD | kSrRB | kSrBL);
     PC = VBR + 0x100;
 }
+#endif // !SPELUNK_SH2
 
 // ---------------------------------------------------------------------------------------------------------
 // Running
@@ -746,6 +750,7 @@ void SH3::PollTurn(uint32 target) {
 #endif
 }
 
+#ifndef SPELUNK_SH2 // (the SH-2 build has its own: sh2_onchip.cpp)
 // ---------------------------------------------------------------------------------------------------------
 // Timers: TCNT counts down at the peripheral clock (a quarter of the CPU's) divided by 4, 16, 64 or 256
 
@@ -1031,6 +1036,7 @@ void SH3::RunDma(unsigned channel) {
     DMATCR[channel] = 0;
     chcr |= 2; // TE
 }
+#endif // !SPELUNK_SH2
 
 void SH3::Serialize(Archive &ar) {
     ar.Mark(0x53483320);
@@ -1085,6 +1091,9 @@ void SH3::Serialize(Archive &ar) {
     ar.Pod(DMAOR);
     ar.Pod(portOut);
     ar.Pod(misc);
+#ifdef SPELUNK_SH2
+    ar.Pod(sh2);
+#endif
     if (!ar.Saving()) {
         // (every page of translated code is compared again; the interrupt state is worked out again)
         if (!keepEpochs) {

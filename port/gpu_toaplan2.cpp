@@ -9,10 +9,6 @@
 
 namespace spelunk {
 
-namespace {
-    constexpr int kW = Gp9001::kWidth, kH = Gp9001::kHeight;
-}
-
 GpuToaplan2::~GpuToaplan2() {
     Shutdown();
 }
@@ -33,7 +29,7 @@ bool GpuToaplan2::Init(SDL_Window *window) {
     if (!Open(window)) {
         return false;
     }
-    m_picture = MakeTexture(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, kW, kH, SDL_GPU_TEXTUREUSAGE_SAMPLER);
+    m_picture = MakeTexture(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, m_w, m_h, SDL_GPU_TEXTUREUSAGE_SAMPLER);
     SDL_GPUShader *screen = MakeShader(k_screen_tp2_frag_spirv, sizeof k_screen_tp2_frag_spirv, k_screen_tp2_frag_msl, true, 1, 1);
     // (the base keeps the screen's shader: the window's pipeline, made again for another window)
     const bool ok = m_picture && screen && SetScreenShader(screen);
@@ -46,12 +42,12 @@ bool GpuToaplan2::Init(SDL_Window *window) {
 }
 
 void GpuToaplan2::Render(const uint32_t *pixels) {
-    void *data = MapUpload(kW * kH * 4);
-    std::memcpy(data, pixels, kW * kH * 4);
+    void *data = MapUpload(m_w * m_h * 4);
+    std::memcpy(data, pixels, m_w * m_h * 4);
     SDL_UnmapGPUTransferBuffer(m_device, m_upload);
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(m_device);
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
-    UploadRows(copy, m_picture, 0, 0, kW, kH);
+    UploadRows(copy, m_picture, 0, 0, m_w, m_h);
     SDL_EndGPUCopyPass(copy);
     SubmitWork(cmd);
 }
@@ -67,15 +63,15 @@ void GpuToaplan2::ScreenToPixels(int turn, int width, int height, std::vector<ui
 }
 
 void GpuToaplan2::ReadScreen(uint32_t *out) {
-    Download(m_picture, 0, 0, kW, kH, out, kW * kH * 4);
+    Download(m_picture, 0, 0, m_w, m_h, out, m_w * m_h * 4);
 }
 
 void GpuToaplan2::StartScreenRead(int which) {
-    StartRead(which, m_picture, 0, 0, kW, kH, kW * kH * 4);
+    StartRead(which, m_picture, 0, 0, m_w, m_h, m_w * m_h * 4);
 }
 
 bool GpuToaplan2::EndScreenRead(int which, uint32_t *out) {
-    return EndRead(which, out, kW * kH * 4);
+    return EndRead(which, out, m_w * m_h * 4);
 }
 
 } // namespace spelunk

@@ -42,7 +42,9 @@ The SH-3 core, the block dispatcher and the translator are adapted from the same
 published); the save-state archive, the
 zip reader and the PNG writer are from cps2recomp. The 68000 (machine/m68k.*), its translator (tools/m68k/), the
 translated code's runtime and block checker (runtime/native68k.h, runtime/recomp68k.cpp) and the 93C46 EEPROM
-(machine/eeprom93c46.*) are cps2recomp's, with what is CPS-2's own taken out.
+(machine/eeprom93c46.*) are cps2recomp's, with what is CPS-2's own taken out. The SH-2's own parts in the SH-2 build
+of the CPU core (machine/sh2_onchip.cpp: its exceptions, interrupt controller, free-running timer, divider and DMA
+controller) are the SH7604's of satrecomp.
 
 ## MAME: Cave's 68000 boards (BSD-3-Clause, as above)
 
@@ -76,12 +78,19 @@ Batsugun's with one GP9001) was written with MAME's `src/mame/toaplan/vfive.cpp`
 table is MAME's `src/mame/toaplan/toaplan_v25_tables.h` (BSD-3-Clause; Quench, Yochizo, David Haywood), kept as MAME
 publishes it in `third_party/toaplan_v25_tables.h` (machine/toaplan_v25.h reads it).
 
+## MAME: Psikyo's SH-2 boards (BSD-3-Clause, as above)
+
+The memory map, interrupts, inputs, EEPROM wiring and frame of Psikyo's PS5 and PS5V2 boards (machine/psikyosh.*), and
+the PS6406B video chip's memory, registers, sprites, zoom, layers, line effects, alpha and order of drawing
+(machine/psikyosh_video.cpp), were written with MAME's `src/mame/psikyo/psikyosh.cpp` and `psikyosh_v.cpp` (David
+Haywood, Paul Priest) as the reference.
+
 ## ymfm (BSD-3-Clause)
 
 Yamaha FM synthesis by Aaron Giles, [ymfm](https://github.com/aaronsgiles/ymfm) revision 81aec25, copyright (c) 2021
-Aaron Giles: the YM2203 of Mazinger Z's board and the YM2151 of Air Gallet's. Its sources are kept as published:
-`third_party/ymfm.h`, `ymfm_fm.h`, `ymfm_fm.ipp`, `ymfm_opn.*`, `ymfm_ssg.*`, `ymfm_adpcm.*` (the YM2203's file includes
-them) and `ymfm_opm.*`. The licence's text is the one above, with its own copyright line, at the top of each file.
+Aaron Giles: the YM2203 of Mazinger Z's board, the YM2151 of Air Gallet's and the YMF278B of Psikyo's SH-2 boards. Its
+sources are kept as published: `third_party/ymfm.h`, `ymfm_fm.h`, `ymfm_fm.ipp`, `ymfm_opn.*`, `ymfm_ssg.*`,
+`ymfm_adpcm.*` (the YM2203's file includes them), `ymfm_opm.*`, `ymfm_opl.*` and `ymfm_pcm.*`. The licence's text is the one above, with its own copyright line, at the top of each file.
 
 ## MAME: IGS's PGM board (BSD-3-Clause, as above)
 

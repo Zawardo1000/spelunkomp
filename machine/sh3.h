@@ -4,6 +4,13 @@
 // peripherals the games use (the interrupt controller with its IRQ pins, the three timers, the I/O ports). The MMU
 // is not modelled: addresses are physical (the low 29 bits) in every area but P4.
 //
+// Built with SPELUNK_SH2 (Psikyo's SH-2 boards, machine/psikyosh.h), the same core is the SH-3's elder, a Hitachi
+// SH-2 (SH7604): the instructions are the SH-3's less a few no SH-2 program has; what differs is the way into and
+// out of an exception (SR and PC pushed on the stack, the handler's address from the vector table at VBR), the status
+// register (no banks, no block bit), where RAM and the program are, and the on-chip peripherals (sh2_onchip.cpp:
+// the interrupt controller, the free-running timer, the divider and the DMA controller, from the author's
+// satrecomp SH-2).
+//
 // The instructions themselves are in sh3_ops.h, written once and used by both this interpreter and the translated
 // code, so the two cannot disagree about what an instruction does.
 //
@@ -79,7 +86,11 @@ enum : uint32 {
     kSrBL = 1u << 28,
     kSrRB = 1u << 29,
     kSrMD = 1u << 30,
+#ifdef SPELUNK_SH2
+    kSrMask = 0x000003F3u, // (the SH-2's: M Q I3-I0 S T)
+#else
     kSrMask = 0x700003F3u,
+#endif
 };
 
 class SH3 {
@@ -130,6 +141,19 @@ public:
     void Step();
 
     // --- memory ---
+#ifdef SPELUNK_SH2
+    // (Psikyo's SH-2 boards: 1 MB of main RAM at 0x06000000, and the program ROM at 0, where the game runs from; both
+    // in the cached area and its cache-through mirror, 0x20000000 on)
+    uint8 *ram = nullptr;
+    static constexpr uint32 kRamSize = 0x00100000u;
+    Bus *bus = nullptr;
+    static bool IsRam(uint32 a) {
+        return (a & 0xDFF00000u) == 0x06000000u;
+    }
+    static bool IsFlash(uint32 a) {
+        return (a & 0xDFF00000u) == 0;
+    }
+#else
     uint8 *ram = nullptr; // main RAM at 0x0C000000: 8 MB on a CV1000-B, 16 MB on a CV1000-D (16 MB is kept for both)
     static constexpr uint32 kRamSize = 0x01000000u;
     Bus *bus = nullptr;
@@ -140,6 +164,58 @@ public:
     static bool IsFlash(uint32 a) {
         return (a & 0x1FFFFFFFu) < 0x400000u && a < 0xE0000000u;
     }
+#endif
+    // RTE: where it returns to, with SR put back (the SH-3's from SSR and SPC; the SH-2's popped off the stack, PC first)
+    uint32 ReturnFromException() {
+#ifdef SPELUNK_SH2
+        const uint32 target = Read32(R[15]);
+        R[15] += 4;
+        const uint32 status = Read32(R[15]);
+        R[15] += 4;
+        SetSR(status);
+        return target;
+#else
+        SetSR(SSR);
+        return SPC;
+#endif
+    }
+#ifdef SPELUNK_SH2
+    // The SH-2's interrupt request lines from the board (IRL1-IRL15, an interrupt's level): `level` held from now on
+    // (0: none), until the board takes it back. The vector is the level's auto-vector, 64 + level / 2
+    void SetExternalLevel(uint32 level) {
+        sh2.externalLevel = static_cast<uint8>(level);
+        RecalcInterrupts();
+    }
+    // The SH7604's on-chip peripherals (sh2_onchip.cpp)
+    struct Sh2OnChip {
+        uint8 externalLevel = 0;
+        uint8 pendingVector = 0, pendingSource = 0;
+        uint16 ICR = 0, IPRA = 0, IPRB = 0, VCRA = 0, VCRB = 0, VCRC = 0, VCRD = 0, VCRWDT = 0, VCRDIV = 0;
+        uint32 VCRDMA[2] = {};
+        // The free-running timer
+        uint8 TIER = 0x01, FTCSR = 0, TCR = 0, TOCR = 0xE0;
+        uint16 FRC = 0, OCRA = 0xFFFF, OCRB = 0xFFFF, FICR = 0;
+        uint8 latch = 0;
+        uint64 partial = 0, synced = 0;
+        // The divider
+        uint32 DVSR = 0, DVDNT = 0, DVCR = 0, DVDNTH = 0, DVDNTL = 0, DVDNTUH = 0, DVDNTUL = 0;
+        // The DMA controller
+        struct Channel {
+            uint32 source = 0, target = 0, count = 0, control = 0;
+            uint8 request = 0;
+        } dma[2];
+        uint32 DMAOR = 0;
+        uint8 CCR = 0;
+        uint16 BCR1 = 0x03F0, BCR2 = 0x00FC, WCR = 0xAAFF, MCR = 0, RTCSR = 0, RTCNT = 0, RTCOR = 0;
+        uint8 WTCSR = 0x18, WTCNT = 0, RSTCSR = 0x1F;
+        std::array<uint8, 0x1000> cacheData{}; // (the cache's data array, which programs can use as RAM)
+    } sh2;
+    void Sh2SyncTimer();
+    void Sh2Divide32();
+    void Sh2Divide64();
+    void Sh2RunDma(unsigned channel);
+    uint64 Sh2NextTimerEvent() const;
+#endif
     // The board's slowdown (bus_timing.h): with `timing` on, every data access is charged what the pipeline, the
     // cache and the bus make it cost beyond the instruction's own cycles. `at` is the address of the instruction
     // making it (set as each instruction that touches memory begins); the model reads the code it walks from RAM
