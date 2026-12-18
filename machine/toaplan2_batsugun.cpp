@@ -7,11 +7,14 @@
 //
 //   000000  the program (512 KB)              100000  work RAM (64 KB)
 //   200010  player 1   200014  player 2   200018  coins, starts, test (1: on)
-//   20001D  the coin counters, and bit 5 the V25's reset line (0: held in reset)
+//   20001D  the coin counters, and bit 5 the V25's reset line (0: held in reset; V-Five's bit 4)
 //   210000  the RAM shared with the V25 (32 KB, on the odd bytes)
 //   300000  the first GP9001   400000  the palette (4 KB, the two chips' one)   500000  the second GP9001
 //   700000  the video's line counter (the first chip's)
 //   Interrupt: level 4, the first chip's, at the blank; answered by writing its register 0E or 0F.
+//
+// V-Five's board (board = vfive: Toaplan's TP-027, 1992-93) is this with one GP9001 (nothing at 500000), the 68000 and
+// the V25 at 10 MHz, the V25's opcodes scrambled and a YM2151 alone for sound, as MAME's vfive.cpp describes it.
 #include "toaplan2.h"
 
 namespace spelunk {
@@ -97,7 +100,7 @@ void Toaplan2::BatsugunWrite(uint32_t address, uint16_t value, uint16_t mask) {
     if (address == 0x20001C && (mask & 0x00FF)) {
         // The coin counters, and the V25's reset line: its side brought up to now, then held or let go
         RunSoundTo(cpu.WriteTime());
-        z80.HoldV25(!(value & 0x20), cpu.WriteTime());
+        z80.HoldV25(!(value & (m_vfive ? 0x10 : 0x20)), cpu.WriteTime()); // (V-Five's: bit 4)
         return;
     }
     if (address >= 0x210000 && address < 0x220000) {
@@ -134,6 +137,12 @@ void Toaplan2::BatsugunWrite(uint32_t address, uint16_t value, uint16_t mask) {
 void Toaplan2::BatsugunDraw() {
     static thread_local std::vector<uint16_t> first, second;
     first.resize(Gp9001::kWidth * Gp9001::kHeight);
+    if (m_vfive) {
+        // (V-Five's board: the one chip)
+        video.DrawPens(first.data());
+        Gp9001::Colours(first.data(), video.palette.data(), m_picture.data(), video.bulletTint);
+        return;
+    }
     second.resize(first.size());
     video.DrawPens(first.data());
     video2.DrawPens(second.data());

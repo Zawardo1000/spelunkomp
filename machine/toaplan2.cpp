@@ -24,12 +24,14 @@ Toaplan2::Toaplan2()
 }
 
 bool Toaplan2::SetBoard(const std::string &name) {
-    if (name != "bgaregga" && name != "sstriker" && name != "kingdmgp" && name != "batrider" && name != "bbakraid" && name != "batsugun") {
+    if (name != "bgaregga" && name != "sstriker" && name != "kingdmgp" && name != "batrider" && name != "bbakraid" && name != "batsugun" && name != "vfive") {
         return false;
     }
     boardName = name;
     m_bakraid = name == "bbakraid";
-    m_batsugun = name == "batsugun";
+    m_vfive = name == "vfive";
+    m_batsugun = name == "batsugun" || m_vfive;
+    lineCycles = m_vfive ? kLineCycles * 10 / 16 : kLineCycles;
     m_batrider = name == "batrider" || m_bakraid;
     eeprom.c66 = eeprom.eightBit = m_bakraid;
     cpu.ramBase = m_batrider ? 0x200000 : 0x100000;
@@ -62,7 +64,7 @@ void Toaplan2::Reset() {
     z80.ymz.rom = soundRom.data();
     z80.ymz.romSize = static_cast<uint32_t>(soundRom.size());
     z80.dips = dips;
-    z80.Reset(m_batsugun ? CaveZ80::Kind::Batsugun : m_bakraid ? CaveZ80::Kind::Bakraid : m_batrider ? CaveZ80::Kind::Batrider : m_sstriker ? CaveZ80::Kind::Mahoudai : CaveZ80::Kind::Garegga);
+    z80.Reset(m_vfive ? CaveZ80::Kind::Vfive : m_batsugun ? CaveZ80::Kind::Batsugun : m_bakraid ? CaveZ80::Kind::Bakraid : m_batrider ? CaveZ80::Kind::Batrider : m_sstriker ? CaveZ80::Kind::Mahoudai : CaveZ80::Kind::Garegga);
     video.Reset();
     video2.Reset();
     if (m_batrider) {
@@ -122,7 +124,7 @@ void Toaplan2::RunFrame() {
     uint64_t irqAt = m_frameStart;
     const unsigned steps = m_batrider ? kZ80StepsBatrider : kZ80Steps;
     for (unsigned step = 1; step <= steps; step++) {
-        const uint64_t to = m_frameStart + kFrameCycles * step / steps;
+        const uint64_t to = m_frameStart + FrameCycles() * step / steps;
         if (irqAt <= to) {
             cpu.Run(irqAt, mode, true); // (exact to the interrupt: where the board raises it)
             RunSoundTo(irqAt);
@@ -144,7 +146,7 @@ void Toaplan2::RunFrame() {
     if (!noPicture) {
         Redraw();
     }
-    m_frameStart += kFrameCycles;
+    m_frameStart += FrameCycles();
     frame++;
 }
 
@@ -352,7 +354,7 @@ void Toaplan2::WriteByteOrWord(uint32_t address, uint16_t value, uint16_t mask) 
         RunSoundTo(at);
         z80.Command(value & 0xFF);
         uint64_t to = at;
-        while (z80.CommandWaits() && to < at + kFrameCycles) {
+        while (z80.CommandWaits() && to < at + FrameCycles()) {
             to += 64;
             RunSoundTo(to);
         }

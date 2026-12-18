@@ -445,7 +445,7 @@ int main(int argc, char **argv) {
         }
         if (ramOut) {
             // (as the bus had it at the blank: an instruction it fell inside has not made its late writes yet)
-            const std::vector<uint8_t> ram = board->cpu.RamAt(done * Toaplan2::kFrameCycles);
+            const std::vector<uint8_t> ram = board->cpu.RamAt(done * board->FrameCycles());
             fwrite(ram.data(), 1, ram.size(), ramOut);
         }
         if (hashes) {
