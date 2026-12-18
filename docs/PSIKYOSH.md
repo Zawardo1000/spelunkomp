@@ -37,17 +37,24 @@ THIRD_PARTY_NOTICES.md). The YMF278B is ymfm's.
 | Game | Board | Found |
 |---|---|---|
 | Strikers 1945 II (`s1945ii`, 1997) | PS3-V1 | credits 0x0600C3BE |
+| Sol Divide (`soldivid`, 1997) | PS3-V1 | credits 0x0600B7F2 |
 | Gunbird 2 (`gunbird2`, 1998) | PS5 | credits 0x0604C62C |
 | Strikers 1945 III (`s1945iii`, 1999) | PS5V2 | credits 0x060678D8 |
 | Dragon Blaze (`dragnblz`, 2000) | PS5V2 | credits 0x0606678C |
 
-All four play from boot to their stages with sound, on the interpreter and on translated code (`tools/check.sh`:
+All five play from boot to their stages with sound, on the interpreter and on translated code (`tools/check.sh`:
 6,000 frames, translated == interpreted). Their attract shows match MAME's where compared: Strikers 1945 III frame for
 frame at frames 700, 800, 1600 and 1700, its "GAME OVER" over the opening's clouds included (the game's own);
 Strikers 1945 II the same scenes at 1000, 1600, 2200 and 3000, a few frames apart in their animations;
-Gunbird 2 the same at 1000, 1500, 2300, 3900 and 4300, a few frames apart too.
+Gunbird 2 the same at 1000, 1500, 2300, 3900 and 4300, a few frames apart too; Sol Divide the same at MAME's 1400,
+2200, 2900, 4100 and 5000, about 545 frames later here on a first boot, which shows "EEP-ROM NG!" for as long as it
+writes its settings.
 
-Each needs its EEPROM from the set: the game's settings and first scores. Dragon Blaze's is stored with the bytes of
+Sol Divide is the odd one. Its program runs from the ROM (the others copy theirs to RAM), its graphics files have the
+bytes of each word the other way round (`tiles_swap = 1`), its screen is not turned (`rotate = 0`), and its
+set has no EEPROM: the game writes its own. Shot and sword together cast the magic; the third button chooses which.
+
+The others need their EEPROMs from their sets: the game's settings and first scores. Dragon Blaze's is stored with the bytes of
 each word swapped (`eeprom_swap = 1`). The region is the board's jumpers (`jumpers =`, JP4): Dragon Blaze's
 01000000 is MAME's International Ver B., 00000000 Japan. Gunbird 2's two International versions are the other way
 round (02000000 is Ver B.).
@@ -75,14 +82,15 @@ ready (bit 0 of the video register at 0x5FFDD) by the next vertical blank.
 
 Gunbird 2 makes no frame late in the scenes tried (five runs of 9,000 to 11,000 frames, two in the second loop). It
 counts its own idle turns each frame (0x0604000C), which tells how full a frame is: its busiest took about 73% of the
-time with the memory counted, and 30% without.
+time with the memory counted, and 30% without. Sol Divide makes one frame late or none in six runs of 3,500 frames, each
+from another stage.
 
 Translated and interpreted code charge the same time at the same places (`TIMING=1 tools/check.sh`).
 
 ## The training features
 
-The four games share an engine, so they share their features (runtime/psikyosh_game.h); each game's header has its
-places and how they were found.
+Four of the games share an engine, so they share their features (runtime/psikyosh_game.h); each game's header has its
+places and how they were found. Sol Divide has its own (games/soldivid/src), described after them.
 
 - **Start at stage**: any stage of both loops (7 each in Dragon Blaze and Gunbird 2, 8 in the Strikers). The engine keeps a stage
   number and, beside it, the order it shuffled the first stages into, so "Stage 1-3" is the third place, whichever
@@ -96,6 +104,18 @@ places and how they were found.
   controls, from four stages or more of each: each time the ship was hit, a bullet's or an enemy beam's box met the ship's in
   that frame. An enemy whose touch only costs the ship power is shown as a body too.
 
+Sol Divide:
+
+- **Start at stage**: the first stage, then each part of the others by the map's names. The game goes by the map as after
+  a first stage. Mattium and Pandione are the two the players choose between, and the other still comes next.
+- **Straight to the boss**: the trip ends as the boss's life bar appears. The first stage has no boss, so from there it
+  goes on to the next stage's.
+- **Out of harm**: the game's second count of safe frames, the one without the blinking.
+- **Life and Magic never run out**: the two bars, kept full.
+- **Hit boxes**: the one table its hit test goes through. Six games of 4,100 frames from six stages: each of the 247 hits
+  had an enemy's shot or blade on the player's box in that frame. An enemy's body only pushes, so it is not shown as one
+  that hurts; a blade hurts once, and its box stays while the player reels.
+
 `spelunk-headless` takes `--features NAME=VALUE,...`, `--boxes` (drawn on the shots) and `--peek ADDRESS:BYTES,...`
 (values of RAM after each frame, and the boxes) for this.
 
@@ -103,4 +123,4 @@ places and how they were found.
 
 - The Board page's settings (the EEPROM's places for difficulty and lives, and the region), and the GPU drawing the
   picture itself.
-- The other games on these boards: Gunbarich (PS5), Sol Divide and Daraku Tenshi (PS3-V1).
+- The other games on these boards: Gunbarich (PS5) and Daraku Tenshi (PS3-V1).

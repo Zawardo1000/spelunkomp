@@ -636,6 +636,20 @@
 		<rom name="eeprom-s1945iii.bin" size="256" crc="b39f3604" sha1="d7c66210598096fcafb20adac2f0b293755f4926"/>
 		<rom name="3_data.u1" size="524288" crc="8ff5f7d3" sha1="420a3d7f2d5ab6a56789d36b418431f12f5f73f5"/>
 	</game>
+	<game name="soldivid">
+		<description>Sol Divide: Sword Of Darkness</description>
+		<year>1997</year>
+		<manufacturer>Psikyo</manufacturer>
+		<rom name="1-prog_h.u17" size="524288" crc="f467d1c4" sha1="a011e6f310a54f09efa0bf4597783cd78c05ad6f"/>
+		<rom name="2-prog_l.u18" size="524288" crc="cf179b04" sha1="343f00a81cffd44334a4db81b6b828b7cf73c1e8"/>
+		<rom name="sound.u32" size="4194304" crc="e98f8d45" sha1="7791c0f31d08f37c6ec65e7cecf8ef54ca73b1fd"/>
+		<rom name="4l.u10" size="4194304" crc="9eb9f269" sha1="4a4d90eefe62b5462f5ed5e062eea7b6b4900f85"/>
+		<rom name="4h.u31" size="4194304" crc="7c76cfe7" sha1="14e291e840a4afe3802fe1847615c5e806d7492a"/>
+		<rom name="5l.u9" size="4194304" crc="c59c6858" sha1="bd580b57e432ef42295060c5a84c8129d9b995f7"/>
+		<rom name="5h.u30" size="4194304" crc="73bc66d0" sha1="7988ce81ff43235a3b30ddd8fd9419530a07b6ba"/>
+		<rom name="6l.u8" size="4194304" crc="f01b816e" sha1="2a0d86c1c106eef539028aa9ebe49d13216a6b9c"/>
+		<rom name="6h.u37" size="4194304" crc="fdd57361" sha1="f58d91acde1f4e6d4f0e8dcd1b23aa5092d89916"/>
+	</game>
 	<game name="sstriker">
 		<description>Sorcer Striker</description>
 		<year>1993</year>

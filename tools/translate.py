@@ -236,6 +236,8 @@ def block_function(table, pc, code, name):
                 lines.append("    const uint32 target = c.PR;")
                 target = "target"
             else:  # RTE
+                # (the SH-2's reads the stack: where it is, as for any instruction that touches memory)
+                lines.append(f"    c.at = 0x{u32(a):08X}u;")
                 lines.append("    const uint32 target = c.ReturnFromException();")
                 target = "target"
             if name in ("BSR", "BSRF", "JSR"):
