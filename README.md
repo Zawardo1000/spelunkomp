@@ -145,6 +145,10 @@ The games' names are their owners' trademarks.
 - **Attract mode**: the game's own show on a loop, as a cabinet nobody is playing.
 - **Covers**: the launcher's Library as tall covers, each game's arcade flyer (a choice of them where it has several),
   downloaded for you from the libretro project's thumbnails; or your own pictures.
+- **Big Picture**: the games alone, full screen, for a TV or a cabinet: one row of games, left and right for the game,
+  up and down for its version, a button to play, Esc in the game back to the row. Laid out for a monitor on its side
+  too. The game chosen plays its attract show beside the row, live, or at once from videos the Tools tab makes. The
+  launcher's Big Picture button, or its Start up card to open in it.
 - **A PC that only plays**: the launcher can open with the computer, full screen, straight into a game (or a random
   one of your favourites), and restart or shut the computer down from the game's menu or the launcher's
   top bar, so a stick is all it needs (the launcher's Start up card).
