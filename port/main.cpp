@@ -8,7 +8,7 @@
 //   <game> --roms SET.zip|SET.7z|FOLDER [--settings settings.ini] [--saves FOLDER] [--fullscreen]
 // (the launcher starts it so; game.cfg is built in)
 //
-// Keys: arrows and Z X C V (player 1's stick and buttons), Enter start, 5 coin, F2 the board's test switch, F3 or 9
+// Keys: arrows and Z X C V (player 1's stick and buttons), Enter start, 5 coin (player 2: I K J L, Q W E A, 2, 6), F2 the board's test switch, F3 or 9
 // service, Esc or F1 the in-game menu (save states, speed, features, coin, reset, quit; Tab too if no control has
 // it), F5 / F9 save and load a state, F6 / F7 the slot before and after, P pause, O a frame on while paused (as do
 // Tab and a gamepad's right trigger, fast forward's, while paused), - and = slower and faster, F11 or Alt+Enter full
@@ -4307,6 +4307,7 @@ int main(int argc, char **argv) {
                ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_MOUSE_BUTTON_UP || ev.type == SDL_EVENT_TEXT_INPUT;
     };
     recomp::QuitPress quitPress; // (Quit to launcher: true once as its key or button goes down)
+    recomp::QuitPress menuPress; // (Open the menu, the same way: the player's own key or button for it)
     // Set up buttons (recomp-common's button_panel.h; the Controls page's command): the panel over the picture, the menu
     // open beneath; drawn each frame (what is held lights up, the button asked for blinks)
     recomp::sdl::ButtonSetup buttonSetup;
@@ -4666,6 +4667,11 @@ int main(int argc, char **argv) {
                                recomp::QuitHeld(bindings, table.table, quitKeys, keyCount, controls.pads))) {
                 keepPicture();
                 running = false;
+            }
+            // (Open the menu, a key or button of the Controllers page's too: opens and closes it as Esc does)
+            if (menuPress.Step(!(menu.IsOpen() && menu.Listening() >= 0) && !buttonSetup.IsOpen() &&
+                               recomp::MenuActionHeld(bindings, table.table, quitKeys, keyCount, controls.pads))) {
+                toggleMenu();
             }
             // (Save state, Load state, the slot before and after: alone, not online nor with the menu open)
             const unsigned statePress = statePresses.Step(bindings, table.table, quitKeys, keyCount, controls.pads);

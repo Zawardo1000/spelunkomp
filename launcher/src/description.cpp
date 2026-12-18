@@ -260,6 +260,9 @@ const launcher::Collection &launcher::describe_collection() {
             one.released = released.empty() ? nullptr : words.emplace_back(released).c_str();
             const std::string hardware = spelunk::GameConfigValueIn(game.config, "hardware");
             one.hardware = hardware == "cave68k" ? "Cave 68000" : hardware == "pgm" ? "IGS PGM" : hardware == "toaplan2" ? "Toaplan 2" : "CV1000";
+            // (the Screen filter: Tate, the monitor stood on its side, or Yoko, as game.cfg's rotate says)
+            const std::string rotate = spelunk::GameConfigValueIn(game.config, "rotate");
+            one.orientation = rotate == "90" || rotate == "270" ? "Tate" : "Yoko";
             // (the Library's grouping: the series it is of (a pill), the game it is another version or a mod of (folded
             // into that game's tile), a mod's maker and the page its patch is had from)
             const auto value = [&](const char *key) -> const char * {
