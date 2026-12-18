@@ -11,6 +11,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
   Kakusei multiplier (to 100, 500 in a Zesshikai); Futari's counters in every set (the counter and the total, or
   Maniac's and God's multiplier and its meter); Akai Katana's gold coins and what they would score now; Deathsmiles'
   and MegaBlack Label's item counter and Power-up, the overall counter, and Death Mode.
+- **Dogyuun** (`dogyuun`, Toaplan, 1992) on its TP-022 board, two GP9001s (first drawn over the second) with 16-bit
+  word-swapped tile ROMs and a 12.5 MHz 68000 and scrambled NEC V25 (`nitro`): free play, straight to the title, the
+  board's DIP switches and region jumpers on the Board page, the training tools, run-ahead and online play every board
+  has, and its training features: Start at stage (all ten), Straight to the boss, Out of harm, Bombs and Ships never
+  run out, and Hit boxes.
 - **FixEight** (`fixeight`, Toaplan, 1992) on its TP-026 board, one GP9001, RAM text tile graphics, a NEC V25 with
   scrambled opcodes (`ts001turbo`), and a 93C46 16-bit EEPROM on the V25's P0 port: free play, straight to the title,
   EEPROM persistence (`eeprom.bin`), the training tools, run-ahead and online play every board has, and its training

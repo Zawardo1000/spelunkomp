@@ -49,18 +49,18 @@ class Archive;
 
 class CaveZ80 : public Z80Bus {
 public:
-    enum class Kind { Mazinger, AirGallet, Hotdogst, Garegga, Mahoudai, Batrider, Bakraid, Batsugun, Vfive, Truxton2, Fixeight };
-    // (the boards whose sound is on a V25: Batsugun's, V-Five's, FixEight's)
+    enum class Kind { Mazinger, AirGallet, Hotdogst, Garegga, Mahoudai, Batrider, Bakraid, Batsugun, Vfive, Truxton2, Fixeight, Dogyuun };
+    // (the boards whose sound is on a V25: Batsugun's, V-Five's, FixEight's, Dogyuun's)
     static bool IsV25(Kind kind) {
-        return kind == Kind::Batsugun || kind == Kind::Vfive || kind == Kind::Fixeight;
+        return kind == Kind::Batsugun || kind == Kind::Vfive || kind == Kind::Fixeight || kind == Kind::Dogyuun;
     }
     // (Truxton II's board: no sound CPU; the 68000 drives the YM2151 and OKI directly)
     static bool IsDirect(Kind kind) {
         return kind == Kind::Truxton2;
     }
-    // (their V25's clock: Batsugun's 16 MHz, V-Five's 10, each the board's 68000's own)
+    // (their V25's clock: Batsugun's and FixEight's 16 MHz, Dogyuun's 12.5, V-Five's 10, each the board's 68000's own)
     static uint64_t V25Hz(Kind kind) {
-        return kind == Kind::Vfive ? 10000000 : 16000000;
+        return kind == Kind::Vfive ? 10000000 : kind == Kind::Dogyuun ? 12500000 : 16000000;
     }
 
     CaveZ80();

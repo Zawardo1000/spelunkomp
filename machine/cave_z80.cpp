@@ -136,7 +136,7 @@ void CaveZ80::Chips::Run(OkiPair &oki, uint64_t now, CaveZ80::Kind kind, bool he
                 // Batsugun: MAME's shares, the YM2151 and the OKI 0.5 each. V-Five: its YM2151 alone, 0.5
                 const int32_t mix = kind == CaveZ80::Kind::Mazinger   ? (fm * 6 + ssg * 2 + okis * 320) / 10
                                     : kind == CaveZ80::Kind::Vfive    ? fm * 5 / 10
-                                    : kind == CaveZ80::Kind::Batsugun || kind == CaveZ80::Kind::Truxton2 || kind == CaveZ80::Kind::Fixeight ? (fm * 5 + okis * 80) / 10
+                                    : kind == CaveZ80::Kind::Batsugun || kind == CaveZ80::Kind::Truxton2 || kind == CaveZ80::Kind::Fixeight || kind == CaveZ80::Kind::Dogyuun ? (fm * 5 + okis * 80) / 10
                                     : kind == CaveZ80::Kind::Batrider ? (fm * 6 + okis * 24) / 10
                                     : kind == CaveZ80::Kind::Hotdogst ? (fm * 8 + ssg * 2 + okis * 160) / 10
                                     : kind == CaveZ80::Kind::Garegga  ? (fm * 3 + okis * 96) / 10
@@ -197,6 +197,7 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
                   : kind == Kind::Mahoudai                       ? 528
                   : kind == Kind::Batrider                       ? 220
                   : kind == Kind::Fixeight                       ? 2640                        // (FixEight's OKI at 1 MHz, pin 7 high: 165 * 16)
+                  : kind == Kind::Dogyuun                        ? 1980                        // (Dogyuun's OKI at 25/24 MHz, pin 7 high: 165 * 12)
                   : IsV25(kind)                                  ? 132 * V25Hz(kind) / 4000000 // (its OKI at 4 MHz, pin 7 low)
                   : IsDirect(kind)                               ? 528                         // (Truxton II's OKI at 4 MHz, pin 7 low, at 16 MHz 68000)
                                                                  : kOkiCycles) *
@@ -228,10 +229,10 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
     m_v25Held = true;
     if (IsV25(kind)) {
         m_v25 = std::make_unique<V25>(m_v25Bus);
-        // (V-Five's and FixEight's V25s have their opcodes scrambled: Toaplan's tables, machine/toaplan_v25.h)
-        m_v25->SetDecryption(kind == Kind::Vfive      ? toaplan_v25::kNitro
-                             : kind == Kind::Fixeight ? toaplan_v25::kTs001Turbo
-                                                      : nullptr);
+        // (V-Five's, Dogyuun's and FixEight's V25s have their opcodes scrambled: Toaplan's tables, machine/toaplan_v25.h)
+        m_v25->SetDecryption(kind == Kind::Vfive || kind == Kind::Dogyuun ? toaplan_v25::kNitro
+                             : kind == Kind::Fixeight                     ? toaplan_v25::kTs001Turbo
+                                                                          : nullptr);
         m_v25->Reset();
         m_v25->clocks = z80Now;
     }
@@ -897,8 +898,9 @@ uint8_t CaveZ80::V25Side::ReadPort(int which) {
         // (FixEight's P0 bit 7: 93C46 EEPROM DO)
         return which == 0 && side.eeprom && side.eeprom->DataOut() ? 0x80 : 0;
     }
-    // (PT, P0, P1: SW1, SW2, the jumpers; P2 is the board's fault output)
-    const int bank = which == 3 ? 0 : which == 0 ? 1 : which == 1 ? 2 : -1;
+    // (PT, P0, P1: SW1, SW2, the jumpers on Batsugun/V-Five; SW2, SW1, the jumpers on Dogyuun; P2 is the fault output)
+    const int bank = side.m_kind == Kind::Dogyuun ? (which == 3 ? 1 : which == 0 ? 0 : which == 1 ? 2 : -1)
+                                                  : (which == 3 ? 0 : which == 0 ? 1 : which == 1 ? 2 : -1);
     if (bank < 0 || !side.dips) {
         return 0xFF;
     }

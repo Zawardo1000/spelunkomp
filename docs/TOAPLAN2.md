@@ -7,7 +7,7 @@ and a Z80 for sound with a YM2151 and an OKI MSM6295. Its frame, as the Raizing 
 432 pixels at 6.75 MHz (64 microseconds a line): 59.41 Hz.
 
 The toolkit's fourth hardware, and its first not from Cave: `hardware = toaplan2` in game.cfg, with `board =` for the
-game's memory map (`bgaregga`, `sstriker`, `kingdmgp`, `batrider`, `bbakraid`, `batsugun`, `vfive`, `truxton2`, `fixeight`). The build defines `SPELUNK_CAVE68K` (everything that is the 68000's is
+game's memory map (`bgaregga`, `sstriker`, `kingdmgp`, `batrider`, `bbakraid`, `batsugun`, `vfive`, `truxton2`, `fixeight`, `dogyuun`). The build defines `SPELUNK_CAVE68K` (everything that is the 68000's is
 shared) and `SPELUNK_TOAPLAN2`, and `Board` is `Toaplan2` (machine/board.h). The game program's loop
 (port/main.cpp) gets what is the board's own from port/hw_toaplan2.h. Issue #240 is the plan: Battle Garegga first,
 then Armed Police Batrider and Battle Bakraid, then Mahou Daisakusen, Shippu Mahou Daisakusen and Truxton II, the
@@ -20,7 +20,7 @@ games whose sound is on a V25 (Batsugun, Dogyuun, V-Five, Fix Eight) after them.
 | The board: memory map, inputs and DIP switches, interrupts, the frame, the line counter | machine/toaplan2.* |
 | The GP9001: its memory and registers through the indirect port, sprites, layers, priorities, the text layer, the picture (the software model) | machine/gp9001.* |
 | The sound side: the Z80, its latch from the 68000, the YM2151, the OKI paged as an NMK112 pages it (Sorcer Striker's and Kingdom Grandprix's: no latch, the YM2151 at 3.375 MHz, the OKI at 1 MHz) | machine/cave_z80.* (`Kind::Garegga`, `Kind::Mahoudai`), machine/okim6295.*, third_party/ymfm* |
-| Batsugun's board: its memory map, the second GP9001 and the two chips' pictures mixed; V-Five's (one GP9001, 10 MHz) | machine/toaplan2_batsugun.cpp |
+| Batsugun's board: its memory map, the second GP9001 and the two chips' pictures mixed; V-Five's (one GP9001, 10 MHz) and Dogyuun's (two GP9001s, first over second, 12.5 MHz, scrambled V25) | machine/toaplan2_batsugun.cpp |
 | Truxton II's board: its memory map, RAM text tile graphics, and direct YM2151 + OKI | machine/toaplan2_truxton2.cpp |
 | FixEight's board: its memory map, RAM text tile graphics, scrambled V25 (`ts001turbo`), and 93C46 EEPROM | machine/toaplan2_fixeight.cpp |
 | The NEC V25 (Batsugun's and V-Five's sound CPU): the V20's instructions, its internal RAM and registers, its clock divider, the secure mode's scrambled opcodes | machine/v25.*, machine/toaplan_v25.h (MAME's tables: third_party/toaplan_v25_tables.h), tools/v25test |
@@ -277,6 +277,28 @@ read as documentation.
 - **Checked**: the translated program against the interpreter over 7,000 frames of the recipe's play; attract show
   against MAME (notice screen 0/76,800 differing pixels); all seven stage starts and boss trips; hit boxes read at
   011F2E, free play, out of harm, and endless bombs/ships.
+
+## Dogyuun
+
+Toaplan's 1992 vertical shooter (`board = dogyuun`, MAME's `dogyuun`, Europe), on its TP-022 board. As with Batsugun,
+V-Five, Truxton II and FixEight there is no FPGA core to be a reference, so the board is as MAME's dogyuun.cpp
+describes it, read as documentation.
+
+- **Two GP9001s and a 12.5 MHz scrambled V25**: shares Batsugun's memory map with 16 KB of work RAM, 68000 and V25 at
+  12.5 MHz (`25 MHz / 2`: 800 cycles/line), V25 opcodes scrambled with MAME's `nitro` table, YM2151 (3.375 MHz) at
+  00000/00001, OKI MSM6295 (`25 MHz / 24`, pin 7 high) at 00004, and DIP switches wired with PT = SW2, P0 = SW1, P1 =
+  region jumpers. Both GP9001 tile ROM regions are 16-bit word-swapped (`tiles_swap = 1` in game.cfg), and the first
+  GP9001 is drawn over the second (`vdp[0]` opaque pixels overwrite `vdp[1]`). Horizontal-blank `hsync` is enabled in
+  the line counter at 700000.
+- **The training features** (games/dogyuun/src): free play (a coin at Start), Start at stage (all ten stages, setting
+  `100408` and clearing checkpoint `100406` at new game 0027FA before stage load at 001FCE), Straight to the boss
+  (triggers when the boss theme `0x0002` is set in `10033E` from the stage event table at 02F6E6), Out of harm
+  (clearing the player hit bit at 006A30 without SW2 bit 6's debug shortcuts), Bombs never run out (`102A6F`: held at
+  `0x0C` bomb item) and Ships never run out (`1003E9`: kept at 3), and Hit boxes: read at the game's own hit test
+  (00431E) for ships, enemy bullets, enemies/bosses/ground targets, player shots, and active bombs.
+- **Checked**: the translated program against the interpreter over 7,000 frames of the recipe's play; attract show
+  against MAME (notice and "presented by toaplan" screens 0/76,800 differing pixels); all ten stage starts and boss
+  trips; hit boxes read at 00431E explaining a real bullet hit, free play, out of harm, and endless bombs/ships.
 
 ## Still to do
 

@@ -30,7 +30,7 @@ uint16_t Toaplan2::BatsugunRead16(uint32_t address) {
         return address + 1 < program.size() ? Word(program, address) : 0;
     }
     if (address < 0x110000) {
-        return Word(ram, address & 0xFFFF);
+        return Word(ram, address & (m_dogyuun ? 0x3FFF : 0xFFFF));
     }
     if (address >= 0x200000 && address < 0x200020) {
         const uint32_t system = this->system | systemHeld;
@@ -88,7 +88,7 @@ uint16_t Toaplan2::BatsugunRead16(uint32_t address) {
 
 void Toaplan2::BatsugunWrite(uint32_t address, uint16_t value, uint16_t mask) {
     if (address >= 0x100000 && address < 0x110000) {
-        const uint32_t at = address & 0xFFFE;
+        const uint32_t at = address & (m_dogyuun ? 0x3FFE : 0xFFFE);
         if (mask & 0xFF00) {
             ram[at] = static_cast<uint8_t>(value >> 8);
         }
@@ -146,6 +146,16 @@ void Toaplan2::BatsugunDraw() {
     second.resize(first.size());
     video.DrawPens(first.data());
     video2.DrawPens(second.data());
+    if (m_dogyuun) {
+        // (Dogyuun's board: the first chip drawn over the second, as MAME's dogyuun.cpp has it)
+        for (size_t n = 0; n < first.size(); n++) {
+            if (!(first[n] & 0x000F)) {
+                first[n] = second[n];
+            }
+        }
+        Gp9001::Colours(first.data(), video.palette.data(), m_picture.data(), video.bulletTint);
+        return;
+    }
     for (size_t n = 0; n < first.size(); n++) {
         const uint16_t a = first[n], b = second[n];
         if (!(b & 0x000F)) {

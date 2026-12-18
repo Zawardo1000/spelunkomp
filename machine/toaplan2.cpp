@@ -24,20 +24,21 @@ Toaplan2::Toaplan2()
 }
 
 bool Toaplan2::SetBoard(const std::string &name) {
-    if (name != "bgaregga" && name != "sstriker" && name != "kingdmgp" && name != "batrider" && name != "bbakraid" && name != "batsugun" && name != "vfive" && name != "truxton2" && name != "fixeight") {
+    if (name != "bgaregga" && name != "sstriker" && name != "kingdmgp" && name != "batrider" && name != "bbakraid" && name != "batsugun" && name != "vfive" && name != "truxton2" && name != "fixeight" && name != "dogyuun") {
         return false;
     }
     boardName = name;
     m_bakraid = name == "bbakraid";
     m_vfive = name == "vfive";
+    m_dogyuun = name == "dogyuun";
     m_truxton2 = name == "truxton2";
     m_fixeight = name == "fixeight";
-    m_batsugun = name == "batsugun" || m_vfive;
-    lineCycles = m_vfive ? kLineCycles * 10 / 16 : kLineCycles;
+    m_batsugun = name == "batsugun" || m_vfive || m_dogyuun;
+    lineCycles = m_vfive ? kLineCycles * 10 / 16 : m_dogyuun ? kLineCycles * 25 / 32 : kLineCycles;
     m_batrider = name == "batrider" || m_bakraid;
     eeprom.c66 = eeprom.eightBit = m_bakraid;
     cpu.ramBase = m_batrider ? 0x200000 : 0x100000;
-    cpu.ramSize = m_fixeight ? 0x4000 : 0x10000;
+    cpu.ramSize = m_fixeight || m_dogyuun ? 0x4000 : 0x10000;
     video.banked = m_batrider;
     video.hasText = video.hasText || m_batrider || m_truxton2 || m_fixeight;
     video.textDx = m_truxton2 || m_fixeight ? 0x1D5 : 0x1D4;
@@ -70,7 +71,7 @@ void Toaplan2::Reset() {
     z80.dips = dips;
     z80.inputs = inputs;
     z80.eeprom = &eeprom;
-    z80.Reset(m_fixeight ? CaveZ80::Kind::Fixeight : m_truxton2 ? CaveZ80::Kind::Truxton2 : m_vfive ? CaveZ80::Kind::Vfive : m_batsugun ? CaveZ80::Kind::Batsugun : m_bakraid ? CaveZ80::Kind::Bakraid : m_batrider ? CaveZ80::Kind::Batrider : m_sstriker ? CaveZ80::Kind::Mahoudai : CaveZ80::Kind::Garegga);
+    z80.Reset(m_fixeight ? CaveZ80::Kind::Fixeight : m_truxton2 ? CaveZ80::Kind::Truxton2 : m_dogyuun ? CaveZ80::Kind::Dogyuun : m_vfive ? CaveZ80::Kind::Vfive : m_batsugun ? CaveZ80::Kind::Batsugun : m_bakraid ? CaveZ80::Kind::Bakraid : m_batrider ? CaveZ80::Kind::Batrider : m_sstriker ? CaveZ80::Kind::Mahoudai : CaveZ80::Kind::Garegga);
     video.Reset();
     video2.Reset();
     if (m_batrider) {
@@ -167,7 +168,7 @@ uint16_t Toaplan2::LineCounter(uint64_t at) const {
     const unsigned vpos = Line(at);
     // (the Raizing FPGA core leaves the video module's sync window unconnected, so hsync is never set there; FixEight
     // waits on hsync/vsync bit 8 every scanline during its boot RAM check)
-    const bool hsync = m_fixeight && Pixel(at) >= 320, vsync = vpos == 0;
+    const bool hsync = (m_fixeight || m_dogyuun) && Pixel(at) >= 320, vsync = vpos == 0;
     uint16_t value = 0xFF00;
     if (hsync) {
         value &= ~0x8000;
