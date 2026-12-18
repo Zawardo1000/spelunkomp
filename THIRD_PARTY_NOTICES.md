@@ -44,7 +44,7 @@ zip reader and the PNG writer are from cps2recomp. The 68000 (machine/m68k.*), i
 translated code's runtime and block checker (runtime/native68k.h, runtime/recomp68k.cpp) and the 93C46 EEPROM
 (machine/eeprom93c46.*) are cps2recomp's, with what is CPS-2's own taken out. The SH-2's own parts in the SH-2 build
 of the CPU core (machine/sh2_onchip.cpp: its exceptions, interrupt controller, free-running timer, divider and DMA
-controller) are the SH7604's of cps3recomp (sf3comp) and satrecomp.
+controller) are the SH7604's of satrecomp.
 
 ## MAME: Cave's 68000 boards (BSD-3-Clause, as above)
 

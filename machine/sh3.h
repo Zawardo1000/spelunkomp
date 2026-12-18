@@ -9,7 +9,7 @@
 // out of an exception (SR and PC pushed on the stack, the handler's address from the vector table at VBR), the status
 // register (no banks, no block bit), where RAM and the program are, and the on-chip peripherals (sh2_onchip.cpp:
 // the interrupt controller, the free-running timer, the divider and the DMA controller, from the author's
-// cps3recomp/satrecomp SH-2).
+// satrecomp SH-2).
 //
 // The instructions themselves are in sh3_ops.h, written once and used by both this interpreter and the translated
 // code, so the two cannot disagree about what an instruction does.

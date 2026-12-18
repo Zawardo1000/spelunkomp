@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp; the peripherals are the author's SH7604's from cps3recomp
-// (sf3comp), itself from satrecomp: https://github.com/tmcleroy/satrecomp
+// Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp; the peripherals are the author's SH7604's from satrecomp:
+// https://github.com/tmcleroy/satrecomp
 //
 // The SH-2 build of the CPU core (SPELUNK_SH2: Psikyo's SH-2 boards): what the SH-2 does its own way. Power on, the way
 // into an exception (SR and the return address pushed, the handler's address read from the vector table at VBR), and
@@ -12,6 +12,7 @@
 #include "sh3.h"
 
 #include <cstdio>
+#include <cstring>
 #include <cstdlib>
 
 namespace spelunk {
@@ -303,6 +304,11 @@ uint32 SH3::ReadRegister(uint32 address, unsigned size) {
 
 void SH3::WriteRegister(uint32 address, uint32 value, unsigned size) {
     address &= 0x1FF;
+    // (SPELUNK_TRACE_ONCHIP=all: every write, not only those to registers not modelled)
+    static const bool traceAll = getenv("SPELUNK_TRACE_ONCHIP") && std::strcmp(getenv("SPELUNK_TRACE_ONCHIP"), "all") == 0;
+    if (traceAll) {
+        fprintf(stderr, "sh2: on-chip write %03X = %08X (%u bytes, pc %08X)\n", address, value, size, PC);
+    }
     if (address < 0x100) {
         if (size > 1) {
             // (the watchdog's registers take a word with a key in its top byte: 5A the count, A5 the control)

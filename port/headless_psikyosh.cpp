@@ -6,7 +6,7 @@
 //   --game games/<id>/game.cfg   --roms FOLDER   --frames N
 //   --cpu interpreter|blocks|native   how the game's code is run (blocks and native once it is translated)
 //   --shot FRAME:file.png   (--raw-shots: as the board draws it, 320 x 224)
-//   --dump-ram FRAME:file   --hash-log FILE   --wav FILE   --record-entries FILE
+//   --dump-ram FRAME:file   --hash-log FILE   --wav FILE   --record FILE [--record-static N]
 //   --press FRAME:COUNT:BITS[:PLAYER]   --system FRAME:COUNT:BITS   --poke FROM:ADDRESS:VALUE[:BYTES]
 //   --jumpers HEX   the region jumpers in place of game.cfg's
 //   SPELUNK_WATCH=lo-hi   SPELUNK_BREAK=addr,...   SPELUNK_TRACE_IRQ=1   SPELUNK_TRACE_ONCHIP=1   SPELUNK_TRACE_BUS=1
@@ -76,6 +76,7 @@ void WriteWav(const std::string &path, const std::vector<int16_t> &samples, uint
 
 int main(int argc, char **argv) {
     std::string configPath, romFolder = "rom", cpuMode = "interpreter", hashLog, wavPath, entriesPath, jumpersGiven;
+    unsigned recordStatic = 0;
     uint64_t frames = 600;
     bool rawShots = false;
     std::map<uint64_t, std::string> shots, dumps;
@@ -111,8 +112,10 @@ int main(int argc, char **argv) {
             hashLog = next();
         } else if (a == "--wav") {
             wavPath = next();
-        } else if (a == "--record-entries") {
+        } else if (a == "--record") {
             entriesPath = next();
+        } else if (a == "--record-static") {
+            recordStatic = static_cast<unsigned>(strtoul(next().c_str(), nullptr, 0));
         } else if (a == "--jumpers") {
             jumpersGiven = next();
         } else if (a == "--poke") {
@@ -164,6 +167,7 @@ int main(int argc, char **argv) {
         cpu.InstallTranslations();
     }
     cpu.recording = !entriesPath.empty();
+    cpu.recordStatic = recordStatic;
     if (const char *watch = getenv("SPELUNK_WATCH")) {
         unsigned lo = 0, hi = 0;
         if (sscanf(watch, "%x-%x", &lo, &hi) == 2) {

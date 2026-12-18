@@ -87,6 +87,8 @@ namespace {
              0, {}},
             // (one_frame_less: machine/cave68k.cpp, sprites latched and layers drawn at the end of the frame;
             // machine/igs023.h, the list just latched drawn; machine/blitter.h, the window just drawn shown)
+#ifndef SPELUNK_PSIKYOSH
+            // (not on Psikyo's SH-2 boards: their picture is the frame's own already, nothing to take off)
             {"one_frame_less", kInputLatencyPage, "One frame less (experimental)",
 #if defined(SPELUNK_PGM)
              "The board holds the sprite list a game has made for a whole frame before it is shown. On, it is shown at once: "
@@ -109,6 +111,7 @@ namespace {
              "itself runs identically. Online too, each player's own.",
 #endif
              0, {}},
+#endif
             // (port/keep_awake.h. The first choice, 0, is the default, Full, as Slowdown's On; each machine's own
             // online, port/netplay.cpp. Kept by name: before Full was the default, 0 was Light, the default, 1 Off and
             // 2 Full. An old 0, which a file has whenever another setting was changed, is read as Full, the default
@@ -190,7 +193,8 @@ namespace {
              "frame over the last second, in milliseconds. A board's frame is about 16.7 ms: a machine near or over that "
              "is too slow for the game, whose slowdown is then the machine's and not the board's.",
              0, {"Off", "On", "On, with the host's time"}},
-#if !defined(SPELUNK_CAVE68K) || defined(SPELUNK_PGM)
+#if (!defined(SPELUNK_CAVE68K) || defined(SPELUNK_PGM)) && !defined(SPELUNK_PSIKYOSH)
+            // (not on Psikyo's SH-2 boards yet: their memory's waits are not modelled, docs/PSIKYOSH.md)
             // (the PGM's programs are built with SPELUNK_CAVE68K too, a 68000 board: 0.10.1-beta.1 had this as #ifndef
             // SPELUNK_CAVE68K alone, and the PGM games had no Slowdown, so they ran without the board's waits)
             // (value 0 is Arcade perfect: the default, as the board is. The name was "board_slowdown" when it was off

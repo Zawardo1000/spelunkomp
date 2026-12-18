@@ -316,7 +316,7 @@ struct Hw {
 
 private:
     uint32_t picturesBefore = 0;
-    bool m_pointSet = false, m_changed = false;
+    bool m_pointSet = false;
     std::vector<uint8_t> m_point, m_now;
     std::vector<uint32_t> m_pixels;
     void Keep(std::vector<uint8_t> &into) {

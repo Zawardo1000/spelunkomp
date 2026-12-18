@@ -13,6 +13,8 @@
 #include "psikyosh.h"
 
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 namespace spelunk {
@@ -96,7 +98,26 @@ void PsikyoSh::LatchSprites() {
         s.depth = (w2 >> 23) & 1;
         s.colour = static_cast<uint16_t>(w2 >> 24);
         m_sprites.push_back(s);
+        // (SPELUNK_TRACE_SPRITES=FRAME: that frame's list)
+        static const long long traceFrame = getenv("SPELUNK_TRACE_SPRITES") ? atoll(getenv("SPELUNK_TRACE_SPRITES")) : -1;
+        if (static_cast<long long>(frame) == traceFrame) {
+            fprintf(stderr, "sprite %3u: entry %04X at %4d,%4d %ux%u tile %05X colour %02X alpha %u (reg %02X) depth %u bgPri %u sprPri %u zoom %02X,%02X\n",
+                    n, entry, s.x, s.y, s.wide, s.high, s.tile, s.colour, s.alpha, Reg(s.alpha / 4) >> (24 - 8 * (s.alpha % 4)) & 0xFF,
+                    s.depth, s.bgPri, s.sprPri, s.zoomX, s.zoomY);
+        }
         if (entry & 0x4000) {
+            if (static_cast<long long>(frame) == traceFrame) {
+                for (int r = 0; r < 8; r++) {
+                    fprintf(stderr, "reg %d: %08X\n", r, Reg(r));
+                }
+                for (int layer = 0; layer < 4; layer++) {
+                    const uint32_t bank = ((Reg(6) << (8 * layer)) & 0x7F000000) >> 24;
+                    if (bank <= 0x1F) {
+                        fprintf(stderr, "layer %d: bank %02X scroll %08X pzab %08X\n", layer, bank, VideoLong(bank * 0x800 + (0xFC + layer) * 4),
+                                VideoLong(bank * 0x800 + 0x400 + (0xFC + layer) * 4));
+                    }
+                }
+            }
             break;
         }
     }
