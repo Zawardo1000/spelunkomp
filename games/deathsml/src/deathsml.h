@@ -99,4 +99,33 @@ constexpr uint32_t kGameOn = kGame + 0x48;
 constexpr uint32_t kScore = kPlayer + 0x2C;
 constexpr bool kScoreDigits = false;
 
+// --- The item counter and Power-up (found 2026-12-17: the number at the bottom left read off --shot pictures, 10, 20,
+// 37, 49, 58, 75 through a stage, matched in RAM dumps; then its writers by SPELUNK_WATCH and the code read) ---
+// The item counter (32 bits, kPlayer + 0x100; the game's mirror for the picture at 0x0C389D14). The items' routine
+// 0x0C071360 (player's record in r4, item kind in r5) adds 1 (kinds 4, 7, 10), 5 (5, 8) or 10 (6, 9) and caps it at
+// kCounterFull (0x0C0713AA: above 999 it is put back to 1000). Shot left and Shot right held together (seen at 30
+// frames; 1 or 3 frames did nothing) with it at 1000 begin Power-up; Power-up's flag is the word at kPlayer + 0x120
+// (getter 0x0C0724A0, set to 1 at 0x0C07FF3C, to 0 at 0x0C0801E0, nothing else). In Power-up the counter is its time
+// left: 0x0C0800D6 takes 1 off every second frame while a button is held (its mask 0x70), every fourth otherwise
+// (measured: 60 in 120 frames with Shot left held, 30 with nothing), and ends Power-up at 0 (0x0C0800E4). Bombing at 1000 (button 3) does not begin it
+constexpr uint32_t kCounter = kPlayer + 0x100, kPowerUp = kPlayer + 0x120;
+constexpr int kCounterFull = 1000;
+// What fans call the overall counter (32 bits, kPlayer + 0xFC, capped at 10,000 by 0x0C071398): with the counter full,
+// the items add to it what they would have added to the counter; in Power-up each adds 1, 2, 4, 8, 12, 16 or 20 by
+// its own size (above 99, 199, 499, 999, 1999, 4999: 0x0C071420). While either holds, an item scores its own value
+// plus this (0x0C0A2E5C: the getter 0x0C071530, added before the score routine 0x0C071080). Put to 0 as Power-up ends
+// (0x0C071570, from 0x0C0801EE)
+constexpr uint32_t kOverall = kPlayer + 0xFC;
+constexpr int kOverallMost = 10000;
+
+// --- Death Mode (found 2026-12-17: RAM dumps of a 6th stage begun after the list's levels were poked to 3 and to 1,
+// then SPELUNK_WATCH on what differed) ---
+// The stages chosen on the map at level 3 (32 bits, kGame + 0x158): as the map's choice is stored, 0x0C1222AA asks the
+// stage's level and, at 3, 0x0C06EAF0 adds one; when that makes more than 4 it sets Death Mode's word (kGame + 0x15E)
+// to 1. Nothing else writes the word but the new game (0x0C06E37A, to 0): once on, Death Mode stays for the game. Seen
+// on: the stage began with the purple bullets the enemies leave. Its rank (fans' Death Mode 1 to 3) is not kept: the
+// code that reads the word (0x0C06EB40's callers, as 0x0C0A62AE) works it out with the stage where it is used
+constexpr uint32_t kLevel3Stages = kGame + 0x158, kDeathMode = kGame + 0x15E;
+constexpr int kDeathModeAfter = 5; // (the stage chosen at level 3 that turns it on: the count above 4)
+
 } // namespace spelunk::deathsml

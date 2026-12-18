@@ -464,7 +464,7 @@ Game MakeGame(uint32_t creditsAddress, const Facts &facts) {
     g.beforeFrame = [](Board &board, const std::vector<int> &values) {
 #ifdef SPELUNK_CAVE68K
         if (kept.coinAtStart) {
-            arcade::CoinAtStart(board, credits, values[0] != 0);
+            arcade::CoinAtStart(board, credits, values[0] != 0, kept.startAgain);
         } else {
             arcade::CreditAtStart(board, credits, values[0] != 0, kept.startAgain);
         }

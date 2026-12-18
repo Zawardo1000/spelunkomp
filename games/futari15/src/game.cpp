@@ -167,6 +167,16 @@ namespace {
         return static_cast<int>(mode) == NS::kUltra && Long(board, NS::kStage) >= static_cast<uint32_t>(NS::kUltraLateStage) ? NS::kUltraLateMost
                                                                                                                       : NS::kRankMost[mode];
     }
+    // The mode now (the rank's record's: NS::kMode), or -1 for one not known
+    int Mode(const Board &board) {
+        const uint32_t mode = Long(board, NS::kMode);
+        return mode < std::size(NS::kCounterMost) ? static_cast<int>(mode) : -1;
+    }
+    // While a game is played in a mode whose counter is a multiplier (`multiplier`), or one whose is not
+    bool CounterMode(const Board &board, bool multiplier) {
+        const int mode = Mode(board);
+        return Playing(board) && mode >= 0 && NS::kMultiplierMode[mode] == multiplier;
+    }
 } // namespace
 
 const Game &ThisGame() {
@@ -183,8 +193,8 @@ const Game &ThisGame() {
         f.hitBoxes = BoxesNow;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(futari15::kCredits, f);
-        // (the gadgets, port/gadgets.h: the rank over time, with what it is made of; and the score and stage, for the
-        // score by stage)
+        // (the gadgets, port/gadgets.h: the rank over time, with what it is made of; the counters; and the score and
+        // stage, for the score by stage)
         using Kind = Gadget::Kind;
         g.gadgets = {
             {"RANK", Kind::Graph,
@@ -206,6 +216,47 @@ const Game &ThisGame() {
                  return "BASE " + std::to_string(Long(board, NS::kRankBase)) + "  SHIP " + std::to_string(ship) + "\nTIME " +
                         std::to_string(Long(board, NS::kRankFrames) >> 9);
              }},
+            // (the counters the game draws under the lives, against the most the mode lets each go to: where the counter
+            // is not a multiplier, it (what each gem scores) as a graph and the total; where it is, it and the meter)
+            {"COUNTER", Kind::Graph,
+             [](const Board &board) {
+                 return CounterMode(board, false) ? std::to_string(Long(board, NS::kCounter)) + " / " + std::to_string(NS::kCounterMost[Mode(board)])
+                                                  : std::string();
+             },
+             [](const Board &board, int &value, int &most) {
+                 if (!CounterMode(board, false)) {
+                     return false;
+                 }
+                 most = std::min(NS::kCounterMost[Mode(board)], 10000); // (Ultra's and God's go higher: the graph is cut off there)
+                 value = static_cast<int>(std::min<uint32_t>(Long(board, NS::kCounter), static_cast<uint32_t>(most)));
+                 return true;
+             },
+             0xFF40C0FFu},
+            {"TOTAL COUNTER", Kind::Words, [](const Board &board) {
+                 return CounterMode(board, false) ? std::to_string(Long(board, NS::kTotal)) + " / " + std::to_string(NS::kTotalMost[Mode(board)])
+                                                  : std::string();
+             }},
+            {"MULTIPLIER", Kind::Graph,
+             [](const Board &board) { return CounterMode(board, true) ? "x" + std::to_string(Long(board, NS::kCounter)) : std::string(); },
+             [](const Board &board, int &value, int &most) {
+                 if (!CounterMode(board, true)) {
+                     return false;
+                 }
+                 most = std::min(NS::kCounterMost[Mode(board)], 10000); // (Ultra's and God's go higher: the graph is cut off there)
+                 value = static_cast<int>(std::min<uint32_t>(Long(board, NS::kCounter), static_cast<uint32_t>(most)));
+                 return true;
+             },
+             0xFF40C0FFu},
+            {"METER", Kind::Meter,
+             [](const Board &board) {
+                 return CounterMode(board, true) ? std::to_string(Long(board, NS::kMeter)) + " / " + std::to_string(NS::kMeterMost) : std::string();
+             },
+             [](const Board &board, int &value, int &most) {
+                 most = NS::kMeterMost;
+                 value = static_cast<int>(std::min<uint32_t>(Long(board, NS::kMeter), static_cast<uint32_t>(most)));
+                 return CounterMode(board, true);
+             },
+             0xFFFF8040u},
         };
         g.score = [](const Board &board) -> long long { return Playing(board) ? Score(board) : -1; };
         g.stage = [](const Board &board) {

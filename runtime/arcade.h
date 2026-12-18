@@ -77,28 +77,34 @@ inline void CreditAtStart(Board &board, uint32_t creditsAddress, bool on, uint32
 
 // Free play for a game that a credit put in its memory does not wake (Battle Garegga: a coin also moves the game on
 // from its attract show, which the count alone does not): a press of Start with no credit puts a coin in for the player,
-// as the board sees one (Coin held 6 frames), then, 6 frames on, holds that Start for 24. Its state in the board's
-// featureWords[0] (the Starts held the frame before) and [1] (the frames since the press, from 1; and whose Start it
-// was, above): rewind and run-ahead keep it with the board.
-inline void CoinAtStart(Board &board, uint32_t creditsAddress, bool on) {
+// as the board sees one (Coin held 6 frames), then, 6 frames on, holds that Start for 24. `again`: a game that takes
+// a while to answer the coin with its title (V-Five's wipe), missing that Start, has Start pressed again for the player
+// (6 frames) every `again` frames after, until the game has taken the credit (or 15 seconds have gone). Its state in
+// the board's featureWords[0] (the Starts held the frame before) and [1] (the frames since the press, from 1; and whose
+// Start it was, above): rewind and run-ahead keep it with the board.
+inline void CoinAtStart(Board &board, uint32_t creditsAddress, bool on, uint32_t again = 0) {
     constexpr uint32_t kStarts = kSysStart1 | kSysStart2;
     uint32_t &before = board.featureWords[0], &word = board.featureWords[1];
     const uint32_t starts = board.system & kStarts, pressed = starts & ~before;
     before = starts;
-    uint32_t since = word & 0xFF, who = word >> 8;
+    uint32_t since = word & 0xFFFF, who = word >> 16;
     const uint8_t credits = board.ram[creditsAddress & (board.ram.size() - 1)];
     if (!since && on && pressed && credits == 0 && board.frame > 1200) {
         since = 1;
         who = pressed;
     }
     if (since) {
-        board.systemHeld = since <= 6 ? kSysCoin1 : since > 12 ? who : 0;
-        if (++since > 36) {
+        if (since <= 36) {
+            board.systemHeld = since <= 6 ? kSysCoin1 : since > 12 ? who : 0;
+        } else {
+            board.systemHeld = again && (since - 37) % again >= again - 6 ? who : 0;
+        }
+        if (++since > 36 && (!again || credits == 0 || since > 936)) {
             since = who = 0;
             board.systemHeld = 0;
         }
     }
-    word = since | (who << 8);
+    word = since | (who << 16);
 }
 #endif
 

@@ -48,7 +48,15 @@ class Archive;
 
 class CaveZ80 : public Z80Bus {
 public:
-    enum class Kind { Mazinger, AirGallet, Hotdogst, Garegga, Mahoudai, Batrider, Bakraid, Batsugun };
+    enum class Kind { Mazinger, AirGallet, Hotdogst, Garegga, Mahoudai, Batrider, Bakraid, Batsugun, Vfive };
+    // (the boards whose sound is on a V25: Batsugun's, V-Five's)
+    static bool IsV25(Kind kind) {
+        return kind == Kind::Batsugun || kind == Kind::Vfive;
+    }
+    // (their V25's clock: Batsugun's 16 MHz, V-Five's 10, each the board's 68000's own)
+    static uint64_t V25Hz(Kind kind) {
+        return kind == Kind::Vfive ? 10000000 : 16000000;
+    }
 
     CaveZ80();
     ~CaveZ80() override;
@@ -68,15 +76,14 @@ public:
     // After the ROMs are loaded: which board, and the Z80 started (`cpuCycles`: the 68000's time, when the board is
     // reset by its watchdog and not at power on)
     void Reset(Kind kind, uint64_t cpuCycles = 0);
-    // The Z80's cycles in a second, and how many of the 68000's 16 MHz cycles one is
+    // The Z80's cycles in a second, and how many of the 68000's cycles (16 MHz; the V25 boards' their own) one is
     uint64_t Hz() const {
-        return m_kind == Kind::Batsugun ? kV25Hz : m_kind == Kind::AirGallet ? 8000000 : Batrider() ? 5333333 : 4000000;
+        return IsV25(m_kind) ? V25Hz(m_kind) : m_kind == Kind::AirGallet ? 8000000 : Batrider() ? 5333333 : 4000000;
     }
+    // (the V25 boards' 68000 runs at the V25's clock: one each)
     unsigned CpuCyclesPerCycle() const {
-        return m_kind == Kind::Batsugun ? static_cast<unsigned>(16000000 / kV25Hz) : m_kind == Kind::AirGallet ? 2 : Batrider() ? 3 : 4;
+        return IsV25(m_kind) ? 1 : m_kind == Kind::AirGallet ? 2 : Batrider() ? 3 : 4;
     }
-    // (Batsugun's board: the V25's cycles in a second, its 16 MHz clock)
-    static constexpr uint64_t kV25Hz = 16000000;
     // (Batsugun's board) the DIP switches the V25 reads at its ports (the board's: SW1, SW2, the region jumpers)
     const uint16_t *dips = nullptr;
     // (Batsugun's board) the V25 held in reset (bit 5 of the 68000's 20001D, 0), or let go and begun from its reset at

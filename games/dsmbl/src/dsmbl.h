@@ -73,4 +73,33 @@ constexpr uint32_t kGameOn = kGame + 0x4C;
 constexpr uint32_t kScore = kPlayer + 0x38;
 constexpr bool kScoreDigits = true;
 
+// --- The item counter and Power-up (found 2026-12-17 as Deathsmiles', deathsml.h: the number at the bottom left, 20
+// in a --shot picture, at kPlayer + 0x12C; the items' routine 0x0C1F2270 read, and Power-up begun in headless play) ---
+// The item counter (32 bits, kPlayer + 0x12C): the items' routine adds 3 (kinds 4, 7, and 10 alone), 5 (5, 8), 9 (6,
+// 9) or 6 (kind 10 when 0x0C71FE6C is 2) and caps it at kCounterFull (0x0C1F22BA). Shot left and Shot right held
+// together begin Power-up (0x0C203170): with the counter at 1000, Power-up's flag (32 bits, kPlayer + 0x14C) alone is
+// set (0x0C203200); from 500 to 999, the flag and kHalfPowerUp (kPlayer + 0x150) both (0x0C1F3460) and the counter is
+// cut to 500 (0x0C1F24E0; seen: 700 became 493 thirty frames in). In Power-up the counter is its time left, 1 off about
+// every second frame with a shot held (0x0C1F2520: 1000 to 37 in 1,970 frames); at 0 both flags are put back to 0
+// (0x0C203460, seen)
+constexpr uint32_t kCounter = kPlayer + 0x12C, kPowerUp = kPlayer + 0x14C, kHalfPowerUp = kPlayer + 0x150;
+constexpr int kCounterFull = 1000, kPowerUpLeast = 500;
+// What fans call the overall counter (32 bits, kPlayer + 0x128, capped at 100,000 by 0x0C1F22AE): in Power-up each
+// item adds 1 to 9 by its size (above 299, 499, 699, 999, 2999, 4999, 6999, 9999: 0x0C1F2320); outside Power-up the
+// items' routine leaves it alone. Kept when Power-up ends (seen: 69 after a Power-up from 700, still 69 after); what
+// it scores was not read here (Deathsmiles' adds it to each item's score)
+constexpr uint32_t kOverall = kPlayer + 0x128;
+constexpr int kOverallMost = 100000;
+
+// --- Death Mode (found 2026-12-17 as Deathsmiles': RAM dumps of a 6th stage begun after the list's levels were poked
+// to 1, 3 and 4, then SPELUNK_WATCH) ---
+// The stages chosen on the map at level 3 or 999 (32 bits, kGame + 0x180): 0x0C1EF800 (level 3) and 0x0C1EF900 (level
+// 999) add one, and when that makes more than 4 set Death Mode's flag (32 bits, kGame + 0x190; seen set as the 5th was
+// chosen, the stage then with the purple bullets). The new game (0x0C1EF05A) alone puts it back to 0. 0x0C1EF900 also
+// counts the level-999 stages (kGame + 0x184) and at more than 3 sets kGame + 0x194: what that changes was not read.
+// Fans write that a level-999 stage is in Death Mode by itself: not this flag (one level-999 stage leaves it 0); not
+// checked further
+constexpr uint32_t kLevel3Stages = kGame + 0x180, kDeathMode = kGame + 0x190;
+constexpr int kDeathModeAfter = 5;
+
 } // namespace spelunk::dsmbl
