@@ -654,7 +654,12 @@ stop: on the Steam Deck, with the slowdown off, Muchi Muchi Pork!'s frame spent 
 works those turns out before it runs the block (SH3::WaitAhead, runtime/dispatch.cpp): without the timing model a turn
 costs its four instructions' cycles and nothing else, and once the register the loop loads holds the word it reads
 (each turn leaves it so), every turn is alike. The turns before the block's last are counted into the cycles, and the
-block runs the last itself, so it leaves the registers, T and the cycles as the turns would.
+block runs the last itself, so it leaves the registers, T and the cycles as the turns would. The blitter's wait is
+worked out there too (SH3::BlitterWaitAhead): the turns whose read of the status still comes before the list's end.
+With the slowdown off a list keeps the blitter busy for much of a frame and the CPU has little else to do, so that is
+most of what was left: 3,000 frames of stage 1 with fire held, the headless runner (`--no-raster`) on an M4, take 73%
+fewer processor cycles in Mushihimesama (8.8 to 2.4 G), 61% fewer in Deathsmiles (13.3 to 5.2 G) and 46% fewer in
+SaiDaiOuJou (8.8 to 4.8 G), every frame's hash the same.
 
 The shadow build (tools/shadow/) runs every skip both ways. A skip worked out all at once is also worked out turn by
 turn, from where it began, and the two must give the same turns, cycles, registers, T, timers and model. Then it

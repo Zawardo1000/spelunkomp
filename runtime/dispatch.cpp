@@ -211,7 +211,8 @@ SH3::Translation *SH3::Lookup(uint32 pc) {
 // else, and nothing writes the word while the loop turns (the CPU writes nothing in it; an interrupt, or the board's
 // event, is a stop the block's test sees after a turn). So once Rn0 holds the word, as each turn leaves it, every turn
 // is alike: the block would turn until its stop, and the turns before its last are worked out here (the cycles; Rn0
-// and T stay as they are), the block running the last itself. Native mode only, as the translations are
+// and T stay as they are), the block running the last itself. Native mode only, as the translations are.
+// The blitter's wait (PollTurn's second shape) is BlitterWaitAhead's
 void SH3::WaitAhead(Translation &t) {
     const uint32 head = t.block->address;
     if (t.wait < 0) {
@@ -229,6 +230,13 @@ void SH3::WaitAhead(Translation &t) {
                 t.wait = 1;
                 t.waitCost = s_cycles[op0] + s_cycles[op1] + s_cycles[op2] + s_cycles[op3];
             }
+        } else if ((op0 & 0xFF0F) == 0x6002 && (op1 & 0xFF00) == 0xC800 && op2 == 0x8DFC && op3 == 0x0009 && t.block->length >= 8) {
+            t.m3 = (op0 >> 4) & 15;
+            t.mask = op1 & 0xFF;
+            if (t.m3 != 0) {
+                t.wait = 2;
+                t.waitCost = s_cycles[op0] + s_cycles[op1] + s_cycles[op2] + s_cycles[op3];
+            }
         }
         if (!t.wait || !t.waitCost) {
             t.wait = 0;
@@ -236,6 +244,10 @@ void SH3::WaitAhead(Translation &t) {
         }
     }
     if (!pollSkip || cycles >= blockStop || interruptReady) {
+        return;
+    }
+    if (t.wait == 2) {
+        BlitterWaitAhead(t);
         return;
     }
     const uint32 address = R[t.m3];
@@ -262,6 +274,41 @@ void SH3::WaitAhead(Translation &t) {
     T = 1;
     waitSkips++;
     waitTurnsSkipped += turns - 1;
+}
+
+// The blitter's wait with the timing model off: `mov.l @Rm,R0; tst #mask,R0; bt/s back; nop`, reading the blitter's
+// status at each turn's first cycle until it says the list is done. A turn changes R0 and T alone, and the next turn
+// sets both again, so a turn whose read says busy leaves nothing but its cycles. The turns under the block's stop
+// whose reads are still busy (Bus::ReadSteady: true up to a cycle and at every one before it) are counted here, always
+// but the last, which the block runs itself and so leaves R0, T and the status as it would have
+void SH3::BlitterWaitAhead(const Translation &t) {
+    const uint32 address = R[t.m3];
+    if ((address & 3) != 0 || address >= 0xE0000000u || IsRam(address) || (address & 0x1C000000u) == 0x04000000u) {
+        return;
+    }
+    const uint32 board = address & 0x1FFFFFFFu;
+    const uint64 turns = (blockStop - cycles + t.waitCost - 1) / t.waitCost; // (begun under the stop)
+    if (turns < 2) {
+        return;
+    }
+    // (the read the block's first turn makes, at the same cycle: made twice it gives and leaves the same)
+    if (!bus->ReadSteady(board, cycles) || (bus->Read(board, 4) & t.mask) != 0) {
+        return; // (not the blitter's status, or its list is done: the block runs the turn)
+    }
+    auto busy = [&](uint64 turn) { return bus->ReadSteady(board, cycles + (turn - 1) * t.waitCost); };
+    uint64 skip = turns - 1;
+    if (!busy(skip)) {
+        uint64 over = skip; // (the last turn that reads busy, by halving: turn 1 does, `over` does not)
+        skip = 1;
+        while (over - skip > 1) {
+            const uint64 mid = skip + (over - skip) / 2;
+            (busy(mid) ? skip : over) = mid;
+        }
+    }
+    cycles += skip * t.waitCost;
+    waitSkips++;
+    waitTurnsSkipped += skip;
+    waitStatusTurns += skip;
 }
 
 void SH3::RunBlocks(uint64 stop) {

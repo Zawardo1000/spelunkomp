@@ -28,6 +28,12 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Rank gadget** (Battle Garegga, Display > Gadgets): the game's rank as a graph over the last half minute and a
   share from the easiest to its floor, as M2's port shows it.
 
+### Changed
+
+- **CV1000 games with Slowdown on None take far less of the processor** (46% to 73% less in the three
+  games measured, on a Mac): the games' wait for the blitter is worked out instead of run, as their wait for
+  the next frame was. They play exactly the same. Arcade perfect, Light and Lighter already did this.
+
 ### Fixed
 
 - **Batsugun's Bombs never run out** refilled the wrong byte (the ship's hit box): it now keeps the bombs at three.
