@@ -219,8 +219,7 @@ def block_function(table, pc, code, name):
                 lines.append("    const uint32 target = c.PR;")
                 target = "target"
             else:  # RTE
-                lines.append("    const uint32 target = c.SPC;")
-                lines.append("    c.SetSR(c.SSR);")
+                lines.append("    const uint32 target = c.ReturnFromException();")
                 target = "target"
             if name in ("BSR", "BSRF", "JSR"):
                 lines.append(f"    c.PR = 0x{u32(a + 4):08X}u;")

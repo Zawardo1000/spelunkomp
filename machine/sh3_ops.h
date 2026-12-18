@@ -461,8 +461,7 @@ OPFN(JSR) {
 }
 OPFN(RTS) { RunDelaySlot(c, c.PR); }
 OPFN(RTE) {
-    const uint32 target = c.SPC;
-    c.SetSR(c.SSR);
+    const uint32 target = c.ReturnFromException();
     RunDelaySlot(c, target);
 }
 OPFN(BT) {
