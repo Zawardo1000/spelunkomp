@@ -11,6 +11,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
   Kakusei multiplier (to 100, 500 in a Zesshikai); Futari's counters in every set (the counter and the total, or
   Maniac's and God's multiplier and its meter); Akai Katana's gold coins and what they would score now; Deathsmiles'
   and MegaBlack Label's item counter and Power-up, the overall counter, and Death Mode.
+- **FixEight** (`fixeight`, Toaplan, 1992) on its TP-026 board, one GP9001, RAM text tile graphics, a NEC V25 with
+  scrambled opcodes (`ts001turbo`), and a 93C46 16-bit EEPROM on the V25's P0 port: free play, straight to the title,
+  EEPROM persistence (`eeprom.bin`), the training tools, run-ahead and online play every board has, and its training
+  features: Start at stage (all seven), Straight to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes.
 - **Truxton II** (`truxton2`, Toaplan, 1992: Tatsujin Oh) on its TP-024 board, one GP9001, a text layer whose tiles
   live in RAM, and a YM2151 and OKI MSM6295 driven directly by the 68000 with no sound CPU: free play, straight to the
   title, the board's DIP switches and region jumpers on the Board page, the training tools, run-ahead and online play

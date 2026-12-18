@@ -1,0 +1,3 @@
+# The checks' play: after the boot and title, a coin, Start, pick the first character, then shoot, move up/left/right,
+# and fire a bomb
+--system 920:10:4 --system 960:10:0x10 --press 1060:10:0x10 --press 1400:5500:0x10 --press 1600:400:1 --press 2200:200:4 --press 2600:200:8 --press 3000:400:1 --press 3600:20:0x20 --press 4000:400:1

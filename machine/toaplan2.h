@@ -65,6 +65,9 @@ public:
     bool Bakraid() const {
         return m_bakraid;
     }
+    bool HasEeprom() const {
+        return m_bakraid || m_fixeight;
+    }
     // The DIP switches and jumpers as the game reads them (1: on): the two banks of eight, the third bank with the region
     uint16_t dips[3] = {0, 0, 0};
     // The sound made, 16 bits, one channel, at 44,100 a second
@@ -151,6 +154,9 @@ public:
     void Write16(uint32_t address, uint16_t value) override;
     uint16_t Fetch16(uint32_t address) override;
     bool IsMemory(uint32_t address) const override {
+        if (m_fixeight) {
+            return address < 0x104000 || (address >= 0x400000 && address < 0x401000) || (address >= 0x500000 && address < 0x504000) || (address >= 0x600000 && address < 0x610000);
+        }
         if (m_truxton2) {
             // (the program, work RAM, palette, text layer and text tile graphics RAM)
             return address < 0x110000 || (address >= 0x300000 && address < 0x301000) || (address >= 0x400000 && address < 0x404000) || (address >= 0x500000 && address < 0x510000);
@@ -205,6 +211,10 @@ private:
     bool m_truxton2 = false;
     uint16_t Truxton2Read16(uint32_t address);
     void Truxton2Write(uint32_t address, uint16_t value, uint16_t mask);
+    // (FixEight's board, Toaplan's TP-026: machine/toaplan2_fixeight.cpp)
+    bool m_fixeight = false;
+    uint16_t FixeightRead16(uint32_t address);
+    void FixeightWrite(uint32_t address, uint16_t value, uint16_t mask);
     uint16_t BatsugunRead16(uint32_t address);
     void BatsugunWrite(uint32_t address, uint16_t value, uint16_t mask);
     void BatsugunDraw();
@@ -218,7 +228,7 @@ private:
     void InterruptAck(unsigned level) override;
     // (Batsugun's board: the 68000's RESET holds the V25 in reset, as the line its 20001D lets go)
     void ResetInstruction() override {
-        if (m_batsugun) {
+        if (m_batsugun || m_fixeight) {
             RunSoundTo(cpu.cycles);
             z80.HoldV25(true, cpu.cycles);
         }

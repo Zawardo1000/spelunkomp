@@ -73,6 +73,7 @@ add_library(spelunk_machine STATIC
   machine/toaplan2_batrider.cpp
   machine/toaplan2_batsugun.cpp
   machine/toaplan2_truxton2.cpp
+  machine/toaplan2_fixeight.cpp
   # (Batsugun's board: a NEC V25 for sound and the switches)
   machine/v25.cpp
   machine/gp9001.cpp
