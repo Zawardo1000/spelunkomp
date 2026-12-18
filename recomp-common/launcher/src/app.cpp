@@ -238,7 +238,7 @@ const launcher::Description& the_description() {
 // Who a game is, as the launcher keeps it: a port's one game, or one of a collection's.
 struct Target {
     const launcher::Description* about = nullptr;
-    std::string id, name, folder_name, exe, genre, series, released, hardware, orientation, mod_of, file_section = "game", video_section = "video"; // (folder_name: its folder's, a collection's game's)
+    std::string id, name, folder_name, exe, genre, series, released, added, hardware, orientation, mod_of, file_section = "game", video_section = "video"; // (folder_name: its folder's, a collection's game's)
     bool version = false;
     std::string mod_author, mod_url;
     std::string cover_name;  // (CollectionGame::cover_name, or "")
@@ -279,6 +279,7 @@ std::vector<Target> targets() {
             target.genre = game.genre ? game.genre : "";
             target.cover_name = game.cover_name ? game.cover_name : "";
             target.released = game.released ? game.released : "";
+            target.added = game.added ? game.added : "";
             target.hardware = game.hardware ? game.hardware : "";
             target.orientation = game.orientation ? game.orientation : "";
             target.mod_of = game.mod_of ? game.mod_of : "";
@@ -922,6 +923,7 @@ App::App(SDL_Window* window, const std::function<void()>& waiting)
         slot->genre = target.genre;
         slot->cover_name = target.cover_name;
         slot->released = target.released;
+        slot->added = target.added;
         slot->hardware = target.hardware;
         slot->orientation = target.orientation;
         slot->mod_of = target.mod_of;
@@ -1194,7 +1196,7 @@ std::vector<size_t> App::titled() const {
 
 std::string App::sort_by() const {
     const std::string by = prefs_.get("games", "sort");
-    return by == "name" || by == "released" ? by : std::string();
+    return by == "name" || by == "released" || by == "added" ? by : std::string();
 }
 
 std::vector<std::string> App::hardwares() const {
@@ -1406,7 +1408,8 @@ void App::load_order() {
             order_.push_back(which);
         }
     }
-    // (sorted: by name, or by when they came out, the unknown last; each series where its first game falls)
+    // (sorted: by name, by when they came out, or by when they were added to the collection, the newest first; the
+    // unknown last; each series where its first game falls)
     const std::string by = sort_by();
     auto lower = [](std::string s) {
         std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -1421,6 +1424,14 @@ void App::load_order() {
                 return y.empty();
             }
             return x != y ? x < y : lower(slots_[a]->name) < lower(slots_[b]->name);
+        });
+    } else if (by == "added") {
+        std::stable_sort(order_.begin(), order_.end(), [&](size_t a, size_t b) {
+            const std::string &x = slots_[a]->added, &y = slots_[b]->added;
+            if (x.empty() != y.empty()) {
+                return y.empty();
+            }
+            return x != y ? x > y : lower(slots_[a]->name) < lower(slots_[b]->name);
         });
     }
     group_order();
@@ -5683,13 +5694,13 @@ void App::library_page(float width) {
     bool first = true;
     // The games' order: the player's own (dragged in the sidebar), by name, or by when they came out
     {
-        static const std::vector<std::string> kSorts = {"Your order", "Name", "Release date"};
+        static const std::vector<std::string> kSorts = {"Your order", "Name", "Release date", "Date added"};
         const std::string by = sort_by();
-        int chosen = by == "name" ? 1 : by == "released" ? 2 : 0;
+        int chosen = by == "name" ? 1 : by == "released" ? 2 : by == "added" ? 3 : 0;
         row(width, "Sort", "The order of the games here and in the sidebar. Dragging a game in the sidebar makes the order shown your own.", 190.0f, 36.0f, [&] {
             if (ui::dropdown("##sort", kSorts, chosen, 190.0f)) {
                 keep_page([&] {
-                    prefs_.set("games", "sort", chosen == 1 ? "name" : chosen == 2 ? "released" : "");
+                    prefs_.set("games", "sort", chosen == 1 ? "name" : chosen == 2 ? "released" : chosen == 3 ? "added" : "");
                     prefs_.save();
                     load_order();
                 });
@@ -9522,16 +9533,18 @@ std::string App::short_name(size_t which) const {
 }
 
 // The Library's order (launcher.ini [games] library_sort): "" the collection's (each series together, as order_ has
-// it), "name" or "played" (by its log's time; never played last); library_sort_down=1 the other way. A game's mods stay
+// it), "name", "played" (by its log's time; never played last) or "added" (when it was added to the collection, the
+// newest first; not known last); library_sort_down=1 the other way. A game's mods stay
 // right after it.
 std::string App::library_sort_by() const {
     const std::string by = prefs_.get("games", "library_sort");
-    return by == "name" || by == "played" ? by : std::string();
+    return by == "name" || by == "played" || by == "added" ? by : std::string();
 }
 
 bool App::library_sort_down() const {
     const std::string down = prefs_.get("games", "library_sort_down");
-    return down.empty() ? library_sort_by() == "played" : down == "1";
+    const std::string by = library_sort_by();
+    return down.empty() ? by == "played" || by == "added" : down == "1";
 }
 
 void App::library_sort(std::vector<size_t>& games) {
@@ -9590,6 +9603,13 @@ void App::library_sort(std::vector<size_t>& games) {
             }
             if (p != q) {
                 return down ? p > q : p < q;
+            }
+        } else if (by == "added") {
+            if (x.added.empty() != y.added.empty()) {
+                return y.added.empty();
+            }
+            if (x.added != y.added) {
+                return down ? x.added > y.added : x.added < y.added;
             }
         } else if (lower(x.name) != lower(y.name)) {
             return down ? lower(x.name) > lower(y.name) : lower(x.name) < lower(y.name);
@@ -9845,7 +9865,7 @@ void App::library_grid(float width) {
             }
             // Sort: the collection's order (each series together), by name, by when last played;
             // the chosen one pressed again goes the other way (its caret: up ascending, down descending)
-            static const char* const kSorts[][2] = {{"", "Series"}, {"name", "Name"}, {"played", "Last played"}};
+            static const char* const kSorts[][2] = {{"", "Series"}, {"name", "Name"}, {"played", "Last played"}, {"added", "Date added"}};
             const std::string sort = library_sort_by();
             const bool down = library_sort_down();
             heading("SORT");
@@ -9853,8 +9873,8 @@ void App::library_grid(float width) {
                 ImGui::PushID(one[0]);
                 const bool chosen = sort == one[0];
                 if (pill("##sort", Tr(one[1]), chosen, *one[0] ? (chosen ? (down ? 1 : 0) : -1) : -1)) {
-                    // (another sort: its own first way, Last played the latest first; the same: the other way)
-                    const bool now_down = chosen ? !down : std::string(one[0]) == "played";
+                    // (another sort: its own first way, Last played and Date added the latest first; the same: the other way)
+                    const bool now_down = chosen ? !down : std::string(one[0]) == "played" || std::string(one[0]) == "added";
                     prefs_.set("games", "library_sort", one[0]);
                     prefs_.set("games", "library_sort_down", now_down ? "1" : "0");
                     prefs_.save();
@@ -9885,9 +9905,9 @@ void App::library_grid(float width) {
                     ImGui::PopID();
                 }
             }
-            // Card size: the games' tiles small (as they always were), medium or large ([games] card_size)
+            // Card size: the games' tiles extra small, small (as they always were), medium or large ([games] card_size)
             {
-                static const char* const kSizes[][2] = {{"", "Small"}, {"medium", "Medium"}, {"large", "Large"}};
+                static const char* const kSizes[][2] = {{"xsmall", "Extra small"}, {"", "Small"}, {"medium", "Medium"}, {"large", "Large"}};
                 const std::string size = prefs_.get("games", "card_size");
                 heading("CARD SIZE");
                 for (const auto& one : kSizes) {
@@ -10038,16 +10058,26 @@ void App::library_grid(float width) {
     {
         const float gap = px(14);
         // (the narrowest a tile may be: Small, as tiles always were, then Medium and Large ([games] card_size); a Large tile
-        // fills a column alone where two would not fit)
+        // fills a column alone where two would not fit. Extra small: many to a row, for a short screen (a phone held
+        // sideways, where covers' tall tiles showed a row or two at a time); only the name and how it stands under it.)
         const std::string card_size = prefs_.get("games", "card_size");
+        const bool tiny = card_size == "xsmall";
         // (with Pictures > Cover, tall tiles: a cover's 2:3, narrower so as many show)
         const bool covers = cover_pictures();
-        const float least = covers ? (card_size == "large" ? px(300) : card_size == "medium" ? px(220) : px(160))
-                                   : (card_size == "large" ? px(440) : card_size == "medium" ? px(320) : px(230));
-        const int columns = std::max(card_size.empty() ? 2 : 1, static_cast<int>((grid - px(12) + gap) / (least + gap)));
+        float least = covers ? (card_size == "large" ? px(300) : card_size == "medium" ? px(220) : tiny ? px(96) : px(160))
+                             : (card_size == "large" ? px(440) : card_size == "medium" ? px(320) : tiny ? px(150) : px(230));
+        if (tiny) {
+            // (and narrower still where two rows would not fit the grid's height, as on a short screen)
+            const float grid_h = beside ? avail : avail - pane_h - px(16);
+            const float two_rows = (grid_h - px(8) - gap) / 2 - px(50);
+            least = std::min(least, std::max(px(64), std::floor(two_rows / (covers ? 1.5f : 0.58f))));
+        }
+        const int columns = std::max(tiny ? 3 : card_size.empty() ? 2 : 1, static_cast<int>((grid - px(12) + gap) / (least + gap)));
         const float tile_w = std::floor((grid - px(12) - gap * (columns - 1)) / columns);
         const float picture_h = std::round(tile_w * (covers ? 1.5f : 0.58f));
-        const float tile_h = picture_h + px(78);  // (under the picture: its name, its series, how it stands)
+        // (under the picture: its name, its series, how it stands; Extra small: its name smaller, and how it stands)
+        const float name_size = tiny ? 14.0f : 18.0f;
+        const float tile_h = picture_h + (tiny ? px(50) : px(78));
         const ImVec2 origin = ImGui::GetCursorScreenPos() + ImVec2(px(4), px(4));
         ImDrawList* draw = ImGui::GetWindowDrawList();
         for (size_t k = 0; k < games.size(); k++) {
@@ -10097,7 +10127,9 @@ void App::library_grid(float width) {
             // (the star at the picture's top right: a press makes the game a favourite, or no longer one; the mouse's
             // only, a gamepad has the pane's)
             // (on a pixel's middle: the disc and the star's lines spread evenly round it)
-            const ImVec2 star_centre(std::round(at.x + tile_w - px(20)) + 0.5f, std::round(at.y + px(20)) + 0.5f);
+            // (Extra small: a smaller disc, nearer the corner, less of a small cover under it)
+            const float star_in = tiny ? px(15) : px(20);
+            const ImVec2 star_centre(std::round(at.x + tile_w - star_in) + 0.5f, std::round(at.y + star_in) + 0.5f);
             ImGui::SetCursorScreenPos(star_centre - ImVec2(px(16), px(16)));
             const bool star_pressed = ImGui::InvisibleButton("##star", ImVec2(px(32), px(32)));
             const bool star_hovered = ImGui::IsItemHovered();
@@ -10162,8 +10194,8 @@ void App::library_grid(float width) {
             {
                 // (the favourite's star, on a dark disc: filled for a favourite, an outline to make one)
                 const bool on = favorite(which);
-                draw->AddCircleFilled(star_centre, px(14), IM_COL32(8, 10, 14, star_hovered ? 230 : 200));
-                draw_star(draw, star_centre, px(9),
+                draw->AddCircleFilled(star_centre, tiny ? px(11) : px(14), IM_COL32(8, 10, 14, star_hovered ? 230 : 200));
+                draw_star(draw, star_centre, tiny ? px(7) : px(9),
                           on ? IM_COL32(255, 200, 60, 255) : IM_COL32(255, 255, 255, star_hovered ? 230 : 140), on);
             }
             if (!one.hardware.empty()) {
@@ -10189,21 +10221,26 @@ void App::library_grid(float width) {
                     (slots_[other]->version ? versions : mods)++;
                 }
                 float x = px(8);
-                if (versions > 0) {
+                if (tiny && versions + mods > 0) {
+                    // (Extra small: one short badge, clear of the star)
+                    pill(pic_min + ImVec2(x, px(8)), ("+" + std::to_string(versions + mods)).c_str(), p.text);
+                } else if (versions > 0) {
                     const std::string label = versions == 1 ? std::string(Tr("+1 version")) : TrFormat("+{} versions", {std::to_string(versions)});
                     x += pill(pic_min + ImVec2(x, px(8)), label.c_str(), p.text) + px(6);
                 }
-                if (mods > 0) {
+                if (mods > 0 && !tiny) {
                     const std::string label = mods == 1 ? std::string(Tr("+1 mod")) : TrFormat("+{} mods", {std::to_string(mods)});
                     pill(pic_min + ImVec2(x, px(8)), label.c_str(), p.text);
                 }
             }
             // Under the picture: its name, its series, and how it stands
             float y = picture_h + px(10);
-            ImGui::SetCursorScreenPos(at + ImVec2(px(12), y));
-            ui::text(ui::fit_end(game.name, Font::Semibold, 18.0f, tile_w - px(24)).c_str(), Font::Semibold, 18.0f, usable ? p.text : p.secondary);
-            y += ui::text_size("A", Font::Semibold, 18.0f).y + px(6);
-            if (!one.series.empty()) {
+            const float side = tiny ? px(7) : px(12);  // (the words' margin each side)
+            ImGui::SetCursorScreenPos(at + ImVec2(side, y));
+            ui::text(ui::fit_end(game.name, Font::Semibold, name_size, tile_w - 2 * side).c_str(), Font::Semibold, name_size,
+                     usable ? p.text : p.secondary);
+            y += ui::text_size("A", Font::Semibold, name_size).y + px(tiny ? 2 : 6);
+            if (!one.series.empty() && !tiny) {
                 ImGui::SetCursorScreenPos(at + ImVec2(px(12), y));
                 const std::string series = TrFormat("Series: {}", {one.series});
                 ui::text(ui::fit_end(series, Font::Regular, ui::size::kDetail, tile_w - px(24)).c_str(), Font::Regular, ui::size::kDetail,
@@ -10211,8 +10248,8 @@ void App::library_grid(float width) {
                 y += px(22);
             }
             if (!status.empty()) {
-                ImGui::SetCursorScreenPos(at + ImVec2(px(12), y));
-                ui::text(ui::fit_end(status, Font::Regular, ui::size::kDetail, tile_w - px(24)).c_str(), Font::Regular, ui::size::kDetail,
+                ImGui::SetCursorScreenPos(at + ImVec2(side, y));
+                ui::text(ui::fit_end(status, Font::Regular, ui::size::kDetail, tile_w - 2 * side).c_str(), Font::Regular, ui::size::kDetail,
                          usable ? p.secondary : p.tertiary);
             }
             if (picked) {

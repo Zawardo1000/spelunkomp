@@ -178,7 +178,7 @@ private:
         std::string genre;               // a collection's game's genre (launcher::CollectionGame::genre), or ""
         std::string cover_name;          // (launcher::CollectionGame::cover_name, or "": its name)
         std::string series;              // a collection's game's series (launcher::CollectionGame::series), or ""
-        std::string released, hardware;  // (launcher::CollectionGame's: for sorting and the hardware choice)
+        std::string released, added, hardware;  // (launcher::CollectionGame's: for sorting and the hardware choice)
         std::string orientation;         // (launcher::CollectionGame's: "Tate", "Yoko" or "", for the screen choice)
         std::string mod_of;              // the id of the game it is a mod or a version of (launcher::CollectionGame::mod_of,
                                          // version_of), or ""
@@ -285,7 +285,7 @@ private:
     // after those that are, in the collection's order). The player changes it by dragging a game's row in the
     // sidebar, or with Move up and Move down on the game's page.
     void load_order();
-    // launcher.ini [games] sort: "" (the player's order), "name" or "released": the order load_order() makes, the
+    // launcher.ini [games] sort: "" (the player's order), "name", "released" or "added" (the newest first): the order load_order() makes, the
     // player's own order kept beneath it (a game dragged while sorted makes what is shown the player's order)
     std::string sort_by() const;
     // The hardware the collection's games name (none, or one: no choice offered), and the one chosen
@@ -647,7 +647,7 @@ private:
     bool update_open_ = false, filter_open_ = false;
     float library_links_width() const;
     void library_sort(std::vector<size_t>& games);
-    std::string library_sort_by() const;  // ("" the collection's order, "name", "played")
+    std::string library_sort_by() const;  // ("" the collection's order, "name", "played", "added")
     bool library_sort_down() const;       // (the other way: Z to A, latest played first)  // (the Filter & Sort drawer's order)
     std::map<std::string, long long> played_;      // (a game's id: its log's time, for Last played; 0: never played)
     double played_checked_ = 0;
