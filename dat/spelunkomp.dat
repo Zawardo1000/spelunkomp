@@ -378,6 +378,13 @@
 		<rom name="u23" merge="u23" size="4194304" crc="39f1e1f4" sha1="53d12f59a56df35c705408c76e6e02118da656f1"/>
 		<rom name="u24" merge="u24" size="4194304" crc="c631a766" sha1="8bb6934a2f5b8a9841c3dcf85192b1743773dd8b"/>
 	</game>
+	<game name="grindstm">
+		<description>Grind Stormer</description>
+		<year>1992</year>
+		<manufacturer>Toaplan</manufacturer>
+		<rom name="tp027_02.bin" size="1048576" crc="877b45e8" sha1="b3ed8d8dbbe51a1919afc55d619d2b6771971493"/>
+		<rom name="tp027_03.bin" size="1048576" crc="b1fc6362" sha1="5e97e3cce31be57689d394a50178cda4d80cce5f"/>
+	</game>
 	<game name="guwange">
 		<description>Guwange (Japan, 1999 6/24 Master Ver 16:55)</description>
 		<year>1999</year>
@@ -557,5 +564,13 @@
 		<rom name="ra-ma01-rom3.u1" size="1048576" crc="21cd378f" sha1="e1695bccec949d18b1c03e9c42dca384554b0d7c"/>
 		<rom name="ra-ma-01_02.u66" size="65536" crc="eabfa46d" sha1="402c99ebf88f9025f74f0a28ced22b7882a65eb3"/>
 		<rom name="ra-ma-01_05.u81" size="32768" crc="88b58841" sha1="1d16b538c11a291bd1f46a510bfbd6259b45a0b5"/>
+	</game>
+	<game name="vfive" cloneof="grindstm" romof="grindstm">
+		<description>V-Five (Japan)</description>
+		<year>1993</year>
+		<manufacturer>Toaplan</manufacturer>
+		<rom name="tp027_01.bin" size="524288" crc="731d50f4" sha1="794255d0a809cda9170f5bac473df9d7f0efdac8"/>
+		<rom name="tp027_02.bin" merge="tp027_02.bin" size="1048576" crc="877b45e8" sha1="b3ed8d8dbbe51a1919afc55d619d2b6771971493"/>
+		<rom name="tp027_03.bin" merge="tp027_03.bin" size="1048576" crc="b1fc6362" sha1="5e97e3cce31be57689d394a50178cda4d80cce5f"/>
 	</game>
 </datafile>

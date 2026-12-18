@@ -114,6 +114,13 @@ public:
     void SetPlainMemory(bool plain) {
         m_plain = plain;
     }
+    // The board's chip with its opcodes scrambled (Toaplan's V25s): in its secure mode, which it starts in and goes
+    // back to at each interrupt, every opcode byte (prefixes too, not the bytes after them) is read through this
+    // 256-byte table; BRKN (63) calls a vector in the native mode, BRKS (F1) in the secure one, and the mode is the
+    // program status word's bit 15 (0: secure). nullptr: none, always native (the reset's state)
+    void SetDecryption(const uint8_t *table) {
+        m_opTable = table;
+    }
     // Reads a special function register (offset 0-255 from the IDB area's 100h) as a program would, without effect
     // on the chip where it can be avoided
     uint8_t PeekSfr(uint8_t offset);
@@ -289,6 +296,12 @@ private:
     V25Bus &m_bus;
     State m_s;
     bool m_plain = false;
+    const uint8_t *m_opTable = nullptr;
+    // (an opcode byte, through the table in the secure mode)
+    uint8_t FetchOp();
+    uint8_t StartMode() const {
+        return m_opTable ? 0 : 1;
+    }
     // for the instruction being run (not saved: an instruction runs in one step)
     int m_segOverride = -1; // the register (DS1, PS, SS, DS0) a prefix chose, or -1
     uint16_t m_startIp = 0; // where the instruction (with its prefixes) began

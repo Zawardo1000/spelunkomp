@@ -98,6 +98,12 @@ public:
     static constexpr uint64_t kCpuHz = 16000000;
     static constexpr uint64_t kLineCycles = 1024; // (64 microseconds)
     static constexpr unsigned kLines = 263, kLinePixels = 432;
+    // (the board's own: a line's 68000 cycles, and a frame's: 1,024 and 269,312 at 16 MHz; V-Five's 68000 is at 10
+    // MHz, 640 and 168,320. The frame's time is the same)
+    uint64_t lineCycles = kLineCycles;
+    uint64_t FrameCycles() const {
+        return lineCycles * kLines;
+    }
     // (the beam at the frame's start: line 239, pixel 319; a line's number steps at its pixel 360)
     static constexpr unsigned kStartPixel = 239 * kLinePixels + 319, kLineStep = 360;
     static constexpr uint64_t kFrameCycles = kLineCycles * kLines; // 269,312
@@ -166,7 +172,7 @@ public:
         return static_cast<unsigned>(Beam(at) % kLinePixels);
     }
     uint64_t Beam(uint64_t at) const {
-        return kStartPixel + (at - m_frameStart) * kLinePixels / kLineCycles;
+        return kStartPixel + (at - m_frameStart) * kLinePixels / lineCycles;
     }
 
 private:
@@ -188,6 +194,9 @@ private:
     bool BakraidWrite(uint32_t address, uint16_t value, uint16_t mask);
     // (Batsugun's: machine/toaplan2_batsugun.cpp)
     bool m_batsugun = false;
+    // (V-Five's board, Toaplan's TP-027: Batsugun's map with one GP9001 and 16 KB of work RAM, the V25's opcodes
+    // scrambled, the 68000 and the V25 at 10 MHz; m_batsugun is set too)
+    bool m_vfive = false;
     uint16_t BatsugunRead16(uint32_t address);
     void BatsugunWrite(uint32_t address, uint16_t value, uint16_t mask);
     void BatsugunDraw();
