@@ -341,6 +341,9 @@ struct CollectionGame {
     const char *folder = nullptr;
     // When it came out, as "YYYY-MM-DD" (or "YYYY-MM", "YYYY"), for sorting the games by it; nullptr: not known (last)
     const char *released = nullptr;
+    // When it was added to the collection, as "YYYY-MM-DD" (the day its game first went into the port's main branch),
+    // for sorting the games by it ("Date added": the newest first); nullptr: not known (last)
+    const char *added = nullptr;
     // The hardware it ran on, as the player reads it ("CV1000"), or nullptr. When the games name two or more, the
     // Games page has a choice of which to list (all, or one of them), and the sidebar follows it.
     const char *hardware = nullptr;
