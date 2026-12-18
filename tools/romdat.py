@@ -28,7 +28,7 @@ os.chdir(ROOT)
 OUT = os.path.join(ROOT, "dat", "spelunkomp.dat")
 HOME = "https://github.com/tmcleroy/spelunkomp"
 # The game.cfg keys that name files (the ones runtime/romset*.cpp reads)
-FILE_KEYS = ("program", "program2", "nand", "sound", "sound2", "sprites", "tiles", "sprite_pixels", "sprite_masks",
+FILE_KEYS = ("program", "program2", "nand", "sound", "sound2", "sprites", "tiles", "tiles2", "sprite_pixels", "sprite_masks",
              "samples", "nvram", "eeprom", "layer0", "layer1", "layer2", "layer2_high", "z80", "arm_internal",
              "arm_external", "text")
 WORD = re.compile(r"^[^\s:]+:[0-9a-fA-F]{8}(@[0-9a-fA-F]+)?$")

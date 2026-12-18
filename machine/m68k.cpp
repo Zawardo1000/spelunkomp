@@ -639,6 +639,9 @@ void M68K::Execute(uint16_t op) {
                 return;
             }
             m_cycles += 132;
+            if (!bus.sideRun) {
+                bus.ResetInstruction();
+            }
             return;
         }
         if (op == 0x4E72) { // STOP

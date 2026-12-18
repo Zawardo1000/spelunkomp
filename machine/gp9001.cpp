@@ -141,20 +141,30 @@ void Gp9001::LatchSprites() {
 }
 
 void Gp9001::Draw(uint32_t *out) const {
+    static thread_local std::vector<uint16_t> pens;
+    pens.resize(kWidth * kHeight);
+    DrawPens(pens.data());
+    Colours(pens.data(), palette.data(), out, bulletTint);
+}
+
+void Gp9001::Colours(const uint16_t *pens, const uint16_t *palette, uint32_t *out, uint32_t tint) {
     // (from 0x800: the same entries in shades of the bullets' tint, for the pens drawn with bit 11 set: bulletTiles)
     uint32_t colours[0x1000];
     for (unsigned n = 0; n < 0x800; n++) {
         colours[n] = Colour(palette[n]);
     }
-    if (bulletTint) {
-        for (unsigned n = 0; n < 0x800; n++) {
-            colours[0x800 + n] = Tinted(colours[n], bulletTint);
-        }
+    for (unsigned n = 0; n < 0x800; n++) {
+        colours[0x800 + n] = tint ? Tinted(colours[n], tint) : colours[n];
     }
+    for (size_t n = 0; n < static_cast<size_t>(kWidth) * kHeight; n++) {
+        out[n] = colours[pens[n] & 0xFFF];
+    }
+}
+
+void Gp9001::DrawPens(uint16_t *pens) const {
     // The picture as palette entries and the priority each pixel was drawn with (MAME's: entry 0 and 0 to begin)
-    static thread_local std::vector<uint16_t> pens;
     static thread_local std::vector<uint8_t> pri;
-    pens.assign(kWidth * kHeight, 0);
+    std::fill(pens, pens + kWidth * kHeight, 0);
     pri.assign(kWidth * kHeight, 0);
     const uint32_t tiles = static_cast<uint32_t>(pixels.size() / 64);
 
@@ -318,9 +328,6 @@ void Gp9001::Draw(uint32_t *out) const {
         }
     }
 
-    for (size_t n = 0; n < pens.size(); n++) {
-        out[n] = colours[pens[n] & 0xFFF];
-    }
 }
 
 void Gp9001::Serialize(Archive &ar) {

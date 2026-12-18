@@ -7,7 +7,7 @@ and a Z80 for sound with a YM2151 and an OKI MSM6295. Its frame, as the Raizing 
 432 pixels at 6.75 MHz (64 microseconds a line): 59.41 Hz.
 
 The toolkit's fourth hardware, and its first not from Cave: `hardware = toaplan2` in game.cfg, with `board =` for the
-game's memory map (`bgaregga`, `sstriker`, `kingdmgp`, `batrider`). The build defines `SPELUNK_CAVE68K` (everything that is the 68000's is
+game's memory map (`bgaregga`, `sstriker`, `kingdmgp`, `batrider`, `bbakraid`, `batsugun`). The build defines `SPELUNK_CAVE68K` (everything that is the 68000's is
 shared) and `SPELUNK_TOAPLAN2`, and `Board` is `Toaplan2` (machine/board.h). The game program's loop
 (port/main.cpp) gets what is the board's own from port/hw_toaplan2.h. Issue #240 is the plan: Battle Garegga first,
 then Armed Police Batrider and Battle Bakraid, then Mahou Daisakusen, Shippu Mahou Daisakusen and Truxton II, the
@@ -20,6 +20,8 @@ games whose sound is on a V25 (Batsugun, Dogyuun, V-Five, Fix Eight) after them.
 | The board: memory map, inputs and DIP switches, interrupts, the frame, the line counter | machine/toaplan2.* |
 | The GP9001: its memory and registers through the indirect port, sprites, layers, priorities, the text layer, the picture (the software model) | machine/gp9001.* |
 | The sound side: the Z80, its latch from the 68000, the YM2151, the OKI paged as an NMK112 pages it (Sorcer Striker's and Kingdom Grandprix's: no latch, the YM2151 at 3.375 MHz, the OKI at 1 MHz) | machine/cave_z80.* (`Kind::Garegga`, `Kind::Mahoudai`), machine/okim6295.*, third_party/ymfm* |
+| Batsugun's board: its memory map, the second GP9001 and the two chips' pictures mixed | machine/toaplan2_batsugun.cpp |
+| The NEC V25 (Batsugun's sound CPU): the V20's instructions, its internal RAM and registers, its clock divider | machine/v25.*, tools/v25test |
 | The set: program halves, tiles (four planes from four ROMs), text, sound | runtime/romset_toaplan2.cpp |
 | The picture on the GPU: the software model's, sent each frame, turned and stretched | port/gpu_toaplan2.*, port/shaders/screen_tp2.frag |
 | No window: runs, screenshots, hashes, entries, DIP switches (`--dips A:B:C`) | port/headless_toaplan2.cpp |
@@ -168,9 +170,37 @@ the same way.
   The hash leaves out the YMZ280B's sample checksums of the boot test (on the screen and in work RAM): the core's chip
   cannot read its ROM back (a read gives its status or 0); the real chip can, and the port's does.
 
+## Batsugun
+
+Toaplan's 1993 game (`board = batsugun`), its newer program (MAME's `batsugun`), the first of the games whose sound
+is on a V25. No FPGA core of it can be a reference: the only one (the MiSTer Batsugun core) was written from MAME's
+driver, as its notes say, so its timing is that driver's guess. The board's frame is the shared one above (the
+Raizing core's 263 lines).
+
+- **Two GP9001s**: the second at 500000 (the score bar is among its sprites), the first at
+  300000, its blank's interrupt the 68000's (cleared by its register 0E or 0F). Their pictures are mixed per pixel as
+  MAME's driver mixes them (the second's where the first's is clear, or where the first's palette bank is higher).
+- **The V25 for sound** (machine/v25.*: the V20's instructions, checked against the SingleStepTests suite, all
+  3,125,000 cases; the V25's internal RAM, registers and clock divider; its macro service, DMA and serial port are not
+  made, and Batsugun uses none), on a 16 MHz crystal. The 68000 copies the V25's program into the 32 KB of RAM they
+  share (210000, the odd bytes) and lets it run through bit 5 of 20001D. It plays the YM2151 (3.375 MHz) and an OKI
+  (4 MHz, 132 to a sample), and passes the DIP switches to the 68000 through that RAM (21F004 to 21F008).
+- **The training features** (games/batsugun/src): free play (a credit, then Start pressed again until the title takes
+  it), Start at stage (stages 2 to 5: the stage word, 1013AA, set as a game begins from the player select, D2E0;
+  stage 1's palettes, 2F580, faded in too, and the score bar, 1013F0, shown, which a game played that far has from
+  stage 1), Straight to the boss (the stage's progress, 1013A0, reaching where the game brings its boss on, 88AA),
+  Out of harm (the board's own invulnerability switch, SW2's bit 6, on as the game reads it each frame at 0844), Bombs
+  never run out (101408) and Ships never run out (10139B), and Hit boxes: the ships, the bullets (a point each), the
+  enemies (bit 6: they hit the ship; bit 5: the shots hurt them) and the shots, as the game tests them (3A59E). The
+  game's own stage select (the invulnerability switch on, player 2's buttons held) leaves both out.
+- **Checked**: the translated program against the interpreter over 7,000 frames of the recipe's play (coin, start,
+  the shot held and the ship moving, invulnerable); each stage's start and its boss reached, on pictures.
+
 ## Still to do
 
 - The GP9001 drawn by the GPU itself, and the scene export and side art's layers, as the other boards have.
 - The board's timing checked against a real board (above: it is the FPGA core's).
+- Batsugun's older program (MAME's `batsugna`) and the Special Version (`batsugunsp`), and Batsugun's sound timing
+  against a real board (the V25's instruction timing is MAME's tables').
 - Batrider's other courses (Training, Expert): Start at stage moves the first stage command wherever the game begins
   (the same in every course), but only the Normal course was played through.

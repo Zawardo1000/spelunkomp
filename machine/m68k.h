@@ -28,6 +28,8 @@ struct M68KBus {
     virtual uint16_t Fetch16(uint32_t address) = 0;
     // The CPU takes the interrupt of this level
     virtual void InterruptAck(unsigned level) {}
+    // The RESET instruction: the board's other chips reset (the CPU itself carries on)
+    virtual void ResetInstruction() {}
     // False where a read does not give back what was written (a chip's registers): the block checker's side run then
     // reads the chip, not its own writes
     virtual bool IsMemory(uint32_t address) const {
