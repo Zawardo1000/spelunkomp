@@ -89,5 +89,18 @@ constexpr int kGoldMost = 1000;
 constexpr uint32_t kOverLevel = 0x0C37D780u;
 constexpr uint32_t kShipTask = 0x0C3F9374u, kShipRecord = 0x0C37D6FCu;
 constexpr int kOverWay = 0xC2, kOverWayNext = 500, kTaskRecord = 0x50, kOverLevels = 3;
+// Kakusei's multiplier (32 bits, not in a player's record; found 2026-12-17 from the score a cancelled bullet adds, 40
+// times its +0x44, 0x0C06EAC0, back to where a cancel sets that, 0x0C06ECDA, and SPELUNK_WATCH): what the next bullet
+// cancelled gets (the number drawn at it, counted up to over a few frames), then 1 more (0x0C06ED10). 1 at Kakusei's
+// start, and put back to 1 each frame no Kakusei is on (0x0C06F142); kept to 100 (0x0C06EC8A), or to 500 while a
+// Zesshikai is on (0x0C06EC3C: 0x0C066E10's test, the 32 bits at kZesshikai or those 0xD0 on, kZesshikai2,
+// not 0). Found: 1 to 17 in the log over the first cancels of a Kakusei (the score going up 40 times each),
+// 1 again after it; set to 95 it went to 100 and stayed, set to 495 in a Zesshikai (the button held) to 500
+constexpr uint32_t kKakuseiMultiplier = 0x0C461DA0u;
+constexpr int kKakuseiMost = 100, kZesshikaiMost = 500;
+// Zesshikai on (32 bits, player 1's record + 0x88: 1 from about a second into a hold of the Kakusei button, with the
+// gold going down, 0 in a Kakusei begun by a tap). kZesshikai2, 0xD0 on, is taken to be player 2's (the same place
+// in the next record; not seen, a game of two players not played)
+constexpr uint32_t kZesshikai = 0x0C37D784u, kZesshikai2 = 0x0C37D854u;
 
 } // namespace spelunk::espgal2

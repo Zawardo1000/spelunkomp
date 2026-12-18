@@ -71,4 +71,27 @@ constexpr int kUltra = 2, kUltraLateStage = 3, kUltraLateMost = 255;
 constexpr uint32_t kScore = 0x0C383A3Cu;
 constexpr bool kScoreDigits = true;
 
+// --- The counters (found 2026-12-17: the numbers drawn under the lives read off a picture of Original's play, 288 and
+// 288, matched to RAM; values put in by --poke and seen drawn, in Maniac; the routines found by their code's
+// shape: Black Label's, at the same places). Player 1's record (0x0C383A1C) holds both from
+// +0xA8 ---
+// The counter (32 bits): in Original the stage counter, the small number under the lives (what each gem scores); in
+// Maniac and God the multiplier drawn as "x N" (1 as a game begins: seen in Maniac). Gems add to it by the mode's routine
+// (picked by the gem's handler at 0x0C095062 by the mode: 0x0C06B540 Original, 0x0C06B3A0 Maniac, 0x0C06B730 God), which
+// cuts it at 9999 (Original, Maniac) or 30000 (God). What a lost ship, a stage's start and a boss do to it here was not
+// looked at
+constexpr uint32_t kCounter = 0x0C383AC4u;
+// The total counter (32 bits): the big number under the lives (put in by --poke and seen drawn there), added to with the
+// counter; cut at 999999 (Original), 99999 (Maniac, God)
+constexpr uint32_t kTotal = 0x0C383AC8u;
+// The meter of Maniac and God (32 bits, 0 to 48: the bar under the multiplier, seen drawn from a value put in by
+// --poke; 0x0C06BA10 and 0x0C06BB40 fill it, cut at 48)
+constexpr uint32_t kMeter = 0x0C383AD4u;
+constexpr int kMeterMost = 48;
+// The most of each in each mode (Original, Maniac, God: the cuts in the routines above)
+constexpr int kCounterMost[] = {9999, 9999, 30000};
+constexpr int kTotalMost[] = {999999, 99999, 99999};
+// (the modes whose counter is a multiplier, with the meter: Maniac and God)
+constexpr bool kMultiplierMode[] = {false, true, true};
+
 } // namespace spelunk::futariblj

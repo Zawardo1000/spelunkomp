@@ -93,4 +93,30 @@ constexpr int kUltra = 2, kUltraLateStage = 3, kUltraLateMost = 255;
 constexpr uint32_t kScore = 0x0C38AAD0u;
 constexpr bool kScoreDigits = false;
 
+// --- The counters (found 2026-12-17: the numbers drawn under the lives read off pictures of play, 66, 167, 237 and
+// 412 in Original, matched to RAM; values put in by --poke and seen drawn; then the code that writes them, SPELUNK_WATCH
+// on the interpreter). Player 1's record (0x0C38AABC) holds both from +0x94 ---
+// The counter (32 bits): in Original and Ultra the stage counter, the small number under the lives, what each gem scores
+// (the gem's handler 0x0C0943E0 adds the gem to it, then adds it to the score, twice for a gem flagged at +28 of the
+// handler's block); in Maniac the multiplier drawn as "x N" (1 at least: a ship begins with 1). Gems add 1 to 20 to it
+// by their kind, by the mode's routine (0x0C06AFB0 Original, 0x0C06AEC0 Maniac, 0x0C06B0F0 Ultra), which cuts it at
+// 9999 (Original, Maniac) or 99999 (Ultra). A ship lost takes it to 2/3 (0x0C069DB6); it is 0 again as a stage begins
+// (0x0C069A22: seen at the change from stage 1 to 2); a boss drains it a point a frame (0x0C06A72A, seen). In Maniac
+// another gem (0x0C0944F0) scores by its own numbers and takes from it (0x0C06B2C0: seen taking 15 and 30, never
+// leaving less than 1)
+constexpr uint32_t kCounter = 0x0C38AB50u;
+// The total counter (32 bits): the big number under the lives (put in by --poke and seen drawn there), added to with the
+// counter but kept through the stages; cut at 99999 (Original), 999999 (Ultra). Taken to 2/3 with the counter as a ship
+// is lost (0x0C069DE8), and drained with it by a boss
+constexpr uint32_t kTotal = 0x0C38AB54u;
+// Maniac's meter (32 bits, 0 to 48: the bar under the multiplier, its length seen to follow values put in by --poke;
+// 0x0C06B370 and 0x0C06B480 fill it, cut at 48). 0 all through Original
+constexpr uint32_t kMeter = 0x0C38AB60u;
+constexpr int kMeterMost = 48;
+// The most of each in each mode (Original, Maniac, Ultra: the cuts in the routines above)
+constexpr int kCounterMost[] = {9999, 9999, 99999};
+constexpr int kTotalMost[] = {99999, 99999, 999999};
+// (the modes whose counter is a multiplier, with the meter: Maniac)
+constexpr bool kMultiplierMode[] = {false, true, false};
+
 } // namespace spelunk::futari15

@@ -7,6 +7,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **More gadgets** (Display > Gadgets): Mushihimesama's rank as a graph and what it is made of; Espgaluda II's
+  Kakusei multiplier (to 100, 500 in a Zesshikai); Futari's counters in every set (the counter and the total, or
+  Maniac's and God's multiplier and its meter); Akai Katana's gold coins and what they would score now; Deathsmiles'
+  and MegaBlack Label's item counter and Power-up, the overall counter, and Death Mode.
 - **V-Five** (`vfive`, Toaplan, 1993: the Japanese Grind Stormer) on its smaller board, one video chip and a V25 whose
   program's opcodes are scrambled (the V25's secure mode, now made): free play, straight to the title, the board's DIP
   switches on the Board page, the training tools, run-ahead and online play every board has, and its training
