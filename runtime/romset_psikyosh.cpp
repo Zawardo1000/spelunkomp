@@ -76,6 +76,8 @@ bool LoadSet(const std::string &where, const GameConfig &config, PsikyoSh &board
             missing = missing.empty() ? "tiles" : missing;
             continue;
         }
+        // (Sol Divide's have the bytes of each word the other way round: tiles_swap = 1)
+        const size_t tilesSwap = value("tiles_swap") == "1" ? 1 : 0;
         size_t at = strtoul(value("tiles_at").c_str(), nullptr, 16);
         board.gfx.assign(strtoul(value("tiles_size").c_str(), nullptr, 16), 0);
         for (size_t pair = 0; pair < tiles.size(); pair += 2) {
@@ -84,10 +86,10 @@ bool LoadSet(const std::string &where, const GameConfig &config, PsikyoSh &board
                 if (at + 4 > board.gfx.size()) {
                     break;
                 }
-                board.gfx[at + 0] = lo[n];
-                board.gfx[at + 1] = lo[n + 1];
-                board.gfx[at + 2] = hi[n];
-                board.gfx[at + 3] = hi[n + 1];
+                board.gfx[at + 0] = lo[n + tilesSwap];
+                board.gfx[at + 1] = lo[n + 1 - tilesSwap];
+                board.gfx[at + 2] = hi[n + tilesSwap];
+                board.gfx[at + 3] = hi[n + 1 - tilesSwap];
                 at += 4;
             }
         }

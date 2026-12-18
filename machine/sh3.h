@@ -609,6 +609,14 @@ public:
         if (m_nativePages.empty()) {
             m_nativePages.assign(kPages, 0);
         }
+#ifdef SPELUNK_SH2
+        // (Sol Divide's program runs from the ROM: that has pages of its own after the RAM's)
+        if (IsFlash(phys)) {
+            m_nativePages.resize(2 * kPages, 0);
+            m_nativePages[kPages + (phys >> 12)] = 1;
+            return;
+        }
+#endif
         m_nativePages[(phys & (kRamSize - 1)) >> 12] = 1;
     }
     bool HasNativeCall(uint32 address) const {
@@ -620,9 +628,16 @@ public:
     }
     // (true if one ran: the caller goes on from the PC it set)
     bool RunNativeCall() {
+#ifdef SPELUNK_SH2
+        const size_t page = ((PC & (kRamSize - 1)) >> 12) + (IsFlash(PC) ? kPages : 0);
+        if (page >= m_nativePages.size() || (!IsRam(PC) && !IsFlash(PC)) || !m_nativePages[page]) [[likely]] {
+            return false;
+        }
+#else
         if (m_nativePages.empty() || !IsRam(PC) || !m_nativePages[(PC & (kRamSize - 1)) >> 12]) [[likely]] {
             return false;
         }
+#endif
         const auto it = m_nativeCalls.find(PC & 0x1FFFFFFFu);
         if (it == m_nativeCalls.end()) {
             return false;
