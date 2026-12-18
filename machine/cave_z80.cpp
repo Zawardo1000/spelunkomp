@@ -136,7 +136,7 @@ void CaveZ80::Chips::Run(OkiPair &oki, uint64_t now, CaveZ80::Kind kind, bool he
                 // Batsugun: MAME's shares, the YM2151 and the OKI 0.5 each. V-Five: its YM2151 alone, 0.5
                 const int32_t mix = kind == CaveZ80::Kind::Mazinger   ? (fm * 6 + ssg * 2 + okis * 320) / 10
                                     : kind == CaveZ80::Kind::Vfive    ? fm * 5 / 10
-                                    : kind == CaveZ80::Kind::Batsugun ? (fm * 5 + okis * 80) / 10
+                                    : kind == CaveZ80::Kind::Batsugun || kind == CaveZ80::Kind::Truxton2 ? (fm * 5 + okis * 80) / 10
                                     : kind == CaveZ80::Kind::Batrider ? (fm * 6 + okis * 24) / 10
                                     : kind == CaveZ80::Kind::Hotdogst ? (fm * 8 + ssg * 2 + okis * 160) / 10
                                     : kind == CaveZ80::Kind::Garegga  ? (fm * 3 + okis * 96) / 10
@@ -169,7 +169,7 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
     // (Batrider's: the Z80 at 16/3 MHz, the YM2151 at 4: thirds of a Z80 cycle, four to the chip's clock)
     // (Batsugun's: the V25 at 16 MHz, the YM2151 at 3.375: 27ths of a V25 cycle, 128 to the chip's clock; V-Five's
     // V25 at 10 MHz, 80)
-    m->fine = kind == Kind::Mahoudai || IsV25(kind) ? 27 : kind == Kind::Batrider ? 3 : 1;
+    m->fine = kind == Kind::Mahoudai || IsV25(kind) || IsDirect(kind) ? 27 : kind == Kind::Batrider ? 3 : 1;
     if (kind == Kind::Mazinger || kind == Kind::Hotdogst) {
         // (the least of ymfm's output rates: a 24th of the clock, three to an FM sample at the chip's own divider)
         m->opn = std::make_unique<ymfm::ym2203>(*m);
@@ -184,6 +184,7 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
                                : kind == Kind::Mahoudai ? 32
                                : kind == Kind::Batrider ? 4
                                : IsV25(kind) ? 27 * V25Hz(kind) / 3375000
+                               : IsDirect(kind) ? 128
                                                         : 2;
         m->opm = std::make_unique<ymfm::ym2151>(*m);
         m->opm->reset();
@@ -196,6 +197,7 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
                   : kind == Kind::Mahoudai                       ? 528
                   : kind == Kind::Batrider                       ? 220
                   : IsV25(kind)                                  ? 132 * V25Hz(kind) / 4000000 // (its OKI at 4 MHz, pin 7 low)
+                  : IsDirect(kind)                               ? 528                         // (Truxton II's OKI at 4 MHz, pin 7 low, at 16 MHz 68000)
                                                                  : kOkiCycles) *
                  m->fine;
     const uint64_t z80Now = cpuCycles / CpuCyclesPerCycle();
@@ -210,11 +212,11 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
     // (Battle Garegga's OKI is paged as an NMK112 pages it, its phrase table a quarter with each bank; Sorcer
     // Striker's sees its 256 KB whole: four 64 KB banks in order)
     // Batrider's two each have the table paged)
-    oki.halves = kind != Kind::Garegga && kind != Kind::Mahoudai && kind != Kind::Batrider && !IsV25(kind);
+    oki.halves = kind != Kind::Garegga && kind != Kind::Mahoudai && kind != Kind::Batrider && !IsV25(kind) && !IsDirect(kind);
     oki.pagedTable[0] = kind == Kind::Garegga || kind == Kind::Batrider;
-    oki.pagedTable[1] = kind != Kind::Garegga && kind != Kind::Mahoudai && !IsV25(kind);
+    oki.pagedTable[1] = kind != Kind::Garegga && kind != Kind::Mahoudai && !IsV25(kind) && !IsDirect(kind);
     oki.Reset();
-    if (kind == Kind::Mahoudai || IsV25(kind)) {
+    if (kind == Kind::Mahoudai || IsV25(kind) || IsDirect(kind)) {
         for (int bank = 0; bank < 4; bank++) {
             oki.SetBank(bank, bank);
         }
@@ -249,7 +251,7 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
         z80.RaiseInterrupt();
         z80.ClearInterrupt(); // (its interrupt an edge, held until taken)
     }
-    if (!IsV25(kind)) {
+    if (!IsV25(kind) && !IsDirect(kind)) {
         std::vector<uint8_t> image;
         Image(image);
         z80.codeDiffers = Z80CodeDiffers(image.data());
@@ -345,6 +347,12 @@ void CaveZ80::RunTo(uint64_t cpuCycles) {
     }
     if (IsV25(m_kind)) {
         BatsugunRunTo(to);
+        return;
+    }
+    if (IsDirect(m_kind)) {
+        m->Run(oki, to * m->fine, m_kind, held, out);
+        fmPeak = m->fmPeak;
+        okiPeak = m->okiPeak;
         return;
     }
     while (z80.cycles < to) {
@@ -886,6 +894,51 @@ void CaveZ80::BatsugunRunTo(uint64_t to) {
     }
     fmPeak = m->fmPeak;
     okiPeak = m->okiPeak;
+}
+
+uint8_t CaveZ80::DirectYmRead(uint8_t port, uint64_t cpuCycles, bool sideRun) {
+    const uint64_t now = cpuCycles * m->fine;
+    if (sideRun) {
+        const uint64_t saved = m->t.now;
+        m->t.now = now;
+        uint8_t value = m->opm->read(port & 1);
+        m->t.now = saved;
+        if (now >= m->t.timerAt[0]) {
+            value |= 1;
+        }
+        if (now >= m->t.timerAt[1]) {
+            value |= 2;
+        }
+        return value;
+    }
+    m->Run(oki, now, m_kind, held, out);
+    m->t.now = now;
+    return m->opm->read(port & 1);
+}
+
+void CaveZ80::DirectYmWrite(uint8_t port, uint8_t value, uint64_t cpuCycles) {
+    const uint64_t now = cpuCycles * m->fine;
+    m->Run(oki, now, m_kind, held, out);
+    m->t.now = now;
+    m->opm->write(port & 1, value);
+    fmWrites++;
+}
+
+uint8_t CaveZ80::DirectOkiRead(uint64_t cpuCycles, bool sideRun) {
+    if (!sideRun) {
+        const uint64_t now = cpuCycles * m->fine;
+        m->Run(oki, now, m_kind, held, out);
+        m->t.now = now;
+    }
+    return oki.Read(0);
+}
+
+void CaveZ80::DirectOkiWrite(uint8_t value, uint64_t cpuCycles) {
+    const uint64_t now = cpuCycles * m->fine;
+    m->Run(oki, now, m_kind, held, out);
+    m->t.now = now;
+    oki.Write(0, value);
+    okiWrites++;
 }
 
 } // namespace spelunk

@@ -102,4 +102,5 @@ in-game menu.
 | Mushihimesama Matsuri Ver 1.5 | `matsuri15` |
 | Pink Sweets | `pinkswts` |
 | Pink Sweets Suicide Club | `pinkswtssc` |
+| Truxton II | `truxton2` |
 | V-Five | `vfive` |
