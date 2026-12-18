@@ -238,7 +238,7 @@ const launcher::Description& the_description() {
 // Who a game is, as the launcher keeps it: a port's one game, or one of a collection's.
 struct Target {
     const launcher::Description* about = nullptr;
-    std::string id, name, folder_name, exe, genre, series, released, hardware, mod_of, file_section = "game", video_section = "video"; // (folder_name: its folder's, a collection's game's)
+    std::string id, name, folder_name, exe, genre, series, released, hardware, orientation, mod_of, file_section = "game", video_section = "video"; // (folder_name: its folder's, a collection's game's)
     bool version = false;
     std::string mod_author, mod_url;
     std::string cover_name;  // (CollectionGame::cover_name, or "")
@@ -280,6 +280,7 @@ std::vector<Target> targets() {
             target.cover_name = game.cover_name ? game.cover_name : "";
             target.released = game.released ? game.released : "";
             target.hardware = game.hardware ? game.hardware : "";
+            target.orientation = game.orientation ? game.orientation : "";
             target.mod_of = game.mod_of ? game.mod_of : "";
             if (target.mod_of.empty() && game.version_of && *game.version_of) {
                 target.mod_of = game.version_of;  // (a version is kept with its game as a mod is)
@@ -721,6 +722,13 @@ static void use_menu_buttons(const recomp::Ini& prefs) {
 #else
     setenv("RECOMP_MENU_TABS", tabs, 1);
 #endif
+    // (and whether the mouse pointer is hidden in the games whatever the mouse does: [launcher] hide_pointer, idle_cursor.h)
+    const char* pointer = prefs.get("launcher", "hide_pointer") == "1" ? "1" : "0";
+#ifdef _WIN32
+    _putenv_s("RECOMP_HIDE_POINTER", pointer);
+#else
+    setenv("RECOMP_HIDE_POINTER", pointer, 1);
+#endif
     // (and which face button confirms: [launcher] menu_confirm, "east" or the bottom one; ImGui's own the same)
     const char* confirm = confirm_east(prefs) ? "east" : "south";
 #ifdef _WIN32
@@ -915,6 +923,7 @@ App::App(SDL_Window* window, const std::function<void()>& waiting)
         slot->cover_name = target.cover_name;
         slot->released = target.released;
         slot->hardware = target.hardware;
+        slot->orientation = target.orientation;
         slot->mod_of = target.mod_of;
         slot->version = target.version;
         slot->mod_author = target.mod_author;
@@ -1194,10 +1203,24 @@ std::vector<std::string> App::hardwares() const {
     return list.size() > 1 ? list : std::vector<std::string>();
 }
 
+std::vector<std::string> App::orientations() const {
+    std::vector<std::string> list;
+    for (const auto& one : slots_) {
+        if (!one->orientation.empty() && one->has_program() && std::find(list.begin(), list.end(), one->orientation) == list.end()) {
+            list.push_back(one->orientation);
+        }
+    }
+    std::sort(list.begin(), list.end());  // (Tate before Yoko, whichever game comes first)
+    return list.size() > 1 ? list : std::vector<std::string>();
+}
+
 void App::know_filters() const {
     const std::string chosen = prefs_.get("games", "hardware");
     const std::vector<std::string> list = hardwares();
     hardware_chosen_ = std::find(list.begin(), list.end(), chosen) != list.end() ? chosen : std::string();
+    const std::string stood = prefs_.get("games", "orientation");
+    const std::vector<std::string> ways = orientations();
+    orientation_chosen_ = std::find(ways.begin(), ways.end(), stood) != ways.end() ? stood : std::string();
     filters_known_ = true;  // (the hardware first: titled() below asks on_hardware())
     installed_only_ = collection_ && prefs_.get("games", "installed_only") == "1" && !titled().empty();
 }
@@ -1209,11 +1232,19 @@ std::string App::hardware_chosen() const {
     return hardware_chosen_;
 }
 
+std::string App::orientation_chosen() const {
+    if (!filters_known_) {
+        know_filters();
+    }
+    return orientation_chosen_;
+}
+
 bool App::on_hardware(size_t which) const {
     if (!filters_known_) {
         know_filters();
     }
-    return hardware_chosen_.empty() || slots_[which]->hardware == hardware_chosen_;
+    return (hardware_chosen_.empty() || slots_[which]->hardware == hardware_chosen_) &&
+           (orientation_chosen_.empty() || slots_[which]->orientation == orientation_chosen_);
 }
 
 bool App::installed_only() const {
@@ -5647,6 +5678,29 @@ void App::library_page(float width) {
             }
         });
     }
+    // Tate or Yoko games only, where the games have both
+    if (const std::vector<std::string> list = orientations(); !list.empty()) {
+        std::vector<std::string> names = {Tr("All")};
+        for (const std::string& way : list) {
+            names.push_back(Tr(way.c_str()));
+        }
+        const std::string now = orientation_chosen();
+        int chosen = 0;
+        for (size_t i = 0; i < list.size(); i++) {
+            chosen = list[i] == now ? static_cast<int>(i) + 1 : chosen;
+        }
+        inset_separator(width);
+        row(width, "Screen", "List every game, or only the Tate ones (the screen stood on its side) or the Yoko ones (here and in the sidebar).", 190.0f, 36.0f, [&] {
+            if (ui::dropdown("##orientation", names, chosen, 190.0f)) {
+                keep_page([&] {
+                    prefs_.set("games", "orientation", chosen > 0 ? list[static_cast<size_t>(chosen) - 1] : "");
+                    forget_filters();
+                    prefs_.save();
+                    group_order();
+                });
+            }
+        });
+    }
     // Only the games the player has, for one who plays one or two of them (once one is set up)
     if (!titled().empty()) {
         if (!first) {
@@ -8692,7 +8746,8 @@ void App::controllers_page(float width) {
 #ifdef __ANDROID__
             "The gamepad buttons that open the in-game menu. Start and Select together always do; so do the Menu button on the touch controls and the phone's Back key.",
 #else
-            "The gamepad buttons that open the in-game menu. Start and Select together always do; Esc and F1 on the keyboard too.",
+            "The gamepad buttons that open the in-game menu. Start and Select together always do; Esc and F1 on the keyboard too. "
+            "Any other key or button can as well: give one to Open the menu above.",
 #endif
             300.0f, 36.0f, [&] {
                 if (ui::dropdown("##menu-button", names, index, 300.0f)) {
@@ -8728,6 +8783,21 @@ void App::controllers_page(float width) {
                     use_menu_buttons(prefs_);
                 }
             });
+#ifndef __ANDROID__
+        inset_separator(width);
+        // (for an arcade cabinet or a TV: no pointer over the game, even when a mouse is knocked; idle_cursor.h)
+        const bool hide = prefs_.get("launcher", "hide_pointer") == "1";
+        row(width, "Hide the mouse pointer",
+            "In the game the pointer stays hidden even when the mouse moves, and shows only while the in-game menu is "
+            "open. Off: it hides after two seconds still and comes back when the mouse moves.",
+            42.0f, 24.0f, [&] {
+                if (ui::toggle("##hide-pointer", hide)) {
+                    prefs_.set("launcher", "hide_pointer", hide ? "0" : "1");
+                    prefs_.save();
+                    use_menu_buttons(prefs_);
+                }
+            });
+#endif
         menu.end();
     }
     ui::gap(24);
@@ -9444,7 +9514,7 @@ void App::library_grid(float width) {
 #ifdef LAUNCHER_UPDATE_REPO
         drawer("##update-drawer", Tr("Update"), update_open_, update_news());
 #endif
-        const bool filtering = library_search_[0] != 0 || !library_series_.empty() || !hardware_chosen().empty() || library_mods_ || library_favorites_;
+        const bool filtering = library_search_[0] != 0 || !library_series_.empty() || !hardware_chosen().empty() || !orientation_chosen().empty() || library_mods_ || library_favorites_;
         drawer("##filter-drawer", Tr("Filter & Sort"), filter_open_, filtering && !filter_open_);
         line_y += px(28 + 10);
 #ifdef LAUNCHER_UPDATE_REPO
@@ -9506,6 +9576,7 @@ void App::library_grid(float width) {
                 library_mods_ = false;
                 library_favorites_ = false;
                 prefs_.set("games", "hardware", "");
+                prefs_.set("games", "orientation", "");
                 prefs_.set("games", "installed_only", "0");
                 forget_filters();
                 prefs_.save();
@@ -9528,6 +9599,27 @@ void App::library_grid(float width) {
                     ImGui::PushID(static_cast<int>(i));
                     if (pill("##board", boards[i], now == boards[i])) {
                         choose(boards[i]);
+                    }
+                    ImGui::PopID();
+                }
+            }
+            // Screen: Tate or Yoko games only, where the games have both
+            if (const std::vector<std::string> ways = orientations(); !ways.empty()) {
+                const std::string now = orientation_chosen();
+                const auto choose = [&](const std::string& way) {
+                    prefs_.set("games", "orientation", way);
+                    forget_filters();
+                    prefs_.save();
+                    group_order();
+                };
+                heading("SCREEN");
+                if (pill("##all-screens", Tr("All"), now.empty())) {
+                    choose("");
+                }
+                for (size_t i = 0; i < ways.size(); i++) {
+                    ImGui::PushID(static_cast<int>(100 + i));
+                    if (pill("##screen", Tr(ways[i].c_str()), now == ways[i])) {
+                        choose(ways[i]);
                     }
                     ImGui::PopID();
                 }

@@ -5,8 +5,9 @@
 // choices to settings.ini and the game reads them (the format and its reading are the recomp ports' own:
 // recomp-common/launcher/src/bindings.h). Here are the board's controls as actions, and the usual layout.
 //
-// Usual layout. Keyboard, player 1: arrows; Z X C V the four buttons; Enter Start; 5 a coin. Player 2 has no keys
-// until some are chosen. A gamepad: buttons 1-4 on South, East, West and North; Start; Back a coin. The left stick
+// Usual layout. Keyboard, player 1: arrows; Z X C V the four buttons; Enter Start; 5 a coin. Player 2, for two on
+// one keyboard: I K J L the stick; Q W E A the four buttons; 2 Start; 6 a coin (MAME's 2 and 6; none of them a key
+// the game has otherwise: Q, E and A are the in-game menu's only while it is open). A gamepad: buttons 1-4 on South, East, West and North; Start; Back a coin. The left stick
 // always works as the stick. Rapid shot (hold): S (and D for the second, in games with two such as Deathsmiles), and no gamepad button until one is chosen. The training tools: R (the left trigger) held rewinds, Backspace (the left shoulder)
 // goes back to the practice point, \ (the right shoulder) sets it.
 // (Kept to C++17: the launcher builds with it.)
@@ -57,11 +58,12 @@ inline constexpr BoundAction kBoundActions[] = {
     {recomp::kStateActions[1].name, recomp::kStateActions[1].title, 0},
     {recomp::kStateActions[2].name, recomp::kStateActions[2].title, 0},
     {recomp::kStateActions[3].name, recomp::kStateActions[3].title, 0},
+    {recomp::kMenuAction.name, recomp::kMenuAction.title, 0}, // (Open the menu: recomp::MenuActionHeld)
     {recomp::kQuitAction.name, recomp::kQuitAction.title, 0},
 };
 inline constexpr int kBoundActionCount = static_cast<int>(sizeof(kBoundActions) / sizeof(kBoundActions[0]));
 inline constexpr int kFirstButton = 4, kButtons = 4;
-inline constexpr int kRapidAction = 15, kRapid2Action = 16; // (then the save states' four, and Quit to launcher, last in every table)
+inline constexpr int kRapidAction = 15, kRapid2Action = 16; // (then the save states' four, Open the menu, and Quit to launcher, last in every table)
 static_assert(kBoundActions[kRapidAction].bits == kRapidBit && kBoundActions[kRapid2Action].bits == kRapid2Bit);
 struct BoundTable {
     recomp::BindAction actions[kBoundActionCount];
@@ -90,7 +92,16 @@ inline const BoundTable &MakeBoundTable(int players, const std::string &buttons,
         SDL_SCANCODE_S,  SDL_SCANCODE_D,
         // (the save states' keys are F5, F9, F6 and F7 whatever is chosen here: none more until the player chooses)
         SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,
-        SDL_SCANCODE_UNKNOWN,
+        SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,
+    };
+    // (player 2's: the stick, the four buttons, Start and the coin; the training tools and the rest are player 1's)
+    static constexpr SDL_Scancode kKeys2[kBoundActionCount] = {
+        SDL_SCANCODE_I, SDL_SCANCODE_K, SDL_SCANCODE_J, SDL_SCANCODE_L, SDL_SCANCODE_Q,
+        SDL_SCANCODE_W, SDL_SCANCODE_E, SDL_SCANCODE_A, SDL_SCANCODE_2, SDL_SCANCODE_6,
+        SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,
+        SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,
+        SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,
+        SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,
     };
     static const recomp::PadInput kPad[kBoundActionCount] = {
         {SDL_GAMEPAD_BUTTON_DPAD_UP, -1},    {SDL_GAMEPAD_BUTTON_DPAD_DOWN, -1}, {SDL_GAMEPAD_BUTTON_DPAD_LEFT, -1},
@@ -99,7 +110,7 @@ inline const BoundTable &MakeBoundTable(int players, const std::string &buttons,
         {SDL_GAMEPAD_BUTTON_BACK, -1},
         {-1, SDL_GAMEPAD_AXIS_LEFT_TRIGGER}, {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, -1}, {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, -1},
         {-1, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER}, {SDL_GAMEPAD_BUTTON_RIGHT_STICK, -1},
-        {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1},
+        {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}, {-1, -1},
     };
     std::vector<std::string> names;
     for (size_t from = 0; !buttons.empty();) {
@@ -144,7 +155,7 @@ inline const BoundTable &MakeBoundTable(int players, const std::string &buttons,
         a.name = kBoundActions[i].name;
         a.title = t.titles[at].c_str();
         for (int p = 0; p < recomp::kBindMaxPlayers; p++) {
-            a.key[p] = p == 0 ? kKeys[i] : SDL_SCANCODE_UNKNOWN;
+            a.key[p] = p == 0 ? kKeys[i] : p == 1 ? kKeys2[i] : SDL_SCANCODE_UNKNOWN;
             a.pad[p] = kPad[i];
         }
         t.bits[at] = kBoundActions[i].bits;

@@ -365,6 +365,10 @@ struct CollectionGame {
     // is downloaded for it. Several, apart by "||", are each downloaded, for the player to choose from in the game's pane
     // (the first is shown until they do). A mod or a version shows its game's cover.
     const char *cover_name = nullptr;
+    // How its monitor stood, as the player reads it: "Tate" (turned on its side, taller than wide) or "Yoko" (as a TV
+    // stands), or nullptr: not said. When the games name both, the Games page and the Library's Filter & Sort have a
+    // choice of which to list, as for the hardware. (Last, as genre: `c.games.back().orientation = "Tate"`.)
+    const char *orientation = nullptr;
 };
 
 // A choice of a multi-game mode's: a row of its card on the Multi game page, kept in launcher.ini under

@@ -114,6 +114,7 @@ private:
         std::string cover_name;          // (launcher::CollectionGame::cover_name, or "": its name)
         std::string series;              // a collection's game's series (launcher::CollectionGame::series), or ""
         std::string released, hardware;  // (launcher::CollectionGame's: for sorting and the hardware choice)
+        std::string orientation;         // (launcher::CollectionGame's: "Tate", "Yoko" or "", for the screen choice)
         std::string mod_of;              // the id of the game it is a mod or a version of (launcher::CollectionGame::mod_of,
                                          // version_of), or ""
         bool version = false;            // mod_of names the game it is a version of (version_of), not a mod's
@@ -226,14 +227,17 @@ private:
     // (launcher.ini [games] hardware; "": all)
     std::vector<std::string> hardwares() const;
     std::string hardware_chosen() const;
+    // ... and the same for how the games' monitors stood ("Tate", "Yoko"; launcher.ini [games] orientation)
+    std::vector<std::string> orientations() const;
+    std::string orientation_chosen() const;
     // hardware_chosen() and installed_only(), worked out once a frame (frame() and a change of either forgets
     // them): every game's row on the pages asks for them, and each answer reads launcher.ini and every game
     void forget_filters() { filters_known_ = false; }
     mutable bool filters_known_ = false;
     mutable bool installed_only_ = false;
-    mutable std::string hardware_chosen_;
+    mutable std::string hardware_chosen_, orientation_chosen_;
     void know_filters() const;
-    // Whether the game is on the list as the hardware chosen has it
+    // Whether the game is on the list as the hardware and the orientation chosen have it
     bool on_hardware(size_t which) const;
     // order_ with each series' games together, where its first game with a page is (else its first game)
     void group_order();
