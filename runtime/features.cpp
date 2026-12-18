@@ -87,6 +87,8 @@ namespace {
              0, {}},
             // (one_frame_less: machine/cave68k.cpp, sprites latched and layers drawn at the end of the frame;
             // machine/igs023.h, the list just latched drawn; machine/blitter.h, the window just drawn shown)
+#ifndef SPELUNK_PSIKYOSH
+            // (not on Psikyo's SH-2 boards: their picture is the frame's own already, nothing to take off)
             {"one_frame_less", kInputLatencyPage, "One frame less (experimental)",
 #if defined(SPELUNK_PGM)
              "The board holds the sprite list a game has made for a whole frame before it is shown. On, it is shown at once: "
@@ -109,6 +111,7 @@ namespace {
              "itself runs identically. Online too, each player's own.",
 #endif
              0, {}},
+#endif
             // (port/keep_awake.h. The first choice, 0, is the default, Full, as Slowdown's On; each machine's own
             // online, port/netplay.cpp. Kept by name: before Full was the default, 0 was Light, the default, 1 Off and
             // 2 Full. An old 0, which a file has whenever another setting was changed, is read as Full, the default
@@ -201,7 +204,7 @@ namespace {
              "Arcade perfect: the board's processor waits on its memory as on the board, so busy scenes slow down where "
              "and as much as on a board. Light and Lighter (the CV1000 games): nearly the same slowdown (within about 2% "
              "and 4.5% of a board) for a little over half and about 40% of the processor time, for a Steam Deck, a phone "
-             "or an older PC; the PGM games play them as Arcade perfect. None: busy scenes run at full speed, faster than "
+             "or an older PC; the PGM and Psikyo games play them as Arcade perfect. None: busy scenes run at full speed, faster than "
              "the board. Takes effect at once.",
              0, {"Arcade perfect", "None", "Light", "Lighter"}},
 #endif
