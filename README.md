@@ -34,6 +34,8 @@ the other ways to play them today:
   ESP Ra.De. and Dangun Feveron keep every byte of memory the same at every frame compared, and drop the same frames.
 - **IGS's PGM.** The video memory's waits are within 0.5% of a real board's on 231 of 268 tests. Through each game's
   heaviest slowdown, Ketsui, Espgaluda and Dai-Ou-Jou Black Label drop the same frames as the PGM MiSTer core.
+- **Psikyo's SH-2 boards.** Worked out from the CPU's manual and the settings the games give its bus. No board has
+  been measured yet, and there is no FPGA core of this one, so these are the least certain here.
 
 The details for every board are under [Accuracy](#accuracy).
 
