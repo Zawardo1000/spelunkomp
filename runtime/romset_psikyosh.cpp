@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // A Psikyo SH-2 board's set (machine/psikyosh.h): the program in two 16-bit EPROMs (the high words', then the low
-// words'; each word's bytes the other way round in the files), the graphics ROMs in pairs (the low words', the high
+// words'; each word's bytes the other way round in the files), a data ROM, the graphics ROMs in pairs (the low words', the high
 // words') from the region's offset game.cfg gives, the sound chip's samples and the EEPROM as the set has it.
 #include "../machine/psikyosh.h"
 #include "romset.h"
@@ -59,6 +59,17 @@ bool LoadSet(const std::string &where, const GameConfig &config, PsikyoSh &board
             board.program[2 * n + 2] = prog[1][n + 1];
             board.program[2 * n + 3] = prog[1][n];
         }
+        // The data ROM at 0x05000000 (Strikers 1945 III's): one 16-bit ROM, each word byte-swapped in the file
+        if (!value("data").empty()) {
+            std::vector<std::vector<uint8_t>> data;
+            if (!files("data", data)) {
+                continue;
+            }
+            for (size_t n = 0; n + 1 < data[0].size() && 0x100000 + n + 1 < board.program.size(); n += 2) {
+                board.program[0x100000 + n] = data[0][n + 1];
+                board.program[0x100000 + n + 1] = data[0][n];
+            }
+        }
         // The graphics: pairs of the low words' ROM and the high words', one pair after another from tiles_at
         std::vector<std::vector<uint8_t>> tiles;
         if (!files("tiles", tiles) || tiles.size() % 2 != 0) {
@@ -102,9 +113,11 @@ bool LoadSet(const std::string &where, const GameConfig &config, PsikyoSh &board
                 missing = missing.empty() ? "eeprom" : missing;
                 continue;
             }
+            // (Dragon Blaze's file has its bytes the other way round in each pair: eeprom_swap = 1)
+            const size_t swap = value("eeprom_swap") == "1" ? 1 : 0;
             board.eepromDefault.resize(512);
             for (size_t n = 0; n < 512; n++) {
-                board.eepromDefault[n] = e[0][(n & 0xFF) ^ 1];
+                board.eepromDefault[n] = e[0][(n & 0xFF) ^ swap];
             }
             std::memcpy(board.eeprom.words, board.eepromDefault.data(), 512);
         }
