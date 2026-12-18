@@ -2,12 +2,13 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // A Toaplan 2 board's set (machine/toaplan2.h): the program in pairs of halves (the even bytes, the odd) or one, the
 // Z80's program, the video chip's tiles (files one after another, as MAME's region has them), the text layer's tiles
-// (none on Batrider's board: RAM) and the OKIs' samples (Batrider's two, one after the other); the board's DIP switches
-// as game.cfg sets them.
+// (none on Batrider's board: RAM) and the OKIs' samples (Batrider's two, one after the other; Bakraid's YMZ280B's); the
+// board's DIP switches as game.cfg sets them, and Bakraid's EEPROM.
 #include "../machine/toaplan2.h"
 #include "romset.h"
 #include "romset_source.h"
 
+#include <cstring>
 #include <sstream>
 #include <utility>
 
@@ -119,10 +120,15 @@ bool LoadSet(const std::string &where, const GameConfig &config, Toaplan2 &board
                 continue;
             }
         }
-        std::vector<uint8_t> tiles, text;
+        std::vector<uint8_t> tiles, tiles2, text;
         if (!joined("z80", board.z80.rom) || !joined("tiles", tiles) || !joined("sound", board.soundRom)) {
             continue;
         }
+        // (Batsugun's board: the second video chip's own tiles)
+        if (!value("tiles2").empty() && !joined("tiles2", tiles2)) {
+            continue;
+        }
+        board.video2.pixels = Gp9001Pixels(tiles2);
         if (!value("text").empty() && !joined("text", text)) {
             continue;
         }
@@ -142,6 +148,17 @@ bool LoadSet(const std::string &where, const GameConfig &config, Toaplan2 &board
         if (!board.SetBoard(value("board"))) {
             error = "no Toaplan 2 board called " + value("board");
             return false;
+        }
+        // (Battle Bakraid's EEPROM as the set has it, the game's settings and its first scores: the FPGA core's MRA
+        // loads the same 512 bytes)
+        if (!value("eeprom").empty()) {
+            std::vector<uint8_t> data;
+            std::vector<std::vector<uint8_t>> parts;
+            if (!files("eeprom", parts) || parts[0].size() != board.eeprom.Size()) {
+                missing = "eeprom";
+                continue;
+            }
+            std::memcpy(board.eeprom.words, parts[0].data(), parts[0].size());
         }
         board.Reset();
         return true;

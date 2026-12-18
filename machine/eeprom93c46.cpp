@@ -79,11 +79,11 @@ void Eeprom93c46::SetLines(bool select, bool clock, bool dataIn) {
         }
         return;
     }
-    const int addressBits = eightBit ? 7 : 6;
+    const int addressBits = AddressBits();
     if (m_count < 2 + addressBits) {
         return;
     }
-    // Two bits of command and six of address (seven of bytes)
+    // Two bits of command and six of address (seven of bytes; the 93C66 two more)
     const unsigned command = (m_shift >> addressBits) & 3;
     m_address = static_cast<int>(m_shift) & AddressMask();
     m_count = 0;
@@ -109,8 +109,8 @@ void Eeprom93c46::SetLines(bool select, bool clock, bool dataIn) {
         case 1: m_writing = 2; break;
         default: // erase all
             if (m_writable) {
-                for (auto &word : words) {
-                    word = 0xFFFF;
+                for (int n = 0; n <= AddressMask(); n++) {
+                    Set(n, 0xFFFF);
                 }
                 changed = true;
             }
@@ -125,7 +125,7 @@ void Eeprom93c46::SetLines(bool select, bool clock, bool dataIn) {
 
 void Eeprom93c46::Serialize(Archive &ar) {
     ar.Mark(0x45455052);
-    ar.Pod(words);
+    ar.Bytes(words, Size());
     ar.Pod(m_select);
     ar.Pod(m_clock);
     ar.Pod(m_out);

@@ -260,6 +260,9 @@ const launcher::Collection &launcher::describe_collection() {
             one.released = released.empty() ? nullptr : words.emplace_back(released).c_str();
             const std::string hardware = spelunk::GameConfigValueIn(game.config, "hardware");
             one.hardware = hardware == "cave68k" ? "Cave 68000" : hardware == "pgm" ? "IGS PGM" : hardware == "toaplan2" ? "Toaplan 2" : "CV1000";
+            // (the Screen filter: Tate, the monitor stood on its side, or Yoko, as game.cfg's rotate says)
+            const std::string rotate = spelunk::GameConfigValueIn(game.config, "rotate");
+            one.orientation = rotate == "90" || rotate == "270" ? "Tate" : "Yoko";
             // (the Library's grouping: the series it is of (a pill), the game it is another version or a mod of (folded
             // into that game's tile), a mod's maker and the page its patch is had from)
             const auto value = [&](const char *key) -> const char * {
@@ -302,6 +305,8 @@ const launcher::Collection &launcher::describe_collection() {
         // (the Tools tab's list of every game's replays, each watched in its game: --replay)
         c.replays = RecordedReplays;
         c.replay_argument = "--replay";
+        c.preview_argument = "--preview"; // (Big Picture's live picture: port/main.cpp)
+        c.clip_argument = "--preview-video"; // (the same as fast as it goes: Tools' Videos for Big Picture)
         c.replays_hint = "Record one in a game: the in-game menu's Capture tab has Record replay (or F8), in 99 replay slots of their own; Keep replay puts one in this list for good.";
         // (online play's lobby, every game's, and the waiting room: the service cps2recomp's ports use too, its lobby
         // and room kept apart by the protocol said, Netplay::kLobbyProtocol)

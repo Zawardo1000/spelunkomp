@@ -7,7 +7,7 @@ and a Z80 for sound with a YM2151 and an OKI MSM6295. Its frame, as the Raizing 
 432 pixels at 6.75 MHz (64 microseconds a line): 59.41 Hz.
 
 The toolkit's fourth hardware, and its first not from Cave: `hardware = toaplan2` in game.cfg, with `board =` for the
-game's memory map (`bgaregga`, `sstriker`, `kingdmgp`, `batrider`). The build defines `SPELUNK_CAVE68K` (everything that is the 68000's is
+game's memory map (`bgaregga`, `sstriker`, `kingdmgp`, `batrider`, `bbakraid`, `batsugun`). The build defines `SPELUNK_CAVE68K` (everything that is the 68000's is
 shared) and `SPELUNK_TOAPLAN2`, and `Board` is `Toaplan2` (machine/board.h). The game program's loop
 (port/main.cpp) gets what is the board's own from port/hw_toaplan2.h. Issue #240 is the plan: Battle Garegga first,
 then Armed Police Batrider and Battle Bakraid, then Mahou Daisakusen, Shippu Mahou Daisakusen and Truxton II, the
@@ -20,6 +20,8 @@ games whose sound is on a V25 (Batsugun, Dogyuun, V-Five, Fix Eight) after them.
 | The board: memory map, inputs and DIP switches, interrupts, the frame, the line counter | machine/toaplan2.* |
 | The GP9001: its memory and registers through the indirect port, sprites, layers, priorities, the text layer, the picture (the software model) | machine/gp9001.* |
 | The sound side: the Z80, its latch from the 68000, the YM2151, the OKI paged as an NMK112 pages it (Sorcer Striker's and Kingdom Grandprix's: no latch, the YM2151 at 3.375 MHz, the OKI at 1 MHz) | machine/cave_z80.* (`Kind::Garegga`, `Kind::Mahoudai`), machine/okim6295.*, third_party/ymfm* |
+| Batsugun's board: its memory map, the second GP9001 and the two chips' pictures mixed | machine/toaplan2_batsugun.cpp |
+| The NEC V25 (Batsugun's sound CPU): the V20's instructions, its internal RAM and registers, its clock divider | machine/v25.*, tools/v25test |
 | The set: program halves, tiles (four planes from four ROMs), text, sound | runtime/romset_toaplan2.cpp |
 | The picture on the GPU: the software model's, sent each frame, turned and stretched | port/gpu_toaplan2.*, port/shaders/screen_tp2.frag |
 | No window: runs, screenshots, hashes, entries, DIP switches (`--dips A:B:C`) | port/headless_toaplan2.cpp |
@@ -109,9 +111,103 @@ start at the lowest rank: the port does not, nor does the sim it is compared wit
   to the translated block's time: without that, a block whose write the board held differed in its time, and the
 block check stopped there.
 
+- **The training features** (games/batrider/src): Start at stage at all seven (the script's first stage command, as
+  Garegga's, moved on to the chosen stage's: the attract show's demonstration, which plays the same script, is left
+  alone), Out of harm (the board's own invulnerability switch as the game reads it, 20F9FE, given back when the feature
+  is turned off), Bombs never run out (held at 3: the game's most is 4), Ships never run out, Straight to the boss and Hit boxes. The game's
+  lives are its team's pilots: a pilot lost is marked in the team's word and the next flies, and after the last the
+  game is over. Ships never run out is a hook where a pilot is lost (02FA5E): when it was the team's last, the whole
+  team flies again. Straight to the boss's cue is the name at the top of the picture (203E66): the game writes the
+  boss's there as it arrives (CONFRICT where M.CITY was), so a boss is on while it is not the stage's own. The stage
+  command begins each boss's part of the script as well, so Start at stage leaves it alone once the first round has
+  begun (Facts::firstStageByte). The hit boxes are the game's own tests' (009398 on,
+  Garegga's compare with records of its own sizes, runtime/batrider_boxes.h): the ship's boxes (the bullets meet any;
+  an enemy's body only the first), the enemies', the bullets' and the three lists of player 1's shots.
+
+## Battle Bakraid
+
+Eighting's 1999 game (`board = bbakraid`), the Unlimited Version with its USA program, as the Raizing FPGA core's own
+Bakraid core runs it (cores/bakraid). Its board is Batrider's (work RAM at 200000, the text layer and palette copied
+from RAM, the tile banks) with:
+
+- **Its own ports**: the Z80's answers at 500011 and 500013, the 68000's latches at 500015 and 500017, the EEPROM and
+  the Z80's bus request at 500018 (read) and 50001F (write), the Z80's interrupt cleared at 50001C.
+- **The interrupts on the next lines down**: the blank's is level 1, the Z80's level 2 (both at once, 3).
+- **A YMZ280B for all its sound** (machine/ymz280b.h, Cave's chip), on the Z80's ports 80 and 81, its samples three
+  ROMs of 4 MB. The Z80 (5.33 MHz) has 16 KB of RAM, its program unbanked to BFFF, and an interrupt every 12,000 of
+  its cycles, held until it is taken.
+- **The 68000 held until the Z80 answers**: a latch write raises the NMI; the 68000's bus cycle is held while neither
+  answer has come since the latches were written, until the Z80 writes one (port 40 or 42), as the core's two
+  acknowledge flags have it.
+- **A 93C66 EEPROM**, 512 bytes, the game's settings and high scores (machine/eeprom93c46.h, now either size). It
+  starts as the set's `eeprom-bbakraid-new.bin` (the core's MRA loads the same bytes) and is kept in the saves folder
+  as eeprom.bin.
+
+- **The training features** (games/bbakraid/src), as Batrider's from the same kind of code at other places: Start at
+  stage at its eight maps (FOREST to EMPIRE: past the first two, the course's route and the player choose the order,
+  so a map is begun with the round it has in the script's order), Out of harm (20F328), Bombs never run out, Ships never
+  run out (the hook where a pilot is lost, 030970: the game flies the first pilot not lost, so the team is given
+  back only when the last left is lost), Straight to the boss (the name shown, 203E72, as Batrider's) and Hit boxes (the four lists of player 1's shots).
+
+The text layer's tiles are RAM here too. The game copies its font from ROM to RAM with each word's bytes swapped, so
+the tiles read a word's low byte first; until this they read the high byte first, and Batrider's text was garbled
+the same way.
+
+- **Against the FPGA core**: the core's Bakraid core under Verilator over 12,000 frames of the recipe's play (coin,
+  start, the course and team picked, the shot held and the ship moving, invulnerable): the port's work RAM is
+  identical on 11,895 of the 11,999 frames compared, the last 6,299 without a break; the 104 others are 34 short
+  stretches that heal: frames 2 to 26 and 35 after power on, then none over 16 frames. Those differ in a word or a few bytes the game is writing as
+  the frame ends (a palette fill one word apart, part of the object list), a few instructions apart, and the next
+  frames agree again. As for Batrider, the sim's frame n is the port's n-1, the port's input 2 frames earlier. The
+  reference was changed twice from the core as it is, each to what a real board does:
+  - **The EEPROM's wiring** (the sim's copy of JT9346.v): for the 8-bit chip, the core declares its data wires inside
+    a generate branch, and under Verilator they connected to nothing, so the EEPROM loaded empty.
+  - **The Z80 reading its ROM with no wait**: the core keeps the Z80's program in SDRAM, shared with the 68000's
+    program and the samples, and its Z80 waited on about 9% of its clock cycles; booting, its RAM test ran 5 frames
+    longer, and the 68000 waits for the Z80's answer, so the whole game ran 5 frames late. A real board's Z80 reads an
+    EPROM and never waits: the sim reads it from block RAM.
+
+  The hash leaves out the YMZ280B's sample checksums of the boot test (on the screen and in work RAM): the core's chip
+  cannot read its ROM back (a read gives its status or 0); the real chip can, and the port's does.
+
+## Batsugun
+
+Toaplan's 1993 game (`board = batsugun`), its newer program (MAME's `batsugun`), the first of the games whose sound
+is on a V25. No FPGA core of it can be a reference: the only one (the MiSTer Batsugun core) was written from MAME's
+driver, as its notes say, so its timing is that driver's guess. The board's frame is the shared one above (the
+Raizing core's 263 lines).
+
+- **Two GP9001s**: the second at 500000 (the score bar is among its sprites), the first at
+  300000, its blank's interrupt the 68000's (cleared by its register 0E or 0F). Their pictures are mixed per pixel as
+  MAME's driver mixes them (the second's where the first's is clear, or where the first's palette bank is higher).
+- **The V25 for sound** (machine/v25.*: the V20's instructions, checked against the SingleStepTests suite, all
+  3,125,000 cases; the V25's internal RAM, registers and clock divider; its macro service, DMA and serial port are not
+  made, and Batsugun uses none), on a 16 MHz crystal. The 68000 copies the V25's program into the 32 KB of RAM they
+  share (210000, the odd bytes) and lets it run through bit 5 of 20001D. It plays the YM2151 (3.375 MHz) and an OKI
+  (4 MHz, 132 to a sample), and passes the DIP switches to the 68000 through that RAM (21F004 to 21F008).
+- **The training features** (games/batsugun/src): free play (a credit, then Start pressed again until the title takes
+  it), Start at stage (stages 2 to 5: the stage word, 1013AA, set as a game begins from the player select, D2E0;
+  stage 1's palettes, 2F580, faded in too, and the score bar, 1013F0, shown, which a game played that far has from
+  stage 1), Straight to the boss (the stage's progress, 1013A0, reaching where the game brings its boss on, 88AA),
+  Out of harm (the board's own invulnerability switch, SW2's bit 6, on as the game reads it each frame at 0844), Bombs
+  never run out (101415; 101408 until 2026-12-18, which is the ship's box's reach: it never refilled them) and Ships never run out (10139B), and Hit boxes: the ships, the bullets (a point each), the
+  enemies (bit 6: they hit the ship; bit 5: the shots hurt them) and the shots, as the game tests them (3A59E). The
+  game's own stage select (the invulnerability switch on, player 2's buttons held) leaves both out.
+- **Checked**: the translated program against the interpreter over 7,000 frames of the recipe's play (coin, start,
+  the shot held and the ship moving, invulnerable); each stage's start and its boss reached, on pictures.
+- **The Special Version** (games/batsugunsp, MAME's `batsugunsp`, 1994): the same board and ROMs but the program, which
+  is another build of the same code. Its routines and tables moved (new game D644, a stage begins 89A4, the stage's
+  palettes 89D6 and stage 1's list 2FA96, the boss table 8B12; the switches' copy is still 0844), each found by the
+  original's bytes around it, found once in the Special program; its RAM is the original's, checked in play (the
+  credits, ships, bombs, stage, mode and progress, and the hit boxes' lists). Its ship's box is smaller (its reaches
+  0100, 0300, 0180, 0180 against the original's 0180, 0400, 0300, 0300). Checked as the original is: 7,000 frames,
+  translated == interpreted.
+
 ## Still to do
 
 - The GP9001 drawn by the GPU itself, and the scene export and side art's layers, as the other boards have.
 - The board's timing checked against a real board (above: it is the FPGA core's).
-- Batrider's training features.
-- Bakraid: its YMZ280B and EEPROM.
+- Batsugun's older program (MAME's `batsuguna`), and Batsugun's sound timing
+  against a real board (the V25's instruction timing is MAME's tables').
+- Batrider's other courses (Training, Expert): Start at stage moves the first stage command wherever the game begins
+  (the same in every course), but only the Normal course was played through.

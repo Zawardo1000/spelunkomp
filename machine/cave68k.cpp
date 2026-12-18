@@ -600,7 +600,7 @@ uint64_t Cave68k::StateHash() const {
     mix(video.paletteRam.data(), video.paletteRam.size());
     mix(video.spriteRegs, sizeof video.spriteRegs);
     mix(video.layerRegs, sizeof video.layerRegs);
-    mix(eeprom.words, sizeof eeprom.words);
+    mix(eeprom.words, eeprom.Size());
     mix(extraRam.data(), extraRam.size());
     if (map && map->z80) {
         z80.Hash(mix);

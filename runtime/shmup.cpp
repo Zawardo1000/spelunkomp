@@ -104,7 +104,7 @@ namespace {
 #endif
     }
     bool HasToBoss(const Facts &facts) {
-        return HasBossCue(facts) && facts.safeFrames && HasStageStart(facts);
+        return HasBossCue(facts) && facts.OutOfHarm() && HasStageStart(facts);
     }
 } // namespace
 
@@ -126,7 +126,7 @@ std::vector<recomp::FeatureInfo> Features(const Facts &facts) {
                             "above), the ship firing and out of harm on the way. With the practice point on, the point is set there.",
                             0, {}});
     }
-    if (facts.safeFrames) {
+    if (facts.OutOfHarm()) {
         features.push_back({"out_of_harm", kTrainingPage, "Out of harm",
                             "Nothing can hit the ship: for watching a pattern through, or getting to the place you want to set a practice "
                             "point at.",
@@ -178,6 +178,9 @@ void Install(Board &board, const Facts &facts) {
             return false; // (nothing for the training features to do: with them off, nothing here touches the game)
         }
         if (f.newGameStage) {
+            if (f.firstStageByte && Read(b, f.firstStageByte, 1) != 0) {
+                return false; // (a later stage's, or a boss's, part of the script)
+            }
             f.newGameStage(c, b, g_stage);
             Beginning(b) = f.sendOn && (f.sendOnStages >> g_stage & 1) ? kSendOn : kBegun;
             return false;
@@ -258,7 +261,7 @@ void BeforeFrame(Board &board, const Facts &facts, const int *values) {
     int at = 0;
     const int startStage = HasStageStart(facts) ? values[at++] : 0;
     const bool toBoss = HasToBoss(facts) && values[at++];
-    bool outOfHarm = (facts.safeFrames && values[at++]) || ToBossOn(board);
+    bool outOfHarm = (facts.OutOfHarm() && values[at++]) || ToBossOn(board);
     g_toBossWanted = toBoss;
     const bool endlessBombs = (facts.bombs || !facts.gauges.empty()) && values[at++];
     const bool endlessShips = facts.ships && values[at++];
@@ -275,7 +278,7 @@ void BeforeFrame(Board &board, const Facts &facts, const int *values) {
     // it, by the game's own way on
     uint32_t &beginning = Beginning(board);
     // (and out of harm on the way, when the stage is begun now from the menu: its first stage is not the player's)
-    outOfHarm = outOfHarm || (g_begin && beginning != 0 && facts.safeFrames);
+    outOfHarm = outOfHarm || (g_begin && beginning != 0 && facts.OutOfHarm());
     if (beginning == kSendOn) {
         if (facts.sendOn(board, g_stage)) {
             beginning = kBegun; // (the stage's own beginning comes next)
@@ -299,7 +302,9 @@ void BeforeFrame(Board &board, const Facts &facts, const int *values) {
         }
     }
 #endif
-    if (outOfHarm) {
+    if (facts.safeSwitch) {
+        facts.safeSwitch(board, outOfHarm);
+    } else if (outOfHarm) {
         Write(board, facts.safeFrames, facts.safeFramesHeld, facts.safeFramesBytes);
     }
     if (endlessBombs) {

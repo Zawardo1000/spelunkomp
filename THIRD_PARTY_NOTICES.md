@@ -64,10 +64,14 @@ The memory map, interrupts, inputs and frame timing of Toaplan's second board as
 text layer and its line select and line scroll, and the sound side's memory, latches and chip clocks (machine/cave_z80.*)
 were written with MAME's `src/mame/toaplan/raizing.cpp` (Quench, Yochizo, David Haywood), `gp9001.cpp` (Quench, David
 Haywood) and `toaplan_txtilemap.cpp` (Quench, Yochizo, David Haywood) as the reference; the OKI's paging with
-`src/devices/machine/nmk112.cpp` (Alex W. Jackson), as for DonPachi. Armed Police Batrider's board (machine/toaplan2_batrider.cpp, the tile banks
+`src/devices/machine/nmk112.cpp` (Alex W. Jackson), as for DonPachi. Armed Police Batrider's and Battle Bakraid's boards (machine/toaplan2_batrider.cpp, the tile banks
 and RAM text tiles in machine/gp9001.*, its sound side in machine/cave_z80.*) was written with MAME's
 `src/mame/toaplan/raizing_batrider.cpp` (the same authors) beside psomashekar's Raizing FPGA core (GPL-3.0), whose
-behaviour it copies where the two differ; no code of either is copied.
+behaviour it copies where the two differ; no code of either is copied. Batsugun's board (machine/toaplan2_batsugun.cpp,
+its V25 side in machine/cave_z80.*: the memory map, the mix of the two GP9001s, the V25's wiring) was written with
+MAME's `src/mame/toaplan/batsugun.cpp` (Quench, Yochizo, David Haywood). The NEC V25 (machine/v25.*) was written from
+the hardware's own recordings (SingleStepTests' V20 suite, MIT) with MAME's `src/devices/cpu/nec` (Bryan McPhail and
+others) read as documentation for the V25's own parts and the source of its instructions' clock counts.
 
 ## ymfm (BSD-3-Clause)
 
@@ -181,7 +185,8 @@ settings, the launcher), kept by tools/sync-common.sh. Its own notices apply and
   `embed_fonts.cmake` carry parts of it, as each file says.
 - Downloaded when the launcher is built and inside the built launcher: **SDL 3.4.16** (zlib License, Copyright (C)
   1997-2026 Sam Lantinga), **Dear ImGui 1.92.9b** (MIT License, Copyright (c) 2014-2026 Omar Cornut), **Inter 4.1**
-  (SIL Open Font License 1.1, Copyright (c) 2016 The Inter Project Authors).
+  (SIL Open Font License 1.1, Copyright (c) 2016 The Inter Project Authors), **stb_image 2.34**, its JPEG reader alone
+  (public domain or MIT License, Copyright (c) 2017 Sean Barrett).
 - `recomp-common/launcher/flags.png`: the flags of **flag-icons 7.2.3** (MIT License, Copyright (c) 2013 Panayiotis
   Lipiridis), its licence in `recomp-common/launcher/flags-LICENSE.txt`.
 - `recomp-common/lzma/`: the 7z decoder of Igor Pavlov's **LZMA SDK 26.06** (https://www.7-zip.org/sdk.html),

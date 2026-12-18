@@ -24,11 +24,14 @@ Toaplan2::Toaplan2()
 }
 
 bool Toaplan2::SetBoard(const std::string &name) {
-    if (name != "bgaregga" && name != "sstriker" && name != "kingdmgp" && name != "batrider") {
+    if (name != "bgaregga" && name != "sstriker" && name != "kingdmgp" && name != "batrider" && name != "bbakraid" && name != "batsugun") {
         return false;
     }
     boardName = name;
-    m_batrider = name == "batrider";
+    m_bakraid = name == "bbakraid";
+    m_batsugun = name == "batsugun";
+    m_batrider = name == "batrider" || m_bakraid;
+    eeprom.c66 = eeprom.eightBit = m_bakraid;
     cpu.ramBase = m_batrider ? 0x200000 : 0x100000;
     video.banked = m_batrider;
     video.hasText = video.hasText || m_batrider;
@@ -56,8 +59,12 @@ void Toaplan2::Reset() {
         z80.oki.romSize[0] = z80.oki.romSize[1] = half;
         z80.oki.rom[1] = soundRom.data() + half;
     }
-    z80.Reset(m_batrider ? CaveZ80::Kind::Batrider : m_sstriker ? CaveZ80::Kind::Mahoudai : CaveZ80::Kind::Garegga);
+    z80.ymz.rom = soundRom.data();
+    z80.ymz.romSize = static_cast<uint32_t>(soundRom.size());
+    z80.dips = dips;
+    z80.Reset(m_batsugun ? CaveZ80::Kind::Batsugun : m_bakraid ? CaveZ80::Kind::Bakraid : m_batrider ? CaveZ80::Kind::Batrider : m_sstriker ? CaveZ80::Kind::Mahoudai : CaveZ80::Kind::Garegga);
     video.Reset();
+    video2.Reset();
     if (m_batrider) {
         std::memset(video.objectBank, 0, sizeof video.objectBank);
         video.textPixels.assign(0x8000 * 2, 0);
@@ -73,7 +80,10 @@ void Toaplan2::Reset() {
 
 void Toaplan2::UpdateIrq(uint64_t at) {
     // (Batrider's: the blank's on IPL1, the Z80's on IPL2, so both at once are level 6)
-    const uint8_t level = m_batrider ? (m_irq ? 2 : 0) | (m_soundIrq ? 4 : 0) : m_irq ? 4 : 0;
+    // (Bakraid's: the blank's on IPL0 and the Z80's on IPL1: levels 1 and 2, both at once 3)
+    const uint8_t level = m_bakraid    ? (m_irq ? 1 : 0) | (m_soundIrq ? 2 : 0)
+                          : m_batrider ? (m_irq ? 2 : 0) | (m_soundIrq ? 4 : 0)
+                                       : m_irq ? 4 : 0;
     if (level > cpu.InterruptLevel()) {
         cpu.budget = std::min(cpu.budget, cpu.cycles);
     }
@@ -97,11 +107,15 @@ void Toaplan2::InterruptAck(unsigned) {
 
 void Toaplan2::RunFrame() {
     // The blank's start: the video chip copies the sprite list it will draw next
-    spritesWritten = video.spriteWrites != 0;
+    spritesWritten = video.spriteWrites != 0 || video2.spriteWrites != 0;
     pictures += spritesWritten;
     video.spriteWrites = 0;
+    video2.spriteWrites = 0;
     if (!oneFrameLess) {
         video.LatchSprites();
+        if (m_batsugun) {
+            video2.LatchSprites();
+        }
     }
     // The interrupt now, at the blank's start; the picture as the next blank begins. Between, the Z80's side is
     // brought up to the 68000's time at fixed steps
@@ -123,9 +137,12 @@ void Toaplan2::RunFrame() {
     }
     if (oneFrameLess) {
         video.LatchSprites();
+        if (m_batsugun) {
+            video2.LatchSprites();
+        }
     }
     if (!noPicture) {
-        video.Draw(m_picture.data());
+        Redraw();
     }
     m_frameStart += kFrameCycles;
     frame++;
@@ -161,6 +178,9 @@ uint16_t Toaplan2::Fetch16(uint32_t address) {
 
 uint16_t Toaplan2::Read16(uint32_t address) {
     address &= 0xFFFFFE;
+    if (m_batsugun) {
+        return BatsugunRead16(address);
+    }
     if (m_batrider) {
         return BatriderRead16(address);
     }
@@ -245,6 +265,10 @@ uint16_t Toaplan2::Read16(uint32_t address) {
 
 uint8_t Toaplan2::Read8(uint32_t address) {
     address &= 0xFFFFFF;
+    if (m_batsugun && address >= 0x110000) {
+        const uint16_t word = BatsugunRead16(address & 0xFFFFFE);
+        return static_cast<uint8_t>((address & 1) ? word : word >> 8);
+    }
     if (m_batrider) {
         const uint16_t word = BatriderRead16(address & 0xFFFFFE);
         return static_cast<uint8_t>((address & 1) ? word : word >> 8);
@@ -260,6 +284,10 @@ uint8_t Toaplan2::Read8(uint32_t address) {
 }
 
 void Toaplan2::WriteByteOrWord(uint32_t address, uint16_t value, uint16_t mask) {
+    if (m_batsugun) {
+        BatsugunWrite(address, value, mask);
+        return;
+    }
     if (m_batrider) {
         BatriderWrite(address, value, mask);
         return;
@@ -392,6 +420,11 @@ uint64_t Toaplan2::StateHash() const {
     mix(video.lineScroll.data(), video.lineScroll.size() * 2);
     mix(&video.address, sizeof video.address);
     mix(video.scroll, sizeof video.scroll);
+    if (m_batsugun) {
+        mix(video2.vram.data(), video2.vram.size() * 2);
+        mix(&video2.address, sizeof video2.address);
+        mix(video2.scroll, sizeof video2.scroll);
+    }
     z80.Hash(mix);
     return h;
 }
@@ -401,6 +434,9 @@ void Toaplan2::Serialize(Archive &ar) {
     cpu.Serialize(ar);
     ar.Vec(ram);
     video.Serialize(ar);
+    if (m_batsugun) {
+        video2.Serialize(ar);
+    }
     z80.Serialize(ar);
     ar.Pod(dips);
     ar.Pod(m_irq);
@@ -413,12 +449,19 @@ void Toaplan2::Serialize(Archive &ar) {
         ar.Pod(m_soundIrq);
         ar.Pod(m_busRequest);
     }
+    if (m_bakraid) {
+        eeprom.Serialize(ar);
+    }
     if (!ar.Saving()) {
         UpdateIrq();
     }
 }
 
 void Toaplan2::Redraw() {
+    if (m_batsugun) {
+        BatsugunDraw();
+        return;
+    }
     video.Draw(m_picture.data());
 }
 

@@ -11,6 +11,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   Kakusei multiplier (to 100, 500 in a Zesshikai); Futari's counters in every set (the counter and the total, or
   Maniac's and God's multiplier and its meter); Akai Katana's gold coins and what they would score now; Deathsmiles'
   and MegaBlack Label's item counter and Power-up, the overall counter, and Death Mode.
+- **Batsugun Special Version** (`batsugunsp`), with every feature the original has, in the Library under
+  Batsugun's tile.
 - **Next item gadget** (Battle Garegga, Display > Gadgets): the item the next drop leaves (power, medal, option), the
   kills still to go to it, and the three after it, as M2's port shows them.
 - **Bullet colour** (Battle Garegga, Display > Bullet colour): the enemies' bullets and missiles in shades of pink,
@@ -20,6 +22,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
   screen without the title's code.
 - **Rank gadget** (Battle Garegga, Display > Gadgets): the game's rank as a graph over the last half minute and a
   share from the easiest to its floor, as M2's port shows it.
+
+### Fixed
+
+- **Batsugun's Bombs never run out** refilled the wrong byte (the ship's hit box): it now keeps the bombs at three.
 
 ## 0.12.0-beta.1
 
@@ -50,7 +56,19 @@ the in-game menu, and save states from a gamepad button.
   Batrider core runs it (its USA program, the one the core loads): free play, straight to the title, the board's DIP
   switches on the Board page, the training tools, run-ahead and online play every board has. Its board differs from
   Garegga's: the text layer's tiles and the palette are copied from work RAM (the 68000 waits while they are), the tiles
-  are banked, and the sound side has two OKIs and talks to the 68000 through four latches.
+  are banked, and the sound side has two OKIs and talks to the 68000 through four latches. Its training features:
+  Start at stage, Straight to the boss, Out of harm, Bombs and Ships never run out (the team of pilots goes round
+  again), and Hit boxes.
+- **Battle Bakraid** (`bbakraid`, Eighting, 1999), the Unlimited Version, as the Raizing FPGA core's Bakraid core runs
+  it: free play, straight to the title, the board's DIP switches on the Board page, its EEPROM (settings and high
+  scores) kept in the saves folder, the training tools, run-ahead and online play every board has. Its training
+  features, as Batrider's: Start at stage (any of its eight maps), Straight to the boss, Out of harm, Bombs and Ships
+  never run out, and Hit boxes.
+- **Batsugun** (`batsugun`, Toaplan, 1993) on the same board, with its second video chip and its sound on a NEC V25
+  (the toolkit's own, checked against every case of the V20 instruction tests): free play, straight to the title, the
+  board's DIP switches on the Board page, the training tools, run-ahead and online play every board has, and its
+  training features: Start at stage, Straight to the boss, Out of harm (the board's invulnerability switch), Bombs and
+  Ships never run out, and Hit boxes.
 - **Sorcer Striker** (`sstriker`, Raizing, 1993) and **Kingdom Grandprix** (`kingdmgp`, Raizing / Eighting, 1994) on
   the same board, as the Raizing FPGA core runs them: free play, straight to the title, the board's DIP switches on the
   Board page, the training tools, run-ahead and online play every board has, and Hit boxes: the ship, the bullets,

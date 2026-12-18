@@ -18,6 +18,9 @@
 //     3.2 MHz, both paged as an NMK112 pages them, each its own 1 MB. The chips are on the Z80's ports. No shared RAM:
 //     the 68000 writes two latches, each write raising the Z80's NMI and holding the 68000 until the Z80 answers (its
 //     write to port 46); the Z80 writes two latches back, and raises the 68000's interrupt (level 4) through port 44
+//   Battle Bakraid (1999, the same board, Bakraid kind): Batrider's Z80 and latches, a YMZ280B (machine/ymz280b.h) in
+//     place of the YM2151 and the OKIs, 16 KB of RAM, and an interrupt every 12,000 of the Z80's cycles, held until
+//     taken. The 68000 is held until the Z80 writes an answer (port 40 or 42), not until it acknowledges the NMI
 //
 // The 68000 writes a 16-bit command into a latch, which raises the Z80's NMI; the Z80 answers with bytes the 68000
 // reads back in the order they were written (32 are kept, as MAME keeps them: the two sides talk closely).
@@ -31,6 +34,8 @@
 #pragma once
 
 #include "okim6295.h"
+#include "v25.h"
+#include "ymz280b.h"
 #include "z80.h"
 
 #include <cstdint>
@@ -43,7 +48,7 @@ class Archive;
 
 class CaveZ80 : public Z80Bus {
 public:
-    enum class Kind { Mazinger, AirGallet, Hotdogst, Garegga, Mahoudai, Batrider };
+    enum class Kind { Mazinger, AirGallet, Hotdogst, Garegga, Mahoudai, Batrider, Bakraid, Batsugun };
 
     CaveZ80();
     ~CaveZ80() override;
@@ -53,6 +58,7 @@ public:
     Z80::Mode z80Mode = Z80::Mode::Interpreter;
     std::vector<uint8_t> rom; // the Z80's program
     OkiPair oki;              // (its ROMs set by the board)
+    Ymz280b ymz;              // (Battle Bakraid's: its ROM set by the board)
     // The sound made: 16 bits, one channel, 44,100 a second
     std::vector<int16_t> out;
     static constexpr uint32_t sampleRate = 44100;
@@ -64,11 +70,18 @@ public:
     void Reset(Kind kind, uint64_t cpuCycles = 0);
     // The Z80's cycles in a second, and how many of the 68000's 16 MHz cycles one is
     uint64_t Hz() const {
-        return m_kind == Kind::AirGallet ? 8000000 : m_kind == Kind::Batrider ? 5333333 : 4000000;
+        return m_kind == Kind::Batsugun ? kV25Hz : m_kind == Kind::AirGallet ? 8000000 : Batrider() ? 5333333 : 4000000;
     }
     unsigned CpuCyclesPerCycle() const {
-        return m_kind == Kind::AirGallet ? 2 : m_kind == Kind::Batrider ? 3 : 4;
+        return m_kind == Kind::Batsugun ? static_cast<unsigned>(16000000 / kV25Hz) : m_kind == Kind::AirGallet ? 2 : Batrider() ? 3 : 4;
     }
+    // (Batsugun's board: the V25's cycles in a second, its 16 MHz clock)
+    static constexpr uint64_t kV25Hz = 16000000;
+    // (Batsugun's board) the DIP switches the V25 reads at its ports (the board's: SW1, SW2, the region jumpers)
+    const uint16_t *dips = nullptr;
+    // (Batsugun's board) the V25 held in reset (bit 5 of the 68000's 20001D, 0), or let go and begun from its reset at
+    // the 68000's time `cpuCycles`
+    void HoldV25(bool hold, uint64_t cpuCycles);
     // Brings the Z80 and the chips up to the 68000's time (its cycles since reset)
     void RunTo(uint64_t cpuCycles);
 
@@ -95,6 +108,15 @@ public:
     // held until the Z80 answers: `nmi`), the Z80's two answers, and whether it has asked for the 68000's interrupt
     // since this was last asked (its time then, in the Z80's cycles)
     void BatriderLatch(int which, uint8_t value, bool nmi);
+    // (Battle Bakraid's board) a byte to latch 0 or 1, the NMI raised; true if the 68000 is held until the Z80
+    // answers (BakraidHolding): as the core has it, while neither answer has been written since its latch
+    bool BakraidLatch(int which, uint8_t value);
+    bool BakraidHolding() const {
+        return m_holding;
+    }
+    uint64_t AnsweredAt() const {
+        return m_acknowledgedAt;
+    }
     uint8_t BatriderAnswer(int which) const {
         return m_latches.answers[which & 1];
     }
@@ -130,6 +152,10 @@ public:
         mix(&z80.iy, sizeof z80.iy);
         mix(&z80.cycles, sizeof z80.cycles);
         mix(&m_latches, sizeof m_latches);
+        if (m_v25) {
+            mix(&m_v25->clocks, sizeof m_v25->clocks);
+            mix(&m_v25Held, sizeof m_v25Held);
+        }
     }
     // (for the tools) the Z80's memory as it sees it now, 64 KB; and how many commands and answers there have been
     void Image(std::vector<uint8_t> &image);
@@ -148,6 +174,24 @@ private:
     struct Chips;
     std::unique_ptr<Chips> m;
     Kind m_kind = Kind::Mazinger;
+    // (Battle Bakraid's: the answers written since the 68000's latches, the 68000 held, and the Z80's next interrupt)
+    uint8_t m_acks = 3;
+    bool m_holding = false;
+    int m_holdingOn = 0;
+    uint64_t m_nextTick = 0;
+    static constexpr uint64_t kBakraidTick = 12000;
+    bool Batrider() const {
+        return m_kind == Kind::Batrider || m_kind == Kind::Bakraid;
+    }
+    void Lines() {
+        if (m_kind != Kind::Bakraid) {
+            z80.SetInterruptLine(IrqLine());
+        }
+    }
+    void BakraidRunTo(uint64_t to);
+    void BakraidChip();
+    uint8_t BakraidIn(uint8_t port);
+    void BakraidOut(uint8_t port, uint8_t value);
     uint64_t m_acknowledgedAt = 0;
     bool m_soundIrq = false;
     uint64_t m_soundIrqAt = 0;
@@ -171,6 +215,18 @@ private:
     void BatriderOut(uint8_t port, uint8_t value);
     uint8_t GareggaRead(uint16_t address);
     void GareggaWrite(uint16_t address, uint8_t value);
+    // (Batsugun's board: the V25, its memory and ports as the board wires them)
+    struct V25Side : V25Bus {
+        CaveZ80 &side;
+        explicit V25Side(CaveZ80 &side) : side(side) {}
+        uint8_t Read8(uint32_t address) override;
+        void Write8(uint32_t address, uint8_t value) override;
+        uint8_t ReadPort(int which) override;
+    };
+    V25Side m_v25Bus{*this};
+    std::unique_ptr<V25> m_v25;
+    bool m_v25Held = true;
+    void BatsugunRunTo(uint64_t to);
 };
 
 } // namespace spelunk

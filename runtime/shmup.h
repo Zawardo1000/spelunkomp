@@ -75,6 +75,10 @@ struct Facts {
     // the stage chosen there, called at newGame (the CPU as it is there; 0 the first stage): no readyWord or
     // nextStage then, and the stage begins as the game would begin it
     void (*newGameStage)(M68K &cpu, Board &board, int stage) = nullptr;
+    // (with newGameStage) a byte that is 0 until a game's first stage has begun (its round): where the new game's
+    // routine is one the game enters again later (Batrider's and Bakraid's stage command, which also begins each
+    // boss's part of the script), it is left alone once this is not 0 (0: none)
+    uint32_t firstStageByte = 0;
     // (with newGameStage) the stages (bit n: stage n, from 0) that the game itself only ever begins from the stage
     // before's end, so that begun from a new game they never start (Ketsui's fourth: its scroll stands still and the
     // picture stays black). For those, sendOn is called before each frame from the new game on until it has set the
@@ -131,6 +135,10 @@ struct Facts {
     // or 1), and a value to hold it at
     uint32_t safeFrames = 0, safeFramesHeld = 0;
     int safeFramesBytes = 4;
+    // Or, where the board's own switch is what puts the ship out of harm (Batsugun's, read by the game each frame):
+    // told each frame whether the ship is to be out of harm
+    void (*safeSwitch)(Board &board, bool on) = nullptr;
+    bool OutOfHarm() const { return safeFrames || safeSwitch; }
     // When a stage's boss is on: the sound chip's sequences that are the bosses' tunes (their warning and their
     // theme: a CV1000's), or a word of RAM that is not 0 while it is (bossWord)
     std::vector<int> bossTunes;
