@@ -8,12 +8,15 @@
 //   --shot FRAME:file.png   (--raw-shots: as the board draws it, 320 x 224)
 //   --dump-ram FRAME:file   --hash-log FILE   --wav FILE   --record FILE [--record-static N]
 //   --press FRAME:COUNT:BITS[:PLAYER]   --system FRAME:COUNT:BITS   --poke FROM:ADDRESS:VALUE[:BYTES]
+//   --timing   the board's slowdown (the game program's "Slowdown", on there by default)
 //   --jumpers HEX   the region jumpers in place of game.cfg's
 //   SPELUNK_WATCH=lo-hi   SPELUNK_BREAK=addr,...   SPELUNK_TRACE_IRQ=1   SPELUNK_TRACE_ONCHIP=1   SPELUNK_TRACE_BUS=1
 #include "../machine/psikyosh.h"
+#include "../runtime/game.h"
 #include "../runtime/romset.h"
 #include "png_write.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
@@ -78,7 +81,8 @@ int main(int argc, char **argv) {
     std::string configPath, romFolder = "rom", cpuMode = "interpreter", hashLog, wavPath, entriesPath, jumpersGiven;
     unsigned recordStatic = 0;
     uint64_t frames = 600;
-    bool rawShots = false;
+    bool rawShots = false, timingOn = false, boxesShown = false;
+    std::string featureList;
     std::map<uint64_t, std::string> shots, dumps;
     std::vector<Held> held;
     struct Poke {
@@ -86,6 +90,7 @@ int main(int argc, char **argv) {
         uint32_t address, value, bytes;
     };
     std::vector<Poke> pokes;
+    std::vector<std::pair<uint32_t, uint32_t>> peeks;
     for (int i = 1; i < argc; i++) {
         const std::string a = argv[i];
         auto next = [&]() { return i + 1 < argc ? std::string(argv[++i]) : std::string(); };
@@ -104,6 +109,21 @@ int main(int argc, char **argv) {
             cpuMode = next();
         } else if (a == "--shot") {
             frameAnd(shots);
+        } else if (a == "--timing") {
+            timingOn = true;
+        } else if (a == "--features") {
+            featureList = next(); // (NAME=VALUE,...: with them the game's own sources take part, as in the game program)
+        } else if (a == "--peek") {
+            // ADDR:BYTES,...: those values of RAM after each frame, and with --boxes the frame's boxes
+            for (std::string v = next(); !v.empty();) {
+                unsigned address = 0, bytes = 1;
+                sscanf(v.c_str(), "%x:%u", &address, &bytes);
+                peeks.push_back({address, bytes});
+                const size_t comma = v.find(',');
+                v = comma == std::string::npos ? std::string() : v.substr(comma + 1);
+            }
+        } else if (a == "--boxes") {
+            boxesShown = true; // (the hit boxes drawn on the shots and printed)
         } else if (a == "--raw-shots") {
             rawShots = true;
         } else if (a == "--dump-ram") {
@@ -166,6 +186,7 @@ int main(int argc, char **argv) {
     if (cpu.mode == SH3::Mode::Native) {
         cpu.InstallTranslations();
     }
+    cpu.SetTiming(timingOn);
     cpu.recording = !entriesPath.empty();
     cpu.recordStatic = recordStatic;
     if (const char *watch = getenv("SPELUNK_WATCH")) {
@@ -176,9 +197,37 @@ int main(int argc, char **argv) {
             cpu.watching = true;
         }
     }
+    const bool withGame = !featureList.empty() || boxesShown;
+    std::vector<int> features;
+    if (withGame) {
+        features.assign(AllFeatures().size(), 0);
+        for (size_t from = 0; from < featureList.size();) {
+            const size_t comma = std::min(featureList.find(',', from), featureList.size());
+            std::string name = featureList.substr(from, comma - from);
+            int value = 1;
+            if (const size_t equals = name.find('='); equals != std::string::npos) {
+                value = atoi(name.c_str() + equals + 1);
+                name.resize(equals);
+            }
+            if (const size_t at = FeatureIndex(name); at < features.size()) {
+                features[at] = value;
+            } else {
+                fprintf(stderr, "no feature %s\n", name.c_str());
+                return 2;
+            }
+            from = comma + 1;
+        }
+        if (ThisGame().start) {
+            ThisGame().start(*board);
+        }
+    }
     const int rotate = atoi(config["rotate"].c_str());
     FILE *hashes = hashLog.empty() ? nullptr : fopen(hashLog.c_str(), "w");
     std::vector<int16_t> wav;
+    // (the frames the game finished no picture in, from frame SPELUNK_LATE_FROM on; SPELUNK_LATE_LOG=1: each of them)
+    const uint64_t lateFrom = getenv("SPELUNK_LATE_FROM") ? strtoull(getenv("SPELUNK_LATE_FROM"), nullptr, 0) : 0;
+    const bool lateLog = getenv("SPELUNK_LATE_LOG") != nullptr;
+    uint64_t late = 0;
     for (uint64_t f = 0; f < frames; f++) {
         board->inputs[0] = board->inputs[1] = board->system = 0;
         for (const Held &h : held) {
@@ -193,7 +242,42 @@ int main(int argc, char **argv) {
                 }
             }
         }
+        if (withGame) {
+            const int bits = ThisGame().unseen ? ThisGame().unseen(*board, features) : -1;
+            if (bits >= 0) {
+                board->inputs[0] = static_cast<uint32_t>(bits);
+                board->inputs[1] = board->system = 0;
+            }
+            if (ThisGame().beforeFrame) {
+                ThisGame().beforeFrame(*board, features);
+            }
+        }
+        const uint32_t before = board->pictures;
         board->RunFrame();
+        if (board->pictures == before && f >= lateFrom) {
+            late++;
+            if (lateLog) {
+                fprintf(stderr, "late %llu\n", static_cast<unsigned long long>(f));
+            }
+        }
+        if (!peeks.empty()) {
+            printf("peek %llu", static_cast<unsigned long long>(f));
+            for (const auto &[address, bytes] : peeks) {
+                uint32_t value = 0;
+                for (uint32_t b = 0; b < bytes; b++) {
+                    value = value << 8 | board->ram[(address + b) & (SH3::kRamSize - 1)];
+                }
+                printf(" %X", value);
+            }
+            printf("\n");
+            if (boxesShown && ThisGame().hitBoxes) {
+                std::vector<HitBox> boxes;
+                ThisGame().hitBoxes(*board, boxes);
+                for (const HitBox &b : boxes) {
+                    printf("at %d %g %g %g %g\n", b.kind, b.x0, b.y0, b.x1, b.y1);
+                }
+            }
+        }
         if (!wavPath.empty()) {
             wav.insert(wav.end(), board->sound.begin(), board->sound.end());
         }
@@ -204,6 +288,23 @@ int main(int argc, char **argv) {
         if (auto it = shots.find(f); it != shots.end()) {
             std::vector<uint32_t> pixels(PsikyoSh::kWidth * PsikyoSh::kHeight);
             board->Picture(pixels.data());
+            if (boxesShown && ThisGame().hitBoxes) {
+                std::vector<HitBox> boxes;
+                ThisGame().hitBoxes(*board, boxes);
+                for (const HitBox &b : boxes) {
+                    static const uint32_t kColours[HitBox::kKinds] = {0xFF00FF00u, 0xFF0000FFu, 0xFFFF00FFu, 0xFFFFFF00u, 0xFF00FFFFu, 0xFFFFFFFFu};
+                    printf("box %llu %d %g %g %g %g\n", static_cast<unsigned long long>(f), b.kind, b.x0, b.y0, b.x1, b.y1);
+                    const int x0 = static_cast<int>(b.x0), y0 = static_cast<int>(b.y0);
+                    const int x1 = std::max(x0 + 1, static_cast<int>(b.x1)), y1 = std::max(y0 + 1, static_cast<int>(b.y1));
+                    for (int y = std::max(y0, 0); y < std::min(y1, static_cast<int>(PsikyoSh::kHeight)); y++) {
+                        for (int x = std::max(x0, 0); x < std::min(x1, static_cast<int>(PsikyoSh::kWidth)); x++) {
+                            if (y == y0 || y == y1 - 1 || x == x0 || x == x1 - 1) {
+                                pixels[y * PsikyoSh::kWidth + x] = kColours[b.kind];
+                            }
+                        }
+                    }
+                }
+            }
             int w = PsikyoSh::kWidth, h = PsikyoSh::kHeight;
             if (!rawShots && rotate) {
                 pixels = Turned(pixels.data(), PsikyoSh::kWidth, PsikyoSh::kHeight, rotate, w, h);
@@ -226,6 +327,7 @@ int main(int argc, char **argv) {
     if (!entriesPath.empty()) {
         cpu.SaveRecording(entriesPath.c_str());
     }
-    fprintf(stderr, "ran %llu frames, pc %08X\n", static_cast<unsigned long long>(frames), cpu.PC);
+    fprintf(stderr, "ran %llu frames, %llu late, pc %08X\n", static_cast<unsigned long long>(frames),
+            static_cast<unsigned long long>(late), cpu.PC);
     return 0;
 }

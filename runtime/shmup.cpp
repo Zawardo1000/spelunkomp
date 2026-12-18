@@ -100,7 +100,11 @@ namespace {
 #ifdef SPELUNK_CAVE68K
         return facts.bossWord != 0 || facts.bossOn;
 #else
+#ifdef SPELUNK_PSIKYOSH
+        return facts.shipState && (facts.bossWord || (facts.tuneByte && !facts.bossTunes.empty()));
+#else
         return !facts.bossTunes.empty() && (facts.shipState || (facts.scriptStage && facts.toStage));
+#endif
 #endif
     }
     bool HasToBoss(const Facts &facts) {
@@ -360,7 +364,7 @@ namespace {
         // show's game as the stage is set, so it must be seen not flown first)
         const bool word = facts.flownWord || (facts.beginWaitsFlown && facts.shipState);
         const bool flown = facts.flownWord ? (Read(board, facts.flownWord, 2) & 0x8000) != 0
-                                           : facts.shipState && Read(board, facts.shipState, 4) == 1;
+                                           : facts.shipState && Read(board, facts.shipState, 4) == facts.shipStateFlown;
         g_sawNotFlown = g_sawNotFlown || (g_stageBegun && !flown);
         const bool there = g_stageBegun && (!word || (flown && g_sawNotFlown));
         if (there || ++g_beginFrames > kBeginGivesUp) {
@@ -403,7 +407,7 @@ int Unseen(Board &board, const Facts &facts, const int *values) {
     }
 #else
     // (a game begun by its script, Facts::scriptStage, is past its ship's arrival as its first stage begins)
-    if (g_toBossPending && (!facts.shipState || Read(board, facts.shipState, 4) == 1)) {
+    if (g_toBossPending && (!facts.shipState || Read(board, facts.shipState, 4) == facts.shipStateFlown)) {
         g_toBossPending = false;
         g_toBoss = true;
         g_toBossFrames = 0;
@@ -413,7 +417,7 @@ int Unseen(Board &board, const Facts &facts, const int *values) {
     }
     // (there, or it has taken longer than any stage is: something is not as expected, and the game is the player's)
 #ifdef SPELUNK_PSIKYOSH
-    const int tune = -1; // (no boss tunes known on Psikyo's boards yet)
+    const int tune = facts.tuneByte ? Byte(board, facts.tuneByte) : -1;
 #else
     const int tune = board.sound.SequencePlaying(0);
 #endif
@@ -421,6 +425,9 @@ int Unseen(Board &board, const Facts &facts, const int *values) {
     for (int boss : facts.bossTunes) {
         there = there || tune == boss;
     }
+#ifdef SPELUNK_PSIKYOSH
+    there = there || (facts.bossWord && (Read(board, facts.bossWord, 2) & facts.bossBits) != 0);
+#endif
     if (getenv("SPELUNK_TRACE_MODES") && (there || g_toBossFrames % 2000 == 0)) {
         fprintf(stderr, "to boss: frame %llu, %u on the way, tune %d\n", static_cast<unsigned long long>(board.frame), g_toBossFrames, tune);
     }
@@ -429,7 +436,11 @@ int Unseen(Board &board, const Facts &facts, const int *values) {
         return -1;
     }
 #endif
+#ifdef SPELUNK_PSIKYOSH
+    return board.frame % 10 < 5 ? static_cast<int>(kInButton1) : 0; // (tapped: held, the shot is charged and few are fired)
+#else
     return kInButton1; // (the shot, held)
+#endif
 }
 
 namespace {
@@ -489,7 +500,7 @@ Game MakeGame(uint32_t creditsAddress, const Facts &facts) {
     g.hitBoxes = kept.hitTest ? CaughtHitBoxes : kept.hitBoxes;
     // (in play: the ship flown (a CV1000's word), or the game's mode one of play's (a 68000 board's))
     if (kept.shipState) {
-        g.playing = [](Board &board) { return Read(board, kept.shipState, 4) == 1; };
+        g.playing = [](Board &board) { return Read(board, kept.shipState, 4) == kept.shipStateFlown; };
     } else if (kept.modeWord && !kept.playModes.empty()) {
         g.playing = [](Board &board) { return Read(board, kept.modeWord, 2) == kept.playModes[0]; };
     }

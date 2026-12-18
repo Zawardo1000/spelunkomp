@@ -94,6 +94,16 @@ namespace {
         {0xFF00, 0xCF00, ORB_G, 3}, {0xF000, 0xD000, MOVL_PC, 1}, {0xF000, 0xE000, MOV_I, 1},
     };
 
+    // (the SH-2's where they are not the SH-3's: tools/translate.py reads these too, for a game of that hardware)
+    struct Sh2Cycles {
+        OpFn fn;
+        uint8 cycles;
+    };
+    [[maybe_unused]] const Sh2Cycles kSh2Cycles[] = {
+        {SLEEP, 3}, {TRAPA, 8}, {TASB, 4}, {MACL, 3}, {MACW, 3}, {LDC_SR, 1}, {LDC_GBR, 1}, {LDC_VBR, 1},
+        {LDCL_SR, 3}, {LDCL_GBR, 3}, {LDCL_VBR, 3}, {STCL_SR, 2}, {STCL_GBR, 2}, {STCL_VBR, 2},
+    };
+
     bool g_built = [] {
         for (uint32 op = 0; op < 0x10000; op++) {
             SH3::s_ops[op] = ops::ILLEGAL;
@@ -102,6 +112,13 @@ namespace {
                 if ((op & p.mask) == p.match) {
                     SH3::s_ops[op] = p.fn;
                     SH3::s_cycles[op] = p.cycles;
+#ifdef SPELUNK_SH2
+                    for (const Sh2Cycles &own : kSh2Cycles) {
+                        if (own.fn == p.fn) {
+                            SH3::s_cycles[op] = own.cycles;
+                        }
+                    }
+#endif
                     break;
                 }
             }
@@ -139,6 +156,10 @@ namespace ops {
 SH3::SH3() {
     (void)g_built;
     Sh3Timing::opCycles = s_cycles;
+#ifdef SPELUNK_SH2
+    static const bool sh2Table = (Sh2Timing::MakeTable(s_cycles), true);
+    (void)sh2Table;
+#endif
     SHADOW_TIMING_ALSO(ref::Sh3Timing::opCycles = s_cycles);
     pollSkip = getenv("SPELUNK_NO_POLL_SKIP") == nullptr;
     lite = liteForced = getenv("SPELUNK_LITE") != nullptr;
@@ -1093,6 +1114,7 @@ void SH3::Serialize(Archive &ar) {
     ar.Pod(misc);
 #ifdef SPELUNK_SH2
     ar.Pod(sh2);
+    ar.Pod(sh2Timing);
 #endif
     if (!ar.Saving()) {
         // (every page of translated code is compared again; the interrupt state is worked out again)

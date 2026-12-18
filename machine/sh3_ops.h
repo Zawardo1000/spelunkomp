@@ -464,28 +464,36 @@ OPFN(RTE) {
     const uint32 target = c.ReturnFromException();
     RunDelaySlot(c, target);
 }
+// (what a conditional branch costs more when it is taken: the SH-2's bt and bf are 3 cycles then, its bt/s and bf/s 2)
+#ifdef SPELUNK_SH2
+constexpr uint32 kTakenCycles = 2, kTakenSlotCycles = 1;
+#else
+constexpr uint32 kTakenCycles = 1, kTakenSlotCycles = 0;
+#endif
 OPFN(BT) {
     if (c.T) {
         c.PC = c.PC + 4 + SignExtend8(op & 0xFF) * 2;
         c.branched = true;
-        c.cycles += 1;
+        c.cycles += kTakenCycles;
     }
 }
 OPFN(BF) {
     if (!c.T) {
         c.PC = c.PC + 4 + SignExtend8(op & 0xFF) * 2;
         c.branched = true;
-        c.cycles += 1;
+        c.cycles += kTakenCycles;
     }
 }
 OPFN(BTS) {
     if (c.T) {
-        RunDelaySlot(c, c.PC + 4 + SignExtend8(op & 0xFF) * 2);
+        RunDelaySlot(c, c.PC + 4 + SignExtend8(op & 0xFF) * 2);        c.cycles += kTakenSlotCycles;
+
     }
 }
 OPFN(BFS) {
     if (!c.T) {
-        RunDelaySlot(c, c.PC + 4 + SignExtend8(op & 0xFF) * 2);
+        RunDelaySlot(c, c.PC + 4 + SignExtend8(op & 0xFF) * 2);        c.cycles += kTakenSlotCycles;
+
     }
 }
 OPFN(TRAPA) {

@@ -193,8 +193,7 @@ namespace {
              "frame over the last second, in milliseconds. A board's frame is about 16.7 ms: a machine near or over that "
              "is too slow for the game, whose slowdown is then the machine's and not the board's.",
              0, {"Off", "On", "On, with the host's time"}},
-#if (!defined(SPELUNK_CAVE68K) || defined(SPELUNK_PGM)) && !defined(SPELUNK_PSIKYOSH)
-            // (not on Psikyo's SH-2 boards yet: their memory's waits are not modelled, docs/PSIKYOSH.md)
+#if !defined(SPELUNK_CAVE68K) || defined(SPELUNK_PGM)
             // (the PGM's programs are built with SPELUNK_CAVE68K too, a 68000 board: 0.10.1-beta.1 had this as #ifndef
             // SPELUNK_CAVE68K alone, and the PGM games had no Slowdown, so they ran without the board's waits)
             // (value 0 is Arcade perfect: the default, as the board is. The name was "board_slowdown" when it was off
@@ -205,7 +204,7 @@ namespace {
              "Arcade perfect: the board's processor waits on its memory as on the board, so busy scenes slow down where "
              "and as much as on a board. Light and Lighter (the CV1000 games): nearly the same slowdown (within about 2% "
              "and 4.5% of a board) for a little over half and about 40% of the processor time, for a Steam Deck, a phone "
-             "or an older PC; the PGM games play them as Arcade perfect. None: busy scenes run at full speed, faster than "
+             "or an older PC; the PGM and Psikyo games play them as Arcade perfect. None: busy scenes run at full speed, faster than "
              "the board. Takes effect at once.",
              0, {"Arcade perfect", "None", "Light", "Lighter"}},
 #endif
