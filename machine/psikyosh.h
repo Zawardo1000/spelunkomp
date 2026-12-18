@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
-// Psikyo's SH-2 boards, PS5 and PS5V2 (Gunbird 2, Strikers 1945 III, Dragon Blaze, Gunbarich): a Hitachi SH-2
+// Psikyo's SH-2 boards, PS3-V1 (Strikers 1945 II, Sol Divide, Daraku Tenshi) and PS5 and PS5V2 (Gunbird 2,
+// Strikers 1945 III, Dragon Blaze, Gunbarich): a Hitachi SH-2
 // (SH7604 at 28.636 MHz), the PS6406B video chip, a Yamaha YMF278B (OPL4: FM and sample playback, on the same clock)
 // and a 93C56 EEPROM.
 //
@@ -13,6 +14,10 @@
 //               the graphics ROM seen through a window at 0x60000 (the ROM test's)
 //   0x05000000  the data ROM (none on these sets)
 //   0x06000000  main RAM (1 MB)
+//
+// The PS3-V1 (game.cfg's board = ps3v1) has the same parts elsewhere: the data ROM at 0x02000000, the video chip at
+// 0x03000000 (its ROM window also at 0x04060000), the sound chip at 0x05000000 and the controls and EEPROM at
+// 0x05800000. Its addresses are taken to the PS5's as they arrive (Ps3ToPs5).
 //
 // The vertical blank interrupt is the SH-2's level 4, held until the game writes the interrupt register; the sound
 // chip's is level 12. The memory map, the controls and the picture are as MAME's psikyosh.cpp and psikyosh_v.cpp
@@ -48,6 +53,7 @@ public:
     // The video chip's address space (0x00000-0x5FFFF: its RAM, the palette, the zoom table, the registers), big-endian
     std::vector<uint8_t> video;
     uint32_t jumpers = 0x01000000; // the region jumpers (JP4): International Ver B. as MAME's default
+    bool ps3 = false;              // the PS3-V1's memory map (board = ps3v1)
 
     void Reset();
 
@@ -118,6 +124,8 @@ public:
     }
 
 private:
+    static constexpr uint32 kNowhere = 0xFFFFFFFFu;
+    uint32 Ps3ToPs5(uint32 a) const;
     std::vector<uint8_t> m_kept[kKept];
     size_t m_keptSound[kKept] = {};
     struct Sound;

@@ -271,6 +271,35 @@
 		<rom name="atdp.u57" merge="atdp.u57" size="1048576" crc="0a0e72b9" sha1="997e8253777e7acca5a1c0c4026e78eecc122d5d"/>
 		<rom name="u58.bin" size="262144" crc="285379ff" sha1="b9552edcec29ddf4b552800b145c398b94117ab0"/>
 	</game>
+	<game name="dragnblz">
+		<description>Dragon Blaze</description>
+		<year>2000</year>
+		<manufacturer>Psikyo</manufacturer>
+		<rom name="2prog_h.u21" size="524288" crc="fc5eade8" sha1="e5d05543641e4a3900b0d42e0d5f75734683d635"/>
+		<rom name="1prog_l.u22" size="524288" crc="95d6fd02" sha1="2b2830e7fa66cbd13666191762bfddc40571caec"/>
+		<rom name="snd0.u52" size="2097152" crc="7fd1b225" sha1="6aa61021ada51393bbb34fd1aea00b8feccc8197"/>
+		<rom name="1l.u4" size="2097152" crc="c2eb565c" sha1="07e41b36cc03a87f28d091754fdb0d1a7316a532"/>
+		<rom name="1h.u12" size="2097152" crc="23cb46b7" sha1="005b7cc40eea103688a64a72c219c7535970dbfb"/>
+		<rom name="2l.u5" size="2097152" crc="bc256aea" sha1="1f1d678e8a63513a95f296b8a07d2ea485d1e53f"/>
+		<rom name="2h.u13" size="2097152" crc="b75f59ec" sha1="a6cde94bc972e46e54c962fde49fc2174b312882"/>
+		<rom name="3l.u6" size="2097152" crc="4284f008" sha1="610b13304043411b3088fd4299b3cb0a4d8b0cc2"/>
+		<rom name="3h.u14" size="2097152" crc="abe5cbbf" sha1="c2fb1d8ea8772572c08b36496cf9fc5b91cf848b"/>
+		<rom name="4l.u7" size="2097152" crc="c9fcf2e5" sha1="7cecdf3406da11289b54aaf58d12883ddfdc5e6b"/>
+		<rom name="4h.u15" size="2097152" crc="0ab0a12a" sha1="1b29b6dc79e69edb56634517365d0ee8e6ea78ae"/>
+		<rom name="5l.u8" size="2097152" crc="68d03ccf" sha1="d2bf6da5fa6e346b05872ed9616ffe51c3768f50"/>
+		<rom name="5h.u16" size="2097152" crc="5450fbca" sha1="7a804263549cea951782a67855e69cb8cb417e98"/>
+		<rom name="6l.u1" size="2097152" crc="8b52c90b" sha1="e1067ef252870787e46c62015e5778b4e641e68d"/>
+		<rom name="6h.u2" size="2097152" crc="7362f929" sha1="9ced06202e3f104d30377aeef489021d26e87f73"/>
+		<rom name="7l.u19" size="2097152" crc="b4f4d86e" sha1="2ad786c5626c98e6943ae05688a1b66307ceac84"/>
+		<rom name="7h.u20" size="2097152" crc="44b7b9cc" sha1="3f8122b62ea1183d9fb3aad32d0e47bd32244f87"/>
+		<rom name="8l.u28" size="2097152" crc="cd079f89" sha1="49c46eb36bc0458428a7fad3fe622f5ed974073b"/>
+		<rom name="8h.u29" size="2097152" crc="3edb508a" sha1="72b07fb34a94cc127de02070604b1ff31f3d46c7"/>
+		<rom name="9l.u41" size="2097152" crc="0b53cd78" sha1="e2071d9fe6c7be4e289b491587ab431c164e59da"/>
+		<rom name="9h.u42" size="2097152" crc="bc61998a" sha1="75dbefe712104c64576196c27c25dbed59ae3923"/>
+		<rom name="10l.u58" size="2097152" crc="a3f5c7f8" sha1="d17478ca3e7ef46270f350ffa35d43acb05b1185"/>
+		<rom name="10h.u59" size="2097152" crc="30e304c4" sha1="1d866276bfe7f7524306a880d225aaf11ac2e5dd"/>
+		<rom name="eeprom-dragnblz.u44" size="256" crc="46e85da9" sha1="673cf974fd23a20e6bfa7b2b234206d550011f54"/>
+	</game>
 	<game name="dsmbl">
 		<description>Deathsmiles MegaBlack Label (Japan, 2008/10/06 MEGABLACK LABEL VER)</description>
 		<year>2008</year>
@@ -533,6 +562,41 @@
 		<rom name="suicideclub.u2" size="138412032" crc="32324608" sha1="cec1416c943520cb3f91eb295e2ba864a0db7d45"/>
 		<rom name="u23" merge="u23" size="4194304" crc="4b82d250" sha1="ee98dbc3f791efb6d58f3945bcb2044667ae7978"/>
 		<rom name="u24" merge="u24" size="4194304" crc="e93f0627" sha1="6f5ec0ade87f7fc42a58a8f125557a4d1f3f187d"/>
+	</game>
+	<game name="s1945ii">
+		<description>Strikers 1945 II</description>
+		<year>1997</year>
+		<manufacturer>Psikyo</manufacturer>
+		<rom name="1_prog_h.u17" size="524288" crc="4c0fe85e" sha1="74f810a1c3e9d629c8b190f68d73ce07b11f77b7"/>
+		<rom name="2_prog_l.u18" size="524288" crc="20a911b8" sha1="82ba7b93bd621fc45a4dc2722752077b59a0a233"/>
+		<rom name="sound.u32" size="4194304" crc="ba680ca7" sha1="b645896e297aad426784aa656bff738e1b33c2a2"/>
+		<rom name="0l.u4" size="4194304" crc="bfacf98d" sha1="19954f12881e6e95e808bd1f2c2f5a425786727f"/>
+		<rom name="0h.u13" size="4194304" crc="1266f67c" sha1="cf93423a827aa92aa54afbbecf8509d2590edc9b"/>
+		<rom name="1l.u3" size="4194304" crc="2d3332c9" sha1="f2e54100a48061bfd589e8765f59ca051176a38b"/>
+		<rom name="1h.u12" size="4194304" crc="27b32c3e" sha1="17a80b3c919d8a282169c019ede8a22d2079c018"/>
+		<rom name="2l.u2" size="4194304" crc="91ba6d23" sha1="fd016a90204b2de43bb709971f7cd891f839de1a"/>
+		<rom name="2h.u20" size="4194304" crc="fabf4334" sha1="f8ec43e083b674700f532575f0d067bd49c5aaf7"/>
+		<rom name="3l.u1" size="4194304" crc="a6c3704e" sha1="cb9881e4235cc8e4bcca4c6ccbd8d8d8634e3624"/>
+		<rom name="3h.u19" size="4194304" crc="4cd3ca70" sha1="5b0a6ea4fe0e821cebe6e840596f648e24dded51"/>
+		<rom name="eeprom-s1945ii.bin" size="256" crc="7ac38846" sha1="c5f4b05a94211f3c96b8c472adbe634f2e77d753"/>
+	</game>
+	<game name="s1945iii">
+		<description>Strikers 1945 III (World) / Strikers 1999 (Japan)</description>
+		<year>1999</year>
+		<manufacturer>Psikyo</manufacturer>
+		<rom name="1_progh.u17" size="524288" crc="1b8a5a18" sha1="718a176bd48e16f964fcb07c568b5227cfc0515f"/>
+		<rom name="2_progl.u16" size="524288" crc="5d5d385f" sha1="67b3bcabd71cf084bcea7a59939281a8d6257059"/>
+		<rom name="sound.u9" size="4194304" crc="c5374beb" sha1="d13e12cbd249246d953c45bb3bfa576a0ec75595"/>
+		<rom name="0l.u3" size="8388608" crc="70a0d52c" sha1="c9d9534da59123b577dc22020273b94ccdeeb67d"/>
+		<rom name="0h.u10" size="8388608" crc="4dcd22b4" sha1="2df7a7d08df17d2a62d574fccc8ba40aaae21a13"/>
+		<rom name="1l.u4" size="8388608" crc="de1042ff" sha1="468f6dfd5c1f2084c573b6851e314ff2826dc350"/>
+		<rom name="1h.u11" size="8388608" crc="b51a4430" sha1="b51117591b0e351e922f9a6a7930e8b50237e54e"/>
+		<rom name="2l.u5" size="8388608" crc="23b02dca" sha1="0249dceca02b312301a917d98fac481b6a0a9122"/>
+		<rom name="2h.u12" size="8388608" crc="9933ab04" sha1="710e6b20e111c1898666b4466554d039309883cc"/>
+		<rom name="3l.u6" size="4194304" crc="f693438c" sha1="d70e25a3f56aae6575c696d9b7b6d7a9d04f0104"/>
+		<rom name="3h.u13" size="4194304" crc="2d0c334f" sha1="74d94abb34484c7b79dbb989645f53124e53e3b7"/>
+		<rom name="eeprom-s1945iii.bin" size="256" crc="b39f3604" sha1="d7c66210598096fcafb20adac2f0b293755f4926"/>
+		<rom name="3_data.u1" size="524288" crc="8ff5f7d3" sha1="420a3d7f2d5ab6a56789d36b418431f12f5f73f5"/>
 	</game>
 	<game name="sstriker">
 		<description>Sorcer Striker</description>

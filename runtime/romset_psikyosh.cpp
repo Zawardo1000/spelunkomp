@@ -121,6 +121,7 @@ bool LoadSet(const std::string &where, const GameConfig &config, PsikyoSh &board
             }
             std::memcpy(board.eeprom.words, board.eepromDefault.data(), 512);
         }
+        board.ps3 = value("board") == "ps3v1";
         if (!value("jumpers").empty()) {
             board.jumpers = static_cast<uint32_t>(strtoul(value("jumpers").c_str(), nullptr, 16));
         }

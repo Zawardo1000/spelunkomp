@@ -177,9 +177,45 @@ uint16 PsikyoSh::Fetch(uint32 address) {
     return static_cast<uint16>(GetBig(&program[address & 0xFFFFE], 2));
 }
 
+// A PS3-V1 address as the PS5's map has the same part (none: kNowhere)
+uint32 PsikyoSh::Ps3ToPs5(uint32 a) const {
+    if ((a & 0xFFF80000u) == 0x03000000u) {
+        return 0x04000000u | (a & 0x7FFFFu); // (the video chip)
+    }
+    if ((a & 0xFFFE0000u) == 0x04060000u) {
+        return a; // (the graphics ROM's window, where the PS5's is)
+    }
+    if ((a & 0xFFF00000u) == 0x04000000u) {
+        return kNowhere;
+    }
+    if ((a & 0xFFFFFFF8u) == 0x05000000u) {
+        return 0x03100000u | (a & 7); // (the sound chip)
+    }
+    if ((a & 0xFFFFFFF8u) == 0x05800000u) {
+        return 0x03000000u | (a & 7); // (the controls and EEPROM)
+    }
+    if ((a & 0xFFF00000u) == 0x02000000u) {
+        return kNowhere; // (the data ROM: read in Read itself, a whole MB of it)
+    }
+    if ((a & 0xFF000000u) == 0x05000000u || (a & 0xFF000000u) == 0x03000000u) {
+        return kNowhere;
+    }
+    return a;
+}
+
 uint32 PsikyoSh::Read(uint32 a, unsigned size) {
     if (a < 0x00100000u) {
         return GetBig(&program[a], size);
+    }
+    if (ps3) {
+        if ((a & 0xFFF00000u) == 0x02000000u) {
+            const size_t at = 0x100000 + (a & 0xFFFFF);
+            return at + size <= program.size() ? GetBig(&program[at], size) : 0;
+        }
+        a = Ps3ToPs5(a);
+        if (a == kNowhere) {
+            return 0;
+        }
     }
     if ((a & 0xFFFFFFF8u) == 0x03000000u) {
         // The controls (low when held) and the jumpers with the EEPROM's data out
@@ -257,6 +293,12 @@ uint32 PsikyoSh::Read(uint32 a, unsigned size) {
 }
 
 void PsikyoSh::Write(uint32 a, uint32 value, unsigned size) {
+    if (ps3) {
+        a = Ps3ToPs5(a);
+        if (a == kNowhere) {
+            return;
+        }
+    }
     if ((a & 0xFFFFFFF8u) == 0x03000000u) {
         // (the EEPROM's lines: a byte at 0x03000004, data in bit 5, clock bit 6, select bit 7)
         for (unsigned i = 0; i < size; i++) {

@@ -7,7 +7,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- **Psikyo's SH-2 board, with Strikers 1945 III and Dragon Blaze.** The SH-2 is the CV1000's SH-3 core built as
+- **Psikyo's SH-2 boards, with Strikers 1945 II, Strikers 1945 III and Dragon Blaze.** The SH-2 is the CV1000's SH-3 core built as
   an SH-2, its translated code checked against the interpreter; the PS6406B's sprites, scaling layers and blending, and
   the YMF278B's music, are new. Free play; the board's slowdown is not modelled yet ([docs/PSIKYOSH.md](docs/PSIKYOSH.md)).
 - **Next item gadget** (Battle Garegga, Display > Gadgets): the item the next drop leaves (power, medal, option), the
