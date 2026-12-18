@@ -177,6 +177,8 @@ void App::close_big_picture() {
         return;
     }
     big_picture_.on = false;
+    stop_live_picture();
+    big_picture_.clip.close();
     if (interactive_ && !big_picture_.was_full_screen) {
         SDL_SetWindowFullscreen(window_, false);
     }
@@ -206,6 +208,7 @@ size_t App::big_picture_version(const BigPictureGame& game) const {
 }
 
 void App::big_picture_move(int games_by, int versions_by) {
+    big_picture_.chosen_at = SDL_GetTicks();
     const std::vector<BigPictureGame> games = big_picture_games();
     if (games.empty()) {
         return;
@@ -236,6 +239,7 @@ void App::big_picture_play() {
     }
     const size_t which = big_picture_version(games[big_picture_place(games)]);
     if (can_play(which)) {
+        stop_live_picture();  // (one copy of the game at a time: its settings and saves)
         play(which, {}, true);
     }
 }
@@ -493,6 +497,86 @@ const App::BigPicturePicture* App::big_picture_screen(size_t which) {
     return big_picture_title(which);
 }
 
+// The game's video (Tools' Videos for Big Picture), opened when it is shown, its frame for now; nullptr: it has none
+SDL_Texture* App::big_picture_clip(size_t which, int& w, int& h) {
+    const Uint64 now = SDL_GetTicks();
+    auto found = big_picture_.clip_files.find(which);
+    if (found == big_picture_.clip_files.end() || now - found->second.second > 3000) {
+        std::error_code error;
+        const bool has = std::filesystem::is_regular_file(slots_[which]->folder / launcher::clips::kFile, error);
+        big_picture_.clip_files[which] = {has, now ? now : 1};
+        found = big_picture_.clip_files.find(which);
+        if (!has && big_picture_.clip.path().parent_path() == slots_[which]->folder) {
+            big_picture_.clip.close();  // (taken away)
+        }
+    }
+    if (!found->second.first || clips_.running) {
+        return nullptr;  // (none, or being made: the file may be the new one any moment)
+    }
+    const std::filesystem::path path = slots_[which]->folder / launcher::clips::kFile;
+    if (big_picture_.clip.path() != path) {
+        if (!big_picture_.clip.open(path)) {
+            big_picture_.clip_files[which] = {false, now ? now : 1};
+            return nullptr;
+        }
+        big_picture_.clip_started = now;
+    }
+    return big_picture_.clip.frame(SDL_GetRenderer(window_), now - big_picture_.clip_started, w, h);
+}
+
+void App::stop_live_picture() {
+    big_picture_.preview.stop();
+    big_picture_.preview_for = static_cast<size_t>(-1);
+}
+
+// The game's program started unseen for it once it has been shown half a second (not while the player moves through the
+// row), and none while a game is being played or the launcher is not in front; its newest frame made the live texture
+void App::big_picture_live(size_t which) {
+    constexpr Uint64 kSettle = 500;
+    const bool in_front = !interactive_ || (SDL_GetWindowFlags(window_) & SDL_WINDOW_INPUT_FOCUS);
+    const bool wanted = collection_->preview_argument && in_front && !any_running() &&
+                        prefs_.get("big_picture", "live") != "0" && !big_picture_.preview_failed.count(which) &&
+                        slots_[which]->has_program();
+    if (big_picture_.preview_for != which || !wanted) {
+        if (big_picture_.preview_for != static_cast<size_t>(-1)) {
+            stop_live_picture();
+        }
+        if (wanted && SDL_GetTicks() - big_picture_.chosen_at >= kSettle) {
+            big_picture_.preview_for = which;
+            big_picture_.live_serial = 0;
+            if (!big_picture_.preview.start(slots_[which]->program(), preview_arguments(which), slots_[which]->folder)) {
+                big_picture_.preview_failed.insert(which);
+                big_picture_.preview_for = static_cast<size_t>(-1);
+            }
+        }
+        return;
+    }
+    if (big_picture_.preview.ended()) {
+        if (!big_picture_.preview.any()) {
+            big_picture_.preview_failed.insert(which);  // (a program that has no live picture, or could not start one)
+        }
+        stop_live_picture();
+        return;
+    }
+    int w = 0, h = 0;
+    if (big_picture_.preview.frame(big_picture_.live_serial, big_picture_.live_pixels, w, h)) {
+        if (!big_picture_.live || w != big_picture_.live_w || h != big_picture_.live_h) {
+            if (big_picture_.live) {
+                SDL_DestroyTexture(big_picture_.live);
+            }
+            big_picture_.live = SDL_CreateTexture(SDL_GetRenderer(window_), SDL_PIXELFORMAT_XBGR8888, SDL_TEXTUREACCESS_STREAMING, w, h);
+            if (big_picture_.live) {
+                SDL_SetTextureScaleMode(big_picture_.live, SDL_SCALEMODE_NEAREST);
+            }
+            big_picture_.live_w = w;
+            big_picture_.live_h = h;
+        }
+        if (big_picture_.live) {
+            SDL_UpdateTexture(big_picture_.live, nullptr, big_picture_.live_pixels.data(), w * 4);
+        }
+    }
+}
+
 void App::big_picture_frame() {
     big_picture_pads();
     const ui::Palette& p = ui::palette();
@@ -526,9 +610,30 @@ void App::big_picture_frame() {
     const BigPictureGame& game = games[place];
     const size_t which = big_picture_version(game);
     const Slot& one = *slots_[which];
-    const BigPicturePicture* screen = big_picture_screen(which);
+    const BigPicturePicture* still = big_picture_screen(which);
     const BigPicturePicture* title = big_picture_title(which);
-    if (title == screen) {
+    // (the game's video if it has one, else the live picture once the game's program has sent a frame: in place of the
+    // still one)
+    BigPicturePicture live;
+    const BigPicturePicture* screen = still;
+    int clip_w = 0, clip_h = 0;
+    if (SDL_Texture* clip = big_picture_clip(which, clip_w, clip_h)) {
+        stop_live_picture();
+        live.texture = clip;
+        live.blur = still ? still->blur : nullptr;
+        live.w = static_cast<float>(clip_w);
+        live.h = static_cast<float>(clip_h);
+        screen = &live;
+        ui::request_frames(2);
+    } else if (big_picture_live(which); big_picture_.preview_for == which && big_picture_.preview.any() && big_picture_.live) {
+        live.texture = big_picture_.live;
+        live.blur = still ? still->blur : nullptr;
+        live.w = static_cast<float>(big_picture_.live_w);
+        live.h = static_cast<float>(big_picture_.live_h);
+        screen = &live;
+        ui::request_frames(2);  // (drawn as the frames come)
+    }
+    if (title == still && screen == still) {
         title = nullptr;  // (no picture of play yet: its title is the picture, and not shown twice)
     }
     const bool playing = one.game.running();

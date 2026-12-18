@@ -1108,6 +1108,10 @@ App::~App() {
     if (beside_.joinable()) {
         beside_.join();
     }
+    clips_.stop = true;
+    if (clips_.thread.joinable()) {
+        clips_.thread.join();  // (its game's program ended with it)
+    }
     if (covers_thread_.joinable()) {
         covers_thread_.join();  // (stopping_: it stops after the game it is on)
     }
@@ -2281,6 +2285,19 @@ void App::play(size_t which, const std::vector<std::string>& extra, bool full_sc
     // (seen as running from here: a game that stops before the next frame still has its end noticed, and its log kept)
     one.was_running = one.game.start(one.program(), arguments, one.folder, one.play_error, one.folder / "logs" / "game.log");
     one.online_run = hosting ? Slot::Online::Hosting : joining ? Slot::Online::Joined : Slot::Online::None;
+}
+
+// A game's program's arguments for Big Picture's live picture of it (Collection::preview_argument), as it would be started
+std::vector<std::string> App::preview_arguments(size_t which) const {
+    const Slot& one = *slots_[which];
+    Target target;
+    target.about = one.about;
+    target.file_section = one.file_section;
+    target.video_section = one.video_section;
+    target.folder = one.folder;
+    std::vector<std::string> arguments = arguments_for(prefs_, target);
+    arguments.push_back(collection_->preview_argument);
+    return arguments;
 }
 
 const App::Slot* App::online_elsewhere(size_t which) const {
@@ -5919,7 +5936,7 @@ void App::tools_card(float width) {
             }
         }
     }
-    if (found.empty()) {
+    if (found.empty() && !collection_->clip_argument) {
         return;
     }
     ui::gap(24);
@@ -5927,6 +5944,10 @@ void App::tools_card(float width) {
     ui::gap(10);
     Card card(width);
     bool first = true;
+    if (collection_->clip_argument) {
+        clips_row(width);
+        first = false;
+    }
     for (const auto& [tool, path] : found) {
         if (!first) {
             inset_separator(width);
@@ -5976,6 +5997,120 @@ void App::tools_card(float width) {
 #else
     (void)width;
 #endif
+}
+
+// ---- Videos for Big Picture (clips.h) ------------------------------------------------------------
+
+// Every game shown (each version, and each mod) given a few seconds of its show, a game at a time, each its own
+// program's run with no window; one it already has is made again
+void App::start_clips() {
+    if (clips_.running || !collection_->clip_argument) {
+        return;
+    }
+    if (clips_.thread.joinable()) {
+        clips_.thread.join();
+    }
+    struct Job {
+        std::string name;
+        std::filesystem::path program, folder;
+        std::vector<std::string> arguments;
+    };
+    std::vector<Job> jobs;
+    for (size_t which : titled()) {
+        const Slot& one = *slots_[which];
+        if (!one.has_program()) {
+            continue;
+        }
+        std::vector<std::string> arguments = preview_arguments(which);
+        arguments.back() = collection_->clip_argument;
+        jobs.push_back({one.name, one.program(), one.folder, arguments});
+    }
+    clips_.total = static_cast<int>(jobs.size());
+    clips_.done = clips_.failed = clips_.progress = 0;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        clips_.note.clear();
+        clips_.on.clear();
+    }
+    if (jobs.empty()) {
+        return;
+    }
+    clips_.stop = false;
+    clips_.running = true;
+    clips_.thread = std::thread([this, jobs] {
+        std::string last_why;
+        for (const Job& job : jobs) {
+            if (stopping_ || clips_.stop) {
+                break;
+            }
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                clips_.on = job.name;
+            }
+            std::error_code error;
+            std::filesystem::create_directories(job.folder, error);
+            std::string why;
+            if (launcher::clips::make(job.program, job.arguments, job.folder, job.folder / launcher::clips::kFile, clips_.stop,
+                                      clips_.progress, why)) {
+                clips_.done++;
+            } else if (!clips_.stop) {
+                clips_.failed++;
+                last_why = job.name + ": " + why;
+            }
+        }
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            clips_.on.clear();
+            if (clips_.stop) {
+                clips_.note = TrFormat("Stopped: {} made", {std::to_string(clips_.done.load())});
+            } else if (clips_.failed) {
+                clips_.note = TrFormat("{} made, {} not ({})", {std::to_string(clips_.done.load()), std::to_string(clips_.failed.load()), last_why});
+            } else {
+                clips_.note = TrFormat("{} made", {std::to_string(clips_.done.load())});
+            }
+        }
+        clips_.running = false;
+        wake();
+    });
+}
+
+void App::clips_row(float width) {
+    const bool running = clips_.running;
+    std::string detail = Tr("A few seconds of each game's attract show, for Big Picture to play the moment a game is chosen (without them, it starts the game's show live). Each game is run unseen for half a minute of its own show, faster than that where the computer can; each video takes about 15 MB in its game's folder.");
+    float done = 0.0f;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (running) {
+            const int at = clips_.done + clips_.failed;
+            detail = TrFormat("{} of {} games", {std::to_string(at), std::to_string(clips_.total.load())});
+            if (!clips_.on.empty()) {
+                detail += " · " + clips_.on;
+            }
+            done = clips_.total ? (at + static_cast<float>(clips_.progress) / launcher::clips::kTo) / clips_.total : 0.0f;
+        } else if (!clips_.note.empty()) {
+            detail += "\n" + clips_.note;
+        }
+    }
+    layout::row_more(
+        width, "Videos for Big Picture", detail.c_str(), 150.0f, 36.0f,
+        [&] {
+            ImGui::PushID("clips");
+            if (running) {
+                if (ui::button(clips_.stop ? "Stopping..." : "Stop", Kind::Secondary, 150.0f)) {
+                    clips_.stop = true;
+                }
+            } else if (ui::button("Make videos", Kind::Secondary, 150.0f)) {
+                start_clips();
+            }
+            ImGui::PopID();
+        },
+        [&](float text_width) {
+            if (running) {
+                ui::gap(8);
+                ui::progress_bar(ImHashStr("clips-progress"), done, text_width / ui::scale(), 6.0f);
+                ui::request_frames(2);
+            }
+        });
 }
 
 // ---- Covers (covers.h) ---------------------------------------------------------------------------

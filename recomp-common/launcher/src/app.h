@@ -30,6 +30,8 @@
 #include "launcher.h"
 #include "online.h"
 #include "own_shaders.h"
+#include "clips.h"
+#include "preview.h"
 #include "scene_page.h"
 #include "pad_setup.h"
 #include "settings.h"
@@ -132,6 +134,19 @@ private:
         Uint64 repeat_at = 0;
         std::map<std::filesystem::path, BigPicturePicture> pictures;
         std::map<size_t, std::pair<std::filesystem::path, Uint64>> screens;  // (a game's picture's file, and when it was looked for)
+        // The live picture (Collection::preview_argument): the game's program run unseen for the game shown, once it
+        // has been shown a moment; its frames in `live`
+        launcher::Preview preview;
+        launcher::clips::Player clip;  // (the game's video, made by Tools' Videos for Big Picture: shown before the live one)
+        Uint64 clip_started = 0;
+        std::map<size_t, std::pair<bool, Uint64>> clip_files;  // (whether a game has one, and when it was looked for)
+        size_t preview_for = static_cast<size_t>(-1);
+        Uint64 chosen_at = 0;                // (when the game or version shown last changed)
+        std::set<size_t> preview_failed;     // (whose program ended without a frame: not started again)
+        SDL_Texture* live = nullptr;
+        int live_w = 0, live_h = 0;
+        uint64_t live_serial = 0;
+        std::vector<uint32_t> live_pixels;
     };
     enum { kBigLeft, kBigRight, kBigUp, kBigDown, kBigPlay, kBigVersion };
     BigPictureState big_picture_;
@@ -139,6 +154,10 @@ private:
     void big_picture_frame();
     bool big_picture_event(const SDL_Event& event);
     void big_picture_pads();
+    void big_picture_live(size_t which);  // (the live picture kept to the game shown: started, stopped, its frame taken)
+    void stop_live_picture();
+    SDL_Texture* big_picture_clip(size_t which, int& w, int& h);
+    std::vector<std::string> preview_arguments(size_t which) const;
     std::vector<BigPictureGame> big_picture_games() const;
     size_t big_picture_place(const std::vector<BigPictureGame>& games) const;
     size_t big_picture_version(const BigPictureGame& game) const;
@@ -665,6 +684,16 @@ private:
     void start_covers(bool again);
     void covers_step();
     std::thread covers_thread_;
+    // The Tools tab's Videos for Big Picture (clips.h): each game's made in turn, on a thread of its own
+    struct ClipRun {
+        std::thread thread;
+        std::atomic<bool> running{false}, stop{false};
+        std::atomic<int> done{0}, failed{0}, total{0}, progress{0};
+        std::string on, note;  // (the game being made, and what the last run did: under mutex_)
+    };
+    ClipRun clips_;
+    void start_clips();
+    void clips_row(float width);
     bool covers_asked_ = false;  // (downloaded once a run by itself, the first time the Library shows covers)
     std::atomic<bool> covers_running_{false}, covers_stop_{false};
     int covers_seen_ = -1;  // (covers_done_ when the tiles last looked again)

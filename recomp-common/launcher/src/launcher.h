@@ -491,6 +491,12 @@ struct Collection {
     // The program prints "export: FRAME/FRAMES" lines as it goes, for the button to show how far it is, and leaves no
     // file unless the video was all made. nullptr: no such button.
     const char *export_argument = nullptr; // "--export-video"
+    // The argument that starts a game's program unseen and unheard in its attract show, its frames sent down its output
+    // (preview_frames.h): Big Picture's live picture of the game chosen. nullptr: Big Picture shows still pictures.
+    const char *preview_argument = nullptr; // "--preview"
+    // ... and the one that runs it the same way as fast as the machine goes: the Tools tab's Videos for Big Picture, a
+    // few seconds of each game's show kept to play at once (clips.h). nullptr: no such row.
+    const char *clip_argument = nullptr; // "--preview-video"
     const char *replays_hint = "";
     // The category of the features the Online page shows too, as the Features page does (what a match shows: the
     // ping...), or nullptr

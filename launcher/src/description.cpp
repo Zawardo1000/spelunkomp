@@ -305,6 +305,8 @@ const launcher::Collection &launcher::describe_collection() {
         // (the Tools tab's list of every game's replays, each watched in its game: --replay)
         c.replays = RecordedReplays;
         c.replay_argument = "--replay";
+        c.preview_argument = "--preview"; // (Big Picture's live picture: port/main.cpp)
+        c.clip_argument = "--preview-video"; // (the same as fast as it goes: Tools' Videos for Big Picture)
         c.replays_hint = "Record one in a game: the in-game menu's Capture tab has Record replay (or F8), in 99 replay slots of their own; Keep replay puts one in this list for good.";
         // (online play's lobby, every game's, and the waiting room: the service cps2recomp's ports use too, its lobby
         // and room kept apart by the protocol said, Netplay::kLobbyProtocol)
