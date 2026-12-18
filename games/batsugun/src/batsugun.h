@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
+// Batsugun's places in its program and work RAM (its 68000's side: machine/toaplan2_batsugun.cpp). Found 2026-12-17:
+// RAM dumped through plays and compared, and the code that reads it.
+#pragma once
+
+#include <cstdint>
+
+namespace spelunk::batsugun {
+
+// The credits: the low byte of the word at 100E84 (097C on)
+constexpr uint32_t kCredits = 0x100E85;
+
+// --- The board's switches as the game keeps them ---
+// SW2, copied from the RAM it shares with the V25 by the blank's interrupt each frame (083A); its bit 6 is the
+// invulnerability switch, which the game tests there (08F4, 1C72 and eight more places). At 0844 the copy has the test
+// switch's bit (in d0, bit 6) put over it: Out of harm puts its own there
+constexpr uint32_t kSwitches2 = 0x100E81;
+constexpr uint32_t kSwitchCopy = 0x000844;
+
+// --- Player 1 ---
+// The ships left, the one flown counted (3, 2, 1: the game is over as the last is lost), and the bombs (3 at a ship's
+// start)
+constexpr uint32_t kShips = 0x10139B, kBombs = 0x101408;
+
+// --- The stages ---
+// The stage (a word, 0 for the first: five, then the game goes round again), 0 from the clear of the game's state
+// (BF9E) when the attract show begins or a coin is put in; the attract show's demonstrations set their own (C6B2). The
+// game's hidden stage select (the invulnerability switch on and player 2's buttons held, 1F3E) sets it as Start at stage
+// does, before the stage begins.
+constexpr uint32_t kStage = 0x1013AA;
+constexpr int kStages = 5;
+// What the game is doing (a word): 2 the attract show, 4 the title with a credit, 0B the player select, 7 a game
+// played (1, 3 and 5 the attract show's demonstrations). A game begins at D2E0, which sets it from d7: 7 from the
+// player select
+constexpr uint32_t kMode = 0x1011FC;
+constexpr uint32_t kNewGame = 0x00D2E0;
+constexpr uint16_t kModePlay = 7, kModeSelect = 0x0B;
+// The palettes a stage fades in as it begins (8758, 8768: lists of banks, 16 colours a bank): stage 1's list (2F580)
+// is the others' (2F590) with the score bar's and the shared banks in front (01-04, 20-7F), which later stages leave
+// as stage 1 left them. A game begun at a later stage is given stage 1's list, there (876E, the list's address in a0)
+constexpr uint32_t kStageFadeList = 0x00876E;
+constexpr uint32_t kFirstStageFades = 0x02F580;
+// The score bar at the screen's foot is drawn while this word is not 0 (17C0A): stage 1's take-off sets it as the ship
+// leaves its hangar (8804), and it stays set through the later stages; a game begun at a later stage sets it itself
+constexpr uint32_t kBarShown = 0x1013F0;
+// A stage begins (its tune asked for, 873C)
+constexpr uint32_t kStageBegins = 0x00873C;
+// The stage's progress (a long, from 0 at its start), and where each stage's boss comes: the warning (887C, a long a
+// stage) and the boss and its tune (88AA), as the game compares them (0872, 08A0)
+constexpr uint32_t kProgress = 0x1013A0;
+constexpr uint32_t kBossTable = 0x0088AA;
+
+// --- The hit boxes (the game's test of them: 3A59E, 3A5B4) ---
+// Every record has its position at +6 (along the stage: the picture's across before it is turned) and +8, in 128ths
+// of a pixel of the picture, and its box's reach from there at +0x10 (on along), +0x12 (back along), +0x14 and +0x16
+// (across, down and up): two boxes meet when they overlap, their edges included. A record is in use while its first
+// word's top bit is set.
+// The ships (player 1's, player 2's); a ship hit has bit 4 of its first byte set
+constexpr uint32_t kShip1 = 0x1013F2, kShip2 = 0x101432;
+// The enemy bullets: 40 records of 0x40 bytes, a bullet while bit 0 of its first word is set (and bit 4 not: it has
+// hit), its box a point
+constexpr uint32_t kBullets = 0x102F76, kBulletCount = 40, kBulletSize = 0x40;
+// The enemies: two lists of records of 0x20 bytes (66 and 30); bit 6 of the first word: its body hits the ship; bit 5:
+// the shots hurt it, unless bit 3 is set or its strength (+0x18) is below 0
+constexpr uint32_t kEnemies = 0x102136, kEnemyCount = 66, kMoreEnemies = 0x10463C, kMoreEnemyCount = 30, kEnemySize = 0x20;
+// The shots (player 1's, player 2's): 32 records of 0x20 bytes each, a shot while its type (the first word's low four
+// bits) is not 6 and its power (+0x18) not below 0
+constexpr uint32_t kShots1 = 0x101472, kShots2 = 0x101872, kShotCount = 32, kShotSize = 0x20;
+
+} // namespace spelunk::batsugun

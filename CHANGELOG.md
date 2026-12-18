@@ -54,6 +54,11 @@ the in-game menu, and save states from a gamepad button.
   scores) kept in the saves folder, the training tools, run-ahead and online play every board has. Its training
   features, as Batrider's: Start at stage (any of its eight maps), Straight to the boss, Out of harm, Bombs and Ships
   never run out, and Hit boxes.
+- **Batsugun** (`batsugun`, Toaplan, 1993) on the same board, with its second video chip and its sound on a NEC V25
+  (the toolkit's own, checked against every case of the V20 instruction tests): free play, straight to the title, the
+  board's DIP switches on the Board page, the training tools, run-ahead and online play every board has, and its
+  training features: Start at stage, Straight to the boss, Out of harm (the board's invulnerability switch), Bombs and
+  Ships never run out, and Hit boxes.
 - **Sorcer Striker** (`sstriker`, Raizing, 1993) and **Kingdom Grandprix** (`kingdmgp`, Raizing / Eighting, 1994) on
   the same board, as the Raizing FPGA core runs them: free play, straight to the title, the board's DIP switches on the
   Board page, the training tools, run-ahead and online play every board has, and Hit boxes: the ship, the bullets,

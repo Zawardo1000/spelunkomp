@@ -135,6 +135,10 @@ struct Facts {
     // or 1), and a value to hold it at
     uint32_t safeFrames = 0, safeFramesHeld = 0;
     int safeFramesBytes = 4;
+    // Or, where the board's own switch is what puts the ship out of harm (Batsugun's, read by the game each frame):
+    // told each frame whether the ship is to be out of harm
+    void (*safeSwitch)(Board &board, bool on) = nullptr;
+    bool OutOfHarm() const { return safeFrames || safeSwitch; }
     // When a stage's boss is on: the sound chip's sequences that are the bosses' tunes (their warning and their
     // theme: a CV1000's), or a word of RAM that is not 0 while it is (bossWord)
     std::vector<int> bossTunes;
