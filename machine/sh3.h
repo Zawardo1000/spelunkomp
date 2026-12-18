@@ -19,6 +19,9 @@
 #pragma once
 
 #include "bus_timing.h"
+#ifdef SPELUNK_SH2
+#include "sh2_timing.h"
+#endif
 #ifdef SPELUNK_SHADOW_TIMING
 #include "bus_timing_shadow.h"
 #endif
@@ -223,6 +226,32 @@ public:
     Sh3Timing memoryTiming;
     Sh3Paths timingPaths; // (not part of the state: forgotten when one is loaded)
     uint32 at = 0;
+#ifdef SPELUNK_SH2
+    // (the SH-2's own model instead: sh2_timing.h. `program`: the program ROM, which it reads the code from)
+    Sh2Timing sh2Timing;
+    const uint8 *program = nullptr;
+    uint16 Sh2Code(uint32 p) const {
+        const uint8 *from = IsRam(p) ? ram + (p & (kRamSize - 2)) : program + (p & 0xFFFFE);
+        return static_cast<uint16>(from[0] << 8 | from[1]);
+    }
+    void TimeAccess(uint32 a, uint32 bytes, bool write) {
+        cycles += sh2Timing.Access(at, a, bytes, write, [this](uint32 p) { return Sh2Code(p); });
+    }
+    void TimeBranch(uint32 branch, uint32 target) {
+        const uint16 op = Sh2Code(branch);
+        // (bt, bf and trapa have no slot)
+        const bool slot = (op & 0xFD00) != 0x8900 && (op & 0xFF00) != 0xC300;
+        cycles += sh2Timing.Taken(branch, target, cycles, slot, [this](uint32 p) { return Sh2Code(p); });
+    }
+    // (turned on in the middle of a run: the code is walked from here on)
+    void SetTiming(bool on) {
+        if (on && !timing) {
+            sh2Timing.Jump(PC, cycles);
+        }
+        timing = on;
+    }
+    void PollForget() {}
+#endif
     // The light model (Sh3Timing::AccessLite; SPELUNK_LITE=1), and its counts beside the full model's
     // (SPELUNK_LITE_STATS=FILE: the full model runs the game, the light one runs beside it on its own state, and each
     // event's cycles in both are tallied by kind and run length, for tools/litefit.py)
@@ -300,6 +329,7 @@ public:
             LiteShadow(1, branch, target, 0, false, now, static_cast<uint32>(cycles - now));
         }
     }
+#ifndef SPELUNK_SH2
     void TimeAccess(uint32 a, uint32 bytes, bool write) {
 #ifdef SPELUNK_SHADOW_TIMING
         const uint32 want = refTiming.Access(refPaths, at, a, bytes, write, inSlot, cycles, [this](uint32 p) -> uint16 { return TimingCode(p); });
@@ -337,6 +367,7 @@ public:
             PollTurn(target);
         }
     }
+#endif
     // The games' waits (docs/SLOWDOWN.md, "The poll loop"): a loop of four instructions that turns until what it reads
     // says to go on. Two shapes: the frame's wait, `sub Rm,Rn; cmp/hi Rm,Rn; bt/s back; mov.l @Rm,Rn`, reading a word
     // of main RAM or a timer's TCNT in the delay slot, until enough has counted; and the blitter's, `mov.l @Rm,R0;
@@ -363,11 +394,13 @@ public:
     uint64 pollSkips = 0, pollTurnsSkipped = 0, pollStatusTurns = 0; // (pollStatusTurns: the blitter-wait shape's)
     void PollTurn(uint32 target);
     bool PollReadable(uint32 a);
+#ifndef SPELUNK_SH2
     void PollForget() {
         poll.head = 0;
         poll.reader = 0xFFFFFFFFu;
         poll.turns = 0;
     }
+#endif
 #ifdef SPELUNK_SHADOW_TIMING
     // The shadow build (tools/shadow/): the reference model (machine/bus_timing_ref.h) run beside the one in use, at
     // every event, and the two compared; the first difference stops the run with both states (ShadowFail)

@@ -115,7 +115,7 @@ endif()
 # (Psikyo's SH-2 boards: the CPU core built as an SH-2, and the board's own sources)
 if(HARDWARE STREQUAL psikyosh)
   add_compile_definitions(SPELUNK_SH2 SPELUNK_PSIKYOSH)
-  target_sources(spelunk_machine PRIVATE machine/sh2_onchip.cpp machine/psikyosh.cpp machine/psikyosh_video.cpp
+  target_sources(spelunk_machine PRIVATE machine/sh2_onchip.cpp machine/sh2_timing.cpp machine/psikyosh.cpp machine/psikyosh_video.cpp
                  runtime/romset_psikyosh.cpp third_party/ymfm_opl.cpp third_party/ymfm_pcm.cpp)
   set_source_files_properties(third_party/ymfm_opl.cpp third_party/ymfm_pcm.cpp PROPERTIES COMPILE_OPTIONS "-w")
 endif()

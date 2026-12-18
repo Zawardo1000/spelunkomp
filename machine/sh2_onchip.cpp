@@ -29,6 +29,7 @@ void SH3::Reset() {
     T = 0;
     GBR = VBR = PR = MACH = MACL = 0;
     sh2 = Sh2OnChip{};
+    sh2Timing = Sh2Timing{};
     SetSR(kSrImask);
     sleeping = false;
     irqLines = 0;
@@ -37,6 +38,7 @@ void SH3::Reset() {
     if (bus) {
         PC = Read32(0x00000000u);
         R[15] = Read32(0x00000004u);
+        sh2Timing.Jump(PC, cycles);
     }
     RecalcInterrupts();
 }
@@ -69,14 +71,29 @@ void SH3::RecalcInterrupts() {
 
 void SH3::TakeInterrupt() {
     const uint32 level = pendingLevel;
+    // (its own three accesses are charged here: no instruction makes them)
+    const bool timed = timing;
+    timing = false;
+    if (timed) {
+        cycles += sh2Timing.Interrupt(PC, cycles, [this](uint32 p) { return Sh2Code(p); });
+    }
+    const auto access = [&](uint32 a, bool write) { cycles += timed ? sh2Timing.Data(a, 4, write) : 0; };
     R[15] -= 4;
+    access(R[15], true);
     Write32(R[15], GetSR());
     R[15] -= 4;
+    access(R[15], true);
     Write32(R[15], PC);
     SetSR((GetSR() & ~kSrImask) | ((level > 15 ? 15 : level) << 4));
-    PC = Read32(VBR + sh2.pendingVector * 4u);
+    const uint32 vector = VBR + sh2.pendingVector * 4u;
+    access(vector, false);
+    PC = Read32(vector);
     sleeping = false;
     cycles += 9;
+    if (timed) {
+        sh2Timing.Jump(PC, cycles);
+    }
+    timing = timed;
     if (getenv("SPELUNK_TRACE_IRQ")) [[unlikely]] {
         fprintf(stderr, "sh2: interrupt level %u vector %u -> %08X\n", level, sh2.pendingVector, PC);
     }
@@ -358,7 +375,7 @@ void SH3::WriteRegister(uint32 address, uint32 value, unsigned size) {
         case 0x69: break;
         case 0x71: sh2.dma[0].request = byte & 3; break;
         case 0x72: sh2.dma[1].request = byte & 3; break;
-        case 0x92: sh2.CCR = byte & 0xCF; break;
+        case 0x92: sh2.CCR = byte & 0xCF; sh2Timing.SetCcr(byte); break;
         case 0xE0: high(sh2.ICR); break;
         case 0xE1: low(sh2.ICR); break;
         case 0xE2: high(sh2.IPRA); RecalcInterrupts(); break;
@@ -411,13 +428,13 @@ void SH3::WriteRegister(uint32 address, uint32 value, unsigned size) {
         RecalcInterrupts();
         break;
     // (the bus state controller's: written as a long word with 0xA55A in the top half)
-    case 0x1E0: sh2.BCR1 = static_cast<uint16>((sh2.BCR1 & 0x8000) | (value & 0x1FF7)); break;
-    case 0x1E4: sh2.BCR2 = static_cast<uint16>(value & 0xFC); break;
-    case 0x1E8: sh2.WCR = static_cast<uint16>(value); break;
-    case 0x1EC: sh2.MCR = static_cast<uint16>(value & 0xFEFC); break;
-    case 0x1F0: sh2.RTCSR = static_cast<uint16>(value & 0xF8); break;
+    case 0x1E0: sh2.BCR1 = static_cast<uint16>((sh2.BCR1 & 0x8000) | (value & 0x1FF7)); sh2Timing.bcr1 = sh2.BCR1; break;
+    case 0x1E4: sh2.BCR2 = static_cast<uint16>(value & 0xFC); sh2Timing.bcr2 = sh2.BCR2; break;
+    case 0x1E8: sh2.WCR = static_cast<uint16>(value); sh2Timing.wcr = sh2.WCR; break;
+    case 0x1EC: sh2.MCR = static_cast<uint16>(value & 0xFEFC); sh2Timing.mcr = sh2.MCR; break;
+    case 0x1F0: sh2.RTCSR = static_cast<uint16>(value & 0xF8); sh2Timing.rtcsr = sh2.RTCSR; break;
     case 0x1F4: sh2.RTCNT = static_cast<uint16>(value & 0xFF); break;
-    case 0x1F8: sh2.RTCOR = static_cast<uint16>(value & 0xFF); break;
+    case 0x1F8: sh2.RTCOR = static_cast<uint16>(value & 0xFF); sh2Timing.rtcor = sh2.RTCOR; break;
     default:
         if (getenv("SPELUNK_TRACE_ONCHIP")) {
             fprintf(stderr, "sh2: on-chip write %03X = %08X (pc %08X)\n", address, value, PC);
@@ -521,6 +538,8 @@ void SH3::Sh2RunDma(unsigned index) {
         }
     };
     uint32 count = channel.count ? channel.count : 0x1000000;
+    const bool timed = timing;
+    timing = false; // (the transfers are not the CPU's own accesses)
     while (count--) {
         switch (unit) {
         case 1: Write8(channel.target, Read8(channel.source)); break;
@@ -536,6 +555,7 @@ void SH3::Sh2RunDma(unsigned index) {
         step(channel.target, targetMode, unit);
         cycles += unit == 16 ? 8 : 2;
     }
+    timing = timed;
     channel.count = 0;
     channel.control |= 2;
 }

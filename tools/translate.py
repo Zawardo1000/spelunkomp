@@ -29,11 +29,28 @@ MAX_INSTRUCTIONS = 128
 PER_FILE = 600
 
 
-def load_table():
+def is_sh2(outdir):
+    """whether the game translated (work/<game>/gen) is on Psikyo's SH-2 boards, whose instructions' cycles differ"""
+    game = os.path.basename(os.path.dirname(os.path.abspath(outdir)))
+    try:
+        return re.search(r"^hardware = psikyosh$", open(os.path.join(ROOT, "games", game, "game.cfg")).read(), re.M) is not None
+    except OSError:
+        return False
+
+
+# What a conditional branch costs more when taken (sh3_ops.h's kTakenCycles and kTakenSlotCycles; the SH-2's: load_table)
+TAKEN = {"plain": 1, "slot": 0}
+
+
+def load_table(sh2=False):
     src = open(os.path.join(ROOT, "machine", "sh3.cpp")).read()
     body = src[src.index("const Pattern kPatterns[]"):src.index("bool g_built")]
     pats = [(int(m, 16), int(v, 16), name, int(cyc))
             for m, v, name, cyc in re.findall(r"\{(0x[0-9A-F]+), (0x[0-9A-F]+), (\w+), (\d+)\}", body)]
+    if sh2:
+        own = dict(re.findall(r"\{(\w+), (\d+)\}", src[src.index("kSh2Cycles[] = {"):src.index("bool g_built")]))
+        pats = [(m, v, name, int(own.get(name, cyc))) for m, v, name, cyc in pats]
+        TAKEN.update(plain=2, slot=1)
     table = []
     for op in range(0x10000):
         for mask, match, name, cyc in pats:
@@ -181,7 +198,7 @@ def block_function(table, pc, code, name):
                 target = u32(a + 4 + s8(op & 0xFF) * 2)
                 cond = "c.T" if name == "BT" else "!c.T"
                 lines.append(f"    if ({cond}) {{")
-                lines.append(f"        c.cycles += {cyc + 1};")
+                lines.append(f"        c.cycles += {cyc + TAKEN['plain']};")
                 lines.append(f"        {TIME_BRANCH.format(a=u32(a), target=f'0x{target:08X}u')}")
                 lines.append(f"        c.PC = 0x{target:08X}u;")
                 lines.append("    } else {")
@@ -199,7 +216,7 @@ def block_function(table, pc, code, name):
                 lines.append("        c.inSlot = true;")
                 instruction(table, slot, a + 2, lines, 8)
                 lines.append("        c.inSlot = false;")
-                lines.append(f"        c.cycles += {cyc};")
+                lines.append(f"        c.cycles += {cyc + TAKEN['slot']};")
                 lines.append(f"        {TIME_BRANCH.format(a=u32(a), target=f'0x{target:08X}u')}")
                 lines.append(f"        c.PC = 0x{target:08X}u;")
                 lines.append("    } else {")
@@ -300,7 +317,7 @@ def main():
         version = names.get(pc, 0)
         names[pc] = version + 1
         blocks[(pc, code)] = block_name(pc, version)
-    table = load_table()
+    table = load_table(is_sh2(args[0]))
     os.makedirs(out, exist_ok=True)
     for f in os.listdir(out):
         if f.endswith(".cpp"):

@@ -67,6 +67,7 @@ PsikyoSh::PsikyoSh()
     , m_sound(std::make_unique<Sound>()) {
     cpu.bus = this;
     cpu.ram = ram.data();
+    cpu.program = program.data();
     eeprom.eightBit = true;
     eeprom.c66 = true; // (a 93C56 wired for bytes: 256 of them, with the 93C66's nine address bits, the top one unused)
     m_picture.assign(kWidth * kHeight, 0);
@@ -82,7 +83,7 @@ void PsikyoSh::Reset() {
     m_sound->rom = &soundRom;
     m_sound->chip->reset();
     m_sound->t = {};
-    m_vblankIrq = false;
+    m_vblankIrq = m_listDone = false;
     m_eepromLines = 0;
     frame = 0;
     m_sprites.clear();
@@ -143,7 +144,8 @@ void PsikyoSh::RunFrame() {
     if (!noPicture) {
         Draw();
     }
-    pictures++;
+    pictures += m_listDone;
+    m_listDone = false;
     m_vblankIrq = true;
     UpdateIrq();
 }
@@ -332,6 +334,7 @@ void PsikyoSh::Write(uint32 a, uint32 value, unsigned size) {
         }
         PutBig(&video[o], value, size);
         if (o >= 0x5FFDC && o < 0x5FFE0) {
+            m_listDone = m_listDone || (o <= 0x5FFDD && o + size > 0x5FFDD && (video[0x5FFDD] & 1));
             // The interrupt register: the vertical blank's is let go by a write with bits 22-23 clear
             if (!(VideoLong(0x5FFDC) & 0x00C00000u)) {
                 m_vblankIrq = false;
@@ -387,6 +390,7 @@ void PsikyoSh::Serialize(Archive &ar) {
     ar.Vec(video);
     eeprom.Serialize(ar);
     ar.Pod(m_vblankIrq);
+    ar.Pod(m_listDone);
     ar.Pod(m_eepromLines);
     ar.Pod(frame);
     std::vector<uint8_t> chip;

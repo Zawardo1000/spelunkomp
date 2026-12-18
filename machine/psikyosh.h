@@ -92,7 +92,9 @@ public:
         Draw();
     }
     bool noPicture = false;  // (frames run for their state alone: online play's catching up)
-    uint32_t pictures = 0;   // (frames the game drew: every one, until its own frame's end is known)
+    // The frames the game finished a new sprite list in (it sets bit 0 of the video chip's 0x5FFDD each time): none in a
+    // frame is a late one, the board's slowdown
+    uint32_t pictures = 0;
     bool oneFrameLess = false;
     // Run-ahead, online play's rollback and the training tools: the whole board kept and put back (`which`: a slot;
     // `exact` and `again` as the other boards' take them: every slot is exact, and stays until kept over)
@@ -131,6 +133,7 @@ private:
     struct Sound;
     std::unique_ptr<Sound> m_sound;
     bool m_vblankIrq = false;
+    bool m_listDone = false; // (a sprite list finished since the last vertical blank)
     uint8_t m_eepromLines = 0;
     void UpdateIrq();
     void RunSound(uint64_t until);

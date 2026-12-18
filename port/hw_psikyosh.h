@@ -96,7 +96,11 @@ struct Hw {
     std::vector<int16_t> &Sound() {
         return board->SoundOut();
     }
-    void SetTiming(int) {}
+    // The Slowdown feature's choice: 1 none; 0 Arcade perfect, and the CV1000's Light and Lighter (2, 3) the same (this
+    // model costs little: machine/sh2_timing.h)
+    void SetTiming(int choice) {
+        board->cpu.SetTiming(choice != 1);
+    }
 
     bool Init(SDL_Window *window, bool softwareOnly, bool check) {
         checkVideo = check;

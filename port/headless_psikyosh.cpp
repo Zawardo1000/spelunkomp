@@ -8,6 +8,7 @@
 //   --shot FRAME:file.png   (--raw-shots: as the board draws it, 320 x 224)
 //   --dump-ram FRAME:file   --hash-log FILE   --wav FILE   --record FILE [--record-static N]
 //   --press FRAME:COUNT:BITS[:PLAYER]   --system FRAME:COUNT:BITS   --poke FROM:ADDRESS:VALUE[:BYTES]
+//   --timing   the board's slowdown (the game program's "Slowdown", on there by default)
 //   --jumpers HEX   the region jumpers in place of game.cfg's
 //   SPELUNK_WATCH=lo-hi   SPELUNK_BREAK=addr,...   SPELUNK_TRACE_IRQ=1   SPELUNK_TRACE_ONCHIP=1   SPELUNK_TRACE_BUS=1
 #include "../machine/psikyosh.h"
@@ -78,7 +79,7 @@ int main(int argc, char **argv) {
     std::string configPath, romFolder = "rom", cpuMode = "interpreter", hashLog, wavPath, entriesPath, jumpersGiven;
     unsigned recordStatic = 0;
     uint64_t frames = 600;
-    bool rawShots = false;
+    bool rawShots = false, timingOn = false;
     std::map<uint64_t, std::string> shots, dumps;
     std::vector<Held> held;
     struct Poke {
@@ -104,6 +105,8 @@ int main(int argc, char **argv) {
             cpuMode = next();
         } else if (a == "--shot") {
             frameAnd(shots);
+        } else if (a == "--timing") {
+            timingOn = true;
         } else if (a == "--raw-shots") {
             rawShots = true;
         } else if (a == "--dump-ram") {
@@ -166,6 +169,7 @@ int main(int argc, char **argv) {
     if (cpu.mode == SH3::Mode::Native) {
         cpu.InstallTranslations();
     }
+    cpu.SetTiming(timingOn);
     cpu.recording = !entriesPath.empty();
     cpu.recordStatic = recordStatic;
     if (const char *watch = getenv("SPELUNK_WATCH")) {
@@ -179,6 +183,10 @@ int main(int argc, char **argv) {
     const int rotate = atoi(config["rotate"].c_str());
     FILE *hashes = hashLog.empty() ? nullptr : fopen(hashLog.c_str(), "w");
     std::vector<int16_t> wav;
+    // (the frames the game finished no picture in, from frame SPELUNK_LATE_FROM on; SPELUNK_LATE_LOG=1: each of them)
+    const uint64_t lateFrom = getenv("SPELUNK_LATE_FROM") ? strtoull(getenv("SPELUNK_LATE_FROM"), nullptr, 0) : 0;
+    const bool lateLog = getenv("SPELUNK_LATE_LOG") != nullptr;
+    uint64_t late = 0;
     for (uint64_t f = 0; f < frames; f++) {
         board->inputs[0] = board->inputs[1] = board->system = 0;
         for (const Held &h : held) {
@@ -193,7 +201,14 @@ int main(int argc, char **argv) {
                 }
             }
         }
+        const uint32_t before = board->pictures;
         board->RunFrame();
+        if (board->pictures == before && f >= lateFrom) {
+            late++;
+            if (lateLog) {
+                fprintf(stderr, "late %llu\n", static_cast<unsigned long long>(f));
+            }
+        }
         if (!wavPath.empty()) {
             wav.insert(wav.end(), board->sound.begin(), board->sound.end());
         }
@@ -226,6 +241,7 @@ int main(int argc, char **argv) {
     if (!entriesPath.empty()) {
         cpu.SaveRecording(entriesPath.c_str());
     }
-    fprintf(stderr, "ran %llu frames, pc %08X\n", static_cast<unsigned long long>(frames), cpu.PC);
+    fprintf(stderr, "ran %llu frames, %llu late, pc %08X\n", static_cast<unsigned long long>(frames),
+            static_cast<unsigned long long>(late), cpu.PC);
     return 0;
 }
