@@ -414,6 +414,24 @@
 		<rom name="tp027_02.bin" size="1048576" crc="877b45e8" sha1="b3ed8d8dbbe51a1919afc55d619d2b6771971493"/>
 		<rom name="tp027_03.bin" size="1048576" crc="b1fc6362" sha1="5e97e3cce31be57689d394a50178cda4d80cce5f"/>
 	</game>
+	<game name="gunbird2">
+		<description>Gunbird 2 (set 1)</description>
+		<year>1998</year>
+		<manufacturer>Psikyo</manufacturer>
+		<rom name="1_prog_h.u17" size="524288" crc="7328d8bf" sha1="c640de1ab5b32400b2d77e0dc6e3ee0f78ab7803"/>
+		<rom name="2_prog_l.u16" size="524288" crc="76f934f0" sha1="cf197796d66f15639a6b3d5311c18da33cefd06b"/>
+		<rom name="sound.u9" size="4194304" crc="f19796ab" sha1="b978f0550ebd675e8ce9d9edcfcc3f6214e49e8b"/>
+		<rom name="0l.u3" size="8388608" crc="5c826bc8" sha1="74fb6b242b4c5fe5365cfcc3029ed6da4cf3a621"/>
+		<rom name="0h.u10" size="8388608" crc="3df0cb6c" sha1="271d276fa0f63d84e458223316a9517865fc2255"/>
+		<rom name="1l.u4" size="8388608" crc="1558358d" sha1="e3b9c3da4e9b29ffa9568b57d14fe2b600aead68"/>
+		<rom name="1h.u11" size="8388608" crc="4ee0103b" sha1="29bbe0162dda39919fcd188ea4a6b7b5f20366ff"/>
+		<rom name="2l.u5" size="8388608" crc="e1c7a7b8" sha1="b5f6e5d53e21928197773df7dde0e7c83f4082af"/>
+		<rom name="2h.u12" size="8388608" crc="bc8a41df" sha1="90460b11eea778f17cf8be67430e2ab149680686"/>
+		<rom name="3l.u6" size="4194304" crc="0229d37f" sha1="f9d98d1d2dda2d552b2a46c76b4c7fc84b1aa4c6"/>
+		<rom name="3h.u13" size="4194304" crc="f41bbf2b" sha1="b705274e392541e2f513a4ae4bae543c03be0913"/>
+		<rom name="eeprom-gunbird2.bin" size="256" crc="7ac38846" sha1="c5f4b05a94211f3c96b8c472adbe634f2e77d753"/>
+		<rom name="3_pdata.u1" size="524288" crc="a5b697e6" sha1="947f124fa585c2cf77c6571af7559bd652897b89"/>
+	</game>
 	<game name="guwange">
 		<description>Guwange (Japan, 1999 6/24 Master Ver 16:55)</description>
 		<year>1999</year>

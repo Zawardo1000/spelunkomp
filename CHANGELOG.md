@@ -7,7 +7,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- **Psikyo's SH-2 boards, with Strikers 1945 II, Strikers 1945 III and Dragon Blaze.** The SH-2 is the CV1000's SH-3
+- **Psikyo's SH-2 boards, with Strikers 1945 II, Gunbird 2, Strikers 1945 III and Dragon Blaze.** The SH-2 is the CV1000's SH-3
   core built as an SH-2, its translated code checked against the interpreter; the PS6406B's sprites, scaling layers
   and blending, and the YMF278B's music, are new. Free play, the board's slowdown (from the SH-2's
   manual: not measured on a board), and the training features: Start at stage (either loop), Straight to the boss, Out

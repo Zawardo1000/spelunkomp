@@ -37,17 +37,20 @@ THIRD_PARTY_NOTICES.md). The YMF278B is ymfm's.
 | Game | Board | Found |
 |---|---|---|
 | Strikers 1945 II (`s1945ii`, 1997) | PS3-V1 | credits 0x0600C3BE |
+| Gunbird 2 (`gunbird2`, 1998) | PS5 | credits 0x0604C62C |
 | Strikers 1945 III (`s1945iii`, 1999) | PS5V2 | credits 0x060678D8 |
 | Dragon Blaze (`dragnblz`, 2000) | PS5V2 | credits 0x0606678C |
 
-All three play from boot to their stages with sound, on the interpreter and on translated code (`tools/check.sh`:
+All four play from boot to their stages with sound, on the interpreter and on translated code (`tools/check.sh`:
 6,000 frames, translated == interpreted). Their attract shows match MAME's where compared: Strikers 1945 III frame for
 frame at frames 700, 800, 1600 and 1700, its "GAME OVER" over the opening's clouds included (the game's own);
-Strikers 1945 II the same scenes at 1000, 1600, 2200 and 3000, a few frames apart in their animations.
+Strikers 1945 II the same scenes at 1000, 1600, 2200 and 3000, a few frames apart in their animations;
+Gunbird 2 the same at 1000, 1500, 2300, 3900 and 4300, a few frames apart too.
 
 Each needs its EEPROM from the set: the game's settings and first scores. Dragon Blaze's is stored with the bytes of
 each word swapped (`eeprom_swap = 1`). The region is the board's jumpers (`jumpers =`, JP4): Dragon Blaze's
-01000000 is MAME's International Ver B., 00000000 Japan.
+01000000 is MAME's International Ver B., 00000000 Japan. Gunbird 2's two International versions are the other way
+round (02000000 is Ver B.).
 
 ## The board's slowdown
 
@@ -70,23 +73,27 @@ makes a handful of frames late that run on time without it (frames 1900 to 9000:
 Strikers 1945 II, 6 and 1 in Strikers 1945 III). A frame counts as late when the game has not said its sprite list is
 ready (bit 0 of the video register at 0x5FFDD) by the next vertical blank.
 
+Gunbird 2 makes no frame late in the scenes tried (five runs of 9,000 to 11,000 frames, two in the second loop). It
+counts its own idle turns each frame (0x0604000C), which tells how full a frame is: its busiest took about 73% of the
+time with the memory counted, and 30% without.
+
 Translated and interpreted code charge the same time at the same places (`TIMING=1 tools/check.sh`).
 
 ## The training features
 
-The three games share an engine, so they share their features (runtime/psikyosh_game.h); each game's header has its
+The four games share an engine, so they share their features (runtime/psikyosh_game.h); each game's header has its
 places and how they were found.
 
-- **Start at stage**: any stage of both loops (7 each in Dragon Blaze, 8 in the Strikers). The engine keeps a stage
+- **Start at stage**: any stage of both loops (7 each in Dragon Blaze and Gunbird 2, 8 in the Strikers). The engine keeps a stage
   number and, beside it, the order it shuffled the first stages into, so "Stage 1-3" is the third place, whichever
   stage the game puts there.
-- **Straight to the boss**: the trip ends at the bosses' tunes (the Strikers) or a word that is 1 while a boss is on
+- **Straight to the boss**: the trip ends at the bosses' tunes (the Strikers, Gunbird 2) or a word that is 1 while a boss is on
   (Dragon Blaze).
 - **Out of harm, Bombs and Ships never run out**: the ship's own count of safe frames (it blinks as the game has it),
   its bombs and its ships.
-- **Hit boxes**: the engine's own lists, with no guess in them. Dragon Blaze and Strikers 1945 III keep groups of boxes
-  by what they can touch, Strikers 1945 II one table. Checked by playing 12 games of 5,000 frames with made-up
-  controls, from four stages of each: each time the ship was hit, a bullet's or an enemy beam's box met the ship's in
+- **Hit boxes**: the engine's own lists, with no guess in them. Gunbird 2, Dragon Blaze and Strikers 1945 III keep groups
+  of boxes by what they can touch, Strikers 1945 II one table. Checked by playing 18 games of 5,000 frames with made-up
+  controls, from four stages or more of each: each time the ship was hit, a bullet's or an enemy beam's box met the ship's in
   that frame. An enemy whose touch only costs the ship power is shown as a body too.
 
 `spelunk-headless` takes `--features NAME=VALUE,...`, `--boxes` (drawn on the shots) and `--peek ADDRESS:BYTES,...`
@@ -96,4 +103,4 @@ places and how they were found.
 
 - The Board page's settings (the EEPROM's places for difficulty and lives, and the region), and the GPU drawing the
   picture itself.
-- The other games on these boards: Gunbird 2 and Gunbarich (PS5), Sol Divide and Daraku Tenshi (PS3-V1).
+- The other games on these boards: Gunbarich (PS5), Sol Divide and Daraku Tenshi (PS3-V1).

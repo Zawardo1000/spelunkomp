@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
-// What Psikyo's SH-2 games share: they are built on one engine (Strikers 1945 II, Strikers 1945 III, Dragon Blaze), with
+// What Psikyo's SH-2 games share: they are built on one engine (Strikers 1945 II, Gunbird 2, Strikers 1945 III, Dragon Blaze), with
 // the same routines and records at other addresses in each. A game gives its places (games/<id>/src/<id>.h, with how
 // each was found) and gets its training features (runtime/shmup.h).
 //
@@ -99,7 +99,7 @@ inline void Add(std::vector<HitBox> &out, int x, int y, int w, int h, HitBox::Ki
     }
 }
 
-// Dragon Blaze's and Strikers 1945 III's. What can touch something is in a group of three lists of boxes (a box: where
+// Gunbird 2's, Dragon Blaze's and Strikers 1945 III's. What can touch something is in a group of three lists of boxes (a box: where
 // its owner's x and y are, two pointers, then its corner from there and its size, words, then the next box), and the
 // groups are in lists by what they do, tested against each other each frame (kHitTests in the games' headers):
 //   the ship (its boxes at +12) with the enemies that hit it (theirs at +0), and with each bullet;
@@ -115,6 +115,10 @@ struct HitLists {
     // and the larger ones' several (the first as those, the rest from the pointer at +60, as many as at +54 in all)
     uint32_t shotCount, shotList, shots, shotBytes;
     uint32_t bigShotCount, bigShotList, bigShots, bigShotBytes;
+    // Gunbird 2, the oldest of the three, has its bullets' place and type elsewhere in their records, and one box to a
+    // larger shot
+    uint32_t bulletX = 4, bulletY = 8, bulletType = 32;
+    bool bigShotParts = true;
 };
 
 inline void ReadHitLists(const Board &board, const HitLists &at, std::vector<HitBox> &out) {
@@ -151,7 +155,7 @@ inline void ReadHitLists(const Board &board, const HitLists &at, std::vector<Hit
     }
     for (int i = 0; i < std::min(m.S(at.bigShotCount), 1024); i++) {
         const uint32_t s = at.bigShots + m.W(at.bigShotList + 2 * i) * at.bigShotBytes;
-        for (int part = 0; part < std::min(m.S(s + 54), 16); part++) {
+        for (int part = 0; part < (at.bigShotParts ? std::min(m.S(s + 54), 16) : 1); part++) {
             const uint32_t box = part == 0 ? s + 44 : m.L(s + 60) + 8 * (part - 1);
             if (part && !InRam(box)) {
                 break;
@@ -161,8 +165,8 @@ inline void ReadHitLists(const Board &board, const HitLists &at, std::vector<Hit
     }
     for (int i = 0; i < std::min(m.S(at.bulletCount), 1024); i++) {
         const uint32_t b = at.bullets + m.W(at.bulletList + 2 * i) * at.bulletBytes;
-        const uint32_t box = at.bulletBoxes + 8 * m.W(b + 32);
-        Add(out, m.S(b + 4) + m.S(box), m.S(b + 8) + m.S(box + 2), m.S(box + 4), m.S(box + 6), HitBox::Bullet);
+        const uint32_t box = at.bulletBoxes + 8 * m.W(b + at.bulletType);
+        Add(out, m.S(b + at.bulletX) + m.S(box), m.S(b + at.bulletY) + m.S(box + 2), m.S(box + 4), m.S(box + 6), HitBox::Bullet);
     }
     group = m.L(at.ship);
     for (int n = 0; InRam(group) && n < 8; n++, group = m.L(group + 20)) {
