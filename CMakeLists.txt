@@ -174,8 +174,9 @@ else()
   add_executable(spelunk-headless port/headless.cpp)
 endif()
 target_link_libraries(spelunk-headless spelunk_machine spelunk_gen spelunk_game_config)
-if(NOT HARDWARE STREQUAL cave68k AND NOT HARDWARE STREQUAL psikyosh)
-  # (the PGM, Toaplan 2 and CV1000 runners can run the game's features too: --features, and --boxes on the PGM's and Toaplan 2's)
+if(NOT HARDWARE STREQUAL cave68k)
+  # (the PGM, Toaplan 2, Psikyo and CV1000 runners can run the game's features too: --features, and --boxes on all but the
+  # CV1000's)
   target_link_libraries(spelunk-headless spelunk_game)
 endif()
 
