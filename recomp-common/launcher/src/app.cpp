@@ -238,7 +238,7 @@ const launcher::Description& the_description() {
 // Who a game is, as the launcher keeps it: a port's one game, or one of a collection's.
 struct Target {
     const launcher::Description* about = nullptr;
-    std::string id, name, folder_name, exe, genre, series, released, hardware, mod_of, file_section = "game", video_section = "video"; // (folder_name: its folder's, a collection's game's)
+    std::string id, name, folder_name, exe, genre, series, released, hardware, orientation, mod_of, file_section = "game", video_section = "video"; // (folder_name: its folder's, a collection's game's)
     bool version = false;
     std::string mod_author, mod_url;
     std::string cover_name;  // (CollectionGame::cover_name, or "")
@@ -280,6 +280,7 @@ std::vector<Target> targets() {
             target.cover_name = game.cover_name ? game.cover_name : "";
             target.released = game.released ? game.released : "";
             target.hardware = game.hardware ? game.hardware : "";
+            target.orientation = game.orientation ? game.orientation : "";
             target.mod_of = game.mod_of ? game.mod_of : "";
             if (target.mod_of.empty() && game.version_of && *game.version_of) {
                 target.mod_of = game.version_of;  // (a version is kept with its game as a mod is)
@@ -721,6 +722,13 @@ static void use_menu_buttons(const recomp::Ini& prefs) {
 #else
     setenv("RECOMP_MENU_TABS", tabs, 1);
 #endif
+    // (and whether the mouse pointer is hidden in the games whatever the mouse does: [launcher] hide_pointer, idle_cursor.h)
+    const char* pointer = prefs.get("launcher", "hide_pointer") == "1" ? "1" : "0";
+#ifdef _WIN32
+    _putenv_s("RECOMP_HIDE_POINTER", pointer);
+#else
+    setenv("RECOMP_HIDE_POINTER", pointer, 1);
+#endif
     // (and which face button confirms: [launcher] menu_confirm, "east" or the bottom one; ImGui's own the same)
     const char* confirm = confirm_east(prefs) ? "east" : "south";
 #ifdef _WIN32
@@ -915,6 +923,7 @@ App::App(SDL_Window* window, const std::function<void()>& waiting)
         slot->cover_name = target.cover_name;
         slot->released = target.released;
         slot->hardware = target.hardware;
+        slot->orientation = target.orientation;
         slot->mod_of = target.mod_of;
         slot->version = target.version;
         slot->mod_author = target.mod_author;
@@ -1099,6 +1108,10 @@ App::~App() {
     if (beside_.joinable()) {
         beside_.join();
     }
+    clips_.stop = true;
+    if (clips_.thread.joinable()) {
+        clips_.thread.join();  // (its game's program ended with it)
+    }
     if (covers_thread_.joinable()) {
         covers_thread_.join();  // (stopping_: it stops after the game it is on)
     }
@@ -1143,7 +1156,7 @@ bool App::any_running() const {
 }
 
 bool App::navigation_paused() const {
-    if (capture_action_ >= 0 || nav_hold_ || pad_setup_on_) {
+    if (capture_action_ >= 0 || nav_hold_ || pad_setup_on_ || big_picture_.on) {
         return true;
     }
     if (collection_) {
@@ -1194,10 +1207,24 @@ std::vector<std::string> App::hardwares() const {
     return list.size() > 1 ? list : std::vector<std::string>();
 }
 
+std::vector<std::string> App::orientations() const {
+    std::vector<std::string> list;
+    for (const auto& one : slots_) {
+        if (!one->orientation.empty() && one->has_program() && std::find(list.begin(), list.end(), one->orientation) == list.end()) {
+            list.push_back(one->orientation);
+        }
+    }
+    std::sort(list.begin(), list.end());  // (Tate before Yoko, whichever game comes first)
+    return list.size() > 1 ? list : std::vector<std::string>();
+}
+
 void App::know_filters() const {
     const std::string chosen = prefs_.get("games", "hardware");
     const std::vector<std::string> list = hardwares();
     hardware_chosen_ = std::find(list.begin(), list.end(), chosen) != list.end() ? chosen : std::string();
+    const std::string stood = prefs_.get("games", "orientation");
+    const std::vector<std::string> ways = orientations();
+    orientation_chosen_ = std::find(ways.begin(), ways.end(), stood) != ways.end() ? stood : std::string();
     filters_known_ = true;  // (the hardware first: titled() below asks on_hardware())
     installed_only_ = collection_ && prefs_.get("games", "installed_only") == "1" && !titled().empty();
 }
@@ -1209,11 +1236,19 @@ std::string App::hardware_chosen() const {
     return hardware_chosen_;
 }
 
+std::string App::orientation_chosen() const {
+    if (!filters_known_) {
+        know_filters();
+    }
+    return orientation_chosen_;
+}
+
 bool App::on_hardware(size_t which) const {
     if (!filters_known_) {
         know_filters();
     }
-    return hardware_chosen_.empty() || slots_[which]->hardware == hardware_chosen_;
+    return (hardware_chosen_.empty() || slots_[which]->hardware == hardware_chosen_) &&
+           (orientation_chosen_.empty() || slots_[which]->orientation == orientation_chosen_);
 }
 
 bool App::installed_only() const {
@@ -2242,12 +2277,27 @@ void App::play(size_t which, const std::vector<std::string>& extra, bool full_sc
     target.full_screen = full_screen;
     std::vector<std::string> arguments = arguments_for(prefs_, target);
     arguments.insert(arguments.end(), extra.begin(), extra.end());
+    // (started from Big Picture: Esc quits the game back to it, menu_sdl.h EscQuits)
+    set_variable("RECOMP_ESC_QUITS", big_picture_.on ? "1" : "");
     launcher::take_power_request(folder_);  // (one left from before: not this game's)
     one.stopped_log.clear();
     one.stopped_reason.clear();
     // (seen as running from here: a game that stops before the next frame still has its end noticed, and its log kept)
     one.was_running = one.game.start(one.program(), arguments, one.folder, one.play_error, one.folder / "logs" / "game.log");
     one.online_run = hosting ? Slot::Online::Hosting : joining ? Slot::Online::Joined : Slot::Online::None;
+}
+
+// A game's program's arguments for Big Picture's live picture of it (Collection::preview_argument), as it would be started
+std::vector<std::string> App::preview_arguments(size_t which) const {
+    const Slot& one = *slots_[which];
+    Target target;
+    target.about = one.about;
+    target.file_section = one.file_section;
+    target.video_section = one.video_section;
+    target.folder = one.folder;
+    std::vector<std::string> arguments = arguments_for(prefs_, target);
+    arguments.push_back(collection_->preview_argument);
+    return arguments;
 }
 
 const App::Slot* App::online_elsewhere(size_t which) const {
@@ -2592,6 +2642,9 @@ bool App::consume(const SDL_Event& event) {
     if (capture_action_ >= 0 && capture(event)) {
         return true;
     }
+    if (big_picture_event(event)) {
+        return true;
+    }
     if (pad_setup_on_ && pad_setup_event(event)) {
         return true;
     }
@@ -2754,6 +2807,11 @@ void App::frame() {
         SDL_PushEvent(&quit);
     }
 #endif
+    if (big_picture_.on) {
+        big_picture_frame();
+        popup_was_open_ = false;
+        return;
+    }
     navigation();
     const ui::Palette& p = ui::palette();
     ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -2814,6 +2872,9 @@ void App::set_interactive() {
     // The Start up card's: the launcher full screen, its sign-in entry made again for wherever it now is, and its game
     if (prefs_.get("launcher", "fullscreen") == "1") {
         SDL_SetWindowFullscreen(window_, true);
+    }
+    if (prefs_.get("launcher", "big_picture") == "1") {
+        open_big_picture();  // (the Start up card's Open in Big Picture)
     }
     launcher::refresh_starts_with_computer();
     launcher::take_power_request(folder_);  // (one left from before: not for now)
@@ -5367,6 +5428,16 @@ void App::startup_card(float width) {
             }
         });
     }
+    if (collection_) {
+        inset_separator(width);
+        bool on = prefs_.get("launcher", "big_picture") == "1";
+        row(width, "Open in Big Picture", "Opens on the games alone, full screen, for a TV or a cabinet: a stick and buttons are all it needs. Esc goes to these pages.", 42.0f, 24.0f, [&] {
+            if (ui::toggle("##startup_big_picture", on)) {
+                prefs_.set("launcher", "big_picture", on ? "0" : "1");
+                prefs_.save();
+            }
+        });
+    }
     inset_separator(width);
     {
         // (a port's one game is "1"; a collection's, its id)
@@ -5647,6 +5718,29 @@ void App::library_page(float width) {
             }
         });
     }
+    // Tate or Yoko games only, where the games have both
+    if (const std::vector<std::string> list = orientations(); !list.empty()) {
+        std::vector<std::string> names = {Tr("All")};
+        for (const std::string& way : list) {
+            names.push_back(Tr(way.c_str()));
+        }
+        const std::string now = orientation_chosen();
+        int chosen = 0;
+        for (size_t i = 0; i < list.size(); i++) {
+            chosen = list[i] == now ? static_cast<int>(i) + 1 : chosen;
+        }
+        inset_separator(width);
+        row(width, "Screen", "List every game, or only the Tate ones (the screen stood on its side) or the Yoko ones (here and in the sidebar).", 190.0f, 36.0f, [&] {
+            if (ui::dropdown("##orientation", names, chosen, 190.0f)) {
+                keep_page([&] {
+                    prefs_.set("games", "orientation", chosen > 0 ? list[static_cast<size_t>(chosen) - 1] : "");
+                    forget_filters();
+                    prefs_.save();
+                    group_order();
+                });
+            }
+        });
+    }
     // Only the games the player has, for one who plays one or two of them (once one is set up)
     if (!titled().empty()) {
         if (!first) {
@@ -5842,7 +5936,7 @@ void App::tools_card(float width) {
             }
         }
     }
-    if (found.empty()) {
+    if (found.empty() && !collection_->clip_argument) {
         return;
     }
     ui::gap(24);
@@ -5850,6 +5944,10 @@ void App::tools_card(float width) {
     ui::gap(10);
     Card card(width);
     bool first = true;
+    if (collection_->clip_argument) {
+        clips_row(width);
+        first = false;
+    }
     for (const auto& [tool, path] : found) {
         if (!first) {
             inset_separator(width);
@@ -5899,6 +5997,120 @@ void App::tools_card(float width) {
 #else
     (void)width;
 #endif
+}
+
+// ---- Videos for Big Picture (clips.h) ------------------------------------------------------------
+
+// Every game shown (each version, and each mod) given a few seconds of its show, a game at a time, each its own
+// program's run with no window; one it already has is made again
+void App::start_clips() {
+    if (clips_.running || !collection_->clip_argument) {
+        return;
+    }
+    if (clips_.thread.joinable()) {
+        clips_.thread.join();
+    }
+    struct Job {
+        std::string name;
+        std::filesystem::path program, folder;
+        std::vector<std::string> arguments;
+    };
+    std::vector<Job> jobs;
+    for (size_t which : titled()) {
+        const Slot& one = *slots_[which];
+        if (!one.has_program()) {
+            continue;
+        }
+        std::vector<std::string> arguments = preview_arguments(which);
+        arguments.back() = collection_->clip_argument;
+        jobs.push_back({one.name, one.program(), one.folder, arguments});
+    }
+    clips_.total = static_cast<int>(jobs.size());
+    clips_.done = clips_.failed = clips_.progress = 0;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        clips_.note.clear();
+        clips_.on.clear();
+    }
+    if (jobs.empty()) {
+        return;
+    }
+    clips_.stop = false;
+    clips_.running = true;
+    clips_.thread = std::thread([this, jobs] {
+        std::string last_why;
+        for (const Job& job : jobs) {
+            if (stopping_ || clips_.stop) {
+                break;
+            }
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                clips_.on = job.name;
+            }
+            std::error_code error;
+            std::filesystem::create_directories(job.folder, error);
+            std::string why;
+            if (launcher::clips::make(job.program, job.arguments, job.folder, job.folder / launcher::clips::kFile, clips_.stop,
+                                      clips_.progress, why)) {
+                clips_.done++;
+            } else if (!clips_.stop) {
+                clips_.failed++;
+                last_why = job.name + ": " + why;
+            }
+        }
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            clips_.on.clear();
+            if (clips_.stop) {
+                clips_.note = TrFormat("Stopped: {} made", {std::to_string(clips_.done.load())});
+            } else if (clips_.failed) {
+                clips_.note = TrFormat("{} made, {} not ({})", {std::to_string(clips_.done.load()), std::to_string(clips_.failed.load()), last_why});
+            } else {
+                clips_.note = TrFormat("{} made", {std::to_string(clips_.done.load())});
+            }
+        }
+        clips_.running = false;
+        wake();
+    });
+}
+
+void App::clips_row(float width) {
+    const bool running = clips_.running;
+    std::string detail = Tr("A few seconds of each game's attract show, for Big Picture to play the moment a game is chosen (without them, it starts the game's show live). Each game is run unseen for half a minute of its own show, faster than that where the computer can; each video takes about 15 MB in its game's folder.");
+    float done = 0.0f;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (running) {
+            const int at = clips_.done + clips_.failed;
+            detail = TrFormat("{} of {} games", {std::to_string(at), std::to_string(clips_.total.load())});
+            if (!clips_.on.empty()) {
+                detail += " · " + clips_.on;
+            }
+            done = clips_.total ? (at + static_cast<float>(clips_.progress) / launcher::clips::kTo) / clips_.total : 0.0f;
+        } else if (!clips_.note.empty()) {
+            detail += "\n" + clips_.note;
+        }
+    }
+    layout::row_more(
+        width, "Videos for Big Picture", detail.c_str(), 150.0f, 36.0f,
+        [&] {
+            ImGui::PushID("clips");
+            if (running) {
+                if (ui::button(clips_.stop ? "Stopping..." : "Stop", Kind::Secondary, 150.0f)) {
+                    clips_.stop = true;
+                }
+            } else if (ui::button("Make videos", Kind::Secondary, 150.0f)) {
+                start_clips();
+            }
+            ImGui::PopID();
+        },
+        [&](float text_width) {
+            if (running) {
+                ui::gap(8);
+                ui::progress_bar(ImHashStr("clips-progress"), done, text_width / ui::scale(), 6.0f);
+                ui::request_frames(2);
+            }
+        });
 }
 
 // ---- Covers (covers.h) ---------------------------------------------------------------------------
@@ -8692,7 +8904,8 @@ void App::controllers_page(float width) {
 #ifdef __ANDROID__
             "The gamepad buttons that open the in-game menu. Start and Select together always do; so do the Menu button on the touch controls and the phone's Back key.",
 #else
-            "The gamepad buttons that open the in-game menu. Start and Select together always do; Esc and F1 on the keyboard too.",
+            "The gamepad buttons that open the in-game menu. Start and Select together always do; Esc and F1 on the keyboard too. "
+            "Any other key or button can as well: give one to Open the menu above.",
 #endif
             300.0f, 36.0f, [&] {
                 if (ui::dropdown("##menu-button", names, index, 300.0f)) {
@@ -8728,6 +8941,21 @@ void App::controllers_page(float width) {
                     use_menu_buttons(prefs_);
                 }
             });
+#ifndef __ANDROID__
+        inset_separator(width);
+        // (for an arcade cabinet or a TV: no pointer over the game, even when a mouse is knocked; idle_cursor.h)
+        const bool hide = prefs_.get("launcher", "hide_pointer") == "1";
+        row(width, "Hide the mouse pointer",
+            "In the game the pointer stays hidden even when the mouse moves, and shows only while the in-game menu is "
+            "open. Off: it hides after two seconds still and comes back when the mouse moves.",
+            42.0f, 24.0f, [&] {
+                if (ui::toggle("##hide-pointer", hide)) {
+                    prefs_.set("launcher", "hide_pointer", hide ? "0" : "1");
+                    prefs_.save();
+                    use_menu_buttons(prefs_);
+                }
+            });
+#endif
         menu.end();
     }
     ui::gap(24);
@@ -8892,6 +9120,32 @@ void App::top_bar(float width) {
         }
         right = width - side + px(8);
     }
+    // (a collection's: Big Picture, at the right)
+    if (collection_) {
+        const char* big = Tr("Big Picture");
+        const ImVec2 big_text = ui::text_size(big, Font::Semibold, ui::size::kDetail);
+        const ImVec2 big_size(big_text.x + px(28), px(36));
+        const ImVec2 big_at = origin + ImVec2(right - px(12) - big_size.x, (height - big_size.y) / 2);
+        if (big_at.x > x + px(16)) {
+            ImGui::SetCursorScreenPos(big_at);
+            const bool pressed = ImGui::InvisibleButton("##big-picture", big_size, ImGuiButtonFlags_EnableNav);
+            const bool hovered = ImGui::IsItemHovered();
+            list->AddRectFilled(big_at, big_at + big_size, hovered ? p.control_hover : p.control, px(8));
+            if (ImGui::IsItemFocused() && ui::focus_shown()) {
+                list->AddRect(big_at - ImVec2(px(3), px(3)), big_at + big_size + ImVec2(px(3), px(3)), p.accent, px(11), px(2));
+            }
+            ImGui::SetCursorScreenPos(big_at + ImVec2(px(14), (big_size.y - big_text.y) / 2));
+            ui::text(big, Font::Semibold, ui::size::kDetail, p.text);
+            if (hovered) {
+                ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+                ImGui::SetTooltip("%s", Tr("The games alone, full screen, for a TV or a cabinet"));
+            }
+            if (pressed) {
+                open_big_picture();
+            }
+            right = big_at.x - origin.x - px(4);
+        }
+    }
     // (the Start up card's Restart and shut down on: Shut down here too, at the right, always to hand; a second press
     // does it, and the ring or the mouse leaving it puts it down)
     // (where there's room right of the tabs: in a narrow window, the Start up card's alone)
@@ -9007,7 +9261,7 @@ int App::covers_to_choose(const Slot& game) const {
 }
 
 // A title picture's pixel's width over its height: the folder's side-art.txt, a line for each picture ("title.png 0.7778")
-static double title_aspect(const std::filesystem::path& picture) {
+double title_aspect(const std::filesystem::path& picture) {
     std::ifstream in(picture.parent_path() / "side-art.txt");
     for (std::string line; std::getline(in, line);) {
         std::istringstream words(line);
@@ -9444,7 +9698,7 @@ void App::library_grid(float width) {
 #ifdef LAUNCHER_UPDATE_REPO
         drawer("##update-drawer", Tr("Update"), update_open_, update_news());
 #endif
-        const bool filtering = library_search_[0] != 0 || !library_series_.empty() || !hardware_chosen().empty() || library_mods_ || library_favorites_;
+        const bool filtering = library_search_[0] != 0 || !library_series_.empty() || !hardware_chosen().empty() || !orientation_chosen().empty() || library_mods_ || library_favorites_;
         drawer("##filter-drawer", Tr("Filter & Sort"), filter_open_, filtering && !filter_open_);
         line_y += px(28 + 10);
 #ifdef LAUNCHER_UPDATE_REPO
@@ -9506,6 +9760,7 @@ void App::library_grid(float width) {
                 library_mods_ = false;
                 library_favorites_ = false;
                 prefs_.set("games", "hardware", "");
+                prefs_.set("games", "orientation", "");
                 prefs_.set("games", "installed_only", "0");
                 forget_filters();
                 prefs_.save();
@@ -9528,6 +9783,27 @@ void App::library_grid(float width) {
                     ImGui::PushID(static_cast<int>(i));
                     if (pill("##board", boards[i], now == boards[i])) {
                         choose(boards[i]);
+                    }
+                    ImGui::PopID();
+                }
+            }
+            // Screen: Tate or Yoko games only, where the games have both
+            if (const std::vector<std::string> ways = orientations(); !ways.empty()) {
+                const std::string now = orientation_chosen();
+                const auto choose = [&](const std::string& way) {
+                    prefs_.set("games", "orientation", way);
+                    forget_filters();
+                    prefs_.save();
+                    group_order();
+                };
+                heading("SCREEN");
+                if (pill("##all-screens", Tr("All"), now.empty())) {
+                    choose("");
+                }
+                for (size_t i = 0; i < ways.size(); i++) {
+                    ImGui::PushID(static_cast<int>(100 + i));
+                    if (pill("##screen", Tr(ways[i].c_str()), now == ways[i])) {
+                        choose(ways[i]);
                     }
                     ImGui::PopID();
                 }

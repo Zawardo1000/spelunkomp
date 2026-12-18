@@ -65,7 +65,7 @@ in-game menu.
 | Akai Katana | `akatana` |
 | Armed Police Batrider | `batrider` |
 | Batsugun | `batsugun` |
-| V-Five | `vfive` |
+| Batsugun Special Version | `batsugunsp` |
 | Battle Bakraid | `bbakraid` |
 | Battle Garegga | `bgaregga` |
 | Dangun Feveron | `dfeveron` |
@@ -102,3 +102,4 @@ in-game menu.
 | Mushihimesama Matsuri Ver 1.5 | `matsuri15` |
 | Pink Sweets | `pinkswts` |
 | Pink Sweets Suicide Club | `pinkswtssc` |
+| V-Five | `vfive` |

@@ -190,11 +190,18 @@ Raizing core's 263 lines).
   stage 1's palettes, 2F580, faded in too, and the score bar, 1013F0, shown, which a game played that far has from
   stage 1), Straight to the boss (the stage's progress, 1013A0, reaching where the game brings its boss on, 88AA),
   Out of harm (the board's own invulnerability switch, SW2's bit 6, on as the game reads it each frame at 0844), Bombs
-  never run out (101408) and Ships never run out (10139B), and Hit boxes: the ships, the bullets (a point each), the
+  never run out (101415; 101408 until 2026-12-18, which is the ship's box's reach: it never refilled them) and Ships never run out (10139B), and Hit boxes: the ships, the bullets (a point each), the
   enemies (bit 6: they hit the ship; bit 5: the shots hurt them) and the shots, as the game tests them (3A59E). The
   game's own stage select (the invulnerability switch on, player 2's buttons held) leaves both out.
 - **Checked**: the translated program against the interpreter over 7,000 frames of the recipe's play (coin, start,
   the shot held and the ship moving, invulnerable); each stage's start and its boss reached, on pictures.
+- **The Special Version** (games/batsugunsp, MAME's `batsugunsp`, 1994): the same board and ROMs but the program, which
+  is another build of the same code. Its routines and tables moved (new game D644, a stage begins 89A4, the stage's
+  palettes 89D6 and stage 1's list 2FA96, the boss table 8B12; the switches' copy is still 0844), each found by the
+  original's bytes around it, found once in the Special program; its RAM is the original's, checked in play (the
+  credits, ships, bombs, stage, mode and progress, and the hit boxes' lists). Its ship's box is smaller (its reaches
+  0100, 0300, 0180, 0180 against the original's 0180, 0400, 0300, 0300). Checked as the original is: 7,000 frames,
+  translated == interpreted.
 
 ## V-Five
 
@@ -229,7 +236,7 @@ driver), so the board is as MAME's vfive.cpp describes it, read as documentation
 - The GP9001 drawn by the GPU itself, and the scene export and side art's layers, as the other boards have.
 - The board's timing checked against a real board (above: it is the FPGA core's).
 - V-Five's 262 lines (MAME's measure) against the shared 263, and Grind Stormer's two sets (`grindstm`, `grindstma`).
-- Batsugun's older program (MAME's `batsugna`) and the Special Version (`batsugunsp`), and Batsugun's sound timing
+- Batsugun's older program (MAME's `batsuguna`), and Batsugun's sound timing
   against a real board (the V25's instruction timing is MAME's tables').
 - Batrider's other courses (Training, Expert): Start at stage moves the first stage command wherever the game begins
   (the same in every course), but only the Normal course was played through.

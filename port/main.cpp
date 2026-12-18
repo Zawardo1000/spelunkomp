@@ -8,7 +8,7 @@
 //   <game> --roms SET.zip|SET.7z|FOLDER [--settings settings.ini] [--saves FOLDER] [--fullscreen]
 // (the launcher starts it so; game.cfg is built in)
 //
-// Keys: arrows and Z X C V (player 1's stick and buttons), Enter start, 5 coin, F2 the board's test switch, F3 or 9
+// Keys: arrows and Z X C V (player 1's stick and buttons), Enter start, 5 coin (player 2: I K J L, Q W E A, 2, 6), F2 the board's test switch, F3 or 9
 // service, Esc or F1 the in-game menu (save states, speed, features, coin, reset, quit; Tab too if no control has
 // it), F5 / F9 save and load a state, F6 / F7 the slot before and after, P pause, O a frame on while paused (as do
 // Tab and a gamepad's right trigger, fast forward's, while paused), - and = slower and faster, F11 or Alt+Enter full
@@ -34,6 +34,7 @@
 #include "../recomp-common/menu.h"
 #include "../recomp-common/menu_layout.h"
 #include "../recomp-common/menu_sdl.h"
+#include "../recomp-common/preview_frames.h"
 #include "../recomp-common/menu_turn.h"
 #include "../recomp-common/own_shaders.h"
 #include "../recomp-common/state_slots.h"
@@ -585,6 +586,11 @@ int main(int argc, char **argv) {
     std::string startState; // (--load-state FILE: the board as a headless runner's state, at the start)
     std::string sideArtOut; // (--make-side-art FOLDER: the run through game.cfg's side art moments, unseen: port/side_art.h)
     bool hiddenWindow = false, sideArtHere = false;
+    // (--preview: the launcher's Big Picture's live picture, recomp-common/preview_frames.h: a new board's attract show,
+    // unseen and unheard, no controls, nothing saved, every other frame sent down the standard output)
+    bool preview = false, previewFast = false; // (--preview-video: the same, as fast as the machine goes: the launcher's
+                                               // Videos for Big Picture, recomp-common launcher/src/clips.h)
+    recomp::preview::Writer previewOut;
     int sideArtRun = -1;
     std::string inputLog; // (--input-log FILE: a line per frame, the board's frame and the controls the game was given: checks)
     std::string stateLog; // (--state-log FILE: a line per game frame, the board's frame and its state's hash after it: checks)
@@ -741,6 +747,9 @@ int main(int argc, char **argv) {
             sscanf(argv[++i], "%dx%d", &windowSizeW, &windowSizeH); // (checks: the window's size in points, WxH)
         } else if (a == "--make-side-art" && i + 1 < argc) {
             sideArtOut = argv[++i];
+        } else if (a == "--preview" || a == "--preview-video") {
+            preview = previewOut.Open();
+            previewFast = preview && a == "--preview-video";
         } else if (a == "--make-side-art-here") {
             sideArtHere = true; // (the launcher's Make side art: into the saves folder's side-art/, unless made already)
         } else if (a == "--side-art-run" && i + 1 < argc) {
@@ -748,6 +757,16 @@ int main(int argc, char **argv) {
         } else if (a == "--features" && i + 1 < argc) {
             forcedFeatures = argv[++i]; // name=N (or a choice by name),name,-name whatever settings.ini says (checks)
         }
+    }
+    if (preview) {
+        // (a new board's: none of the player's settings, saves or picture read or written)
+        settingsPath.clear();
+        savesFolder.clear();
+        mute = true;
+        softwareOnly = true;
+        hiddenWindow = true;
+        fullscreen = false;
+        forcedFeatures = "-run_ahead"; // (no controls: nothing to take lag out of, and half the work)
     }
     if (port::kInterpretedBuild) {
         fprintf(stderr, "%s\n", port::kInterpretedLog); // (the game runs on the interpreters: port/build_note.h)
@@ -1204,6 +1223,9 @@ int main(int argc, char **argv) {
         printf("input: SDL_JOYSTICK_HIDAPI_STEAMDECK=%s%s\n", deck, getenv(SDL_HINT_JOYSTICK_HIDAPI_STEAMDECK) ? " (set by hand)" : " (started by Steam)");
     }
 #endif
+    if (preview) {
+        SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1"); // (no Dock icon, and the launcher stays in front)
+    }
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_AUDIO)) {
         fprintf(stderr, "SDL: %s\n", SDL_GetError());
         return 1;
@@ -1366,7 +1388,7 @@ int main(int argc, char **argv) {
     // (gamescope, the Steam Deck's and Steam Machine's Game Mode: it scales any window to the screen with bars of its
     // own, so a window shaped like the picture has no room beside it; full screen there is the screen's own shape)
     if (const char *desktop = getenv("XDG_CURRENT_DESKTOP"); (desktop && strcmp(desktop, "gamescope") == 0) || getenv("GAMESCOPE_WAYLAND_DISPLAY")) {
-        fullscreen = fullscreen || sideArtOut.empty(); // (not side art's run, hidden)
+        fullscreen = fullscreen || (sideArtOut.empty() && !preview); // (not side art's run or a preview, hidden)
     }
 #endif
     if (windowSizeW > 0 && windowSizeH > 0) {
@@ -1841,8 +1863,8 @@ int main(int argc, char **argv) {
             }
             windowShotNow.clear();
         }
-        if (sideArtOut.empty()) { // (side art's run is never seen: a hidden window's present waits for a drawable the
-                                  // system gives it a few times a second, three quarters of the run on macOS)
+        if (sideArtOut.empty() && !preview) { // (side art's run is never seen: a hidden window's present waits for a drawable
+                                              // the system gives it a few times a second, three quarters of the run on macOS)
             SDL_RenderPresent(renderer);
         }
     };
@@ -4307,6 +4329,7 @@ int main(int argc, char **argv) {
                ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_MOUSE_BUTTON_UP || ev.type == SDL_EVENT_TEXT_INPUT;
     };
     recomp::QuitPress quitPress; // (Quit to launcher: true once as its key or button goes down)
+    recomp::QuitPress menuPress; // (Open the menu, the same way: the player's own key or button for it)
     // Set up buttons (recomp-common's button_panel.h; the Controls page's command): the panel over the picture, the menu
     // open beneath; drawn each frame (what is held lights up, the button asked for blinks)
     recomp::sdl::ButtonSetup buttonSetup;
@@ -4508,6 +4531,10 @@ int main(int argc, char **argv) {
         }
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
+            if (preview) {
+                running = running && e.type != SDL_EVENT_QUIT; // (a preview takes no keys or buttons: they are the launcher's)
+                continue;
+            }
             idleMouse.Event(e);
             if (net && e.type != SDL_EVENT_QUIT && e.type != SDL_EVENT_GAMEPAD_ADDED && e.type != SDL_EVENT_GAMEPAD_REMOVED) {
                 // (online: the chat and Esc's "Leave the match?" in a match; Esc gives up the wait, or closes after it)
@@ -4579,6 +4606,8 @@ int main(int argc, char **argv) {
                 running = false;
             } else if (menu.IsOpen() && recomp::sdl::MouseEvent(e, window, menuPlace(), menu, clicked)) {
                 handleChosen(clicked); // (the mouse over the menu: the menu's picture shown into place())
+            } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && !menu.IsOpen() && recomp::sdl::EscQuits(e.key.scancode)) {
+                running = false; // (started from the launcher's Big Picture: Esc goes back to it)
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && recomp::sdl::MenuKey(e.key.scancode, tabFree)) {
                 toggleMenu();
             } else if (e.type == SDL_EVENT_KEY_DOWN && menu.IsOpen()) {
@@ -4666,6 +4695,11 @@ int main(int argc, char **argv) {
                                recomp::QuitHeld(bindings, table.table, quitKeys, keyCount, controls.pads))) {
                 keepPicture();
                 running = false;
+            }
+            // (Open the menu, a key or button of the Controllers page's too: opens and closes it as Esc does)
+            if (menuPress.Step(!(menu.IsOpen() && menu.Listening() >= 0) && !buttonSetup.IsOpen() &&
+                               recomp::MenuActionHeld(bindings, table.table, quitKeys, keyCount, controls.pads))) {
+                toggleMenu();
             }
             // (Save state, Load state, the slot before and after: alone, not online nor with the menu open)
             const unsigned statePress = statePresses.Step(bindings, table.table, quitKeys, keyCount, controls.pads);
@@ -5091,7 +5125,7 @@ int main(int argc, char **argv) {
                 say("ATTRACT MODE ENDED");
             }
         }
-        controls.attract = attract;
+        controls.attract = attract || preview;
         // The training tools' buttons (either player's), each only with its feature on
         const bool pointOn = features[FeatureIndex(ToolkitFeature::PracticePoint)] != 0;
         const bool rewindOn = features[FeatureIndex(ToolkitFeature::Rewind)] != 0;
@@ -5951,6 +5985,10 @@ int main(int argc, char **argv) {
         if (const auto it = shots.find(frameCount); it != shots.end()) {
             WritePng(it->second.c_str(), turned.data(), static_cast<uint32_t>(turnedW), static_cast<uint32_t>(turnedH));
         }
+        if (preview && !booting && (frameCount & 1) == 0 && turnedW > 0 && turnedH > 0 &&
+            !previewOut.Write(turned.data(), static_cast<uint32_t>(turnedW), static_cast<uint32_t>(turnedH))) {
+            running = false; // (the launcher has done with it)
+        }
         for (auto [it, end] = sideArtAt.equal_range(frameCount); it != end; ++it) {
             // (a part of VRAM: the bitmap as the game holds it, turned as the screen is)
             std::vector<uint32_t> art;
@@ -6106,7 +6144,7 @@ int main(int argc, char **argv) {
             running = false; // (a check's run ends once a game run unseen is where it was going; hosting from the menu,
                              // once the match has had its frames, or a minute on if nobody came)
         }
-        if ((stopAfter && !realTime && !netOn && !waitingHost) || unseen) {
+        if ((stopAfter && !realTime && !netOn && !waitingHost) || unseen || previewFast) {
             continue; // (checks run as fast as the machine goes, but --real-time's; an online match's at the board's speed)
         }
         if (bfiActive) {
