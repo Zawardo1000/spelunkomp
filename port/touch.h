@@ -56,12 +56,16 @@ public:
     struct Ship {
         std::function<bool(float &x, float &y)> where;
         std::function<void(float dx, float dy, float &x, float &y)> fromWindow;
+        // Some games draw a ship on their selection screen. It still needs normal confirm input.
+        std::function<bool()> playing;
     };
     void SetShip(Ship ship) {
         m_ship = std::move(ship);
     }
     // Follow the finger (on) or the stick (the Touch movement feature)
     void Follow(bool on);
+    // Android's optional profile. Only offered for games with Shot and Bomb as the first two buttons.
+    void AutoShot(bool on);
     // (checks: a finger put down, moved and lifted, in the window's pixels, as a touch screen's would be)
     void Scripted(SDL_EventType type, float x, float y);
     // (checks: the last frame's steering, for a log)
@@ -124,6 +128,8 @@ private:
     // frame with a ship), the ship's last place, and each way (across, down) the stick's push last frame (-1, 0, 1),
     // the ship's step at a push, and the frames pushed without it moving (at the screen's edge: the finger's further
     // way forgotten)
+    bool m_autoShot = false, m_focused = false, m_playing = false, m_stopped = false;
+    uint32_t m_fullAuto = 0;
     bool m_follow = false;
     Ship m_ship;
     struct Axis {
