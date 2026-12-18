@@ -663,7 +663,7 @@ void App::big_picture_frame() {
                 }
                 const bool on = i == chosen;
                 list->AddRectFilled(ImVec2(x, y), ImVec2(x + w, y + pill_h), on ? accent : IM_COL32(255, 255, 255, 26), pill_h / 2);
-                text_at(ImVec2(x + unit * 0.02f, y + (pill_h - pill_px * 1.25f) / 2), versions[i], on ? Font::Semibold : Font::Regular, pill_px,
+                text_at(ImVec2(x + unit * 0.02f, y + (pill_h - text_extent("Ag", Font::Semibold, pill_px).y) / 2), versions[i], on ? Font::Semibold : Font::Regular, pill_px,
                         on ? p.primary_text : kInk);
                 x += w + unit * 0.012f;
             }

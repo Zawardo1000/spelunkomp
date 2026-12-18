@@ -1,5 +1,5 @@
 # A copy of recomp-common's src/ and launcher/, made by tools/sync-common.sh. Do not change it here.
-commit 23c04e9149caaafbe776d240db7a42b6e44f36e4
+commit 1482bab103f84be286d7d1508bddeaec2e176eab
 1643b2ddb384a04bb4f1bdeb616bf7f2c15d35a3625acdf99ab8ab72207f7f60  arcade_screen.cpp
 426a2534e7c94590e4653c2f288149074ff1849b9c48c2f8c2741905cad90a61  arcade_screen.h
 0da4baa8a0ce1568d02e4118ef393e510e8ff1c4986c2065b20e8c6f58999c5b  arcade_sdl.h
@@ -28,7 +28,7 @@ a639c19cd26004a2fdcba3e8bfb6f3417e51c39932333dc770988bc79e3dfb7a  launcher/examp
 b72600612640d548058c1474be993c5baf9a0e465f331ef6e648da23a29ce657  launcher/launcher.cmake
 3d3a7ec0c3e812b6d0731effebc1eb370b6a811276b59dd250453b13af247f09  launcher/src/app.cpp
 1b3677d119363bd92161ced4203abf69a8d92c70f18565298cb5d1bd9f6a7554  launcher/src/app.h
-8fd3f7e25e16e1f0ca1dc54c981f6367db149a43903eb5cb39138c71dbc1fe67  launcher/src/big_picture.cpp
+51616a75cb67f950a6bb42e0e51320c9606a5202db8303b486c15aab41de8799  launcher/src/big_picture.cpp
 62283cb113a665ddcdef5c0a55d836d0afeb8bef59485f350bb41c832af06cd4  launcher/src/bindings.h
 8a33942b7ac0be9542be1c1fc5afb4c44f914649b6dd3ffa69d1c9b0c7676bfc  launcher/src/chime.cpp
 c78e65b6fccd3c1a2053191238938b1c4a384497fac1c0a0e89c59b7f0147488  launcher/src/chime.h
