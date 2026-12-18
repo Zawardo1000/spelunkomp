@@ -7,9 +7,12 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- **Psikyo's SH-2 boards, with Strikers 1945 II, Strikers 1945 III and Dragon Blaze.** The SH-2 is the CV1000's SH-3 core built as
-  an SH-2, its translated code checked against the interpreter; the PS6406B's sprites, scaling layers and blending, and
-  the YMF278B's music, are new. Free play; the board's slowdown is not modelled yet ([docs/PSIKYOSH.md](docs/PSIKYOSH.md)).
+- **Psikyo's SH-2 boards, with Strikers 1945 II, Strikers 1945 III and Dragon Blaze.** The SH-2 is the CV1000's SH-3
+  core built as an SH-2, its translated code checked against the interpreter; the PS6406B's sprites, scaling layers
+  and blending, and the YMF278B's music, are new. Free play; the board's slowdown is not modelled yet
+  ([docs/PSIKYOSH.md](docs/PSIKYOSH.md)).
+- **Batsugun Special Version** (`batsugunsp`), with every feature the original has, in the Library under
+  Batsugun's tile.
 - **Next item gadget** (Battle Garegga, Display > Gadgets): the item the next drop leaves (power, medal, option), the
   kills still to go to it, and the three after it, as M2's port shows them.
 - **Bullet colour** (Battle Garegga, Display > Bullet colour): the enemies' bullets and missiles in shades of pink,
@@ -19,6 +22,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
   screen without the title's code.
 - **Rank gadget** (Battle Garegga, Display > Gadgets): the game's rank as a graph over the last half minute and a
   share from the easiest to its floor, as M2's port shows it.
+
+### Fixed
+
+- **Batsugun's Bombs never run out** refilled the wrong byte (the ship's hit box): it now keeps the bombs at three.
 
 ## 0.12.0-beta.1
 

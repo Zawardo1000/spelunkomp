@@ -84,7 +84,7 @@ The games' names are their owners' trademarks.
 | CV1000 | Mushihimesama (and its 2011 Cave Matsuri Ver 1.5), Ibara, Ibara Kuro Black Label, Espgaluda II, Pink Sweets (and Four Horsemen's Suicide Club hack of it, MAME's pinkswtssc), Mushihimesama Futari (Ver 1.0, Ver 1.5, Black Label and its 2009 Another Ver), Muchi Muchi Pork!, Deathsmiles and MegaBlack Label, DoDonPachi Dai-Fukkatsu (Ver 1.0, Ver 1.5 and Black Label), Akai Katana, DoDonPachi SaiDaiOuJou |
 | Cave's 68000 board | DonPachi (Japan Ver 1.01 and US Ver 1.12), DoDonPachi, Dangun Feveron, ESP Ra.De., Guwange (and its Blue Label / 2000 7/7 Special Ver.); Mazinger Z, Air Gallet and Hotdog Storm, which other companies made for it |
 | IGS's PGM | DoDonPachi Dai-Ou-Jou and Black Label (and retromeister's Blue Label hack of it, made with its patcher from your Black Label set), Ketsui (and its IKD 2007 Special, Tsuneki Ikeda's version for the 2007 Cave Matsuri), Espgaluda; DoDonPachi II: Bee Storm, which IGS made under licence from Cave |
-| Toaplan's second board | Battle Garegga, Armed Police Batrider, Battle Bakraid, Sorcer Striker and Kingdom Grandprix (Raizing / Eighting); Toaplan's own Batsugun; the first of the Raizing and Toaplan games to come (issue #240) |
+| Toaplan's second board | Battle Garegga, Armed Police Batrider, Battle Bakraid, Sorcer Striker and Kingdom Grandprix (Raizing / Eighting); Toaplan's own Batsugun (and its Special Version); the first of the Raizing and Toaplan games to come (issue #240) |
 | Psikyo's SH-2 board | Strikers 1945 II, Strikers 1945 III and Dragon Blaze, for now without the board's slowdown ([docs/PSIKYOSH.md](docs/PSIKYOSH.md)) |
 
 <p align="center"><img src="docs/screenshots/bosses.jpg" width="100%" alt="Eight boss fights from the collection, as the port draws them, the screen full of bullets"></p>
@@ -146,6 +146,10 @@ The games' names are their owners' trademarks.
 - **Attract mode**: the game's own show on a loop, as a cabinet nobody is playing.
 - **Covers**: the launcher's Library as tall covers, each game's arcade flyer (a choice of them where it has several),
   downloaded for you from the libretro project's thumbnails; or your own pictures.
+- **Big Picture**: the games alone, full screen, for a TV or a cabinet: one row of games, left and right for the game,
+  up and down for its version, a button to play, Esc in the game back to the row. Laid out for a monitor on its side
+  too. The game chosen plays its attract show beside the row, live, or at once from videos the Tools tab makes. The
+  launcher's Big Picture button, or its Start up card to open in it.
 - **A PC that only plays**: the launcher can open with the computer, full screen, straight into a game (or a random
   one of your favourites), and restart or shut the computer down from the game's menu or the launcher's
   top bar, so a stick is all it needs (the launcher's Start up card).
@@ -228,7 +232,10 @@ Please don't attach ROM sets, save states or anything else from the game.
 | Full screen | F11 | |
 | Screenshot, save scene, record a scene clip | F12, Shift+F12, Ctrl+F12 | (the menu) |
 
-The first two gamepads are players 1 and 2. Everything can be remapped on the launcher's Controllers page.
+Player 2 on the same keyboard: I K J L to move, Q W E A the buttons, 2 Start, 6 coin.
+
+The first two gamepads are players 1 and 2. Everything can be remapped on the launcher's Controllers page, including a
+key or button of your own to open the in-game menu (a cabinet's spare button, say).
 
 ## Building
 
