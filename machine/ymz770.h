@@ -12,7 +12,9 @@
 #include "../runtime/state.h"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace spelunk {
@@ -40,6 +42,22 @@ public:
     uint32_t sampleRate = 16000; // (the phrases say: it changes when one of another rate starts)
     bool rateChanged = false;
 
+    // Playback only. No host files, settings or playback positions in a board state or its hashes.
+    // The CV1000 games use channel 0 for the music and slot 0 to select its tune.
+    int musicPercent = 100, effectsPercent = 100;
+    using Replacement = std::function<const std::vector<int16_t> *(int)>;
+    bool Replacing() const { return static_cast<bool>(m_replacement); }
+    // A new library invalidates old references, including the ones kept for rollback.
+    void SetReplacement(Replacement lookup) {
+        m_replacement = std::move(lookup);
+        m_music = {};
+        for (auto &kept : m_keptMusic) {
+            kept = {};
+        }
+    }
+    static constexpr uint32_t kMusicRate = 32000;
+
+
     void Serialize(Archive &ar);
     // The decoders' filter history, which Serialize does not keep (a state file stays small, and a click is all it
     // costs there), kept and put back with the board's exact moments (Cv1000::KeepNow, PutBack): online play's rollback
@@ -50,6 +68,13 @@ public:
     void PutBackDecoders(int which);
 
 private:
+    struct Cursor {
+        int tune = -1;
+        uint64_t position = 0; // 32.32 samples, independent of changes of the chip's rate
+        const std::vector<int16_t> *track = nullptr;
+    };
+    Replacement m_replacement;
+    Cursor m_music, m_keptMusic[kKept];
     struct Channel {
         uint16_t phrase = 0;
         uint8_t volume2 = 0, latchVolume2 = 0, pan = 64, latchPan = 64, loop = 0;

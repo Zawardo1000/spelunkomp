@@ -38,6 +38,7 @@ Each needs its own arcade ROM set, one version of it: the launcher's page for th
 | Arcade monitor | CRT output | For a CRT of 15 kHz (CRT Emudriver on Windows, or a desktop at 15 kHz): Off, TV or Arcade monitor (the ranges the mode is made within: Switchres's `generic_15` or `arcade_15`). The game goes full screen on the CRT at its own lines and rate (CV1000 320 x 240 at 60.018 Hz, Cave's 68000 board 320 x 240 at 57.445 Hz, Mazinger Z 384 x 240, the PGM 448 x 224 at 59.186 Hz) as a super resolution of those lines (2560 columns): on Windows made by Switchres as the game starts, with nothing to install; else a mode the system lists (the PGM's 224 lines one for one in a mode of 240 where the card has none of 224), else the desktop's own. Synced to the screen, one frame for each refresh, with a frame delay where the system says when it refreshes (Windows): each frame's controls read and its picture made as late before its refresh as the work allows, no added lag. Online always the board's clock. The in-game menu is compact there. A vertical game is shown as the board sends it. Set on the launcher's Settings page |
 | Arcade monitor | CRT screen | Which screen is the CRT. Auto: the one whose desktop has 576 lines or fewer, else the main one; or the main one, or another in the order the system lists them. Set on the launcher's Settings page |
 | Arcade monitor | CRT picture | A command (Display > Arcade monitor; Windows, with the CRT output on): the picture's size and place on the CRT, set on the CRT itself with a test grid, the d-pad or arrows moving it and the shoulders or Q and E sizing it; kept for every game on this computer |
+| Sound | Music, Music volume, Effects volume | In the CV1000 games, arcade music or your own MP3s, with separate levels for music and effects. The defaults are Arcade and both at 100%. [Setting it up](#your-own-music) |
 | Sound | Sound filter | Softens the treble of what is played: Soft (from about 8 kHz) or Softer (about 5 kHz), a second-order low-pass on the sound as it is handed to the system only; the game, recordings and online play are as before. Each player's own online (port/sound_filter.h) |
 | Controls | Autofire | For each of the game's buttons: Off, or pressed and let go 30, 20 or 15 times a second while held (by the board's frames: every other frame, two of three, two of four), as a cabinet's autofire board. The same in a replay, rewind and run-ahead; online each player's own (docs/ONLINE.md) |
 | Controls | Rapid shot | A control of its own, Rapid shot (hold; S on the keyboard, no gamepad button until one is chosen): while held, the first button is pressed for some frames and let go for some, again and again, as the PC ports' Rapid Shot. Deathsmiles and Deathsmiles MegaBlack Label have two: Rapid shot left (hold; S) and Rapid shot right (hold; D), pulsing Shot left and Shot right. Rapid shot: pressed (1 to 8 of the board's frames, at first 4) and Rapid shot: let go (1 to 8, at first 3) are their Trigger time and Interval, which those ports show a frame less (their usual 3 and 2). Held with the game's full auto, for Mushihimesama's super shot (full auto held, the shot tapped quickly). By the board's frame number, so the same in a replay, rewind and run-ahead; online each player's own (runtime/board_settings.h) |
@@ -223,3 +224,22 @@ Everything then goes in a `user/` folder there. The first time, the launcher off
 user folder (nothing is moved or deleted). The folder must be one you can write to: not a read-only drive or Program
 Files. Take `portable.txt` away to go back to your user folder, as it was. The launcher's Tools page shows which
 folder is in use, with a button that opens it. Not on Android.
+
+## Your own music
+
+In a CV1000 game, pause during a tune and look at **Sound → Music**. The description shows the file name to
+use for that tune and the current stage when known. The numbers are the game's own music cues, so the order
+can differ from an album's.
+
+1. Make a folder named `music` beside that game's `settings.ini`. On Mac, for example, use
+   `~/Library/Application Support/Spelunkomp/Games/Mushihimesama/music/`.
+2. Copy your own MP3 files into it. In Mushihimesama, `tune-7.mp3` replaces the main stage 1 theme.
+   `tune-4.mp3` replaces the boss entrance and `tune-5.mp3` replaces the boss theme. To use a different
+   version for just the first boss, add `tune-5-stage-1.mp3`. A stage-specific file takes priority.
+3. Choose **Sound → Music → Your MP3s**. Switch back to Arcade and then to Your MP3s to read changed files.
+
+Tracks loop from the beginning until the board changes the music. A missing or unreadable file leaves the
+original tune in place. The game reads files up to 32 MiB each, keeping up to 192 MiB of decoded music in memory.
+Loading a saved game restarts its replacement track. The original sound chip keeps running, so you can switch
+back at any time. Music volume controls channel 0, and Effects volume controls the remaining channels, including
+voices. A sound a game puts on a different channel follows that channel's level.

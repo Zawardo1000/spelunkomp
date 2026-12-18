@@ -2,6 +2,12 @@
 
 spelunkomp is GPL-3.0-only. Parts of it follow or are adapted from other projects:
 
+## dr_mp3 (MIT No Attribution)
+
+[dr_mp3.h](https://github.com/mackron/dr_libs/blob/dfbebc36e7a1/dr_mp3.h)
+by David Reid decodes player-supplied music. Its licence and minimp3's public domain dedication are in
+`third_party/dr_mp3.h`.
+
 ## MAME (BSD-3-Clause)
 
 The CV1000's memory map and ports (machine/cv1000.*), the blitter's operations, blending and timing (machine/blitter.*),

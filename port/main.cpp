@@ -61,6 +61,9 @@
 #include "replay_file.h"
 #include "shading.h"
 #include "sound_filter.h"
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_PSIKYOSH)
+#include "soundtrack.h"
+#endif
 #include "gadgets.h"
 #include "../runtime/dodge_custom.h"
 #include "backdrop.h"
@@ -1879,6 +1882,29 @@ int main(int argc, char **argv) {
     uint32_t audioRate = 0;
     const bool audioLog = getenv("SPELUNK_AUDIO_LOG") != nullptr;
     // (the Sound page's Sound filter, port/sound_filter.h: on what is played only, as it is handed to SDL)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_PSIKYOSH)
+    static_assert(port::Soundtrack::kRate == Ymz770::kMusicRate);
+    port::Soundtrack soundtrack;
+    const size_t soundtrackAt = FeatureIndex("soundtrack");
+    const size_t musicAt = FeatureIndex("music_volume"), effectsAt = FeatureIndex("effects_volume");
+    auto musicStage = [&]() { return ThisGame().stage ? ThisGame().stage(*board) + 1 : 0; };
+    auto setMusic = [&]() {
+        auto &chip = board->sound;
+        chip.musicPercent = 100 - 10 * std::clamp(features[musicAt], 0, 10);
+        chip.effectsPercent = 100 - 10 * std::clamp(features[effectsAt], 0, 10);
+        const bool enabled = features[soundtrackAt] && !settingsPath.empty();
+        if (enabled == chip.Replacing()) {
+            return;
+        }
+        if (enabled) {
+            soundtrack.Load(recomp::shaders::PathOf(settingsPath).parent_path() / "music");
+            chip.SetReplacement([&](int tune) { return soundtrack.Find(tune, musicStage()); });
+        } else {
+            chip.SetReplacement({});
+            soundtrack = {};
+        }
+    };
+#endif
     port::SoundFilter soundFilter;
     const size_t soundFilterAt = FeatureIndex("sound_filter");
     auto openAudio = [&]() {
@@ -2414,6 +2440,11 @@ int main(int argc, char **argv) {
                 return;
             }
             (attract && attractOff(i) ? attractOwn[i] : features[i]) = v;
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_PSIKYOSH)
+            if (i == soundtrackAt || i == musicAt || i == effectsAt) {
+                setMusic();
+            }
+#endif
             if (!settingsPath.empty()) {
                 recomp::Ini ini(settingsPath);
                 ini.load();
@@ -2873,6 +2904,18 @@ int main(int argc, char **argv) {
         ownMenuRow(); // (the presets there now)
         shaderSettingsRows(); // (the preset drawing now's settings)
         replaySlotRow();
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_PSIKYOSH)
+        for (size_t at = 0; at < rowFeature.size(); ++at) {
+            if (rowFeature[at] == soundtrackAt) {
+                const int tune = board->sound.SequencePlaying(0), stage = musicStage();
+                std::string now = tune < 0 ? "No tune playing. " : "Now: tune-" + std::to_string(tune) + ".mp3";
+                if (tune >= 0) {
+                    now += stage > 0 ? " (stage " + std::to_string(stage) + "). " : ". ";
+                }
+                menuConfig.features[at].description = now + AllFeatures()[soundtrackAt].description;
+            }
+        }
+#endif
         menu.Configure(menuConfig);
         menuConfigured = true;
         menu.Open();
@@ -5255,6 +5298,9 @@ int main(int argc, char **argv) {
             }
         }
 
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_PSIKYOSH)
+        setMusic(); // also picks up Reset all options and the player's settings after a match
+#endif
         setTiming();
         if (!rewinding) {
         // (a replay file: a check's, at its frame; online, none)
