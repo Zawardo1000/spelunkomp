@@ -68,7 +68,9 @@
 #ifdef __ANDROID__
 #include "android.h"
 #endif
-#if defined(SPELUNK_PGM)
+#if defined(SPELUNK_PSIKYOSH)
+#include "hw_psikyosh.h"
+#elif defined(SPELUNK_PGM)
 #include "hw_pgm.h"
 #elif defined(SPELUNK_TOAPLAN2)
 #include "hw_toaplan2.h"
@@ -251,7 +253,9 @@ const std::vector<HitBox> &ShownHitBoxes(const Board &board) {
     now.frame = board.frame;
     now.boxes.clear();
     ThisGame().hitBoxes(board, now.boxes);
-#if defined(SPELUNK_PGM)
+#if defined(SPELUNK_PSIKYOSH)
+    const uint64_t picLag = Hw::kPictureLag;
+#elif defined(SPELUNK_PGM)
     const uint64_t picLag = Hw::kPictureLag; // (One frame less rests while the boxes are shown: beforeFrame)
 #elif defined(SPELUNK_CAVE68K)
     const uint64_t picLag = board.oneFrameLess ? 0 : Hw::kPictureLag;

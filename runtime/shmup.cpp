@@ -412,7 +412,11 @@ int Unseen(Board &board, const Facts &facts, const int *values) {
         return -1;
     }
     // (there, or it has taken longer than any stage is: something is not as expected, and the game is the player's)
+#ifdef SPELUNK_PSIKYOSH
+    const int tune = -1; // (no boss tunes known on Psikyo's boards yet)
+#else
     const int tune = board.sound.SequencePlaying(0);
+#endif
     bool there = false;
     for (int boss : facts.bossTunes) {
         there = there || tune == boss;

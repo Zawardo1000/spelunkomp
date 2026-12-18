@@ -70,12 +70,38 @@ public:
         return m_picture;
     }
 
-    // The sound made since the last call: stereo 16-bit pairs at the chip's rate (kCpuHz / 768)
+    // The sound made since the last call: mono 16-bit samples at the chip's rate (kCpuHz / 768)
     static constexpr uint32_t kSoundHz = kCpuHz / 768;
     std::vector<int16_t> sound;
 
     uint64_t StateHash() const;
+    // Part `part` of `parts` of main RAM (part 0 with the CPU's registers): a replay's check, a little each frame
+    uint64_t StateHashPart(uint32_t part, uint32_t parts) const;
     void Serialize(Archive &ar);
+    std::vector<int16_t> &SoundOut() {
+        return sound;
+    }
+    // The picture drawn again from the state as it is (after a state is put back)
+    void Redraw() {
+        Draw();
+    }
+    bool noPicture = false;  // (frames run for their state alone: online play's catching up)
+    uint32_t pictures = 0;   // (frames the game drew: every one, until its own frame's end is known)
+    bool oneFrameLess = false;
+    // Run-ahead, online play's rollback and the training tools: the whole board kept and put back (`which`: a slot;
+    // `exact` and `again` as the other boards' take them: every slot is exact, and stays until kept over)
+    static constexpr int kKept = 4;
+    void KeepNow(bool exact = false, int which = 0);
+    void PutBack(int which = 0, bool again = true);
+    void Drop(int which) {
+        m_kept[which].clear();
+    }
+    // The input lag readout's looks: the board set aside, and traded with one set aside
+    struct Aside {
+        std::vector<uint8_t> state;
+    };
+    void SetAside(Aside &to);
+    void Trade(Aside &with, bool hold);
 
     // Bus
     uint32 Read(uint32 address, unsigned size) override;
@@ -92,6 +118,8 @@ public:
     }
 
 private:
+    std::vector<uint8_t> m_kept[kKept];
+    size_t m_keptSound[kKept] = {};
     struct Sound;
     std::unique_ptr<Sound> m_sound;
     bool m_vblankIrq = false;

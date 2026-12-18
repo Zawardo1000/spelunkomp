@@ -62,10 +62,10 @@ void WriteWav(const std::string &path, const std::vector<int16_t> &samples, uint
     fwrite("WAVEfmt ", 1, 8, f);
     u32(16);
     u16(1);
-    u16(2);
+    u16(1);
     u32(rate);
-    u32(rate * 4);
-    u16(4);
+    u32(rate * 2);
+    u16(2);
     u16(16);
     fwrite("data", 1, 4, f);
     u32(bytes);

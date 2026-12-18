@@ -114,10 +114,12 @@ void PsikyoSh::RunSound(uint64_t until) {
         } else {
             ymfm::ymf278b::output_data out;
             s.chip->generate(&out);
-            // (MAME's mix: every output into one speaker; here DO2's left and right, with DO0 and DO1 in both)
-            const int32_t left = out.data[4] + out.data[0] + out.data[2], right = out.data[5] + out.data[1] + out.data[3];
-            sound.push_back(static_cast<int16_t>(std::clamp(left, -32768, 32767)));
-            sound.push_back(static_cast<int16_t>(std::clamp(right, -32768, 32767)));
+            // (the board's one speaker: every output of the chip into it, as MAME mixes them)
+            int32_t mono = 0;
+            for (int i = 0; i < 6; i++) {
+                mono += out.data[i];
+            }
+            sound.push_back(static_cast<int16_t>(std::clamp(mono, -32768, 32767)));
             s.t.sampleAt += kSampleCycles;
         }
     }
@@ -138,7 +140,10 @@ void PsikyoSh::RunFrame() {
     frame++;
     // The vertical blank: the sprite list latched, the picture drawn, the interrupt raised
     LatchSprites();
-    Draw();
+    if (!noPicture) {
+        Draw();
+    }
+    pictures++;
     m_vblankIrq = true;
     UpdateIrq();
 }
@@ -315,6 +320,24 @@ uint64_t PsikyoSh::StateHash() const {
     return h;
 }
 
+uint64_t PsikyoSh::StateHashPart(uint32_t part, uint32_t parts) const {
+    uint64_t h = 0xCBF29CE484222325ull;
+    const size_t words = ram.size() / 8;
+    for (size_t i = words * part / parts * 8; i < words * (part + 1) / parts * 8; i += 8) {
+        uint64_t v;
+        std::memcpy(&v, &ram[i], 8);
+        h = (h ^ v) * 0x100000001B3ull;
+    }
+    if (part == 0) {
+        for (uint32 r : cpu.R) {
+            h = (h ^ r) * 0x100000001B3ull;
+        }
+        h = (h ^ cpu.PC) * 0x100000001B3ull;
+        h = (h ^ cpu.cycles) * 0x100000001B3ull;
+    }
+    return h;
+}
+
 void PsikyoSh::Serialize(Archive &ar) {
     ar.Mark(0x50534B59);
     cpu.Serialize(ar);
@@ -346,6 +369,44 @@ void PsikyoSh::Serialize(Archive &ar) {
     if (!ar.Saving()) {
         UpdateIrq();
     }
+}
+
+void PsikyoSh::KeepNow(bool, int which) {
+    m_keptSound[which] = sound.size();
+    m_kept[which].clear();
+    Archive ar(m_kept[which], true);
+    Serialize(ar);
+}
+
+void PsikyoSh::PutBack(int which, bool) {
+    if (m_kept[which].empty()) {
+        return;
+    }
+    Archive ar(m_kept[which], false);
+    Serialize(ar);
+    // (the sound made since it was kept is dropped: the frames run from there again make it again)
+    if (sound.size() > m_keptSound[which]) {
+        sound.resize(m_keptSound[which]);
+    }
+}
+
+void PsikyoSh::SetAside(Aside &to) {
+    to.state.clear();
+    Archive ar(to.state, true);
+    Serialize(ar);
+}
+
+void PsikyoSh::Trade(Aside &with, bool) {
+    std::vector<uint8_t> now;
+    {
+        Archive ar(now, true);
+        Serialize(ar);
+    }
+    if (!with.state.empty()) {
+        Archive ar(with.state, false);
+        Serialize(ar);
+    }
+    with.state.swap(now);
 }
 
 } // namespace spelunk
