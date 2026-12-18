@@ -68,6 +68,9 @@ bool prepare_folders(bool ask);
 // collection's dozens took half a minute, with no window until they were done)
 void draw_loading_screen();
 
+// A title picture's pixel's width over its height (the folder's side-art.txt; 1 when it does not say)
+double title_aspect(const std::filesystem::path& picture);
+
 class App {
 public:
     // waiting: called again and again while the games' programs are asked for their features, on the main thread
@@ -103,8 +106,51 @@ public:
     // A finger dragged on a touch screen (main.cpp): over the sidebar (x, in the window's points, is in it) its list is
     // scrolled by `by` points, as the mouse wheel scrolls it; false where it is not the sidebar's
     bool scroll_sidebar(float x, float by);
+    // Big Picture (big_picture.cpp): a collection's games full screen, for a TV or a cabinet, with a stick and buttons
+    // alone. Opened from the top bar, the Start up card ([launcher] big_picture) or --big-picture; Esc leaves it.
+    void open_big_picture();
+    bool in_big_picture() const { return big_picture_.on; }
 
 private:
+    // Big Picture's: what is shown and how it is moved through
+    struct BigPictureGame {
+        size_t base;                  // the game
+        std::vector<size_t> versions; // it and its versions and mods that can be played, it first
+    };
+    struct BigPicturePicture {
+        SDL_Texture* texture = nullptr;
+        SDL_Texture* blur = nullptr;  // (a picture's, behind it)
+        float w = 0, h = 0;           // (its shape, its pixels' own shape counted)
+        std::filesystem::file_time_type time{};
+        Uint64 looked = 0;
+    };
+    struct BigPictureState {
+        bool on = false;
+        bool was_full_screen = false;  // (the window before it: as it was again after)
+        std::string id;                // the game shown ([big_picture] game)
+        unsigned held = 0;             // (the gamepads' directions held, and when they next repeat)
+        Uint64 repeat_at = 0;
+        std::map<std::filesystem::path, BigPicturePicture> pictures;
+        std::map<size_t, std::pair<std::filesystem::path, Uint64>> screens;  // (a game's picture's file, and when it was looked for)
+    };
+    enum { kBigLeft, kBigRight, kBigUp, kBigDown, kBigPlay, kBigVersion };
+    BigPictureState big_picture_;
+    void close_big_picture();
+    void big_picture_frame();
+    bool big_picture_event(const SDL_Event& event);
+    void big_picture_pads();
+    std::vector<BigPictureGame> big_picture_games() const;
+    size_t big_picture_place(const std::vector<BigPictureGame>& games) const;
+    size_t big_picture_version(const BigPictureGame& game) const;
+    std::string big_picture_base_label(const BigPictureGame& game) const;
+    std::string big_picture_name(const BigPictureGame& game) const;
+    void big_picture_move(int games_by, int versions_by);
+    void big_picture_play();
+    int big_picture_action(SDL_Scancode key, int button) const;
+    const BigPicturePicture* big_picture_picture(const std::filesystem::path& path, double aspect, bool blurred);
+    const BigPicturePicture* big_picture_title(size_t which);
+    const BigPicturePicture* big_picture_screen(size_t which);
+
     // One game the launcher starts: a port's launcher has one, a collection's one for each of its games.
     struct Slot {
         const launcher::Description* about = nullptr;

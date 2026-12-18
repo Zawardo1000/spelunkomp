@@ -4580,6 +4580,8 @@ int main(int argc, char **argv) {
                 running = false;
             } else if (menu.IsOpen() && recomp::sdl::MouseEvent(e, window, menuPlace(), menu, clicked)) {
                 handleChosen(clicked); // (the mouse over the menu: the menu's picture shown into place())
+            } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && !menu.IsOpen() && recomp::sdl::EscQuits(e.key.scancode)) {
+                running = false; // (started from the launcher's Big Picture: Esc goes back to it)
             } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && recomp::sdl::MenuKey(e.key.scancode, tabFree)) {
                 toggleMenu();
             } else if (e.type == SDL_EVENT_KEY_DOWN && menu.IsOpen()) {
