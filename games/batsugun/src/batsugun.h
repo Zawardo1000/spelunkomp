@@ -19,9 +19,10 @@ constexpr uint32_t kSwitches2 = 0x100E81;
 constexpr uint32_t kSwitchCopy = 0x000844;
 
 // --- Player 1 ---
-// The ships left, the one flown counted (3, 2, 1: the game is over as the last is lost), and the bombs (3 at a ship's
-// start)
-constexpr uint32_t kShips = 0x10139B, kBombs = 0x101408;
+// The ships left, the one flown counted (3, 2, 1: the game is over as the last is lost), and the bombs (a byte, 3 at a
+// ship's start, one less for each bomb; 101408, taken for them until 2026-12-18, is the ship's box's reach upward,
+// 0300, which Bombs held wrote over)
+constexpr uint32_t kShips = 0x10139B, kBombs = 0x101415;
 
 // --- The stages ---
 // The stage (a word, 0 for the first: five, then the game goes round again), 0 from the clear of the game's state
