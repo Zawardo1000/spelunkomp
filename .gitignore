@@ -15,5 +15,4 @@ rom/
 !android/app/src/main/res/mipmap-*/ic_launcher*.png
 .DS_Store
 .claude/
-tools/m68k/__pycache__/
-tools/boardvideo/__pycache__/
+__pycache__/

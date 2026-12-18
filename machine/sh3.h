@@ -4,6 +4,13 @@
 // peripherals the games use (the interrupt controller with its IRQ pins, the three timers, the I/O ports). The MMU
 // is not modelled: addresses are physical (the low 29 bits) in every area but P4.
 //
+// Built with SPELUNK_SH2 (Psikyo's SH-2 boards, machine/psikyosh.h), the same core is the SH-3's elder, a Hitachi
+// SH-2 (SH7604): the instructions are the SH-3's less a few no SH-2 program has; what differs is the way into and
+// out of an exception (SR and PC pushed on the stack, the handler's address from the vector table at VBR), the status
+// register (no banks, no block bit), where RAM and the program are, and the on-chip peripherals (sh2_onchip.cpp:
+// the interrupt controller, the free-running timer, the divider and the DMA controller, from the author's
+// satrecomp SH-2).
+//
 // The instructions themselves are in sh3_ops.h, written once and used by both this interpreter and the translated
 // code, so the two cannot disagree about what an instruction does.
 //
@@ -12,6 +19,9 @@
 #pragma once
 
 #include "bus_timing.h"
+#ifdef SPELUNK_SH2
+#include "sh2_timing.h"
+#endif
 #ifdef SPELUNK_SHADOW_TIMING
 #include "bus_timing_shadow.h"
 #endif
@@ -79,7 +89,11 @@ enum : uint32 {
     kSrBL = 1u << 28,
     kSrRB = 1u << 29,
     kSrMD = 1u << 30,
+#ifdef SPELUNK_SH2
+    kSrMask = 0x000003F3u, // (the SH-2's: M Q I3-I0 S T)
+#else
     kSrMask = 0x700003F3u,
+#endif
 };
 
 class SH3 {
@@ -130,6 +144,19 @@ public:
     void Step();
 
     // --- memory ---
+#ifdef SPELUNK_SH2
+    // (Psikyo's SH-2 boards: 1 MB of main RAM at 0x06000000, and the program ROM at 0, where the game runs from; both
+    // in the cached area and its cache-through mirror, 0x20000000 on)
+    uint8 *ram = nullptr;
+    static constexpr uint32 kRamSize = 0x00100000u;
+    Bus *bus = nullptr;
+    static bool IsRam(uint32 a) {
+        return (a & 0xDFF00000u) == 0x06000000u;
+    }
+    static bool IsFlash(uint32 a) {
+        return (a & 0xDFF00000u) == 0;
+    }
+#else
     uint8 *ram = nullptr; // main RAM at 0x0C000000: 8 MB on a CV1000-B, 16 MB on a CV1000-D (16 MB is kept for both)
     static constexpr uint32 kRamSize = 0x01000000u;
     Bus *bus = nullptr;
@@ -140,6 +167,58 @@ public:
     static bool IsFlash(uint32 a) {
         return (a & 0x1FFFFFFFu) < 0x400000u && a < 0xE0000000u;
     }
+#endif
+    // RTE: where it returns to, with SR put back (the SH-3's from SSR and SPC; the SH-2's popped off the stack, PC first)
+    uint32 ReturnFromException() {
+#ifdef SPELUNK_SH2
+        const uint32 target = Read32(R[15]);
+        R[15] += 4;
+        const uint32 status = Read32(R[15]);
+        R[15] += 4;
+        SetSR(status);
+        return target;
+#else
+        SetSR(SSR);
+        return SPC;
+#endif
+    }
+#ifdef SPELUNK_SH2
+    // The SH-2's interrupt request lines from the board (IRL1-IRL15, an interrupt's level): `level` held from now on
+    // (0: none), until the board takes it back. The vector is the level's auto-vector, 64 + level / 2
+    void SetExternalLevel(uint32 level) {
+        sh2.externalLevel = static_cast<uint8>(level);
+        RecalcInterrupts();
+    }
+    // The SH7604's on-chip peripherals (sh2_onchip.cpp)
+    struct Sh2OnChip {
+        uint8 externalLevel = 0;
+        uint8 pendingVector = 0, pendingSource = 0;
+        uint16 ICR = 0, IPRA = 0, IPRB = 0, VCRA = 0, VCRB = 0, VCRC = 0, VCRD = 0, VCRWDT = 0, VCRDIV = 0;
+        uint32 VCRDMA[2] = {};
+        // The free-running timer
+        uint8 TIER = 0x01, FTCSR = 0, TCR = 0, TOCR = 0xE0;
+        uint16 FRC = 0, OCRA = 0xFFFF, OCRB = 0xFFFF, FICR = 0;
+        uint8 latch = 0;
+        uint64 partial = 0, synced = 0;
+        // The divider
+        uint32 DVSR = 0, DVDNT = 0, DVCR = 0, DVDNTH = 0, DVDNTL = 0, DVDNTUH = 0, DVDNTUL = 0;
+        // The DMA controller
+        struct Channel {
+            uint32 source = 0, target = 0, count = 0, control = 0;
+            uint8 request = 0;
+        } dma[2];
+        uint32 DMAOR = 0;
+        uint8 CCR = 0;
+        uint16 BCR1 = 0x03F0, BCR2 = 0x00FC, WCR = 0xAAFF, MCR = 0, RTCSR = 0, RTCNT = 0, RTCOR = 0;
+        uint8 WTCSR = 0x18, WTCNT = 0, RSTCSR = 0x1F;
+        std::array<uint8, 0x1000> cacheData{}; // (the cache's data array, which programs can use as RAM)
+    } sh2;
+    void Sh2SyncTimer();
+    void Sh2Divide32();
+    void Sh2Divide64();
+    void Sh2RunDma(unsigned channel);
+    uint64 Sh2NextTimerEvent() const;
+#endif
     // The board's slowdown (bus_timing.h): with `timing` on, every data access is charged what the pipeline, the
     // cache and the bus make it cost beyond the instruction's own cycles. `at` is the address of the instruction
     // making it (set as each instruction that touches memory begins); the model reads the code it walks from RAM
@@ -147,6 +226,32 @@ public:
     Sh3Timing memoryTiming;
     Sh3Paths timingPaths; // (not part of the state: forgotten when one is loaded)
     uint32 at = 0;
+#ifdef SPELUNK_SH2
+    // (the SH-2's own model instead: sh2_timing.h. `program`: the program ROM, which it reads the code from)
+    Sh2Timing sh2Timing;
+    const uint8 *program = nullptr;
+    uint16 Sh2Code(uint32 p) const {
+        const uint8 *from = IsRam(p) ? ram + (p & (kRamSize - 2)) : program + (p & 0xFFFFE);
+        return static_cast<uint16>(from[0] << 8 | from[1]);
+    }
+    void TimeAccess(uint32 a, uint32 bytes, bool write) {
+        cycles += sh2Timing.Access(at, a, bytes, write, [this](uint32 p) { return Sh2Code(p); });
+    }
+    void TimeBranch(uint32 branch, uint32 target) {
+        const uint16 op = Sh2Code(branch);
+        // (bt, bf and trapa have no slot)
+        const bool slot = (op & 0xFD00) != 0x8900 && (op & 0xFF00) != 0xC300;
+        cycles += sh2Timing.Taken(branch, target, cycles, slot, [this](uint32 p) { return Sh2Code(p); });
+    }
+    // (turned on in the middle of a run: the code is walked from here on)
+    void SetTiming(bool on) {
+        if (on && !timing) {
+            sh2Timing.Jump(PC, cycles);
+        }
+        timing = on;
+    }
+    void PollForget() {}
+#endif
     // The light model (Sh3Timing::AccessLite; SPELUNK_LITE=1), and its counts beside the full model's
     // (SPELUNK_LITE_STATS=FILE: the full model runs the game, the light one runs beside it on its own state, and each
     // event's cycles in both are tallied by kind and run length, for tools/litefit.py)
@@ -224,6 +329,7 @@ public:
             LiteShadow(1, branch, target, 0, false, now, static_cast<uint32>(cycles - now));
         }
     }
+#ifndef SPELUNK_SH2
     void TimeAccess(uint32 a, uint32 bytes, bool write) {
 #ifdef SPELUNK_SHADOW_TIMING
         const uint32 want = refTiming.Access(refPaths, at, a, bytes, write, inSlot, cycles, [this](uint32 p) -> uint16 { return TimingCode(p); });
@@ -261,6 +367,7 @@ public:
             PollTurn(target);
         }
     }
+#endif
     // The games' waits (docs/SLOWDOWN.md, "The poll loop"): a loop of four instructions that turns until what it reads
     // says to go on. Two shapes: the frame's wait, `sub Rm,Rn; cmp/hi Rm,Rn; bt/s back; mov.l @Rm,Rn`, reading a word
     // of main RAM or a timer's TCNT in the delay slot, until enough has counted; and the blitter's, `mov.l @Rm,R0;
@@ -287,11 +394,13 @@ public:
     uint64 pollSkips = 0, pollTurnsSkipped = 0, pollStatusTurns = 0; // (pollStatusTurns: the blitter-wait shape's)
     void PollTurn(uint32 target);
     bool PollReadable(uint32 a);
+#ifndef SPELUNK_SH2
     void PollForget() {
         poll.head = 0;
         poll.reader = 0xFFFFFFFFu;
         poll.turns = 0;
     }
+#endif
 #ifdef SPELUNK_SHADOW_TIMING
     // The shadow build (tools/shadow/): the reference model (machine/bus_timing_ref.h) run beside the one in use, at
     // every event, and the two compared; the first difference stops the run with both states (ShadowFail)
@@ -500,6 +609,14 @@ public:
         if (m_nativePages.empty()) {
             m_nativePages.assign(kPages, 0);
         }
+#ifdef SPELUNK_SH2
+        // (Sol Divide's program runs from the ROM: that has pages of its own after the RAM's)
+        if (IsFlash(phys)) {
+            m_nativePages.resize(2 * kPages, 0);
+            m_nativePages[kPages + (phys >> 12)] = 1;
+            return;
+        }
+#endif
         m_nativePages[(phys & (kRamSize - 1)) >> 12] = 1;
     }
     bool HasNativeCall(uint32 address) const {
@@ -511,9 +628,16 @@ public:
     }
     // (true if one ran: the caller goes on from the PC it set)
     bool RunNativeCall() {
+#ifdef SPELUNK_SH2
+        const size_t page = ((PC & (kRamSize - 1)) >> 12) + (IsFlash(PC) ? kPages : 0);
+        if (page >= m_nativePages.size() || (!IsRam(PC) && !IsFlash(PC)) || !m_nativePages[page]) [[likely]] {
+            return false;
+        }
+#else
         if (m_nativePages.empty() || !IsRam(PC) || !m_nativePages[(PC & (kRamSize - 1)) >> 12]) [[likely]] {
             return false;
         }
+#endif
         const auto it = m_nativeCalls.find(PC & 0x1FFFFFFFu);
         if (it == m_nativeCalls.end()) {
             return false;

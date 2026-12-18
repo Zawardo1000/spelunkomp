@@ -1,10 +1,10 @@
 # Spelunkomp
 
 Unofficial native ports of 26 of Cave's arcade shooting games (32 versions), from three of the boards they ran on (the
-CV1000, Cave's 68000 board and IGS's PGM), and of three of Raizing's on Toaplan's second board, in one
-collection with one launcher, for macOS, Linux (the Steam Deck included), Windows and Android. Each game's code is
-translated to C++ ahead of time and runs on the board's hardware written fresh, with its board's speed and slowdown,
-and training tools on top. You supply the games.
+CV1000, Cave's 68000 board and IGS's PGM), of Raizing's and Toaplan's on Toaplan's second board and of Psikyo's on its
+SH-2 board, in one collection with one launcher, for macOS, Linux (the Steam Deck included), Windows and Android. Each
+game's code is translated to C++ ahead of time and runs on the board's hardware written fresh, with its board's speed
+and slowdown, and training tools on top. You supply the games.
 
 **[Join me on Discord](https://discord.gg/cyVJBEgvbE)**
 
@@ -34,6 +34,8 @@ the other ways to play them today:
   ESP Ra.De. and Dangun Feveron keep every byte of memory the same at every frame compared, and drop the same frames.
 - **IGS's PGM.** The video memory's waits are within 0.5% of a real board's on 231 of 268 tests. Through each game's
   heaviest slowdown, Ketsui, Espgaluda and Dai-Ou-Jou Black Label drop the same frames as the PGM MiSTer core.
+- **Psikyo's SH-2 boards.** Worked out from the CPU's manual and the settings the games give its bus. No board has
+  been measured yet, and there is no FPGA core of this one, so these are the least certain here.
 
 The details for every board are under [Accuracy](#accuracy).
 
@@ -85,6 +87,7 @@ The games' names are their owners' trademarks.
 | Cave's 68000 board | DonPachi (Japan Ver 1.01 and US Ver 1.12), DoDonPachi, Dangun Feveron, ESP Ra.De., Guwange (and its Blue Label / 2000 7/7 Special Ver.); Mazinger Z, Air Gallet and Hotdog Storm, which other companies made for it |
 | IGS's PGM | DoDonPachi Dai-Ou-Jou and Black Label (and retromeister's Blue Label hack of it, made with its patcher from your Black Label set), Ketsui (and its IKD 2007 Special, Tsuneki Ikeda's version for the 2007 Cave Matsuri), Espgaluda; DoDonPachi II: Bee Storm, which IGS made under licence from Cave |
 | Toaplan's second board | Battle Garegga, Armed Police Batrider, Battle Bakraid, Sorcer Striker and Kingdom Grandprix (Raizing / Eighting); Toaplan's own Truxton II, FixEight, Batsugun (and its Special Version) and V-Five; the first of the Raizing and Toaplan games to come (issue #240) |
+| Psikyo's SH-2 board | Strikers 1945 II, Sol Divide, Gunbird 2, Strikers 1945 III and Dragon Blaze ([docs/PSIKYOSH.md](docs/PSIKYOSH.md)) |
 
 <p align="center"><img src="docs/screenshots/bosses.jpg" width="100%" alt="Eight boss fights from the collection, as the port draws them, the screen full of bullets"></p>
 
