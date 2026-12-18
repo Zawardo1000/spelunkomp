@@ -142,6 +142,9 @@ struct Facts {
     // When a stage's boss is on: the sound chip's sequences that are the bosses' tunes (their warning and their
     // theme: a CV1000's), or a word of RAM that is not 0 while it is (bossWord)
     std::vector<int> bossTunes;
+    // (Psikyo's SH-2 boards, whose sound is made by the game's own driver: the byte of RAM that is the tune it plays;
+    // or bossWord, below)
+    uint32_t tuneByte = 0;
     uint32_t bossWord = 0;
     // (the bits of bossWord that say so: a word of flags whose other bits are set before the boss comes)
     uint32_t bossBits = 0xFFFF;
@@ -151,6 +154,8 @@ struct Facts {
     // A 32-bit word that is 1 while the ship is flown (CV1000; 0: not known; not needed with scriptStage, whose
     // stages begin with the ship flown)
     uint32_t shipState = 0;
+    // (Psikyo's SH-2 boards: the word that says what the program is doing, and its value while a stage is played)
+    uint32_t shipStateFlown = 1;
     // A word that is negative while the ship is flown (PGM games whose stage is set before the ship is chosen): Begin at
     // the stage presses the shot on, through the choice of ship, until it is (0: not needed); or, where the stage
     // begins from a map of stages after the new game (Deathsmiles), the same until shipState says the ship is flown
