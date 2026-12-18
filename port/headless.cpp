@@ -614,8 +614,9 @@ int main(int argc, char **argv) {
         board->cpu.SaveRecording(recordPath.c_str());
     }
     if (board->cpu.waitSkips) {
-        fprintf(stderr, "frame waits (timing off): %llu turns worked out in %llu skips\n",
-                static_cast<unsigned long long>(board->cpu.waitTurnsSkipped), static_cast<unsigned long long>(board->cpu.waitSkips));
+        fprintf(stderr, "waits (timing off): %llu turns worked out in %llu skips (%llu of them the blitter's wait)\n",
+                static_cast<unsigned long long>(board->cpu.waitTurnsSkipped), static_cast<unsigned long long>(board->cpu.waitSkips),
+                static_cast<unsigned long long>(board->cpu.waitStatusTurns));
     }
     if (board->cpu.pollSkips) {
         fprintf(stderr, "poll loops: %llu turns worked out in %llu skips (%llu of them the blitter's wait)\n",
