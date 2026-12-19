@@ -1777,6 +1777,9 @@ int main(int argc, char **argv) {
             }
         }
     };
+    auto touchDirectOn = [&]() {
+        return ThisGame().moveShip && (touchDirect || (touchDirectAt < features.size() && features[touchDirectAt] != 0));
+    };
     auto touchLayer = [&]() {
         touch.Allow(touchAt >= features.size() || features[touchAt] != 1);
         bool follow = touchMovementAt >= features.size() || features[touchMovementAt] == 0;
@@ -1791,7 +1794,7 @@ int main(int argc, char **argv) {
             follow = true;
         }
 #endif
-        const bool direct = ThisGame().moveShip && (touchDirect || (touchDirectAt < features.size() && features[touchDirectAt] != 0));
+        const bool direct = touchDirectOn();
         touch.Direct(direct && touchDirectLet);
         follow |= direct;
         touch.Follow(follow);
@@ -5217,7 +5220,6 @@ int main(int argc, char **argv) {
             continue;
         }
         steps -= steps > 0;
-        touchDirectLet = !replayRun.recording; // (a replay keeps the controls read, not where the ship was put)
 
         if (!drags.empty()) {
             int ow = 0, oh = 0;
@@ -5591,6 +5593,8 @@ int main(int argc, char **argv) {
                 noteFrames = 2;
             }
         }
+        touchDirectLet = !replayRun.recording; // (a replay keeps the controls read, not where the ship was put)
+        touch.Direct(touchDirectOn() && touchDirectLet);
         controls.forced = unseen         ? unseenControls.held
                           : replaying    ? replay[replayAt++].held
                           : replayFrame  ? replayRun.frames[board->frame - replayRun.start].held
