@@ -156,7 +156,12 @@ namespace {
         up = offset(member + NS::kPosition + 4) + 0.5f;
         return true;
     }
+    // (none until the ship is the player's: as a game begins its member is there long before, through the mission's
+    // start, and Auto shot would take that for play)
     bool ShipAt(const Board &board, float &x, float &y) {
+        if (Long(board, NS::kShipComingIn) != 0) {
+            return false;
+        }
         uint32_t place = 0;
         float across = 0, up = 0;
         if (!ShipPlace(board, place, across, up)) {
