@@ -20,6 +20,7 @@ Ymz770::Ymz770() {
 Ymz770::~Ymz770() = default;
 
 void Ymz770::Reset() {
+    m_music = {};
     for (int i = 0; i < 16; i++) {
         m_channels[i] = Channel{};
         m_decoders[i] = std::make_unique<AmmDecoder>(rom);
@@ -92,6 +93,12 @@ void Ymz770::RunSequencer() {
 int16_t Ymz770::Sample() {
     RunSequencer();
     int32_t mix = 0;
+    if (m_replacement) {
+        const int tune = SequencePlaying(0);
+        if (m_music.tune != tune) {
+            m_music = {tune, 0, tune < 0 ? nullptr : m_replacement(tune)};
+        }
+    }
     for (int i = 0; i < 16; i++) {
         Channel &c = m_channels[i];
         if (c.remaining == 0 && c.playing) {
@@ -136,6 +143,17 @@ int16_t Ymz770::Sample() {
         }
         if (c.remaining > 0) {
             int32_t sample = m_block[i][c.at++];
+            if (i == 0 && m_music.track && !m_music.track->empty()) {
+                sample = (*m_music.track)[m_music.position >> 32];
+                m_music.position += (uint64_t{kMusicRate} << 32) / sampleRate;
+                if ((m_music.position >> 32) >= m_music.track->size()) {
+                    m_music.position %= static_cast<uint64_t>(m_music.track->size()) << 32;
+                }
+            }
+            const int gain = i == 0 ? musicPercent : effectsPercent;
+            if (gain != 100) {
+                sample = sample * gain / 100;
+            }
             sample = (sample * c.volume2) >> 7; // (0 - 128: all of it)
             mix += (sample * c.pan) >> 7;       // (the right output: 64 is the middle)
             c.remaining--;
@@ -235,6 +253,7 @@ void Ymz770::Serialize(Archive &ar) {
         ar.Bytes(block.data(), block.size() * sizeof(int16_t));
     }
     if (!ar.Saving()) {
+        m_music = {};
         // (the decoders' filter history is not kept: a click's worth at most, where a phrase was cut)
         for (auto &d : m_decoders) {
             if (d) {
@@ -246,6 +265,7 @@ void Ymz770::Serialize(Archive &ar) {
 }
 
 void Ymz770::KeepDecoders(int which) {
+    m_keptMusic[which] = m_music;
     for (int i = 0; i < 16; i++) {
         m_keptHas[which][i] = m_decoders[i] != nullptr;
         if (m_decoders[i]) {
@@ -259,6 +279,7 @@ void Ymz770::KeepDecoders(int which) {
 }
 
 void Ymz770::PutBackDecoders(int which) {
+    m_music = m_keptMusic[which];
     for (int i = 0; i < 16; i++) {
         if (!m_keptHas[which][i]) {
             m_decoders[i].reset();

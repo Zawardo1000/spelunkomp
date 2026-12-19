@@ -146,6 +146,8 @@ The games' names are their owners' trademarks.
   blitter, and the PGM's video memory, so the busy scenes slow down where a board does ([Accuracy](#accuracy)). For a
   Steam Deck or an older PC, the CV1000 has Light and Lighter: the same cache followed, the rest averaged, within 2-4.5%
   of a board on its benchmark for about half the processor time.
+- **Your own soundtrack** in the CV1000 games. Replace individual tunes with your MP3s, even for a single stage
+  or boss, and adjust music and effects separately ([how to set it up](docs/FEATURES.md#your-own-music)).
 - **Slow motion and frame advance** for study: down to 1/8 speed, or a frame at a time, the game's frames unchanged.
 - **Attract mode**: the game's own show on a loop, as a cabinet nobody is playing.
 - **Covers**: the launcher's Library as tall covers, each game's arcade flyer (a choice of them where it has several),

@@ -264,6 +264,9 @@ endif()
 # downloaded: recomp-common/switchres.cmake)
 set(GAME_PORT_SOURCES port/main.cpp port/scene.cpp port/crash_log.cpp port/gpu_base.cpp port/shading.cpp ${GAME_GPU} port/netplay.cpp port/touch.cpp
     recomp-common/launcher/src/online.cpp recomp-common/launcher/src/run_program.cpp recomp-common/arcade_screen.cpp)
+if(HARDWARE STREQUAL cv1000)
+  list(APPEND GAME_PORT_SOURCES port/soundtrack.cpp)
+endif()
 # (Android: a library, lib<id>.so, which the game's activity loads and calls the main of: android/, port/android.cpp,
 # tools/release/android.sh)
 if(ANDROID)
