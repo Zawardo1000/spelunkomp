@@ -30,6 +30,9 @@ $summary
 Unofficial native ports of Cave's arcade shooting games (the CV1000, Cave's 68000 boards and IGS's PGM), in one
 download with one launcher. **No game is included: you need your own ROM sets**
 ([which ones](https://github.com/tmcleroy/spelunkomp#what-you-need)).
+Each download includes \`spelunkomp.dat\` for this version, for a ROM manager (**clrmamepro**, **ROMVault**) to check
+and rebuild your sets; see [MAME's guide to ROM sets](https://docs.mamedev.org/usingmame/aboutromsets.html) for how
+split, merged and non-merged sets work and why files may be missing.
 
 ## Download
 
