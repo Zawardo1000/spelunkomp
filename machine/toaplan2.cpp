@@ -166,9 +166,9 @@ void Toaplan2::RunFrame() {
 // and the sync and blank signals (0: on)
 uint16_t Toaplan2::LineCounter(uint64_t at) const {
     const unsigned vpos = Line(at);
-    // (the Raizing FPGA core leaves the video module's sync window unconnected, so hsync is never set there; FixEight
-    // waits on hsync/vsync bit 8 every scanline during its boot RAM check)
-    const bool hsync = (m_fixeight || m_dogyuun) && Pixel(at) >= 320, vsync = vpos == 0;
+    // (the Raizing FPGA core leaves the video module's sync window unconnected, so hsync is never set there; Toaplan's
+    // own boards have hsync, which Batsugun's palette uploads and FixEight's boot check wait on per scanline)
+    const bool hsync = (m_batsugun || m_truxton2 || m_fixeight) && Pixel(at) >= 320, vsync = vpos == 0;
     uint16_t value = 0xFF00;
     if (hsync) {
         value &= ~0x8000;
