@@ -86,6 +86,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
   taken for a stage's end: the top button turned to SHOT and FOCUS was let go. A bomb's own time no longer counts.
 - **Auto shot in SaiDaiOuJou** (Android): the top button turned to FOCUS a dozen seconds before the game began, the
   ship being in the game's memory through the mission's start: it now waits until the ship is the player's.
+- **The touch controls' START label** (Android): upright with Display → Scaling at Fill the window, the bottom row's
+  buttons are a few pixels smaller, and START's label (five letters) dropped to half the size of the others. A label
+  is now as large as fits inside its button's ring.
 - **Armed Police Batrider's sound effects** (shots, hits, explosions): fixed the dual-OKI mix in `machine/cave_z80.cpp` to MAME's shares (YM2151 0.25, each 12-bit OKI 0.5) — previously the OKIs were scaled as 14-bit (`* 2.4` vs FM `* 0.6`), leaving ADPCM sound effects 8× too quiet under the FM music.
 - **Batsugun's fade slowdown** (after ship select and boss defeats): enabled horizontal-blank `hsync` in `Toaplan2::LineCounter` for Toaplan's own boards (`m_batsugun`, `m_truxton2`, `m_fixeight`) so Batsugun's palette upload loops (`00066E`) wait per scanline instead of stalling a full frame per chunk.
 - **Batsugun's Bombs never run out** refilled the wrong byte (the ship's hit box): it now keeps the bombs at three.
