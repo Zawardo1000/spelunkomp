@@ -47,7 +47,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
   screen without the title's code.
 - **Rank gadget** (Battle Garegga, Display > Gadgets): the game's rank as a graph over the last half minute and a
   share from the easiest to its floor, as M2's port shows it.
-- **Touch movement 1:1** (Android, Controls; Mushihimesama for now): following the finger, the ship goes exactly as
+- **Touch movement 1:1** (Android, Controls; in Mushihimesama and its Matsuri Ver 1.5, Futari 1.0, 1.5 and Black
+  Label, DonPachi, DoDonPachi, Dai-Ou-Jou and its Black and Blue Labels, Dai-Fukkatsu 1.0, 1.5 and Black Label, and
+  SaiDaiOuJou): following the finger, the ship goes exactly as
   far and as fast as the finger, as in Cave's own phone ports, instead of at the game's own speed. It still leans as
   it moves and is held at the game's own edges, and keeps up with the finger through the game's own slowdown (a
   frame of the screen in which the game's frame did not run is not taken for the game moving the ship); off unless
