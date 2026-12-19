@@ -5,6 +5,7 @@
 #include "ddpdojblue.h"
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 
 namespace spelunk {
@@ -150,6 +151,32 @@ namespace {
         };
         bees(kEnemies, kAirSlots);
         bees(kGroundEnemies, kGroundSlots);
+    }
+    // Touch movement 1:1 (Game::moveShip): player 1's ship moved by its record's position (words at +2 across and +4
+    // down, in 64ths of the board's pixels), the middle of its box (as HitBoxes gives it) put where it is told; while
+    // the player has the ship (its record's first word negative: not as a lost one's pieces fly, nor as a beaten
+    // stage's end has it: 0x2000 in that word, as in DoDonPachi, as it is put where the next stage begins) and within
+    // where the game's own steering takes it. As DoDonPachi's
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        using namespace ddpdojblue;
+        if (!Playing(board) || (Word(board, kShip1) & 0xA000) != 0x8000) {
+            return false;
+        }
+        x = std::clamp(x, kShipAcross[0], kShipAcross[1]);
+        y = std::clamp(y, kShipDown[0], kShipDown[1]);
+        if (put) {
+            const size_t mask = board.ram.size() - 1;
+            const auto reach = [&board](uint32_t address) { return static_cast<int>(static_cast<int16_t>(Word(board, address))); };
+            const auto move = [&](uint32_t at, int less, int more, float to) {
+                const float middle = (2.0f * Word(board, at) - reach(kShip1 + less) + reach(kShip1 + more) + 1) / 128.0f;
+                const int word = (Word(board, at) + static_cast<int>(std::lround((to - middle) * 64.0f))) & 0xFFFF;
+                board.ram[at & mask] = static_cast<uint8_t>(word >> 8);
+                board.ram[(at + 1) & mask] = static_cast<uint8_t>(word);
+            };
+            move(kShip1 + kX, kBoxLeft, kBoxRight, x);
+            move(kShip1 + kY, kBoxUp, kBoxDown, y);
+        }
+        return true;
     }
 } // namespace
 
@@ -311,6 +338,7 @@ const Game &ThisGame() {
                          "level and the time it has left) and the hyper items held; the ranks (the bullets' speed, the "
                          "game rank and the hyper rank); the bees taken in this stage; and the second loop's terms (ships "
                          "lost, bombs used, stages with all ten bees) as the game tests them";
+        g.moveShip = MoveShip;
         return g;
     }();
     return game;
