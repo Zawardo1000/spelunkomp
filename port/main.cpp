@@ -621,6 +621,7 @@ int main(int argc, char **argv) {
     };
     std::vector<Drag> drags;
     bool touchDirect = false; // (checks: --touch-direct, the drags 1:1 as with Touch movement 1:1, where it is no feature)
+    bool touchAutoShot = false; // (checks: --touch-auto-shot, the Auto shot touch profile, where it is no feature)
     struct MenuTest {
         uint64_t frame;
         std::string keys, shot;
@@ -721,6 +722,8 @@ int main(int argc, char **argv) {
             drags.push_back(d);
         } else if (a == "--touch-direct") {
             touchDirect = true;
+        } else if (a == "--touch-auto-shot") {
+            touchAutoShot = true;
         } else if (a == "--menu" && i + 1 < argc) {
             const std::string v = argv[++i]; // FRAME:KEYS:shot.png (u d l r c b n p: the menu's buttons, n and p the tab after and before; w the window shot; 0-9 a finger's tap at that tenth of the way down), for checks
             const size_t c1 = v.find(':'), c2 = v.find(':', c1 + 1);
@@ -1421,7 +1424,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     // The controls on a touch screen (port/touch.h), drawn over the whole window
-    port::TouchControls touch(config.count("buttons") ? config["buttons"] : "");
+    port::TouchControls touch(config.count("buttons") ? config["buttons"] : "", config.count("touch_auto_shot_hides") ? config["touch_auto_shot_hides"] : "");
     // (Touch movement 1:1 let be: not while a replay is recorded, which keeps only the controls read, not where the
     // ship was put; the main loop says, each frame)
     bool touchDirectLet = true;
@@ -1730,6 +1733,20 @@ int main(int argc, char **argv) {
             turned(rotate, bx, by, false, x, y);
             return true;
         };
+        // (Auto shot: whether player 1's shots are out, where the game's boxes give them; a game none of whose boxes
+        // were ever its shots: always)
+        ship.firing = [&board]() {
+            static std::vector<HitBox> boxes;
+            static bool given = false;
+            if (!ThisGame().hitBoxes) {
+                return true;
+            }
+            boxes.clear();
+            ThisGame().hitBoxes(*board, boxes);
+            const bool out = std::any_of(boxes.begin(), boxes.end(), [](const HitBox &b) { return b.kind == HitBox::Shot; });
+            given = given || out;
+            return out || !given;
+        };
 #ifdef __ANDROID__
         ship.playing = [&board]() {
             const Game &game = ThisGame();
@@ -1768,6 +1785,11 @@ int main(int argc, char **argv) {
         touch.AutoShot(automatic);
         touch.ButtonsRight(touchButtonsAt < features.size() && features[touchButtonsAt] == 1);
         follow |= automatic;
+#else
+        if (touchAutoShot) {
+            touch.AutoShot(true);
+            follow = true;
+        }
 #endif
         const bool direct = ThisGame().moveShip && (touchDirect || (touchDirectAt < features.size() && features[touchDirectAt] != 0));
         touch.Direct(direct && touchDirectLet);
@@ -5210,7 +5232,7 @@ int main(int argc, char **argv) {
                 }
             }
             if (const std::string steering = touch.Steering(); !steering.empty()) {
-                printf("drag %llu: %s\n", static_cast<unsigned long long>(frameCount), steering.c_str());
+                printf("drag %llu: %s%s\n", static_cast<unsigned long long>(frameCount), steering.c_str(), touchAutoShot ? (" [" + touch.TopLabel() + "]").c_str() : "");
             }
         }
         controls.scripted[0] = controls.scripted[1] = controls.scriptedSystem = 0;

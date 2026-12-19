@@ -49,16 +49,22 @@ Versions follow [Semantic Versioning](https://semver.org/).
   share from the easiest to its floor, as M2's port shows it.
 - **Touch movement 1:1** (Android, Controls; Mushihimesama for now): following the finger, the ship goes exactly as
   far and as fast as the finger, as in Cave's own phone ports, instead of at the game's own speed. It still leans as
-  it moves and is held at the game's own edges; off unless chosen, and not used while a replay is recorded or online.
-  A game offers it by putting its ship where it is told (`Game::moveShip`).
+  it moves and is held at the game's own edges, and keeps up with the finger through the game's own slowdown (a
+  frame of the screen in which the game's frame did not run is not taken for the game moving the ship); off unless
+  chosen, and not used while a replay is recorded or online. A game offers it by putting its ship where it is told
+  (`Game::moveShip`).
 - **Auto shot buttons** (Android, Controls): FOCUS and BOMB at the right for the left hand, Coin and Start then at the
   left.
 
 ### Changed
 
-- **Auto shot's buttons** (Android): FOCUS over BOMB in one column near the left edge, and Menu in the middle of the
-  bottom row, away from them; no STOP button (the profile fires Full auto). FOCUS and RAPID no longer flicker on
-  screens where the ship is there only every other frame (a stage's tally), and the choice is kept between stages.
+- **Auto shot's buttons** (Android): FOCUS over a larger BOMB in one column near the left edge, and Menu in the middle
+  of the bottom row, away from them; no STOP button (the profile fires Full auto). A game's one more button
+  (Dai-Fukkatsu's HYPER) is between FOCUS and BOMB, away from the steering thumb; buttons the profile does without
+  are not shown (`touch_auto_shot_hides` in game.cfg: Futari's Rapid and DoDonPachi II's Rapid shot, as the profile
+  fires; SaiDaiOuJou's Hyper, whose hyper is the bomb button's). FOCUS and RAPID no longer flicker on screens where
+  the ship is there only every other frame. Where the ship cannot fire (a boss's end, a stage's tally: its shots not
+  out for a second) the top button is SHOT, to hurry the tally on, and FOCUS again, from the shot, once they are.
 - **The picture held upright with the touch controls** (Android) is no longer at the very top of the screen: it is
   below the status bar and a camera's cut-out, and out of a phone's rounded corners.
 - **CV1000 games with Slowdown on None take far less of the processor** (46% to 73% less in the three
@@ -67,6 +73,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Touch controls** (Android): a second finger put down away from the buttons, as a thumb that misses one does, no
+  longer takes the steering from the finger followed: it does nothing, unless slid onto a button.
 - **Batsugun's Bombs never run out** refilled the wrong byte (the ship's hit box): it now keeps the bombs at three.
 
 ## 0.12.0-beta.1

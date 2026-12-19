@@ -36,7 +36,9 @@ namespace port {
 class TouchControls {
 public:
     // `buttons`: the game's names for its buttons ("Shot|Bomb|...")
-    explicit TouchControls(const std::string &buttons);
+    // (autoShotHides: the game's buttons, by their names in buttons, not shown with Auto shot: game.cfg's
+    // touch_auto_shot_hides)
+    explicit TouchControls(const std::string &buttons, const std::string &autoShotHides = "");
     // The window's size in its pixels, and where the picture is in it
     void Layout(int width, int height, const SDL_FRect &picture);
     // An event of the window's: a finger's is the controls' (true); a gamepad's or a key's hides them
@@ -65,6 +67,10 @@ public:
         // (Direct: (x, y), in where's pixels, brought within where the game takes the ship and given back so, and the
         // ship put there at once if `put`; false: not now, or the game cannot)
         std::function<bool(float &x, float &y, bool put)> moveTo;
+        // (Auto shot: whether the player's shots are out, where the game's hit boxes give them. None for a while with
+        // the shot held is a screen where the game does not let the ship fire, a boss's end and a stage's tally: the
+        // top button is the shot there, pressed to hurry it on, as before a game)
+        std::function<bool()> firing;
     };
     void SetShip(Ship ship) {
         m_ship = std::move(ship);
@@ -80,7 +86,9 @@ public:
     // Auto shot's FOCUS/RAPID and BOMB at the right (the left hand steers) instead of the left
     void ButtonsRight(bool on);
     // (checks: a finger put down, moved and lifted, in the window's pixels, as a touch screen's would be)
-    void Scripted(SDL_EventType type, float x, float y);
+    void Scripted(SDL_EventType type, float x, float y, SDL_FingerID finger = 1);
+    // (checks: what the top button says now: SHOT, FOCUS or RAPID with Auto shot)
+    std::string TopLabel() const;
     // (checks: the last frame's steering, for a log)
     std::string Steering() const;
     // Their picture to be given again (TakePicture), to a presenter made anew
@@ -131,20 +139,26 @@ private:
     std::vector<Control> m_controls;
     std::vector<std::string> m_names; // the game's buttons'
     struct Finger {
-        int control; // the stick (-1), the finger followed (kFollowing) or a control
+        int control; // the stick (-1), the finger followed (kFollowing), a stray one (kStray) or a control
         int reads;   // frames it has been read in
         float x, y;  // where it went down, and where it is now
         float nowX, nowY;
     };
-    static constexpr int kFollowing = -2;
+    // (a stray finger: one put down away from the buttons while another holds the stick or is followed, as a thumb
+    // that missed its button does. It does nothing, and the other keeps steering; slid onto a button, it presses it)
+    static constexpr int kFollowing = -2, kStray = -3;
     // Following the finger: the ship's place and the finger's when the two were tied (none yet: tied at the next
     // frame with a ship), the ship's last place, and each way (across, down) the stick's push last frame (-1, 0, 1),
     // the ship's step at a push, and the frames pushed without it moving (at the screen's edge: the finger's further
     // way forgotten)
     // (Auto shot: on, FOCUS chosen (Shot held), a ship in play, FOCUS and BOMB at the right; the game's Full auto)
     bool m_autoShot = false, m_focused = false, m_playing = false, m_buttonsRight = false;
-    uint32_t m_fullAuto = 0;
+    uint32_t m_fullAuto = 0, m_autoShotHidden = 0;
     int m_playingFor = 0; // (frames the ship has been in play, or not, against m_playing)
+    // (in play with the shot held, frames without the ship's shots: a second of them is a screen where it cannot fire,
+    // m_quiet, the top button the shot until its shots are out again; then FOCUS, from the shot, as a game begins)
+    int m_quietFor = 0;
+    bool m_quiet = false;
     bool m_relayout = false; // (laid out again at the next Layout, the window the same)
     bool m_follow = false;
     Ship m_ship;
@@ -163,6 +177,9 @@ private:
     float m_putAt[2] = {0, 0}, m_wrote[2] = {0, 0};
     int m_pushed[2] = {0, 0};
     float m_step[2][2] = {{2, 2}, {2, 2}}, m_went[2][2] = {{0, 0}, {0, 0}};
+    // (Direct, in the game's slowdown: frames of the screen in a row in which the game's own frame did not run, the
+    // ship not moved at all where it was put or pushed; the stick then held as it was, nothing put, until it runs)
+    int m_late = 0;
     float m_fingerX = 0, m_fingerY = 0;
     std::string m_steering;
     std::map<SDL_FingerID, Finger> m_fingers;            // each finger down
