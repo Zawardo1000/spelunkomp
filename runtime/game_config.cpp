@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // The game.cfg of the game this program is built for, and every game's (put in by the build from games/*/game.cfg)
 #include "romset.h"
+#include "romset_source.h"
 
 #include "../machine/cave68k.h"
 #include "../machine/cv1000.h"
@@ -9,6 +10,7 @@
 #include "../machine/toaplan2.h"
 
 #include <memory>
+#include <sstream>
 
 namespace spelunk {
 
@@ -39,6 +41,70 @@ std::string GameConfigValueIn(const char *text, const char *key) {
     return it == config.end() ? std::string() : it->second;
 }
 
+namespace {
+// (Psikyo's SH-2 board is only compiled into SPELUNK_SH2 game binaries, so the launcher validates its ROM sets directly
+// by CRC from game.cfg, matching runtime/romset_psikyosh.cpp)
+bool CheckPsikyoShSet(const std::string &where, const GameConfig &config, std::string &error) {
+    using namespace romset;
+    auto value = [&](const char *key) {
+        const auto it = config.find(key);
+        return it == config.end() ? std::string() : it->second;
+    };
+    const std::string set = value("rom_set");
+    std::string missing, first;
+    for (const std::string &place : Places(where, set, value("rom_parent"))) {
+        Source source;
+        if (!source.Open(place)) {
+            continue;
+        }
+        source.OpenParents(place, where, value("rom_parent"));
+        if (first.empty()) {
+            first = missing;
+        }
+        missing.clear();
+        auto checkFiles = [&](const char *key, size_t expectedCount, size_t expectedSize) {
+            std::istringstream list(value(key));
+            std::string one, name;
+            uint32_t crc = 0;
+            size_t count = 0;
+            while (list >> one) {
+                std::vector<uint8_t> data;
+                if (!ParseFile(one, name, crc) || !source.FindAny(crc, data)) {
+                    missing = name.empty() ? key : name;
+                    return false;
+                }
+                if (expectedSize && data.size() != expectedSize) {
+                    missing = name.empty() ? key : name;
+                    return false;
+                }
+                count++;
+            }
+            if (expectedCount && count != expectedCount) {
+                missing = key;
+                return false;
+            }
+            return true;
+        };
+        if (!checkFiles("program", 2, 0)) {
+            continue;
+        }
+        if (!value("data").empty() && !checkFiles("data", 0, 0)) {
+            continue;
+        }
+        if (!checkFiles("tiles", 0, 0) || !checkFiles("sound", 0, 0)) {
+            continue;
+        }
+        if (!value("eeprom").empty() && !checkFiles("eeprom", 1, 256)) {
+            continue;
+        }
+        return true;
+    }
+    missing = first.empty() ? missing : first;
+    error = missing.empty() ? "no " + set + " set in " + where : "the " + set + " set in " + where + " has no " + missing + " with the checksum expected" + ParentsNeeded(value("rom_parent"));
+    return false;
+}
+} // namespace
+
 bool CheckSetFor(const char *text, const std::string &path, std::string &message) {
     GameConfig config;
     ParseGameConfig(text, config);
@@ -46,6 +112,9 @@ bool CheckSetFor(const char *text, const std::string &path, std::string &message
     if (config["hardware"] == "pgm") {
         auto board = std::make_unique<Pgm>();
         return LoadSet(path, config, *board, message);
+    }
+    if (config["hardware"] == "psikyosh") {
+        return CheckPsikyoShSet(path, config, message);
     }
     if (config["hardware"] == "toaplan2") {
         auto board = std::make_unique<Toaplan2>();
