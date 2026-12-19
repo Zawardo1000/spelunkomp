@@ -81,6 +81,8 @@ publishes it in `third_party/toaplan_v25_tables.h` (machine/toaplan_v25.h reads 
 machine/gp9001.*) was written with MAME's `src/mame/toaplan/truxton2.cpp` (the same authors) read as documentation.
 FixEight's board (machine/toaplan2_fixeight.cpp, V25 `ts001turbo` decryption and 93C46 EEPROM on P0 in
 machine/cave_z80.*) was written with MAME's `src/mame/toaplan/fixeight.cpp` (the same authors) read as documentation.
+Dogyuun's board (machine/toaplan2_batsugun.cpp, 12.5 MHz V25 with `nitro` decryption and swapped DIP ports in
+machine/cave_z80.*) was written with MAME's `src/mame/toaplan/dogyuun.cpp` (the same authors) read as documentation.
 
 ## MAME: Psikyo's SH-2 boards (BSD-3-Clause, as above)
 

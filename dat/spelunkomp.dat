@@ -256,6 +256,17 @@
 		<rom name="u23" size="4194304" crc="36d4093b" sha1="4aed7e2f7c0d2c9bceeb110a9907d8d99d55f4c3"/>
 		<rom name="u24" size="4194304" crc="31f9eb0a" sha1="322158779e969bb321241065dd49c1167b91ff6c"/>
 	</game>
+	<game name="dogyuun">
+		<description>Dogyuun</description>
+		<year>1992</year>
+		<manufacturer>Toaplan</manufacturer>
+		<rom name="tp022_01.r16" size="524288" crc="79eb2429" sha1="088c5ed0ed77557ab71f52cafe35028e3648ae1e"/>
+		<rom name="tp022_2.w30" size="262144" crc="043271b3" sha1="c7eaa929e55dd956579b824ea9d20a1d0129a925"/>
+		<rom name="tp022_3.w92" size="1048576" crc="191b595f" sha1="89344946daa18087cc83f92027cf5da659b1c7a5"/>
+		<rom name="tp022_4.w93" size="1048576" crc="d58d29ca" sha1="90d142fef37764ef817347a2bed77892a288a077"/>
+		<rom name="tp022_5.w16" size="2097152" crc="d4c1db45" sha1="f5655467149ba737128c2f54c9c6cdaca6e4c35c"/>
+		<rom name="tp022_6.w17" size="2097152" crc="d48dc74f" sha1="081b5a00a2ff2bd82b98b30aab3cb5b6ae1014d5"/>
+	</game>
 	<game name="donpachi">
 		<description>DonPachi (US)</description>
 		<year>1995</year>

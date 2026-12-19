@@ -80,6 +80,7 @@ in-game menu.
 | DoDonPachi Dai-Ou-Jou Blue Label | `ddpdojblue` |
 | DoDonPachi II: Bee Storm | `ddp2` |
 | DoDonPachi SaiDaiOuJou | `ddpsdoj` |
+| Dogyuun | `dogyuun` |
 | DonPachi | `donpachij` |
 | DonPachi (US 1.12) | `donpachi` |
 | ESP Ra.De. | `esprade` |

@@ -127,9 +127,18 @@ bool LoadSet(const std::string &where, const GameConfig &config, Toaplan2 &board
         if (!joined("z80", board.z80.rom) || !joined("tiles", tiles) || !joined("sound", board.soundRom)) {
             continue;
         }
-        // (Batsugun's board: the second video chip's own tiles)
+        // (Batsugun's and Dogyuun's boards: the second video chip's own tiles; `tiles_swap = 1` when the ROMs are 16-bit
+        // word-swapped, as Dogyuun's are)
         if (!value("tiles2").empty() && !joined("tiles2", tiles2)) {
             continue;
+        }
+        if (value("tiles_swap") == "1") {
+            for (size_t n = 0; n + 1 < tiles.size(); n += 2) {
+                std::swap(tiles[n], tiles[n + 1]);
+            }
+            for (size_t n = 0; n + 1 < tiles2.size(); n += 2) {
+                std::swap(tiles2[n], tiles2[n + 1]);
+            }
         }
         board.video2.pixels = Gp9001Pixels(tiles2);
         if (!value("text").empty() && !joined("text", text)) {

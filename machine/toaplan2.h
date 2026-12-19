@@ -207,6 +207,9 @@ private:
     // (V-Five's board, Toaplan's TP-027: Batsugun's map with one GP9001 and 16 KB of work RAM, the V25's opcodes
     // scrambled, the 68000 and the V25 at 10 MHz; m_batsugun is set too)
     bool m_vfive = false;
+    // (Dogyuun's board, Toaplan's TP-022: Batsugun's map with 16 KB of work RAM, the 68000 and V25 at 12.5 MHz, the
+    // V25's opcodes scrambled and the first GP9001 drawn over the second; m_batsugun is set too)
+    bool m_dogyuun = false;
     // (Truxton II's board, Toaplan's TP-024: machine/toaplan2_truxton2.cpp)
     bool m_truxton2 = false;
     uint16_t Truxton2Read16(uint32_t address);
