@@ -7,7 +7,7 @@ and a Z80 for sound with a YM2151 and an OKI MSM6295. Its frame, as the Raizing 
 432 pixels at 6.75 MHz (64 microseconds a line): 59.41 Hz.
 
 The toolkit's fourth hardware, and its first not from Cave: `hardware = toaplan2` in game.cfg, with `board =` for the
-game's memory map (`bgaregga`, `sstriker`, `kingdmgp`, `batrider`, `bbakraid`, `batsugun`, `vfive`, `truxton2`). The build defines `SPELUNK_CAVE68K` (everything that is the 68000's is
+game's memory map (`bgaregga`, `sstriker`, `kingdmgp`, `batrider`, `bbakraid`, `batsugun`, `vfive`, `truxton2`, `fixeight`). The build defines `SPELUNK_CAVE68K` (everything that is the 68000's is
 shared) and `SPELUNK_TOAPLAN2`, and `Board` is `Toaplan2` (machine/board.h). The game program's loop
 (port/main.cpp) gets what is the board's own from port/hw_toaplan2.h. Issue #240 is the plan: Battle Garegga first,
 then Armed Police Batrider and Battle Bakraid, then Mahou Daisakusen, Shippu Mahou Daisakusen and Truxton II, the
@@ -22,6 +22,7 @@ games whose sound is on a V25 (Batsugun, Dogyuun, V-Five, Fix Eight) after them.
 | The sound side: the Z80, its latch from the 68000, the YM2151, the OKI paged as an NMK112 pages it (Sorcer Striker's and Kingdom Grandprix's: no latch, the YM2151 at 3.375 MHz, the OKI at 1 MHz) | machine/cave_z80.* (`Kind::Garegga`, `Kind::Mahoudai`), machine/okim6295.*, third_party/ymfm* |
 | Batsugun's board: its memory map, the second GP9001 and the two chips' pictures mixed; V-Five's (one GP9001, 10 MHz) | machine/toaplan2_batsugun.cpp |
 | Truxton II's board: its memory map, RAM text tile graphics, and direct YM2151 + OKI | machine/toaplan2_truxton2.cpp |
+| FixEight's board: its memory map, RAM text tile graphics, scrambled V25 (`ts001turbo`), and 93C46 EEPROM | machine/toaplan2_fixeight.cpp |
 | The NEC V25 (Batsugun's and V-Five's sound CPU): the V20's instructions, its internal RAM and registers, its clock divider, the secure mode's scrambled opcodes | machine/v25.*, machine/toaplan_v25.h (MAME's tables: third_party/toaplan_v25_tables.h), tools/v25test |
 | The set: program halves, tiles (four planes from four ROMs), text, sound | runtime/romset_toaplan2.cpp |
 | The picture on the GPU: the software model's, sent each frame, turned and stretched | port/gpu_toaplan2.*, port/shaders/screen_tp2.frag |
@@ -254,6 +255,28 @@ documentation.
 - **Checked**: the translated program against the interpreter over 7,000 frames of the recipe's play; attract show
   against MAME; all six stage starts and boss trips on pictures; free play from the title and attract show; hits
   explained by the boxes read at 025792.
+
+## FixEight
+
+Toaplan's 1992 run-and-gun (`board = fixeight`, MAME's `fixeight`, Europe), on its TP-026 board. As with Batsugun,
+V-Five and Truxton II there is no FPGA core to be a reference, so the board is as MAME's fixeight.cpp describes it,
+read as documentation.
+
+- **One GP9001, RAM text tiles, and a scrambled V25**: 68000 at 16 MHz with 16 KB of work RAM, GP9001 at 300000 (VINT
+  level 4), palette at 400000, text tilemap at 500000, 64 KB RAM text tile graphics at 600000 (`textDx = 0x1D5`, as
+  Truxton II), line counter at 800000 (with horizontal-blank `hsync` enabled for its boot RAM check), and V25 reset on
+  bit 3 of 700001. The V25 runs at 16 MHz with MAME's `ts001turbo` opcode table, driving YM2151 (3.375 MHz) at
+  0000A/0000B, OKI MSM6295 (1 MHz, pin 7 high) at 0000C, and a 93C46 16-bit EEPROM (`fixeight.nv`, kept as `eeprom.bin`
+  in saves) on port P0 (bits 4–6 CS/CLK/DI, bit 7 DO).
+- **The training features** (games/fixeight/src): free play (a coin at Start), Start at stage (all seven stages, setting
+  `10067E`/`100680` at new game 001EC8), Straight to the boss (starts at each stage's pre-boss checkpoint area in
+  `10067C` and walks/shoots into the boss arena until `100686` reaches the boss trigger row from 009240), Out of harm
+  (clearing the player hit bit at 0124EA and each frame), Bombs never run out (`100677`: 3) and Ships never run out
+  (`100671`: kept at 2), and Hit boxes: read at the game's own hit test (011F2E) for players, enemy bullets, enemies,
+  and player shots.
+- **Checked**: the translated program against the interpreter over 7,000 frames of the recipe's play; attract show
+  against MAME (notice screen 0/76,800 differing pixels); all seven stage starts and boss trips; hit boxes read at
+  011F2E, free play, out of harm, and endless bombs/ships.
 
 ## Still to do
 

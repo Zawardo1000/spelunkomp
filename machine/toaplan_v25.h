@@ -14,5 +14,7 @@ using u8 = std::uint8_t; // (MAME's name for a byte, which its file uses)
 
 // V-Five's and Grind Stormer's (MAME's "nitro" table)
 inline constexpr const uint8_t *kNitro = toaplan_v25_tables::nitro_decryption_table;
+// FixEight's (MAME's "ts001turbo" table)
+inline constexpr const uint8_t *kTs001Turbo = toaplan_v25_tables::ts001turbo_decryption_table;
 
 } // namespace spelunk::toaplan_v25

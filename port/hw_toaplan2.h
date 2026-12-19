@@ -80,14 +80,14 @@ struct Hw {
     // (Battle Bakraid's EEPROM, its settings and high scores, kept in the saves folder; the other boards keep nothing)
     static constexpr const char *kFlashFile = "eeprom.bin";
     std::vector<uint8_t> Flash() const {
-        if (!board->Bakraid()) {
+        if (!board->HasEeprom()) {
             return {};
         }
         const uint8_t *bytes = reinterpret_cast<const uint8_t *>(board->eeprom.words);
         return std::vector<uint8_t>(bytes, bytes + board->eeprom.Size());
     }
     bool PutFlash(const std::vector<uint8_t> &kept) {
-        if (!board->Bakraid() || kept.size() != board->eeprom.Size()) {
+        if (!board->HasEeprom() || kept.size() != board->eeprom.Size()) {
             return false;
         }
         std::memcpy(board->eeprom.words, kept.data(), kept.size());

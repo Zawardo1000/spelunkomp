@@ -371,6 +371,16 @@
 		<rom name="cv01-u49.bin" size="2097152" crc="d21cdda7" sha1="cace4650de580c3c4a037f1f5c32bfc1846b383c"/>
 		<rom name="cv01-u50.bin" size="2097152" crc="7a344417" sha1="828bd8f95d2fcc34407e17629ccafc904a4ea12d"/>
 	</game>
+	<game name="fixeight">
+		<description>FixEight (Europe)</description>
+		<year>1992</year>
+		<manufacturer>Toaplan</manufacturer>
+		<rom name="tp-026-1" size="524288" crc="f7b1746a" sha1="0bbea6f111b818bc9b9b2060af4fe900f37cf7f9"/>
+		<rom name="tp-026-2" size="262144" crc="85063f1f" sha1="1bf4d77494de421c98f6273b9876e60d827a6826"/>
+		<rom name="tp-026-3" size="2097152" crc="e5578d98" sha1="280d2b716d955e767d311fc9596823852435b6d7"/>
+		<rom name="tp-026-4" size="2097152" crc="b760cb53" sha1="bc9c5e49e45cdda0f774be0038aa4deb21d4d285"/>
+		<rom name="fixeight.nv" size="128" crc="02e925d0" sha1="5839d10aceff84916ea99e9c6afcdc90eef7468b"/>
+	</game>
 	<game name="futari10" cloneof="futari15" romof="futari15">
 		<description>Mushihime-Sama Futari Ver 1.0 (Japan, 2006/10/23 MASTER VER.)</description>
 		<year>2006</year>

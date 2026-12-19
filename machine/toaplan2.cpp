@@ -24,21 +24,23 @@ Toaplan2::Toaplan2()
 }
 
 bool Toaplan2::SetBoard(const std::string &name) {
-    if (name != "bgaregga" && name != "sstriker" && name != "kingdmgp" && name != "batrider" && name != "bbakraid" && name != "batsugun" && name != "vfive" && name != "truxton2") {
+    if (name != "bgaregga" && name != "sstriker" && name != "kingdmgp" && name != "batrider" && name != "bbakraid" && name != "batsugun" && name != "vfive" && name != "truxton2" && name != "fixeight") {
         return false;
     }
     boardName = name;
     m_bakraid = name == "bbakraid";
     m_vfive = name == "vfive";
     m_truxton2 = name == "truxton2";
+    m_fixeight = name == "fixeight";
     m_batsugun = name == "batsugun" || m_vfive;
     lineCycles = m_vfive ? kLineCycles * 10 / 16 : kLineCycles;
     m_batrider = name == "batrider" || m_bakraid;
     eeprom.c66 = eeprom.eightBit = m_bakraid;
     cpu.ramBase = m_batrider ? 0x200000 : 0x100000;
+    cpu.ramSize = m_fixeight ? 0x4000 : 0x10000;
     video.banked = m_batrider;
-    video.hasText = video.hasText || m_batrider || m_truxton2;
-    video.textDx = m_truxton2 ? 0x1D5 : 0x1D4;
+    video.hasText = video.hasText || m_batrider || m_truxton2 || m_fixeight;
+    video.textDx = m_truxton2 || m_fixeight ? 0x1D5 : 0x1D4;
     cpu.accessWait = m_batrider ? &Toaplan2::BatriderWait : nullptr;
     cpu.accessWaitBoard = this;
     // (Sorcer Striker's board and Kingdom Grandprix's, Mahou Daisakusen's and Shippu Mahou Daisakusen's in MAME)
@@ -66,14 +68,16 @@ void Toaplan2::Reset() {
     z80.ymz.rom = soundRom.data();
     z80.ymz.romSize = static_cast<uint32_t>(soundRom.size());
     z80.dips = dips;
-    z80.Reset(m_truxton2 ? CaveZ80::Kind::Truxton2 : m_vfive ? CaveZ80::Kind::Vfive : m_batsugun ? CaveZ80::Kind::Batsugun : m_bakraid ? CaveZ80::Kind::Bakraid : m_batrider ? CaveZ80::Kind::Batrider : m_sstriker ? CaveZ80::Kind::Mahoudai : CaveZ80::Kind::Garegga);
+    z80.inputs = inputs;
+    z80.eeprom = &eeprom;
+    z80.Reset(m_fixeight ? CaveZ80::Kind::Fixeight : m_truxton2 ? CaveZ80::Kind::Truxton2 : m_vfive ? CaveZ80::Kind::Vfive : m_batsugun ? CaveZ80::Kind::Batsugun : m_bakraid ? CaveZ80::Kind::Bakraid : m_batrider ? CaveZ80::Kind::Batrider : m_sstriker ? CaveZ80::Kind::Mahoudai : CaveZ80::Kind::Garegga);
     video.Reset();
     video2.Reset();
     if (m_batrider) {
         std::memset(video.objectBank, 0, sizeof video.objectBank);
         video.textPixels.assign(0x8000 * 2, 0);
     }
-    if (m_truxton2) {
+    if (m_truxton2 || m_fixeight) {
         video.textGfxRam.assign(0x8000, 0);
         video.textPixels.assign(0x10000, 0);
     }
@@ -161,9 +165,9 @@ void Toaplan2::RunFrame() {
 // and the sync and blank signals (0: on)
 uint16_t Toaplan2::LineCounter(uint64_t at) const {
     const unsigned vpos = Line(at);
-    // (the core leaves the video module's sync window unconnected, so it reads 0 to 0: no line has hsync, and vsync
-    // is on line 0 alone)
-    const bool hsync = false, vsync = vpos == 0;
+    // (the Raizing FPGA core leaves the video module's sync window unconnected, so hsync is never set there; FixEight
+    // waits on hsync/vsync bit 8 every scanline during its boot RAM check)
+    const bool hsync = m_fixeight && Pixel(at) >= 320, vsync = vpos == 0;
     uint16_t value = 0xFF00;
     if (hsync) {
         value &= ~0x8000;
@@ -187,6 +191,9 @@ uint16_t Toaplan2::Fetch16(uint32_t address) {
 
 uint16_t Toaplan2::Read16(uint32_t address) {
     address &= 0xFFFFFE;
+    if (m_fixeight) {
+        return FixeightRead16(address);
+    }
     if (m_truxton2) {
         return Truxton2Read16(address);
     }
@@ -277,6 +284,10 @@ uint16_t Toaplan2::Read16(uint32_t address) {
 
 uint8_t Toaplan2::Read8(uint32_t address) {
     address &= 0xFFFFFF;
+    if (m_fixeight && address >= 0x104000) {
+        const uint16_t word = FixeightRead16(address & 0xFFFFFE);
+        return static_cast<uint8_t>((address & 1) ? word : word >> 8);
+    }
     if (m_truxton2 && address >= 0x110000) {
         const uint16_t word = Truxton2Read16(address & 0xFFFFFE);
         return static_cast<uint8_t>((address & 1) ? word : word >> 8);
@@ -300,6 +311,10 @@ uint8_t Toaplan2::Read8(uint32_t address) {
 }
 
 void Toaplan2::WriteByteOrWord(uint32_t address, uint16_t value, uint16_t mask) {
+    if (m_fixeight) {
+        FixeightWrite(address, value, mask);
+        return;
+    }
     if (m_truxton2) {
         Truxton2Write(address, value, mask);
         return;
@@ -472,7 +487,7 @@ void Toaplan2::Serialize(Archive &ar) {
         ar.Pod(m_soundIrq);
         ar.Pod(m_busRequest);
     }
-    if (m_bakraid) {
+    if (HasEeprom()) {
         eeprom.Serialize(ar);
     }
     if (!ar.Saving()) {

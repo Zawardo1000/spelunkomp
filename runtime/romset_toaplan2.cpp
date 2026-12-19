@@ -161,7 +161,13 @@ bool LoadSet(const std::string &where, const GameConfig &config, Toaplan2 &board
                 missing = "eeprom";
                 continue;
             }
-            std::memcpy(board.eeprom.words, parts[0].data(), parts[0].size());
+            if (board.eeprom.eightBit) {
+                std::memcpy(board.eeprom.words, parts[0].data(), parts[0].size());
+            } else {
+                for (size_t i = 0; i * 2 + 1 < parts[0].size(); i++) {
+                    board.eeprom.words[i] = static_cast<uint16_t>((parts[0][i * 2] << 8) | parts[0][i * 2 + 1]);
+                }
+            }
         }
         board.Reset();
         return true;

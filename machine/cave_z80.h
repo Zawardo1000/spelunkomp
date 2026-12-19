@@ -33,6 +33,7 @@
 // mix are as MAME's cave.cpp has them (BSD-3-Clause, Luca Elia): see THIRD_PARTY_NOTICES.md.
 #pragma once
 
+#include "eeprom93c46.h"
 #include "okim6295.h"
 #include "v25.h"
 #include "ymz280b.h"
@@ -48,10 +49,10 @@ class Archive;
 
 class CaveZ80 : public Z80Bus {
 public:
-    enum class Kind { Mazinger, AirGallet, Hotdogst, Garegga, Mahoudai, Batrider, Bakraid, Batsugun, Vfive, Truxton2 };
-    // (the boards whose sound is on a V25: Batsugun's, V-Five's)
+    enum class Kind { Mazinger, AirGallet, Hotdogst, Garegga, Mahoudai, Batrider, Bakraid, Batsugun, Vfive, Truxton2, Fixeight };
+    // (the boards whose sound is on a V25: Batsugun's, V-Five's, FixEight's)
     static bool IsV25(Kind kind) {
-        return kind == Kind::Batsugun || kind == Kind::Vfive;
+        return kind == Kind::Batsugun || kind == Kind::Vfive || kind == Kind::Fixeight;
     }
     // (Truxton II's board: no sound CPU; the 68000 drives the YM2151 and OKI directly)
     static bool IsDirect(Kind kind) {
@@ -90,6 +91,9 @@ public:
     }
     // (Batsugun's board) the DIP switches the V25 reads at its ports (the board's: SW1, SW2, the region jumpers)
     const uint16_t *dips = nullptr;
+    // (FixEight's board) the player inputs the V25 reads in memory and the 93C46 EEPROM on its P0 port
+    const uint32_t *inputs = nullptr;
+    Eeprom93c46 *eeprom = nullptr;
     // (Batsugun's board) the V25 held in reset (bit 5 of the 68000's 20001D, 0), or let go and begun from its reset at
     // the 68000's time `cpuCycles`
     void HoldV25(bool hold, uint64_t cpuCycles);
@@ -238,6 +242,7 @@ private:
         uint8_t Read8(uint32_t address) override;
         void Write8(uint32_t address, uint8_t value) override;
         uint8_t ReadPort(int which) override;
+        void WritePort(int which, uint8_t value) override;
     };
     V25Side m_v25Bus{*this};
     std::unique_ptr<V25> m_v25;

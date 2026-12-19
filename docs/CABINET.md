@@ -85,6 +85,7 @@ in-game menu.
 | ESP Ra.De. | `esprade` |
 | Espgaluda | `espgal` |
 | Espgaluda II | `espgal2` |
+| FixEight | `fixeight` |
 | Guwange | `guwange` |
 | Guwange Blue Label | `guwanges` |
 | Hotdog Storm | `hotdogst` |
