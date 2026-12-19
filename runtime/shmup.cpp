@@ -160,6 +160,18 @@ void Install(Board &board, const Facts &facts) {
     g_board = &board;
     ClearHooks();
     if (!HasStageStart(facts)) {
+        if (facts.hitTest && facts.hitBoxes) {
+            g_hitFacts = &facts;
+            g_hitBoard = &board;
+            AddHook(facts.hitTest, "shmup: hit test", [](M68K &) {
+                if (g_caughtFrame != g_hitBoard->frame) {
+                    g_caught.clear();
+                    g_caughtFrame = g_hitBoard->frame;
+                }
+                g_hitFacts->hitBoxes(*g_hitBoard, g_caught);
+                return false;
+            });
+        }
         return;
     }
     // A real game begins: the stage it begins at is ours to choose (the attract show's demonstration begins its games
@@ -204,6 +216,18 @@ void Install(Board &board, const Facts &facts) {
         }
         return false;
     });
+    if (facts.hitTest && facts.hitBoxes) {
+        g_hitFacts = &facts;
+        g_hitBoard = &board;
+        AddHook(facts.hitTest, "shmup: hit test", [](M68K &) {
+            if (g_caughtFrame != g_hitBoard->frame) {
+                g_caught.clear();
+                g_caughtFrame = g_hitBoard->frame;
+            }
+            g_hitFacts->hitBoxes(*g_hitBoard, g_caught);
+            return false;
+        });
+    }
 }
 
 #else

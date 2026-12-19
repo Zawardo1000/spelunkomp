@@ -661,6 +661,15 @@
 		<rom name="ra-ma-01_02.u66" size="65536" crc="eabfa46d" sha1="402c99ebf88f9025f74f0a28ced22b7882a65eb3"/>
 		<rom name="ra-ma-01_05.u81" size="32768" crc="88b58841" sha1="1d16b538c11a291bd1f46a510bfbd6259b45a0b5"/>
 	</game>
+	<game name="truxton2">
+		<description>Truxton II / Tatsujin Oh</description>
+		<year>1992</year>
+		<manufacturer>Toaplan</manufacturer>
+		<rom name="tp024_1.bin" size="524288" crc="f5cfe6ee" sha1="30979888a4cd6500244117748f28386a7e20a169"/>
+		<rom name="tp024_2.bin" size="524288" crc="f2f6cae4" sha1="bb4e8c36531bed97ced4696ca12fd40ede2531aa"/>
+		<rom name="tp024_4.bin" size="1048576" crc="805c449e" sha1="fdf985344145bd320b88b9b0c25e73066c9b2ada"/>
+		<rom name="tp024_3.bin" size="1048576" crc="47587164" sha1="bac493e2d5507286b984957b289c929335d27eaa"/>
+	</game>
 	<game name="vfive" cloneof="grindstm" romof="grindstm">
 		<description>V-Five (Japan)</description>
 		<year>1993</year>

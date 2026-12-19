@@ -7,7 +7,7 @@ and a Z80 for sound with a YM2151 and an OKI MSM6295. Its frame, as the Raizing 
 432 pixels at 6.75 MHz (64 microseconds a line): 59.41 Hz.
 
 The toolkit's fourth hardware, and its first not from Cave: `hardware = toaplan2` in game.cfg, with `board =` for the
-game's memory map (`bgaregga`, `sstriker`, `kingdmgp`, `batrider`, `bbakraid`, `batsugun`, `vfive`). The build defines `SPELUNK_CAVE68K` (everything that is the 68000's is
+game's memory map (`bgaregga`, `sstriker`, `kingdmgp`, `batrider`, `bbakraid`, `batsugun`, `vfive`, `truxton2`). The build defines `SPELUNK_CAVE68K` (everything that is the 68000's is
 shared) and `SPELUNK_TOAPLAN2`, and `Board` is `Toaplan2` (machine/board.h). The game program's loop
 (port/main.cpp) gets what is the board's own from port/hw_toaplan2.h. Issue #240 is the plan: Battle Garegga first,
 then Armed Police Batrider and Battle Bakraid, then Mahou Daisakusen, Shippu Mahou Daisakusen and Truxton II, the
@@ -21,6 +21,7 @@ games whose sound is on a V25 (Batsugun, Dogyuun, V-Five, Fix Eight) after them.
 | The GP9001: its memory and registers through the indirect port, sprites, layers, priorities, the text layer, the picture (the software model) | machine/gp9001.* |
 | The sound side: the Z80, its latch from the 68000, the YM2151, the OKI paged as an NMK112 pages it (Sorcer Striker's and Kingdom Grandprix's: no latch, the YM2151 at 3.375 MHz, the OKI at 1 MHz) | machine/cave_z80.* (`Kind::Garegga`, `Kind::Mahoudai`), machine/okim6295.*, third_party/ymfm* |
 | Batsugun's board: its memory map, the second GP9001 and the two chips' pictures mixed; V-Five's (one GP9001, 10 MHz) | machine/toaplan2_batsugun.cpp |
+| Truxton II's board: its memory map, RAM text tile graphics, and direct YM2151 + OKI | machine/toaplan2_truxton2.cpp |
 | The NEC V25 (Batsugun's and V-Five's sound CPU): the V20's instructions, its internal RAM and registers, its clock divider, the secure mode's scrambled opcodes | machine/v25.*, machine/toaplan_v25.h (MAME's tables: third_party/toaplan_v25_tables.h), tools/v25test |
 | The set: program halves, tiles (four planes from four ROMs), text, sound | runtime/romset_toaplan2.cpp |
 | The picture on the GPU: the software model's, sent each frame, turned and stretched | port/gpu_toaplan2.*, port/shaders/screen_tp2.frag |
@@ -230,6 +231,29 @@ driver), so the board is as MAME's vfive.cpp describes it, read as documentation
   bit 13: the shots hurt them) and the shots, as the game tests them (1F532).
 - **Checked**: the translated program against the interpreter over 7,000 frames of the recipe's play; each stage's
   start and its boss reached, on pictures; free play from the attract show and from the title.
+
+## Truxton II
+
+Toaplan's 1992 game (`board = truxton2`, MAME's `truxton2`: Tatsujin Oh), on its TP-024 board. As with Batsugun and
+V-Five there is no FPGA core to be a reference, so the board is as MAME's truxton2.cpp describes it, read as
+documentation.
+
+- **No sound CPU**: the 68000 at 16 MHz drives the YM2151 (3.375 MHz) at 700015/700017 and the OKI MSM6295 (4 MHz,
+  pin 7 low) at 700011 directly (`CaveZ80::Kind::Truxton2`). The 68000's program ROM (`tp024_1.bin`) is big-endian
+  (`program_be = 1` in game.cfg).
+- **One GP9001 and a RAM text layer**: the GP9001 is at 200000 (interrupt level 2, cleared by register 0E or 0F),
+  palette at 300000, text tilemap/line-select/line-scroll at 400000, and 1,024 8 x 8 text tiles in 64 KB of RAM at
+  500000 (two 4-bit pixels in each word's low byte; `textDx = 0x1D5`). The board's frame is the shared 263 lines
+  (MAME's driver has 262).
+- **The training features** (games/truxton2/src): free play (a coin at Start), Start at stage (all six stages, setting
+  the new game's starting scroll `0xC(a5)` at 023096 to each stage's checkpoint from 000C7A: 0, 0x1C0000, 0x380000,
+  0x540000, 0x700000, 0x8C0000), Straight to the boss (the scroll reaching each stage's boss range from the music table
+  at 000C46), Out of harm (clearing the ship's hit bit at 0017D4 so SW2 bit 6's pause and infinite bombs side effects
+  stay off), Bombs never run out (10042D: 3) and Ships never run out (100429: kept at 2), and Hit boxes: read at the
+  game's own hit test (025792) for ships, enemy bullets, enemies (body vs ground), player shots, and bombs.
+- **Checked**: the translated program against the interpreter over 7,000 frames of the recipe's play; attract show
+  against MAME; all six stage starts and boss trips on pictures; free play from the title and attract show; hits
+  explained by the boxes read at 025792.
 
 ## Still to do
 

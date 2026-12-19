@@ -136,6 +136,14 @@ void Gp9001::TextTilesFromRam(const uint8_t *bigEndian, size_t bytes) {
     }
 }
 
+void Gp9001::WriteTextGfx(uint32_t wordIndex, uint16_t value, uint16_t mask) {
+    uint16_t &into = textGfxRam[wordIndex];
+    into = static_cast<uint16_t>((into & ~mask) | (value & mask));
+    const uint8_t low = static_cast<uint8_t>(into & 0xFF);
+    textPixels[wordIndex * 2] = low >> 4;
+    textPixels[wordIndex * 2 + 1] = low & 15;
+}
+
 void Gp9001::LatchSprites() {
     std::memcpy(spriteBuffer.data(), vram.data() + 0x1800, 0x400 * 2);
 }
@@ -349,6 +357,17 @@ void Gp9001::Serialize(Archive &ar) {
     if (banked) {
         ar.Pod(objectBank);
         ar.Vec(textPixels);
+    }
+    if (!textGfxRam.empty()) {
+        ar.Vec(textGfxRam);
+        if (!ar.Saving()) {
+            textPixels.resize(textGfxRam.size() * 2);
+            for (size_t n = 0; n < textGfxRam.size(); n++) {
+                const uint8_t low = static_cast<uint8_t>(textGfxRam[n] & 0xFF);
+                textPixels[n * 2] = low >> 4;
+                textPixels[n * 2 + 1] = low & 15;
+            }
+        }
     }
 }
 

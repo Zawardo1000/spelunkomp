@@ -151,6 +151,10 @@ public:
     void Write16(uint32_t address, uint16_t value) override;
     uint16_t Fetch16(uint32_t address) override;
     bool IsMemory(uint32_t address) const override {
+        if (m_truxton2) {
+            // (the program, work RAM, palette, text layer and text tile graphics RAM)
+            return address < 0x110000 || (address >= 0x300000 && address < 0x301000) || (address >= 0x400000 && address < 0x404000) || (address >= 0x500000 && address < 0x510000);
+        }
         if (m_batsugun) {
             // (the program and work RAM; the palette)
             return address < 0x110000 || (address >= 0x400000 && address < 0x401000);
@@ -197,6 +201,10 @@ private:
     // (V-Five's board, Toaplan's TP-027: Batsugun's map with one GP9001 and 16 KB of work RAM, the V25's opcodes
     // scrambled, the 68000 and the V25 at 10 MHz; m_batsugun is set too)
     bool m_vfive = false;
+    // (Truxton II's board, Toaplan's TP-024: machine/toaplan2_truxton2.cpp)
+    bool m_truxton2 = false;
+    uint16_t Truxton2Read16(uint32_t address);
+    void Truxton2Write(uint32_t address, uint16_t value, uint16_t mask);
     uint16_t BatsugunRead16(uint32_t address);
     void BatsugunWrite(uint32_t address, uint16_t value, uint16_t mask);
     void BatsugunDraw();

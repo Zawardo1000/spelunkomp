@@ -47,6 +47,9 @@ struct Gp9001 {
     uint8_t objectBank[8] = {};
     // (Batrider's board: the text layer's tiles are RAM, copied from work RAM at power on: 1,024 tiles of 32 bytes)
     void TextTilesFromRam(const uint8_t *bigEndian, size_t bytes);
+    // (Truxton II's board: 1,024 text tiles in 64 KB of RAM at 500000, two 4-bit pixels in each word's low byte)
+    std::vector<uint16_t> textGfxRam;
+    void WriteTextGfx(uint32_t wordIndex, uint16_t value, uint16_t mask);
     std::vector<uint16_t> spriteBuffer;  // the list as copied at the last blank (1,024 words)
     std::vector<uint16_t> palette;       // 2,048 words: xBBBBBGGGGGRRRRR
     std::vector<uint16_t> textRam;       // 4,096 words: the text layer's tiles (64 x 32) and what follows them

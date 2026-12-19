@@ -48,10 +48,14 @@ class Archive;
 
 class CaveZ80 : public Z80Bus {
 public:
-    enum class Kind { Mazinger, AirGallet, Hotdogst, Garegga, Mahoudai, Batrider, Bakraid, Batsugun, Vfive };
+    enum class Kind { Mazinger, AirGallet, Hotdogst, Garegga, Mahoudai, Batrider, Bakraid, Batsugun, Vfive, Truxton2 };
     // (the boards whose sound is on a V25: Batsugun's, V-Five's)
     static bool IsV25(Kind kind) {
         return kind == Kind::Batsugun || kind == Kind::Vfive;
+    }
+    // (Truxton II's board: no sound CPU; the 68000 drives the YM2151 and OKI directly)
+    static bool IsDirect(Kind kind) {
+        return kind == Kind::Truxton2;
     }
     // (their V25's clock: Batsugun's 16 MHz, V-Five's 10, each the board's 68000's own)
     static uint64_t V25Hz(Kind kind) {
@@ -78,11 +82,11 @@ public:
     void Reset(Kind kind, uint64_t cpuCycles = 0);
     // The Z80's cycles in a second, and how many of the 68000's cycles (16 MHz; the V25 boards' their own) one is
     uint64_t Hz() const {
-        return IsV25(m_kind) ? V25Hz(m_kind) : m_kind == Kind::AirGallet ? 8000000 : Batrider() ? 5333333 : 4000000;
+        return IsV25(m_kind) ? V25Hz(m_kind) : IsDirect(m_kind) ? 16000000 : m_kind == Kind::AirGallet ? 8000000 : Batrider() ? 5333333 : 4000000;
     }
-    // (the V25 boards' 68000 runs at the V25's clock: one each)
+    // (the V25 and direct boards' 68000 runs at the same clock: one each)
     unsigned CpuCyclesPerCycle() const {
-        return IsV25(m_kind) ? 1 : m_kind == Kind::AirGallet ? 2 : Batrider() ? 3 : 4;
+        return IsV25(m_kind) || IsDirect(m_kind) ? 1 : m_kind == Kind::AirGallet ? 2 : Batrider() ? 3 : 4;
     }
     // (Batsugun's board) the DIP switches the V25 reads at its ports (the board's: SW1, SW2, the region jumpers)
     const uint16_t *dips = nullptr;
@@ -91,6 +95,11 @@ public:
     void HoldV25(bool hold, uint64_t cpuCycles);
     // Brings the Z80 and the chips up to the 68000's time (its cycles since reset)
     void RunTo(uint64_t cpuCycles);
+    // (Truxton II's board: the 68000 drives the YM2151 and OKI directly)
+    uint8_t DirectYmRead(uint8_t port, uint64_t cpuCycles, bool sideRun);
+    void DirectYmWrite(uint8_t port, uint8_t value, uint64_t cpuCycles);
+    uint8_t DirectOkiRead(uint64_t cpuCycles, bool sideRun);
+    void DirectOkiWrite(uint8_t value, uint64_t cpuCycles);
 
     // --- the 68000's side ---
     // A command written: the latch, and the Z80's NMI if the last one has been read

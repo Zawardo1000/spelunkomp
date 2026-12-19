@@ -90,15 +90,18 @@ bool LoadSet(const std::string &where, const GameConfig &config, Toaplan2 &board
             }
             return true;
         };
-        // The program: the even bytes and the odd; or one 16-bit ROM, each word's low byte first (Sorcer Striker's)
+        // The program: the even bytes and the odd; or one 16-bit ROM, each word's low byte first (Sorcer Striker's,
+        // V-Five's) or high byte first when `program_be = 1` (Truxton II's)
         std::vector<std::vector<uint8_t>> halves;
         if (!files("program", halves)) {
             continue;
         }
         if (halves.size() == 1 && halves[0].size() % 2 == 0) {
             board.program = halves[0];
-            for (size_t n = 0; n < board.program.size(); n += 2) {
-                std::swap(board.program[n], board.program[n + 1]);
+            if (value("program_be") != "1") {
+                for (size_t n = 0; n < board.program.size(); n += 2) {
+                    std::swap(board.program[n], board.program[n + 1]);
+                }
             }
         } else if (halves.size() % 2 != 0) {
             missing = "program";
