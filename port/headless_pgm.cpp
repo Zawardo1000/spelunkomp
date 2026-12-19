@@ -75,6 +75,7 @@
 #include "../runtime/score_table.h"
 #include "frame_dump.h"
 #include "png_write.h"
+#include "state_file.h"
 
 #include <algorithm>
 #include <cctype>
@@ -386,7 +387,7 @@ int main(int argc, char **argv) {
     }
     if (!loadState.empty()) {
         std::vector<uint8_t> data;
-        if (!ReadWholeFile(loadState, data)) {
+        if (!ReadWholeFile(loadState, data) || !UnpackState(data)) {
             fprintf(stderr, "cannot read %s\n", loadState.c_str());
             return 1;
         }
@@ -627,12 +628,14 @@ int main(int argc, char **argv) {
             }
         }
         if (const auto it = saveStates.find(done); it != saveStates.end()) {
-            std::vector<uint8_t> data;
+            std::vector<uint8_t> data, packed;
             Archive ar(data, true);
             board->Serialize(ar);
-            if (FILE *out = fopen(it->second.c_str(), "wb")) {
-                fwrite(data.data(), 1, data.size(), out);
-                fclose(out);
+            if (PackState(data, packed)) {
+                if (FILE *out = fopen(it->second.c_str(), "wb")) {
+                    fwrite(packed.data(), 1, packed.size(), out);
+                    fclose(out);
+                }
             }
         }
     }
