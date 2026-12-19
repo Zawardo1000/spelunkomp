@@ -42,6 +42,12 @@ constexpr uint32_t kHitTest = 0x0C05B3E0u;
 // The ship's box: a pointer at record+0xE8 (read by 0x0C05F9D0), 0 while out of harm; boxes as Mushihimesama's (the
 // position at +12/+16, how far it reaches right +20, left +24, up +28, down +32, all 16.16)
 constexpr uint32_t kShipBox = kShipRecord + 0xE8u;
+// Set (0x10000) from a hit until the next ship comes in, as it falls (the record + 0xF4, as Mushihimesama's + 0xBC;
+// read across two losses, 2026-12-19): kShipState counts the hits, so it cannot tell
+constexpr uint32_t kShipFalling = kShipRecord + 0xF4u;
+// Where the game's steering takes the ship (kShipAt's across and up, in pixels): measured with the finger followed to
+// each corner, 2026-12-19
+constexpr float kShipAcross[2] = {8.0f, 232.0f}, kShipUp[2] = {26.0f, 280.0f};
 // The bullets: a pointer at kBullets to a block where the list is at +0x7A000 and the count at +0x7E000 (0x0C08EE40);
 // entries of 8 bytes, the bullet's record at +4, its position at +12, +16
 constexpr uint32_t kBullets = 0x0C19CC40u;

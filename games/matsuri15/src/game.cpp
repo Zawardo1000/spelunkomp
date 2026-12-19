@@ -5,6 +5,7 @@
 #include "matsuri15.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace spelunk {
 
@@ -76,6 +77,35 @@ namespace {
             out.push_back({y - r, x - r, y + r, x + r, HitBox::Ship});
         }
     }
+    // A game is being played (as Mushihimesama's: player 1's record set up and the ship put in place)
+    bool Playing(const Board &board) {
+        return Long(board, matsuri15::kShipRecord) != 0 && Long(board, matsuri15::kShipX) != 0;
+    }
+    // Touch movement 1:1 (Game::moveShip): the ship's place written where the game keeps it (kShipAt), as the hit
+    // boxes read it back (the board's across is the game's up, its down the game's across); while the player has the
+    // ship (never as it falls after a hit: held up, the loss would never end), and within where the game's own
+    // steering takes it. As Mushihimesama's
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        using namespace matsuri15;
+        if (!Playing(board) || Long(board, kShipFalling) != 0) {
+            return false;
+        }
+        const float across = std::clamp(y, kShipAcross[0], kShipAcross[1]), up = std::clamp(x, kShipUp[0], kShipUp[1]);
+        x = up;
+        y = across;
+        if (put) {
+            auto write = [&board](uint32_t address, float value) {
+                const uint32_t fixed = static_cast<uint32_t>(static_cast<int32_t>(std::lround(value * 65536.0f)));
+                for (int i = 0; i < 4; i++) {
+                    board.cpu.NoteRamWrite(address + i); // (kept and put back with the rest: rewind, the practice point)
+                    board.ram[(address + i) & (SH3::kRamSize - 1)] = static_cast<uint8_t>(fixed >> (24 - i * 8));
+                }
+            };
+            write(kShipAt, across);
+            write(kShipAt + 4, up);
+        }
+        return true;
+    }
 } // namespace
 
 const Game &ThisGame() {
@@ -99,6 +129,7 @@ const Game &ThisGame() {
             return playing ? static_cast<int>(std::min<uint32_t>(Long(board, matsuri15::kStage), 4)) : -1;
         };
         g.stageNames = f.stages;
+        g.moveShip = MoveShip;
         return g;
     }();
     return game;
