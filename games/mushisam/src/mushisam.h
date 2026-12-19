@@ -37,6 +37,14 @@ constexpr uint32_t kShipX = 0x0C1ED388u;      // where the ship is (16.16; the s
 constexpr uint32_t kShipY = 0x0C1ED38Cu;
 // The frames the ship is still out of harm for (0x97 as it appears, counted down): held up, nothing hits it
 constexpr uint32_t kSafeFrames = 0x0C1ED3E8u;
+// (kShipState is not only 1 and 2: read through a game's start and two hits, 2026-12-19, it is 0 from the game's
+// start, 1 once its first frames out of harm are over, and one more at each hit: 2 at the first, 3 at the second)
+// A hit ship falls off the bottom of the picture on its own while this word is set (0x10000, from the hit until the
+// next ship comes in, out of harm: read at both hits, 2026-12-19); the game ends the loss only once it has fallen
+constexpr uint32_t kShipFalling = 0x0C1ED40Cu; // (the ship record + 0xBC)
+// Where the game's steering takes the ship (kShipAt's across and up, in pixels: the stick held against each edge,
+// 2026-12-19, 8 to 232 across, 51.6 to 280 up); the 1:1 movement keeps within it
+constexpr float kShipAcross[2] = {8.0f, 232.0f}, kShipUp[2] = {51.6f, 280.0f};
 
 // --- What hits the ship (the game's hit test at kHitTest, called each frame with the ship's record in r4) ---
 // Found 2026-11-11: the ship's state (+0x30) set to 2 as it is hit, by 0x0C05F290 called from the test.

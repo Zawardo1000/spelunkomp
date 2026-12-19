@@ -15,6 +15,10 @@
 // memory (its hit box, Game::hitBoxes), and the stick is pushed each frame toward where the finger says, let go
 // within half the ship's step of it; with no ship (a title, a choice of ship, the in-game menu) the finger is a stick
 // centred where it went down.
+// 1:1 (the Touch movement 1:1 feature, where the game can: Game::moveShip): following the finger, the ship is put
+// where the finger says as the game reads its controls, however far it went since the last frame, instead of the
+// stick pushed toward it at the game's own speed; the game's own edges hold it, and the finger is tied to it again
+// there and as a lost ship comes back.
 // A finger is read when the game reads its controls (Feed, from the port's read), as the keys are: no frame later.
 #pragma once
 
@@ -32,7 +36,9 @@ namespace port {
 class TouchControls {
 public:
     // `buttons`: the game's names for its buttons ("Shot|Bomb|...")
-    explicit TouchControls(const std::string &buttons);
+    // (autoShotHides: the game's buttons, by their names in buttons, not shown with Auto shot: game.cfg's
+    // touch_auto_shot_hides)
+    explicit TouchControls(const std::string &buttons, const std::string &autoShotHides = "");
     // The window's size in its pixels, and where the picture is in it
     void Layout(int width, int height, const SDL_FRect &picture);
     // An event of the window's: a finger's is the controls' (true); a gamepad's or a key's hides them
@@ -58,16 +64,31 @@ public:
         std::function<void(float dx, float dy, float &x, float &y)> fromWindow;
         // Some games draw a ship on their selection screen. It still needs normal confirm input.
         std::function<bool()> playing;
+        // (Direct: (x, y), in where's pixels, brought within where the game takes the ship and given back so, and the
+        // ship put there at once if `put`; false: not now, or the game cannot)
+        std::function<bool(float &x, float &y, bool put)> moveTo;
+        // (Auto shot: whether the player's shots are out, where the game's hit boxes give them. None for a while with
+        // the shot held is a screen where the game does not let the ship fire, a boss's end and a stage's tally: the
+        // top button is the shot there, pressed to hurry it on, as before a game)
+        std::function<bool()> firing;
     };
     void SetShip(Ship ship) {
         m_ship = std::move(ship);
     }
     // Follow the finger (on) or the stick (the Touch movement feature)
     void Follow(bool on);
+    // Following the finger 1:1 (the Touch movement 1:1 feature, as Cave's own phone ports play): the ship put where
+    // the finger says each frame (Ship::moveTo), however far it went, instead of the stick pushed toward it at the
+    // game's own speed. Where the game cannot (no moveTo, or it says not now), the stick as before
+    void Direct(bool on);
     // Android's optional profile. Only offered for games with Shot and Bomb as the first two buttons.
     void AutoShot(bool on);
+    // Auto shot's FOCUS/RAPID and BOMB at the right (the left hand steers) instead of the left
+    void ButtonsRight(bool on);
     // (checks: a finger put down, moved and lifted, in the window's pixels, as a touch screen's would be)
-    void Scripted(SDL_EventType type, float x, float y);
+    void Scripted(SDL_EventType type, float x, float y, SDL_FingerID finger = 1);
+    // (checks: what the top button says now: SHOT, FOCUS or RAPID with Auto shot)
+    std::string TopLabel() const;
     // (checks: the last frame's steering, for a log)
     std::string Steering() const;
     // Their picture to be given again (TakePicture), to a presenter made anew
@@ -118,18 +139,27 @@ private:
     std::vector<Control> m_controls;
     std::vector<std::string> m_names; // the game's buttons'
     struct Finger {
-        int control; // the stick (-1), the finger followed (kFollowing) or a control
+        int control; // the stick (-1), the finger followed (kFollowing), a stray one (kStray) or a control
         int reads;   // frames it has been read in
         float x, y;  // where it went down, and where it is now
         float nowX, nowY;
     };
-    static constexpr int kFollowing = -2;
+    // (a stray finger: one put down away from the buttons while another holds the stick or is followed, as a thumb
+    // that missed its button does. It does nothing, and the other keeps steering; slid onto a button, it presses it)
+    static constexpr int kFollowing = -2, kStray = -3;
     // Following the finger: the ship's place and the finger's when the two were tied (none yet: tied at the next
     // frame with a ship), the ship's last place, and each way (across, down) the stick's push last frame (-1, 0, 1),
     // the ship's step at a push, and the frames pushed without it moving (at the screen's edge: the finger's further
     // way forgotten)
-    bool m_autoShot = false, m_focused = false, m_playing = false, m_stopped = false;
-    uint32_t m_fullAuto = 0;
+    // (Auto shot: on, FOCUS chosen (Shot held), a ship in play, FOCUS and BOMB at the right; the game's Full auto)
+    bool m_autoShot = false, m_focused = false, m_playing = false, m_buttonsRight = false;
+    uint32_t m_fullAuto = 0, m_autoShotHidden = 0;
+    int m_playingFor = 0; // (frames the ship has been in play, or not, against m_playing)
+    // (in play with the shot held, frames without the ship's shots: a second of them is a screen where it cannot fire,
+    // m_quiet, the top button the shot until its shots are out again; then FOCUS, from the shot, as a game begins)
+    int m_quietFor = 0;
+    bool m_quiet = false;
+    bool m_relayout = false; // (laid out again at the next Layout, the window the same)
     bool m_follow = false;
     Ship m_ship;
     struct Axis {
@@ -138,6 +168,18 @@ private:
     };
     bool m_tied = false;
     Axis m_axis[2];
+    // (Direct: on, and where the ship was to be after last frame, if it was put: a ship not there since was moved by
+    // the game, at the edge of its play or lost, and the finger is tied to it again where it is. The stick is pushed
+    // the way the ship goes, so that it leans as the game draws it moving, and the ship put a step short of where it
+    // is to be: the game's own step, learnt each way as it goes, straight and across (diagonally): m_step[axis][across],
+    // taken once two frames in a row went the same (one at the edge of its play, held there, is not its step)
+    bool m_direct = false, m_put = false;
+    float m_putAt[2] = {0, 0}, m_wrote[2] = {0, 0};
+    int m_pushed[2] = {0, 0};
+    float m_step[2][2] = {{2, 2}, {2, 2}}, m_went[2][2] = {{0, 0}, {0, 0}};
+    // (Direct, in the game's slowdown: frames of the screen in a row in which the game's own frame did not run, the
+    // ship not moved at all where it was put or pushed; the stick then held as it was, nothing put, until it runs)
+    int m_late = 0;
     float m_fingerX = 0, m_fingerY = 0;
     std::string m_steering;
     std::map<SDL_FingerID, Finger> m_fingers;            // each finger down

@@ -17,49 +17,166 @@ int main() {
         pad.AutoShot(true);
         pad.Follow(true);
         pad.Layout(1000, 500, {300, 0, 400, 500});
-        const float x = native ? 956 : 903;
+        // (FOCUS over BOMB at the left, near the edge; no Full auto button)
+        float column = 72;
+        const float focusY = 296, bombY = 418;
         auto tap = [&](float at, float y) {
             pad.Scripted(SDL_EVENT_FINGER_DOWN, at, y);
             pad.Scripted(SDL_EVENT_FINGER_UP, at, y);
         };
-        tap(x, 295);
+        // (the controls of the last of some frames: in play from a few frames on, out of it after a few more)
+        auto settle = [&](bool menu, int frames) {
+            unsigned bits = 0;
+            for (int i = 0; i < frames; ++i) {
+                bits = pad.Read(menu);
+            }
+            return bits;
+        };
+        tap(column, focusY);
         for (int i = 0; i < 4; ++i) assert(pad.Read(false) == shot);
         assert(pad.Read(false) == 0);
         playing = true;
-        assert(pad.Read(false) == rapid);
-        if (native) {
-            tap(744, 333);
-            assert(pad.Read(false) == 0);
-            tap(744, 333);
-            assert(pad.Read(false) == rapid);
-        }
-        tap(x, 295);
+        assert(settle(false, 4) == rapid);
+        tap(column, focusY);
         assert(pad.Read(false) == shot);
-        tap(150, 330);
+        tap(column, bombY);
         for (int i = 0; i < 4; ++i) assert(pad.Read(false) == (shot | bomb));
-        tap(x, 295);
+        tap(column, focusY);
+        assert(pad.Read(false) == rapid);
+        // (where Full auto's button was, at the right: the finger steers)
+        tap(744, 333);
         assert(pad.Read(false) == rapid);
         pad.Scripted(SDL_EVENT_FINGER_DOWN, 500, 250);
         assert(pad.Read(false) == rapid);
         pad.Scripted(SDL_EVENT_FINGER_MOTION, 530, 250);
         assert(pad.Read(false) == (rapid | 8));
         pad.Scripted(SDL_EVENT_FINGER_UP, 530, 250);
+        // The menu: no firing, at once (its choose is the shot)
         assert(pad.Read(true) == 0);
-        tap(x, 295);
+        tap(column, focusY);
         for (int i = 0; i < 4; ++i) assert(pad.Read(true) == shot);
+        assert(settle(false, 4) == rapid);
+        // A ship missing for a frame or two (a stage's tally): still in play, FOCUS and RAPID not flickering
+        playing = false;
+        assert(pad.Read(false) == rapid);
+        assert(pad.Read(false) == rapid);
+        playing = true;
         assert(pad.Read(false) == rapid);
         playing = false;
-        assert(pad.Read(false) == 0);
+        assert(settle(false, 12) == 0);
         playing = true;
+        assert(settle(false, 4) == rapid);
+        // FOCUS kept while there is no ship
+        tap(column, focusY);
+        assert(pad.Read(false) == shot);
+        playing = false;
+        settle(false, 12);
+        playing = true;
+        assert(settle(false, 4) == shot);
+        tap(column, focusY);
         assert(pad.Read(false) == rapid);
         SDL_Event key{};
         key.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
         pad.Event(key);
         assert(pad.Read(false) == 0);
         tap(500, 250);
-        assert(pad.Read(false) == rapid);
+        assert(settle(false, 4) == rapid);
+        // The buttons at the right (the left hand steering)
+        pad.ButtonsRight(true);
+        pad.Layout(1000, 500, {300, 0, 400, 500});
+        column = 1000 - 72;
+        tap(column, focusY);
+        assert(pad.Read(false) == shot);
+        tap(column, bombY);
+        for (int i = 0; i < 4; ++i) assert(pad.Read(false) == (shot | bomb));
+        tap(150, focusY); // (the left: steering now)
+        assert(pad.Read(false) == shot);
         pad.AutoShot(false);
         pad.Layout(1000, 500, {300, 0, 400, 500});
         assert(pad.Read(false) == 0);
+    }
+    // A boss's end and a stage's tally: the ship there and the shot held, but its shots not out for a second (the game
+    // does not let it fire): the top button the shot, held while touched, to hurry the tally on; FOCUS again once they
+    // are out, from the shot
+    {
+        TouchControls pad("Shot|Bomb|Full auto");
+        bool out = true;
+        TouchControls::Ship ship{[](float &x, float &y) { x = y = 100; return true; },
+                                 [](float dx, float dy, float &x, float &y) { x = dx; y = dy; }, [] { return true; }};
+        ship.firing = [&] { return out; };
+        pad.SetShip(ship);
+        pad.AutoShot(true);
+        pad.Follow(true);
+        pad.Layout(1000, 500, {300, 0, 400, 500});
+        const float column = 72, focusY = 296;
+        pad.Scripted(SDL_EVENT_FINGER_DOWN, 500, 250); // (the controls shown once touched)
+        pad.Scripted(SDL_EVENT_FINGER_UP, 500, 250);
+        for (int i = 0; i < 4; ++i) pad.Read(false);
+        assert(pad.Read(false) == full);
+        pad.Scripted(SDL_EVENT_FINGER_DOWN, column, focusY);
+        pad.Scripted(SDL_EVENT_FINGER_UP, column, focusY);
+        assert(pad.Read(false) == shot); // (FOCUS: the laser)
+        out = false;
+        for (int i = 0; i < 59; ++i) assert(pad.Read(false) == shot);
+        assert(pad.Read(false) == full); // (a second without shots: the shot's button, FOCUS let go)
+        pad.Scripted(SDL_EVENT_FINGER_DOWN, column, focusY);
+        for (int i = 0; i < 6; ++i) assert(pad.Read(false) == shot);
+        pad.Scripted(SDL_EVENT_FINGER_UP, column, focusY);
+        assert(pad.Read(false) == full);
+        out = true;
+        assert(pad.Read(false) == full);
+        pad.Scripted(SDL_EVENT_FINGER_DOWN, column, focusY);
+        pad.Scripted(SDL_EVENT_FINGER_UP, column, focusY);
+        assert(pad.Read(false) == shot); // (FOCUS again)
+    }
+    // A button the game has Auto shot do without (touch_auto_shot_hides: Futari's Rapid, the profile firing) is not
+    // shown with it, as Full auto is not
+    {
+        // (whether a touch anywhere presses the fourth button, or the third)
+        const auto shown = [](const char *buttons, const char *hides, int button) {
+            TouchControls pad(buttons, hides);
+            pad.SetShip({[](float &x, float &y) { x = y = 100; return true; }, [](float dx, float dy, float &x, float &y) { x = dx; y = dy; },
+                         [] { return false; }});
+            pad.AutoShot(true);
+            pad.Follow(true);
+            pad.Layout(1000, 500, {300, 0, 400, 500});
+            bool pressed = false;
+            for (float x = 0; x <= 1000; x += 25) {
+                for (float y = 0; y <= 500; y += 25) {
+                    pad.Scripted(SDL_EVENT_FINGER_DOWN, x, y);
+                    pressed |= (pad.Read(false) & (1u << (kFirstButton + button))) != 0;
+                    pad.Scripted(SDL_EVENT_FINGER_UP, x, y);
+                    pad.Read(false);
+                }
+            }
+            return pressed;
+        };
+        assert(!shown("Shot|Bomb|Full auto|Rapid", " rapid ", 3));
+        assert(!shown("Shot|Bomb|Rapid shot", "Rapid shot", 2));
+        assert(!shown("Shot|Bomb|Full auto|Hyper", "Hyper", 3));
+        assert(shown("Shot|Bomb|Full auto|Hyper", "", 3)); // (Dai-Fukkatsu's own Hyper button, its only way to one)
+    }
+    // One more button of the game's (Dai-Fukkatsu's Hyper): in the column, under FOCUS, where BOMB was, and BOMB under
+    // it; the column raised where the window is too short (sideways here: the lowest at 500 less 1.4 of its radius, half
+    // as much again as the others' 45)
+    {
+        TouchControls pad("Shot|Bomb|Full auto|Hyper");
+        pad.SetShip({[](float &x, float &y) { x = y = 100; return true; }, [](float dx, float dy, float &x, float &y) { x = dx; y = dy; },
+                     [] { return false; }});
+        pad.AutoShot(true);
+        pad.Follow(true);
+        pad.Layout(1000, 500, {300, 0, 400, 500});
+        const float column = 72, apart = 45 * 2.7f, big = 45 * 1.5f, bombAt = 500 - big * 1.4f, hyperAt = bombAt - (big - 45) - apart;
+        const auto press = [&](float y) {
+            pad.Scripted(SDL_EVENT_FINGER_DOWN, column, y);
+            const unsigned bits = pad.Read(false);
+            pad.Scripted(SDL_EVENT_FINGER_UP, column, y);
+            for (int i = 0; i < 4; ++i) pad.Read(false);
+            return bits;
+        };
+        assert(press(hyperAt - apart) == shot);
+        assert(press(hyperAt) == 1u << (kFirstButton + 3));
+        assert(press(bombAt) == bomb);
+        assert(press(bombAt + big * 1.2f) == bomb); // (BOMB the larger)
     }
 }
