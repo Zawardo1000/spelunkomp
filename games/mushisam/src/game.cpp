@@ -5,6 +5,7 @@
 #include "mushisam.h"
 
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 #include <string>
 
@@ -79,6 +80,31 @@ namespace {
     bool Playing(const Board &board) {
         return Long(board, mushisam::kShipRecord) != 0 && Long(board, mushisam::kShipX) != 0;
     }
+    // Touch movement 1:1 (Game::moveShip): the ship's place written where the game keeps it (kShipAt), as the hit
+    // boxes read it back (the board's across is the game's up, its down the game's across); while the player has the
+    // ship (never as it falls after a hit: held up, the loss would never end, and a falling ship is never hit), and
+    // within where the game's own steering takes it
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        using namespace mushisam;
+        if (!Playing(board) || Long(board, kShipFalling) != 0) {
+            return false;
+        }
+        const float across = std::clamp(y, kShipAcross[0], kShipAcross[1]), up = std::clamp(x, kShipUp[0], kShipUp[1]);
+        x = up;
+        y = across;
+        if (put) {
+            auto write = [&board](uint32_t address, float value) {
+                const uint32_t fixed = static_cast<uint32_t>(static_cast<int32_t>(std::lround(value * 65536.0f)));
+                for (int i = 0; i < 4; i++) {
+                    board.cpu.NoteRamWrite(address + i); // (kept and put back with the rest: rewind, the practice point)
+                    board.ram[(address + i) & (SH3::kRamSize - 1)] = static_cast<uint8_t>(fixed >> (24 - i * 8));
+                }
+            };
+            write(kShipAt, across);
+            write(kShipAt + 4, up);
+        }
+        return true;
+    }
     std::string Number(uint32_t n) {
         std::string digits = std::to_string(n), out;
         for (size_t i = 0; i < digits.size(); i++) {
@@ -126,6 +152,7 @@ const Game &ThisGame() {
         f.hitBoxes = HitBoxes;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(mushisam::kCredits, f);
+        g.moveShip = MoveShip;
         // (the gadgets, port/gadgets.h: the rank and what it is made of, the counter of Maniac and Ultra, the items
         // taken, the next extra ship; and the score and stage, for the score by stage)
         using Kind = Gadget::Kind;

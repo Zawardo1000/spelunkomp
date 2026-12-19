@@ -131,13 +131,12 @@ void CaveZ80::Chips::Run(OkiPair &oki, uint64_t now, CaveZ80::Kind kind, bool he
                 // The mix (MAME's shares; an OKI's 12 bits are 16 times as much in 16). Mazinger Z: FM 0.6, SSG 0.2,
                 // OKI 2.0. Hotdog Storm: FM 0.8, SSG 0.2, OKI 1.0. Air Gallet: YM2151 0.3 each, OKIs 1.0 each. Battle
                 // Garegga: YM2151 0.3, OKI 0.6. Sorcer Striker: the FPGA core's shares, the YM2151 a quarter of the
-                // OKI (0.15, 0.6). Armed Police Batrider: the FPGA core's shares, the YM2151 and each OKI's 14 bits
-                // alike (0.6, 2.4: the core's 0.5 each, a little louder).
+                // OKI (0.15, 0.6). Armed Police Batrider: MAME's shares, YM2151 0.25 and each OKI 0.5 (12-bit OKI -> x16).
                 // Batsugun: MAME's shares, the YM2151 and the OKI 0.5 each. V-Five: its YM2151 alone, 0.5
                 const int32_t mix = kind == CaveZ80::Kind::Mazinger   ? (fm * 6 + ssg * 2 + okis * 320) / 10
                                     : kind == CaveZ80::Kind::Vfive    ? fm * 5 / 10
                                     : kind == CaveZ80::Kind::Batsugun || kind == CaveZ80::Kind::Truxton2 || kind == CaveZ80::Kind::Fixeight || kind == CaveZ80::Kind::Dogyuun ? (fm * 5 + okis * 80) / 10
-                                    : kind == CaveZ80::Kind::Batrider ? (fm * 6 + okis * 24) / 10
+                                    : kind == CaveZ80::Kind::Batrider ? (fm * 25 + okis * 800) / 100
                                     : kind == CaveZ80::Kind::Hotdogst ? (fm * 8 + ssg * 2 + okis * 160) / 10
                                     : kind == CaveZ80::Kind::Garegga  ? (fm * 3 + okis * 96) / 10
                                     : kind == CaveZ80::Kind::Mahoudai ? (fm * 15 + okis * 960) / 100
