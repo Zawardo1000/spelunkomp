@@ -109,6 +109,9 @@ constexpr uint32_t kShip1 = 0x102C8C, kShip2 = 0x102CCC; // each ship's record (
 // position less the word at +0x12 to the position plus the word at +0x10 across, less +0x16 to plus +0x14 down (both
 // ends in it). A ship's: 0x100, 0xC0, 0xC0, 0x40, about 7 x 4 pixels
 constexpr int kBoxRight = 0x10, kBoxLeft = 0x12, kBoxDown = 0x14, kBoxUp = 0x16;
+// Where the game's steering takes player 1's ship (the middle of its box, in the board's pixels: across its 320, down
+// its 240): measured with the finger followed to each corner, 2026-12-19
+constexpr float kShipAcross[2] = {30.5f, 276.5f}, kShipDown[2] = {14.0f, 226.0f};
 // The bullets: records of 0x40 bytes from here, 225 of them (245 in the second loop: 0057EE tests five a round, 45
 // rounds or 49), each a point: it hits a ship when it is inside the ship's box and its first byte has none of the
 // bits 0x51 (0x80: it is there)
