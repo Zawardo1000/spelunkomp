@@ -91,6 +91,10 @@ struct Game {
     // whole pixels a game may test boxes in, so that following the finger 1:1 knows exactly where the ship went (none:
     // hitBoxes'). False: no ship of player 1's in the boxes
     bool (*shipAt)(const Board &board, float &x, float &y) = nullptr;
+    // The touch controls' buttons (port/touch.h: shown by what they do, as the game's `buttons` name them) as this game
+    // wants them now: a game whose player chooses where its buttons are (Dai-Fukkatsu's control select, whose Type B
+    // swaps Full auto and Hyper) has them moved there. The keys' and a gamepad's are the player's own, as bound
+    uint32_t (*touchButtons)(const Board &board, uint32_t bits) = nullptr;
     // The game's own rows in the in-game menu that begin a new game its own way (an alternative mode, from its page):
     // `command` is told which was chosen just before the board is made anew, and has `unseen` run the new board to
     // where the mode begins; -1: the board is being made anew for something else (Reset, Begin at the stage: no mode)

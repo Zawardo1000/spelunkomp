@@ -43,6 +43,9 @@ constexpr uint32_t kShipAt = 0x0C5C243Cu;
 // Where the game's steering takes the ship (Touch movement 1:1: the board's pixels, its across the game's up, its
 // down the game's across; the middle of the ship's box): measured with the finger followed to each corner, 2026-12-19
 constexpr float kShipUp[2] = {26.5f, 280.5f}, kShipAcross[2] = {8.5f, 232.5f};
+// The control select's choice for player 1 (a byte: 0 Type A, 1 Type B, which swaps the third and fourth buttons, the
+// autofire and the Hyper; found 2026-12-19 by choosing each and comparing RAM, the ship's state + 0xF)
+constexpr uint32_t kControlType = 0x0C5C242Bu;
 
 // --- What hits the ship (found 2026-11-11: a ship lost (the ships word written by 0x0C1F3360 from 0x0C20BC60) back to
 // the ship's hit handler 0x0C20D750, its caller the collision pass 0x0C1E64D0, run for each player) ---

@@ -490,7 +490,8 @@ struct Controls {
         uint32_t p1 = port::BoundBits(*table, *bindings, 0, keys, pads[0]);
         if (touch) {
             touch->Feed(); // (the fingers as they are now, as the keys are: no frame later)
-            p1 |= touch->Read(false);
+            const uint32_t fingers = touch->Read(false);
+            p1 |= ThisGame().touchButtons ? ThisGame().touchButtons(*board, fingers) : fingers;
         }
         uint32_t p2 = port::BoundBits(*table, *bindings, 1, keys, pads[1]);
         heldOver[0] &= p1;

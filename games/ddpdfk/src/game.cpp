@@ -156,6 +156,14 @@ namespace {
         return true;
     }
     // (while the player has the ship, never as a lost one is replaced; within where the game's own steering takes it)
+    // The touch controls' Full auto and Hyper where the control select put them (Game::touchButtons): Type B has the
+    // board's third and fourth buttons the other way round
+    uint32_t TouchButtons(const Board &board, uint32_t bits) {
+        if (board.ram[NS::kControlType & (SH3::kRamSize - 1)] != 1) {
+            return bits;
+        }
+        return (bits & ~(kInButton3 | kInButton4)) | (bits & kInButton3 ? kInButton4 : 0u) | (bits & kInButton4 ? kInButton3 : 0u);
+    }
     bool MoveShip(Board &board, float &x, float &y, bool put) {
         float nowX = 0, nowY = 0;
         if (Long(board, NS::kShipLost) != 0 || !ShipAt(board, nowX, nowY)) {
@@ -196,6 +204,7 @@ const Game &ThisGame() {
         f.unlockWords = "Strong Style";
         Game g = shmup::MakeGame(ddpdfk::kCredits, f);
         g.moveShip = MoveShip;
+        g.touchButtons = TouchButtons;
         g.shipAt = ShipAt;
         return g;
     }();

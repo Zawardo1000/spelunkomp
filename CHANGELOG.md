@@ -78,6 +78,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **V-Five from a split or merged set**: its tiles are looked for in the parent's zip, `grindstm.zip` (or .7z), beside it.
 - **Touch controls** (Android): a second finger put down away from the buttons, as a thumb that misses one does, no
   longer takes the steering from the finger followed: it does nothing, unless slid onto a button.
+- **Touch controls in Dai-Fukkatsu** (Ver 1.0, 1.5 and Black Label, Android): with Type B chosen at the control
+  select, which swaps the autofire and Hyper buttons, Auto shot fired the Hyper button instead of the autofire, and
+  the HYPER button was the autofire. The touch controls now follow the game's choice (`Game::touchButtons`); the keys
+  and a gamepad are as bound.
 - **Armed Police Batrider's sound effects** (shots, hits, explosions): fixed the dual-OKI mix in `machine/cave_z80.cpp` to MAME's shares (YM2151 0.25, each 12-bit OKI 0.5) — previously the OKIs were scaled as 14-bit (`* 2.4` vs FM `* 0.6`), leaving ADPCM sound effects 8× too quiet under the FM music.
 - **Batsugun's fade slowdown** (after ship select and boss defeats): enabled horizontal-blank `hsync` in `Toaplan2::LineCounter` for Toaplan's own boards (`m_batsugun`, `m_truxton2`, `m_fixeight`) so Batsugun's palette upload loops (`00066E`) wait per scanline instead of stalling a full frame per chunk.
 - **Batsugun's Bombs never run out** refilled the wrong byte (the ship's hit box): it now keeps the bombs at three.
