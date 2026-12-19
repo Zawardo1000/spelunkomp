@@ -23,6 +23,15 @@ constexpr uint32_t kShips = 0x0C71742Bu;      // the ships left (a byte)
 constexpr uint32_t kBombs = 0x0C71742Eu;      // the bombs left (a byte; not tried with a bomb used)
 constexpr uint32_t kShipState = 0x0C717498u;  // 1 in play
 constexpr uint32_t kSafeFrames = 0x0C7175C0u;
+// Set (1) from the ship's hit until the next ship is there, while its pieces fly and there is no ship to move (read
+// across five losses, 2026-12-19)
+constexpr uint32_t kShipLost = 0x0C7175D8u;
+// Where the ship is (16.16, across then up from the bottom of the picture stood up; read with the ship moved and lost,
+// 2026-12-19): the place its collision member is placed by follows it
+constexpr uint32_t kShipAt = 0x0C7174B8u;
+// Where the game's steering takes the ship (Touch movement 1:1: the board's pixels, its across the game's up, its
+// down the game's across; the middle of the ship's box): measured with the finger followed to each corner, 2026-12-19
+constexpr float kShipUp[2] = {26.5f, 280.5f}, kShipAcross[2] = {8.5f, 232.5f};
 
 // What hits the ship: the collision kinds of games/ddpdfk/src/ddpdfk.h (found 2026-11-11 from the ship's own member:
 // its box, 2 each way, found in RAM, back through the group that holds it to the table), tested by a pass rewritten for

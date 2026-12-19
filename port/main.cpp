@@ -1680,6 +1680,17 @@ int main(int argc, char **argv) {
             }
             static std::vector<HitBox> boxes;
             static float lastX = -1e9f, lastY = -1e9f;
+            if (ThisGame().shipAt) {
+                // (player 1's, exactly: Game::shipAt)
+                float bx = 0, by = 0;
+                const bool found = ThisGame().shipAt(*board, bx, by);
+                if (found) {
+                    turned(rotate, bx, by, false, x, y);
+                }
+                lastX = found ? x : -1e9f;
+                lastY = found ? y : -1e9f;
+                return found;
+            }
             boxes.clear();
             ThisGame().hitBoxes(*board, boxes);
             bool found = false;

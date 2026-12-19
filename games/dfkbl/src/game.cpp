@@ -4,6 +4,9 @@
 #include "../../../runtime/shmup.h"
 #include "dfkbl.h"
 
+#include <algorithm>
+#include <cmath>
+
 namespace spelunk {
 
 namespace NS = dfkbl;
@@ -123,6 +126,56 @@ namespace {
             Members(board, NS::kShipKindAll + player, [&](uint32_t m) { Box(board, m, HitBox::Ship, out); });
         }
     }
+    float Fixed(const Board &board, uint32_t address) {
+        return static_cast<float>(static_cast<int32_t>(Long(board, address))) / 65536.0f;
+    }
+    // Touch movement 1:1 (Game::moveShip, Game::shipAt): player 1's ship as its member of kind kShipKind places it: its
+    // middle is the place the member's kPosition + 8 points to (16.16, across then up), the member's offset from it, and
+    // half a pixel (Box's boxes reach one further right and up). That place follows kShipAt, which the ship is moved by.
+    // False: no member (there is none while a lost ship's pieces fly)
+    bool ShipPlace(const Board &board, uint32_t &place, float &across, float &up) {
+        uint32_t member = 0;
+        Members(board, NS::kShipKind, [&](uint32_t m) { member = member ? member : m; });
+        place = member ? Long(board, member + NS::kPosition + 8) : 0;
+        if (!place) {
+            return false;
+        }
+        auto offset = [&](uint32_t at) { return NS::kAddFixed ? Fixed(board, at) : static_cast<float>(Word(board, at)); };
+        across = offset(member + NS::kPosition) + 0.5f;
+        up = offset(member + NS::kPosition + 4) + 0.5f;
+        return true;
+    }
+    bool ShipAt(const Board &board, float &x, float &y) {
+        uint32_t place = 0;
+        float across = 0, up = 0;
+        if (!ShipPlace(board, place, across, up)) {
+            return false;
+        }
+        x = Fixed(board, place + 4) + up; // (the board's across is the game's up, its down the game's across)
+        y = Fixed(board, place) + across;
+        return true;
+    }
+    // (while the player has the ship, never as a lost one is replaced; within where the game's own steering takes it)
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        float nowX = 0, nowY = 0;
+        if (Long(board, NS::kShipLost) != 0 || !ShipAt(board, nowX, nowY)) {
+            return false;
+        }
+        x = std::clamp(x, NS::kShipUp[0], NS::kShipUp[1]);
+        y = std::clamp(y, NS::kShipAcross[0], NS::kShipAcross[1]);
+        if (put) {
+            auto write = [&board](uint32_t address, float value) {
+                const uint32_t fixed = static_cast<uint32_t>(static_cast<int32_t>(std::lround(value * 65536.0f)));
+                for (int i = 0; i < 4; i++) {
+                    board.cpu.NoteRamWrite(address + i); // (kept and put back with the rest: rewind, the practice point)
+                    board.ram[(address + i) & (SH3::kRamSize - 1)] = static_cast<uint8_t>(fixed >> (24 - i * 8));
+                }
+            };
+            write(NS::kShipAt, Fixed(board, NS::kShipAt) + y - nowY);
+            write(NS::kShipAt + 4, Fixed(board, NS::kShipAt + 4) + x - nowX);
+        }
+        return true;
+    }
 } // namespace
 
 const Game &ThisGame() {
@@ -139,7 +192,10 @@ const Game &ThisGame() {
         f.shipState = dfkbl::kShipState;
         f.hitBoxes = BoxesNow;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
-        return shmup::MakeGame(dfkbl::kCredits, f);
+        Game g = shmup::MakeGame(dfkbl::kCredits, f);
+        g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
+        return g;
     }();
     return game;
 }
