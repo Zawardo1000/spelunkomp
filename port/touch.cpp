@@ -535,8 +535,9 @@ uint32_t TouchControls::Steer(bool menuOpen) {
         Changed();
     }
     // (Ship::firing: m_quiet)
-    constexpr int kQuietFrames = 60;
-    const bool quiet = m_playing && m_ship.firing && !m_ship.firing();
+    constexpr int kQuietFrames = 60, kBombFrames = 240;
+    m_sinceBomb = (m_read & (1u << (kFirstButton + 1))) ? 0 : std::min(m_sinceBomb + 1, kBombFrames);
+    const bool quiet = m_playing && m_ship.firing && !m_ship.firing() && m_sinceBomb >= kBombFrames;
     m_quietFor = quiet ? m_quietFor + 1 : 0;
     if (const bool was = m_quiet; (m_quiet = m_playing && m_quietFor >= kQuietFrames) != was) {
         m_focused = false;

@@ -128,6 +128,16 @@ int main() {
         pad.Scripted(SDL_EVENT_FINGER_DOWN, column, focusY);
         pad.Scripted(SDL_EVENT_FINGER_UP, column, focusY);
         assert(pad.Read(false) == shot); // (FOCUS again)
+        // A bomb's own time is not such a screen (Dai-Ou-Jou's laser bomb, from FOCUS: more than two seconds without
+        // the ship's shots): FOCUS kept through it
+        pad.Scripted(SDL_EVENT_FINGER_DOWN, column, 418);
+        pad.Scripted(SDL_EVENT_FINGER_UP, column, 418);
+        for (int i = 0; i < 4; ++i) assert(pad.Read(false) == (shot | bomb));
+        out = false;
+        for (int i = 0; i < 230; ++i) assert(pad.Read(false) == shot);
+        out = true;
+        for (int i = 0; i < 300; ++i) assert(pad.Read(false) == shot);
+        assert(pad.TopLabel() == "RAPID");
     }
     // A button the game has Auto shot do without (touch_auto_shot_hides: Futari's Rapid, the profile firing) is not
     // shown with it, as Full auto is not

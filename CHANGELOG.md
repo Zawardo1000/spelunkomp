@@ -82,6 +82,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   select, which swaps the autofire and Hyper buttons, Auto shot fired the Hyper button instead of the autofire, and
   the HYPER button was the autofire. The touch controls now follow the game's choice (`Game::touchButtons`); the keys
   and a gamepad are as bound.
+- **Auto shot in Dai-Ou-Jou** (Android): a laser bomb from FOCUS, two seconds and more without the ship's shots, was
+  taken for a stage's end: the top button turned to SHOT and FOCUS was let go. A bomb's own time no longer counts.
 - **Armed Police Batrider's sound effects** (shots, hits, explosions): fixed the dual-OKI mix in `machine/cave_z80.cpp` to MAME's shares (YM2151 0.25, each 12-bit OKI 0.5) — previously the OKIs were scaled as 14-bit (`* 2.4` vs FM `* 0.6`), leaving ADPCM sound effects 8× too quiet under the FM music.
 - **Batsugun's fade slowdown** (after ship select and boss defeats): enabled horizontal-blank `hsync` in `Toaplan2::LineCounter` for Toaplan's own boards (`m_batsugun`, `m_truxton2`, `m_fixeight`) so Batsugun's palette upload loops (`00066E`) wait per scanline instead of stalling a full frame per chunk.
 - **Batsugun's Bombs never run out** refilled the wrong byte (the ship's hit box): it now keeps the bombs at three.
