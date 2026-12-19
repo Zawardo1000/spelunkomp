@@ -125,6 +125,9 @@ TouchControls::TouchControls(const std::string &buttons) {
             const std::string first = name.substr(0, space), last = name.substr(name.rfind(' ') + 1);
             name = first == "SHOT" ? "SHOT " + last.substr(0, 1) : first == "FULL" ? last : first;
         }
+        if (name == "AUTO") {
+            m_fullAuto = 1u << (kFirstButton + m_names.size());
+        }
         m_names.push_back(name.substr(0, 7));
         if (bar == std::string::npos) {
             break;
@@ -138,10 +141,23 @@ void TouchControls::Allow(bool allowed) {
         return;
     }
     m_allowed = allowed;
+    m_playing = m_focused = false;
     m_fingers.clear();
     m_lingering.clear();
     m_stick = 0;
     Changed();
+}
+
+void TouchControls::AutoShot(bool on) {
+    if (m_autoShot != on) {
+        m_autoShot = on;
+        m_playing = m_focused = false;
+        m_fingers.clear();
+        m_lingering.clear();
+        m_tied = false;
+        m_width = 0; // rebuild the layout even if the picture has not moved
+        Changed();
+    }
 }
 
 void TouchControls::Follow(bool on) {
@@ -175,6 +191,11 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
         picture.h == m_picture.h) {
         return;
     }
+    if (m_autoShot && (width > height) != (m_width > m_height)) {
+        m_focused = m_playing = m_tied = false;
+        m_fingers.clear();
+        m_lingering.clear();
+    }
     m_width = width;
     m_height = height;
     m_picture = picture;
@@ -198,6 +219,10 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
                 y = by - (place - (count - 1) * 0.5f) * button * 0.5f;
             }
             const std::string label = m_names.empty() ? std::to_string(i + 1) : m_names[static_cast<size_t>(i)];
+            if (m_autoShot && i == 1) {
+                x = m_stickX;
+                y = m_stickY;
+            }
             m_controls.push_back({x, y, button, 1u << (kFirstButton + i), label});
         }
     };
@@ -283,6 +308,7 @@ bool TouchControls::Event(const SDL_Event &event) {
         // (a gamepad or the keys are being played with; not the system's Back, which a phone has too)
         if (m_shown && !(event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_AC_BACK)) {
             m_shown = false;
+            m_playing = m_focused = false;
             m_fingers.clear();
             m_lingering.clear();
             m_stick = 0;
@@ -336,6 +362,16 @@ bool TouchControls::Event(const SDL_Event &event) {
         if (hit >= 0 && m_controls[static_cast<size_t>(hit)].menu) {
             m_menuPressed = true;
         }
+        if (m_playing && hit >= 0 && (hit == 0 || (m_fullAuto && m_controls[hit].bits == m_fullAuto))) {
+            if (hit == 0) {
+                m_focused = !m_focused;
+                m_stopped = false;
+            } else {
+                m_stopped = !m_stopped;
+            }
+            Changed();
+            return true; // neither a held button nor a tap to stretch across frames
+        }
         if (stick && m_follow) {
             for (auto other = m_fingers.begin(); other != m_fingers.end();) {
                 other = other->second.control == kFollowing ? m_fingers.erase(other) : std::next(other);
@@ -376,12 +412,20 @@ uint32_t TouchControls::Steer(bool menuOpen) {
         following = held.control == kFollowing ? &held : following;
     }
     m_steering.clear();
+    float sx = 0, sy = 0;
+    const bool automatic = m_autoShot && Shown() && !menuOpen;
+    const bool ship = (following || automatic) && !menuOpen && (!automatic || !m_ship.playing || m_ship.playing()) &&
+                      m_ship.where && m_ship.fromWindow && m_ship.where(sx, sy);
+    if (m_playing != (automatic && ship)) {
+        m_playing = automatic && ship;
+        m_stopped = m_focused = false;
+        Changed();
+    }
     if (!following) {
         return 0;
     }
     const float fx = following->nowX, fy = following->nowY;
-    float sx = 0, sy = 0;
-    if (menuOpen || !m_ship.where || !m_ship.fromWindow || !m_ship.where(sx, sy)) {
+    if (!ship) {
         // No ship (or the menu): a stick centred where the finger went down; turned as the cabinet stood, for the
         // game's own screens, the menu as it is drawn (upright on the window)
         m_tied = false;
@@ -459,6 +503,13 @@ uint32_t TouchControls::Read(bool menuOpen) {
         left--;
     }
     m_lingering.erase(std::remove_if(m_lingering.begin(), m_lingering.end(), [](const auto &l) { return l.second <= 0; }), m_lingering.end());
+    if (m_playing) {
+        // Use the board's Full auto where present, otherwise the player's Rapid shot cadence.
+        bits &= ~((1u << kFirstButton) | m_fullAuto);
+        if (!m_stopped) {
+            bits |= m_focused ? (1u << kFirstButton) : (m_fullAuto ? m_fullAuto : kRapidBit);
+        }
+    }
     m_read = Shown() ? bits : 0;
     return m_read;
 }
@@ -552,9 +603,15 @@ void TouchControls::Draw() {
         const int r = colour ? colour[0] : 200, g = colour ? colour[1] : 200, b = colour ? colour[2] : 200;
         p.Disc(c.x * by, c.y * by, c.radius * by, 0, r, g, b, down[i] ? 0.65f : 0.25f);
         p.Disc(c.x * by, c.y * by, c.radius * by, 1.5f * dot, r, g, b, 0.7f);
+        std::string label = c.label;
+        if (m_playing && i == 0) {
+            label = m_focused ? "RAPID" : "FOCUS";
+        } else if (m_playing && m_fullAuto && c.bits == m_fullAuto) {
+            label = m_stopped ? "FIRE" : "STOP";
+        }
         // (a long label smaller, to fit)
-        const float size = std::max(1.0f, std::floor(c.radius * by * 1.6f / (std::max<size_t>(c.label.size(), 3) * recomp::text::kCharWidth)));
-        p.Text(c.x * by, c.y * by, std::min(size, dot * 1.5f), c.label, 0.85f);
+        const float size = std::max(1.0f, std::floor(c.radius * by * 1.6f / (std::max<size_t>(label.size(), 3) * recomp::text::kCharWidth)));
+        p.Text(c.x * by, c.y * by, std::min(size, dot * 1.5f), label, 0.85f);
     }
 }
 

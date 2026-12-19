@@ -1635,6 +1635,9 @@ int main(int argc, char **argv) {
     };
     // Following the finger (port/touch.h): player 1's ship where the game's hit boxes put it, turned upright as the
     // cabinet stood it (the stick's up its up); the nearest to where it was last, player 2's being there too
+#ifdef __ANDROID__
+    const size_t touchProfileAt = FeatureIndex("touch_profile");
+#endif
     const size_t touchMovementAt = FeatureIndex("touch_movement");
     {
         // (a board pixel's place, or a step's, turned by `degrees` as Turn turns the picture: its middle kept if `step`)
@@ -1688,6 +1691,15 @@ int main(int argc, char **argv) {
             const float ux = at.w > 0 ? dx * pw / at.w : 0, uy = at.h > 0 ? dy * ph / at.h : 0;
             turned(rotate - shown, ux, uy, true, x, y);
         };
+#ifdef __ANDROID__
+        ship.playing = [&board]() {
+            const Game &game = ThisGame();
+            if (game.stage) {
+                return game.stage(*board) >= 0;
+            }
+            return !game.playing || game.playing(*board);
+        };
+#endif
         touch.SetShip(std::move(ship));
     }
     // The touch controls laid out for the window and the picture's place in it, and their picture handed to whichever
@@ -1711,7 +1723,13 @@ int main(int argc, char **argv) {
     };
     auto touchLayer = [&]() {
         touch.Allow(touchAt >= features.size() || features[touchAt] != 1);
-        touch.Follow(touchMovementAt >= features.size() || features[touchMovementAt] == 0);
+        bool follow = touchMovementAt >= features.size() || features[touchMovementAt] == 0;
+#ifdef __ANDROID__
+        const bool automatic = touchProfileAt < features.size() && features[touchProfileAt] == 1;
+        touch.AutoShot(automatic);
+        follow |= automatic;
+#endif
+        touch.Follow(follow);
         int ow = 0, oh = 0;
         SDL_GetWindowSizeInPixels(window, &ow, &oh);
         touch.Layout(ow, oh, place());

@@ -105,6 +105,8 @@ The games' names are their owners' trademarks.
 - A keyboard, or one or two gamepads; on Android the screen's own controls until a gamepad is used: the game's
   buttons, and the ship moving as your finger moves anywhere else on the screen, from where the ship is (so it stays
   in sight), as some of Cave's own phone ports played. An on-screen stick instead is a setting away.
+  In games with Shot and Bomb first, **Controls → Touch profile → Auto shot** fires for you. Tap Focus for held
+  Shot and Rapid to switch back, with Bomb on the left.
 
 ## Playing
 

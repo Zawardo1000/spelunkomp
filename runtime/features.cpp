@@ -446,6 +446,15 @@ const std::vector<recomp::FeatureInfo> &AllFeatures() {
                             "board. Not in an online match, a replay, or after a save state is loaded.",
                             recomp::kFeatureOwn, {}});
         }
+#ifdef __ANDROID__
+        if (ThisGame().hitBoxes && GameConfigValue("buttons").rfind("Shot|Bomb", 0) == 0) {
+            list.push_back({"touch_profile", "Controls", "Touch profile",
+                            "Arcade uses Touch movement and the game's buttons. Auto shot follows your finger and fires "
+                            "while your ship is in play. Tap FOCUS for held Shot, then RAPID to switch back. Bomb is on "
+                            "the left. Other buttons still work as usual.",
+                            0, {"Arcade", "Auto shot"}});
+        }
+#endif
         list.insert(list.end(), ToolkitFeatures().begin(), ToolkitFeatures().end());
         list.insert(list.end(), autofire.begin(), autofire.end());
         list.insert(list.end(), ProgramFeatures().begin(), ProgramFeatures().end());
