@@ -100,8 +100,10 @@ The games' names are their owners' trademarks.
 - Each game's arcade ROM set, as a `.zip` or `.7z` named for the version (`mushisam.zip`, `futari15.7z`): each entry in the
   launcher takes its own version's set, which its page names. A game with several versions has an entry for each.
   MAME's split and merged sets work too: a clone's archive with its parent's (`ddpdfk.zip` for `ddpdfk10.zip`) beside it.
-  [`dat/spelunkomp.dat`](dat/spelunkomp.dat) lists every set and the files each game reads, with their sizes and checksums,
-  for a ROM manager (clrmamepro, ROMVault) to check your sets or rebuild them.
+  [`dat/spelunkomp.dat`](dat/spelunkomp.dat) (also included in every release download) lists every set and the files each
+  game reads, with their sizes and checksums: use a ROM manager (**clrmamepro**, **ROMVault**) to check your sets or
+  rebuild them from what you have. See [MAME's guide to ROM sets](https://docs.mamedev.org/usingmame/aboutromsets.html)
+  for how split, merged and non-merged sets work and why files may be missing.
 - A keyboard, or one or two gamepads; on Android the screen's own controls until a gamepad is used: the game's
   buttons, and the ship moving as your finger moves anywhere else on the screen, from where the ship is (so it stays
   in sight), as some of Cave's own phone ports played. An on-screen stick instead is a setting away.
