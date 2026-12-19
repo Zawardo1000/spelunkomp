@@ -73,6 +73,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **V-Five from a split or merged set**: its tiles are looked for in the parent's zip, `grindstm.zip` (or .7z), beside it.
 - **Touch controls** (Android): a second finger put down away from the buttons, as a thumb that misses one does, no
   longer takes the steering from the finger followed: it does nothing, unless slid onto a button.
 - **Armed Police Batrider's sound effects** (shots, hits, explosions): fixed the dual-OKI mix in `machine/cave_z80.cpp` to MAME's shares (YM2151 0.25, each 12-bit OKI 0.5) — previously the OKIs were scaled as 14-bit (`* 2.4` vs FM `* 0.6`), leaving ADPCM sound effects 8× too quiet under the FM music.

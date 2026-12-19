@@ -270,6 +270,21 @@ def build(check, roms, version):
     return "\n".join(lines) + "\n", len(found), sum(len(one["files"]) for one in found.values())
 
 
+def check_parents(dat):
+    """Each game.cfg whose set is a clone names its parent (rom_parent): the port looks in that zip for the files a split
+    set leaves out, and for the whole game in a merged collection"""
+    parents = {game.get("name"): game.get("cloneof", "") for game in ET.fromstring(dat.encode("utf-8")).iter("game")}
+    wrong = []
+    for path in sorted(glob.glob(os.path.join(ROOT, "games", "*", "game.cfg"))):
+        cfg = config(path)
+        parent = parents.get(cfg["rom_set"], "")
+        if parent and parent not in cfg.get("rom_parent", "").split():
+            wrong.append("%s: rom_parent is \"%s\", and %s's parent is %s" %
+                         (os.path.relpath(path, ROOT), cfg.get("rom_parent", ""), cfg["rom_set"], parent))
+    if wrong:
+        sys.exit("romdat.py: " + "\n".join(wrong))
+
+
 def main():
     args = sys.argv[1:]
     check = "--check" in args
@@ -279,6 +294,7 @@ def main():
     out = args[args.index("--out") + 1] if "--out" in args else None
     version = args[args.index("--version") + 1] if "--version" in args else default_version()
     text, count, total = build(check or bool(out), roms, version)
+    check_parents(text)
     if out:
         parent = os.path.dirname(os.path.abspath(out))
         if parent:
