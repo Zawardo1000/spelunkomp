@@ -56,6 +56,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Batsugun's fade slowdown** (after ship select and boss defeats): enabled horizontal-blank `hsync` in `Toaplan2::LineCounter` for Toaplan's own boards (`m_batsugun`, `m_truxton2`, `m_fixeight`) so Batsugun's palette upload loops (`00066E`) wait per scanline instead of stalling a full frame per chunk.
 - **Batsugun's Bombs never run out** refilled the wrong byte (the ship's hit box): it now keeps the bombs at three.
 
 ## 0.12.0-beta.1
