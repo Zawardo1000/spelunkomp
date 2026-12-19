@@ -460,9 +460,23 @@ const std::vector<recomp::FeatureInfo> &AllFeatures() {
         if (ThisGame().hitBoxes && GameConfigValue("buttons").rfind("Shot|Bomb", 0) == 0) {
             list.push_back({"touch_profile", "Controls", "Touch profile",
                             "Arcade uses Touch movement and the game's buttons. Auto shot follows your finger and fires "
-                            "while your ship is in play. Tap FOCUS for held Shot, then RAPID to switch back. Bomb is on "
-                            "the left. Other buttons still work as usual.",
+                            "while your ship is in play. Tap FOCUS for held Shot, then RAPID to switch back. FOCUS and "
+                            "Bomb are one over the other at the left (Auto shot buttons) and Menu in the middle; Full "
+                            "auto has no button, the profile fires it. Other buttons still work as usual.",
                             0, {"Arcade", "Auto shot"}});
+            list.push_back({"touch_buttons", "Controls", "Auto shot buttons",
+                            "Where Auto shot puts FOCUS/RAPID and BOMB, one over the other: at the left, your right hand "
+                            "steering the ship, or at the right, your left hand steering it (Coin and Start then at the left).",
+                            0, {"Left", "Right"}});
+        }
+        // (port/touch.h's Direct: a game that can put its ship where the finger says)
+        if (ThisGame().hitBoxes && ThisGame().moveShip) {
+            list.push_back({"touch_direct", "Controls", "Touch movement 1:1",
+                            "The ship moves exactly as your finger moves, as far and as fast, as in Cave's own phone ports: "
+                            "it is put there each frame, not steered at the game's own speed. Easier than the board, so off "
+                            "unless chosen. Not while a replay is recorded or online, where the finger is followed as ever; "
+                            "a practice point's replay of the last attempt does not follow it.",
+                            0, {}});
         }
 #endif
         list.insert(list.end(), ToolkitFeatures().begin(), ToolkitFeatures().end());

@@ -620,6 +620,7 @@ int main(int argc, char **argv) {
         float x0, y0, x1, y1;
     };
     std::vector<Drag> drags;
+    bool touchDirect = false; // (checks: --touch-direct, the drags 1:1 as with Touch movement 1:1, where it is no feature)
     struct MenuTest {
         uint64_t frame;
         std::string keys, shot;
@@ -718,6 +719,8 @@ int main(int argc, char **argv) {
             d.count = std::max(1ull, count);
             d.hold = hold;
             drags.push_back(d);
+        } else if (a == "--touch-direct") {
+            touchDirect = true;
         } else if (a == "--menu" && i + 1 < argc) {
             const std::string v = argv[++i]; // FRAME:KEYS:shot.png (u d l r c b n p: the menu's buttons, n and p the tab after and before; w the window shot; 0-9 a finger's tap at that tenth of the way down), for checks
             const size_t c1 = v.find(':'), c2 = v.find(':', c1 + 1);
@@ -1419,6 +1422,9 @@ int main(int argc, char **argv) {
     }
     // The controls on a touch screen (port/touch.h), drawn over the whole window
     port::TouchControls touch(config.count("buttons") ? config["buttons"] : "");
+    // (Touch movement 1:1 let be: not while a replay is recorded, which keeps only the controls read, not where the
+    // ship was put; the main loop says, each frame)
+    bool touchDirectLet = true;
     std::vector<uint32_t> touchPicture;
     int touchW = 0, touchH = 0;
     SDL_Texture *touchTexture = nullptr; // (with SDL's renderer: the window layer, the touch controls' or the gadgets')
@@ -1633,15 +1639,25 @@ int main(int argc, char **argv) {
         const float whole = std::max(1.0f, std::floor(fit));
         const float scale = scaling == 1 ? fit : scaling >= 2 ? std::min(static_cast<float>(scaling - 1), whole) : whole;
         const float w = std::round(pw * scale), h = std::round(ph * scale);
-        // (upright with the touch controls, at the top: they go under it)
-        return SDL_FRect{std::floor((ow - w) / 2), touch.WantsPictureAtTop(ow, oh) ? 0.0f : std::floor((oh - h) / 2), w, h};
+        // (upright with the touch controls, at the top: they go under it. Not at the very top: below what the system
+        // says covers the screen there (its safe area: a camera's cut-out, the status bar), and at least a little
+        // down, out of a phone's rounded corners; a quarter of the window kept for the controls)
+        float top = std::floor((oh - h) / 2);
+        if (touch.WantsPictureAtTop(ow, oh)) {
+            SDL_Rect safe{};
+            const float inset = SDL_GetWindowSafeArea(window, &safe) ? safe.y * SDL_GetWindowPixelDensity(window) : 0.0f;
+            top = std::floor(std::min(std::max(inset, oh * 0.06f), std::max(0.0f, oh - h - oh * 0.25f)));
+        }
+        return SDL_FRect{std::floor((ow - w) / 2), top, w, h};
     };
     // Following the finger (port/touch.h): player 1's ship where the game's hit boxes put it, turned upright as the
     // cabinet stood it (the stick's up its up); the nearest to where it was last, player 2's being there too
 #ifdef __ANDROID__
     const size_t touchProfileAt = FeatureIndex("touch_profile");
+    const size_t touchButtonsAt = FeatureIndex("touch_buttons");
 #endif
     const size_t touchMovementAt = FeatureIndex("touch_movement");
+    const size_t touchDirectAt = FeatureIndex("touch_direct");
     {
         // (a board pixel's place, or a step's, turned by `degrees` as Turn turns the picture: its middle kept if `step`)
         auto turned = [](int degrees, float x, float y, bool step, float &tx, float &ty) {
@@ -1694,6 +1710,26 @@ int main(int argc, char **argv) {
             const float ux = at.w > 0 ? dx * pw / at.w : 0, uy = at.h > 0 ? dy * ph / at.h : 0;
             turned(rotate - shown, ux, uy, true, x, y);
         };
+        // (Touch movement 1:1: a place in where's pixels turned back to the board's, brought within the game's edges
+        // and player 1's ship put there if `put`; the place given back turned again)
+        ship.moveTo = [&board, rotate, turned](float &x, float &y, bool put) {
+            if (!ThisGame().moveShip) {
+                return false;
+            }
+            const float w = Hw::kWidth, h = Hw::kHeight;
+            float bx = x, by = y;
+            switch (((rotate % 360) + 360) % 360) {
+            case 90: bx = y; by = h - x; break;
+            case 180: bx = w - x; by = h - y; break;
+            case 270: bx = w - y; by = x; break;
+            default: break;
+            }
+            if (!ThisGame().moveShip(*board, bx, by, put)) {
+                return false;
+            }
+            turned(rotate, bx, by, false, x, y);
+            return true;
+        };
 #ifdef __ANDROID__
         ship.playing = [&board]() {
             const Game &game = ThisGame();
@@ -1730,8 +1766,12 @@ int main(int argc, char **argv) {
 #ifdef __ANDROID__
         const bool automatic = touchProfileAt < features.size() && features[touchProfileAt] == 1;
         touch.AutoShot(automatic);
+        touch.ButtonsRight(touchButtonsAt < features.size() && features[touchButtonsAt] == 1);
         follow |= automatic;
 #endif
+        const bool direct = ThisGame().moveShip && (touchDirect || (touchDirectAt < features.size() && features[touchDirectAt] != 0));
+        touch.Direct(direct && touchDirectLet);
+        follow |= direct;
         touch.Follow(follow);
         int ow = 0, oh = 0;
         SDL_GetWindowSizeInPixels(window, &ow, &oh);
@@ -5155,6 +5195,7 @@ int main(int argc, char **argv) {
             continue;
         }
         steps -= steps > 0;
+        touchDirectLet = !replayRun.recording; // (a replay keeps the controls read, not where the ship was put)
 
         if (!drags.empty()) {
             int ow = 0, oh = 0;

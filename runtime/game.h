@@ -82,6 +82,11 @@ struct Game {
     void (*afterFrame)(Board &board, const std::vector<int> &values) = nullptr;
     // The hit boxes as the board is now (the feature "hit_boxes": the game's own test, read from its memory)
     void (*hitBoxes)(const Board &board, std::vector<HitBox> &out) = nullptr;
+    // Player 1's ship put at (x, y), in the board's pixels, where hitBoxes would then give the middle of its box: the
+    // touch screen's Touch movement 1:1 (port/touch.h), asked as the game reads its controls. (x, y) is first brought
+    // within where the game's own steering takes the ship, and given back so; with `put` false only that, the ship
+    // left where it is. False: not now (no ship the player's: one lost and falling, the title)
+    bool (*moveShip)(Board &board, float &x, float &y, bool put) = nullptr;
     // The game's own rows in the in-game menu that begin a new game its own way (an alternative mode, from its page):
     // `command` is told which was chosen just before the board is made anew, and has `unseen` run the new board to
     // where the mode begins; -1: the board is being made anew for something else (Reset, Begin at the stage: no mode)

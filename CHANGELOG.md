@@ -47,9 +47,20 @@ Versions follow [Semantic Versioning](https://semver.org/).
   screen without the title's code.
 - **Rank gadget** (Battle Garegga, Display > Gadgets): the game's rank as a graph over the last half minute and a
   share from the easiest to its floor, as M2's port shows it.
+- **Touch movement 1:1** (Android, Controls; Mushihimesama for now): following the finger, the ship goes exactly as
+  far and as fast as the finger, as in Cave's own phone ports, instead of at the game's own speed. It still leans as
+  it moves and is held at the game's own edges; off unless chosen, and not used while a replay is recorded or online.
+  A game offers it by putting its ship where it is told (`Game::moveShip`).
+- **Auto shot buttons** (Android, Controls): FOCUS and BOMB at the right for the left hand, Coin and Start then at the
+  left.
 
 ### Changed
 
+- **Auto shot's buttons** (Android): FOCUS over BOMB in one column near the left edge, and Menu in the middle of the
+  bottom row, away from them; no STOP button (the profile fires Full auto). FOCUS and RAPID no longer flicker on
+  screens where the ship is there only every other frame (a stage's tally), and the choice is kept between stages.
+- **The picture held upright with the touch controls** (Android) is no longer at the very top of the screen: it is
+  below the status bar and a camera's cut-out, and out of a phone's rounded corners.
 - **CV1000 games with Slowdown on None take far less of the processor** (46% to 73% less in the three
   games measured, on a Mac): the games' wait for the blitter is worked out instead of run, as their wait for
   the next frame was. They play exactly the same. Arcade perfect, Light and Lighter already did this.

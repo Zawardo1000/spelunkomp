@@ -15,6 +15,10 @@
 // memory (its hit box, Game::hitBoxes), and the stick is pushed each frame toward where the finger says, let go
 // within half the ship's step of it; with no ship (a title, a choice of ship, the in-game menu) the finger is a stick
 // centred where it went down.
+// 1:1 (the Touch movement 1:1 feature, where the game can: Game::moveShip): following the finger, the ship is put
+// where the finger says as the game reads its controls, however far it went since the last frame, instead of the
+// stick pushed toward it at the game's own speed; the game's own edges hold it, and the finger is tied to it again
+// there and as a lost ship comes back.
 // A finger is read when the game reads its controls (Feed, from the port's read), as the keys are: no frame later.
 #pragma once
 
@@ -58,14 +62,23 @@ public:
         std::function<void(float dx, float dy, float &x, float &y)> fromWindow;
         // Some games draw a ship on their selection screen. It still needs normal confirm input.
         std::function<bool()> playing;
+        // (Direct: (x, y), in where's pixels, brought within where the game takes the ship and given back so, and the
+        // ship put there at once if `put`; false: not now, or the game cannot)
+        std::function<bool(float &x, float &y, bool put)> moveTo;
     };
     void SetShip(Ship ship) {
         m_ship = std::move(ship);
     }
     // Follow the finger (on) or the stick (the Touch movement feature)
     void Follow(bool on);
+    // Following the finger 1:1 (the Touch movement 1:1 feature, as Cave's own phone ports play): the ship put where
+    // the finger says each frame (Ship::moveTo), however far it went, instead of the stick pushed toward it at the
+    // game's own speed. Where the game cannot (no moveTo, or it says not now), the stick as before
+    void Direct(bool on);
     // Android's optional profile. Only offered for games with Shot and Bomb as the first two buttons.
     void AutoShot(bool on);
+    // Auto shot's FOCUS/RAPID and BOMB at the right (the left hand steers) instead of the left
+    void ButtonsRight(bool on);
     // (checks: a finger put down, moved and lifted, in the window's pixels, as a touch screen's would be)
     void Scripted(SDL_EventType type, float x, float y);
     // (checks: the last frame's steering, for a log)
@@ -128,8 +141,11 @@ private:
     // frame with a ship), the ship's last place, and each way (across, down) the stick's push last frame (-1, 0, 1),
     // the ship's step at a push, and the frames pushed without it moving (at the screen's edge: the finger's further
     // way forgotten)
-    bool m_autoShot = false, m_focused = false, m_playing = false, m_stopped = false;
+    // (Auto shot: on, FOCUS chosen (Shot held), a ship in play, FOCUS and BOMB at the right; the game's Full auto)
+    bool m_autoShot = false, m_focused = false, m_playing = false, m_buttonsRight = false;
     uint32_t m_fullAuto = 0;
+    int m_playingFor = 0; // (frames the ship has been in play, or not, against m_playing)
+    bool m_relayout = false; // (laid out again at the next Layout, the window the same)
     bool m_follow = false;
     Ship m_ship;
     struct Axis {
@@ -138,6 +154,15 @@ private:
     };
     bool m_tied = false;
     Axis m_axis[2];
+    // (Direct: on, and where the ship was to be after last frame, if it was put: a ship not there since was moved by
+    // the game, at the edge of its play or lost, and the finger is tied to it again where it is. The stick is pushed
+    // the way the ship goes, so that it leans as the game draws it moving, and the ship put a step short of where it
+    // is to be: the game's own step, learnt each way as it goes, straight and across (diagonally): m_step[axis][across],
+    // taken once two frames in a row went the same (one at the edge of its play, held there, is not its step)
+    bool m_direct = false, m_put = false;
+    float m_putAt[2] = {0, 0}, m_wrote[2] = {0, 0};
+    int m_pushed[2] = {0, 0};
+    float m_step[2][2] = {{2, 2}, {2, 2}}, m_went[2][2] = {{0, 0}, {0, 0}};
     float m_fingerX = 0, m_fingerY = 0;
     std::string m_steering;
     std::map<SDL_FingerID, Finger> m_fingers;            // each finger down
