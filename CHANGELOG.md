@@ -7,6 +7,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Show side art folder**: a row on Display > Side art that opens the folder your own left.png, right.png and
+  split.png go in; a picture put there shows at once, without starting the game again.
 - **Space Bomber** (`sbomber`, Psikyo, 1998) on Psikyo's PS3-V1 board: free play, straight to the title, the board's
   slowdown, and its training features: Start at stage (any part of its six worlds), Out of harm, Ships never run out,
   and Hit boxes ([docs/PSIKYOSH.md](docs/PSIKYOSH.md)).

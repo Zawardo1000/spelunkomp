@@ -1470,6 +1470,10 @@ int main(int argc, char **argv) {
     bool rendererBackdrop = false;
     int backdropStrength = 0; // (Side art blur's choice: port/backdrop.h)
     unsigned sideArtPolls = 0; // (side-art.txt looked at every 30th time while the pictures are made)
+    // (after Show side art folder: the player's own pictures looked at every 30th time, shown as soon as one is put there)
+    bool sideArtWatch = false;
+    unsigned sideArtWatchPolls = 0;
+    std::string sideArtOwnStamp;
     std::vector<SDL_Texture *> backdropTextures;
     bool overlayStale = false; // (the shader's overlay to be given the tools' writing again)
     bool rendererVsync = false; // (SDL's renderer waits for the screen's refresh: setVsync)
@@ -2393,6 +2397,11 @@ int main(int argc, char **argv) {
     const recomp::MenuCommand folderRow{kScenePage, "Show scenes folder",
                                         "Opens exports/scenes beside your saves, where Save scene and Record clip write, in your file "
                                         "manager."};
+    // (the Side art page's: its folder, where the player's own left.png, right.png and split.png go; port/side_art.h)
+    const recomp::MenuCommand sideArtFolderRow{kSideArtPage, "Show side art folder",
+                                               "Opens side-art beside your saves in your file manager. Put your own left.png, "
+                                               "right.png or split.png there to show it in place of the cover or the game's "
+                                               "pictures: it shows as soon as it is there."};
     // (the Capture tab's, after the scene's, where the game has side art and the system can run this program again: port/side_art.h)
     const recomp::MenuCommand exportRow{kScenePage, "Export pictures",
                                         "Writes the game's pictures (its title, illustrations and the like, as Side art has them) as PNG "
@@ -2458,6 +2467,7 @@ int main(int argc, char **argv) {
 #ifndef __ANDROID__
         crtCommand = static_cast<int>(menuConfig.commands.size());
         menuConfig.commands.push_back(crtRow);
+        menuConfig.commands.push_back(sideArtFolderRow); // (a phone has no file manager to show it in, nor side art)
 #endif
         buttonSetupCommand = static_cast<int>(menuConfig.commands.size());
         menuConfig.commands.push_back(buttonSetupRow);
@@ -3263,6 +3273,12 @@ int main(int argc, char **argv) {
             shading->SetBackdrop(sideArtChoice == 3, backdropStrength);
         }
         rendererBackdrop = sideArtChoice == 3;
+        if (sideArtWatch && ++sideArtWatchPolls % 30 == 0) {
+            if (std::string stamp = port::OwnSideArtStamp(sideArtFolder); stamp != sideArtOwnStamp) {
+                sideArtOwnStamp = std::move(stamp);
+                sideArt.Load(sideArtFolder);
+            }
+        }
         if (sideArtMaking) {
             int code = 0;
             // (the pictures made so far, shown while the rest are made: side-art.txt written again after each run)
@@ -3432,6 +3448,10 @@ int main(int argc, char **argv) {
                 wantExport();
             } else if (picturesCommand >= 0 && chosen.id == picturesCommand + 1) {
                 showFolder(picturesFolder());
+            } else if (crtCommand >= 0 && chosen.id == crtCommand + 1) {
+                showFolder(sideArtFolder);
+                sideArtWatch = true;
+                sideArtOwnStamp = port::OwnSideArtStamp(sideArtFolder);
             } else if (crtCommand >= 0 && chosen.id == crtCommand) {
                 if (recomp::sdl::SwitchresActive()) {
                     crtPictureAsked = true;
