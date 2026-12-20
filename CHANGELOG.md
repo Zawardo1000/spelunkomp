@@ -3,7 +3,13 @@
 All notable changes are written here, in the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.13.0-beta.1
+
+Psikyo's SH-2 boards arrive with five games (Strikers 1945 II, Sol Divide, Gunbird 2, Strikers 1945 III and Dragon
+Blaze), alongside five more Toaplan games (Dogyuun, FixEight, Truxton II, V-Five and Batsugun Special Version), all
+with full training features. New gadgets for Cave's CV1000 games and Battle Garegga (rank, next item, bullet colour
+and hidden ships), 1:1 touch movement and reworked auto-shot controls on Android, lighter CPU use on CV1000 with
+Slowdown off, and fixes for Batrider's sound mix and Batsugun's fade slowdown.
 
 ### Added
 
