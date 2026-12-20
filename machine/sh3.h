@@ -153,9 +153,30 @@ public:
     static bool IsRam(uint32 a) {
         return (a & 0xDFF00000u) == 0x06000000u;
     }
+#ifdef SPELUNK_SKNS
+    static bool IsFlash(uint32 a) {
+        return (a & 0xDFF80000u) == 0 || (a & 0xDFE00000u) == 0x04000000u;
+    }
+    static size_t NativePage(uint32 a) {
+        const uint32 p = a & 0x1FFFFFFFu;
+        if (IsRam(p)) {
+            return (p & (kRamSize - 1)) >> 12;
+        }
+        if ((p & 0xFFF80000u) == 0) {
+            return (kRamSize >> 12) + (p >> 12);
+        }
+        return (kRamSize >> 12) + 128 + ((p & 0x1FFFFFu) >> 12);
+    }
+    static constexpr size_t kNativePages = (kRamSize >> 12) + 128 + 512;
+#else
     static bool IsFlash(uint32 a) {
         return (a & 0xDFF00000u) == 0;
     }
+    static size_t NativePage(uint32 a) {
+        return ((a & (kRamSize - 1)) >> 12) + (IsFlash(a) ? (kRamSize >> 12) : 0);
+    }
+    static constexpr size_t kNativePages = 2 * (kRamSize >> 12);
+#endif
 #else
     uint8 *ram = nullptr; // main RAM at 0x0C000000: 8 MB on a CV1000-B, 16 MB on a CV1000-D (16 MB is kept for both)
     static constexpr uint32 kRamSize = 0x01000000u;
@@ -192,6 +213,8 @@ public:
     // The SH7604's on-chip peripherals (sh2_onchip.cpp)
     struct Sh2OnChip {
         uint8 externalLevel = 0;
+        void (*onExternalAck)(void *context, uint32 level) = nullptr;
+        void *onExternalAckContext = nullptr;
         uint8 pendingVector = 0, pendingSource = 0;
         uint16 ICR = 0, IPRA = 0, IPRB = 0, VCRA = 0, VCRB = 0, VCRC = 0, VCRD = 0, VCRWDT = 0, VCRDIV = 0;
         uint32 VCRDMA[2] = {};
@@ -231,8 +254,11 @@ public:
     Sh2Timing sh2Timing;
     const uint8 *program = nullptr;
     uint16 Sh2Code(uint32 p) const {
-        const uint8 *from = IsRam(p) ? ram + (p & (kRamSize - 2)) : program + (p & 0xFFFFE);
-        return static_cast<uint16>(from[0] << 8 | from[1]);
+        if (IsRam(p)) {
+            const uint8 *from = ram + (p & (kRamSize - 2));
+            return static_cast<uint16>(from[0] << 8 | from[1]);
+        }
+        return bus->Fetch(p & 0x1FFFFFFEu);
     }
     void TimeAccess(uint32 a, uint32 bytes, bool write) {
         cycles += sh2Timing.Access(at, a, bytes, write, [this](uint32 p) { return Sh2Code(p); });
@@ -610,10 +636,10 @@ public:
             m_nativePages.assign(kPages, 0);
         }
 #ifdef SPELUNK_SH2
-        // (Sol Divide's program runs from the ROM: that has pages of its own after the RAM's)
+        // (Sol Divide's and Kaneko Super Nova's programs run from ROM: pages of their own after the RAM's)
         if (IsFlash(phys)) {
-            m_nativePages.resize(2 * kPages, 0);
-            m_nativePages[kPages + (phys >> 12)] = 1;
+            m_nativePages.resize(kNativePages, 0);
+            m_nativePages[NativePage(phys)] = 1;
             return;
         }
 #endif
@@ -629,8 +655,11 @@ public:
     // (true if one ran: the caller goes on from the PC it set)
     bool RunNativeCall() {
 #ifdef SPELUNK_SH2
-        const size_t page = ((PC & (kRamSize - 1)) >> 12) + (IsFlash(PC) ? kPages : 0);
-        if (page >= m_nativePages.size() || (!IsRam(PC) && !IsFlash(PC)) || !m_nativePages[page]) [[likely]] {
+        if ((!IsRam(PC) && !IsFlash(PC)) || m_nativePages.empty()) [[likely]] {
+            return false;
+        }
+        const size_t page = NativePage(PC);
+        if (page >= m_nativePages.size() || !m_nativePages[page]) [[likely]] {
             return false;
         }
 #else

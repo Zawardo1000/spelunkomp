@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
+// Sengeki Striker (Asia, 1997) — RAM addresses and training facts, with how each was found.
+#pragma once
+
+#include "../../../runtime/game.h"
+#include "../../../runtime/shmup.h"
+
+#include <cstdint>
+
+namespace spelunk::sengekis {
+
+// Credits (low byte of 16-bit word 0x060B186A; 0x060B1870 is a per-frame mirror)
+constexpr uint32_t kCredits = 0x060B186Bu;
+
+// --- Stage & game state ---
+// Playing state (longs: kInGame=1 from game start, kPlaying=1 once stage gameplay begins)
+constexpr uint32_t kInGame = 0x060B1ECCu;
+constexpr uint32_t kPlaying = 0x060B1EBCu;
+// Stage & loop (longs: stage 0..4 = Stages 1..5, 5 = attract; loop 0..1 = Loop 1..2)
+constexpr uint32_t kLoop = 0x060B1ED0u;
+constexpr uint32_t kStage = 0x060B1ED4u;
+constexpr int kStagesPerLoop = 5;
+// Stage loader function (0x0600F368(r4 = stage), called from 0x0600C4CA on new game and stage advance)
+constexpr uint32_t kBeginStage = 0x0600F368u;
+
+// --- Player 1 status & ship object (found from RAM diffs and death routine 0x0600CE84) ---
+constexpr uint32_t kShips = 0x060B1E88u;  // word (starts at 3 at select, 2 at stage start)
+constexpr uint32_t kBombs = 0x060B1E91u;  // low byte of word 0x060B1E90 (starts at 3)
+constexpr uint32_t kShipP1 = 0x060C9F4Cu; // slot 510 of the 512-slot object table (bit 6 = 0x0040 invincible)
+constexpr uint32_t kShipP2 = 0x060C9FBCu; // slot 511
+
+// --- Boss music cue (YMZ280B sound driver channel 0 at 0x060DADE0: 0x8000 | tune) ---
+constexpr uint32_t kTune = 0x060DADE1u;
+constexpr int kBossTunes[] = {6};
+
+// --- Hit boxes (unified 512-slot object table, stride 0x70, from collision routines 0x06007D50..0x06008644) ---
+constexpr uint32_t kObjects = 0x060BC02Cu;
+constexpr uint32_t kObjectStride = 0x70u;
+
+} // namespace spelunk::sengekis

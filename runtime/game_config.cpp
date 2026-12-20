@@ -103,6 +103,53 @@ bool CheckPsikyoShSet(const std::string &where, const GameConfig &config, std::s
     error = missing.empty() ? "no " + set + " set in " + where : "the " + set + " set in " + where + " has no " + missing + " with the checksum expected" + ParentsNeeded(value("rom_parent"));
     return false;
 }
+bool CheckSknsSet(const std::string &where, const GameConfig &config, std::string &error) {
+    using namespace romset;
+    auto value = [&](const char *key) {
+        const auto it = config.find(key);
+        return it == config.end() ? std::string() : it->second;
+    };
+    const std::string set = value("rom_set");
+    const std::string parent = value("rom_parent").empty() ? std::string("skns") : value("rom_parent");
+    std::string missing, first;
+    for (const std::string &place : Places(where, set, parent)) {
+        Source source;
+        if (!source.Open(place)) {
+            continue;
+        }
+        source.OpenParents(place, where, parent);
+        if (first.empty()) {
+            first = missing;
+        }
+        missing.clear();
+        auto checkFiles = [&](const char *key, size_t wantCount) {
+            std::istringstream list(value(key));
+            std::string one, name;
+            uint32_t crc = 0;
+            size_t count = 0;
+            while (list >> one) {
+                std::vector<uint8_t> data;
+                if (!ParseFile(one, name, crc) || !source.FindAny(crc, data)) {
+                    missing = name.empty() ? key : name;
+                    return false;
+                }
+                count++;
+            }
+            if (count == 0 || (wantCount && count != wantCount)) {
+                missing = key;
+                return false;
+            }
+            return true;
+        };
+        if (!checkFiles("bios", 1) || !checkFiles("program", 2) || !checkFiles("sprites", 0) || !checkFiles("tiles0", 0) || !checkFiles("tiles1", 0) || !checkFiles("sound", 0)) {
+            continue;
+        }
+        return true;
+    }
+    missing = first.empty() ? missing : first;
+    error = missing.empty() ? "no " + set + " set in " + where : "the " + set + " set in " + where + " has no " + missing + " with the checksum expected" + ParentsNeeded(parent);
+    return false;
+}
 } // namespace
 
 bool CheckSetFor(const char *text, const std::string &path, std::string &message) {
@@ -115,6 +162,9 @@ bool CheckSetFor(const char *text, const std::string &path, std::string &message
     }
     if (config["hardware"] == "psikyosh") {
         return CheckPsikyoShSet(path, config, message);
+    }
+    if (config["hardware"] == "skns") {
+        return CheckSknsSet(path, config, message);
     }
     if (config["hardware"] == "toaplan2") {
         auto board = std::make_unique<Toaplan2>();

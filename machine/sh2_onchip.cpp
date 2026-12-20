@@ -84,8 +84,11 @@ void SH3::TakeInterrupt() {
     R[15] -= 4;
     access(R[15], true);
     Write32(R[15], PC);
-    SetSR((GetSR() & ~kSrImask) | ((level > 15 ? 15 : level) << 4));
     const uint32 vector = VBR + sh2.pendingVector * 4u;
+    if (sh2.pendingSource == kExternal && sh2.onExternalAck) {
+        sh2.onExternalAck(sh2.onExternalAckContext, level);
+    }
+    SetSR((GetSR() & ~kSrImask) | ((level > 15 ? 15 : level) << 4));
     access(vector, false);
     PC = Read32(vector);
     sleeping = false;
@@ -133,10 +136,13 @@ void SH3::Sh2SyncTimer() {
     }
     const uint64 before = sh2.FRC, after = before + ticks;
     uint8 flags = 0;
-    if (before < sh2.OCRA && after >= sh2.OCRA) {
+    auto hit = [&](uint32 target) {
+        return (before < target && after >= target) || (after >= 0x10000ull + target);
+    };
+    if (hit(sh2.OCRA)) {
         flags |= 0x08;
     }
-    if (before < sh2.OCRB && after >= sh2.OCRB) {
+    if (hit(sh2.OCRB)) {
         flags |= 0x04;
     }
     if (after > 0xFFFF) {
@@ -144,7 +150,8 @@ void SH3::Sh2SyncTimer() {
     }
     sh2.FRC = static_cast<uint16>(after);
     if ((flags & 0x08) && (sh2.FTCSR & 0x01)) {
-        sh2.FRC = static_cast<uint16>(after - sh2.OCRA); // (cleared at the compare match)
+        const uint64 matchAt = (before < sh2.OCRA && after >= sh2.OCRA) ? sh2.OCRA : (0x10000ull + sh2.OCRA);
+        sh2.FRC = static_cast<uint16>(after - matchAt); // (cleared at the compare match)
     }
     sh2.FTCSR |= flags;
 }

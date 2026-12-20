@@ -97,6 +97,14 @@ the PS6406B video chip's memory, registers, sprites, zoom, layers, line effects,
 (machine/psikyosh_video.cpp), were written with MAME's `src/mame/psikyo/psikyosh.cpp` and `psikyosh_v.cpp` (David
 Haywood, Paul Priest) as the reference.
 
+## MAME: Kaneko Super Nova (BSD-3-Clause, as above)
+
+The memory map, interrupts, inputs, HIT collision/region-protection chip and frame of Kaneko's Super Kaneko Nova
+System (machine/skns.*), and its VIEWIII-A tilemaps (ROZ, row/column scroll, palette brightness and alpha) and
+SPCII-A/B RLE-compressed scaling sprites (machine/skns_video.cpp), were written with MAME's
+`src/mame/kaneko/suprnova.cpp`, `suprnova_v.cpp` and `kaneko_rlespr.cpp` (David Haywood, Sylvain Glaize, Paul Priest,
+Olivier Galibert) as the reference.
+
 ## ymfm (BSD-3-Clause)
 
 Yamaha FM synthesis by Aaron Giles, [ymfm](https://github.com/aaronsgiles/ymfm) revision 81aec25, copyright (c) 2021
