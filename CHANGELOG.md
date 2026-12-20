@@ -63,7 +63,9 @@ Slowdown off, and fixes for Batrider's sound mix and Batsugun's fade slowdown.
   screen without the title's code.
 - **Rank gadget** (Battle Garegga, Display > Gadgets): the game's rank as a graph over the last half minute and a
   share from the easiest to its floor, as M2's port shows it.
-- **Touch movement 1:1** (Android, Controls; Mushihimesama for now): following the finger, the ship goes exactly as
+- **Touch movement 1:1** (Android, Controls; in Mushihimesama and its Matsuri Ver 1.5, Futari 1.0, 1.5 and Black
+  Label, DonPachi, DoDonPachi, Dai-Ou-Jou and its Black and Blue Labels, Dai-Fukkatsu 1.0, 1.5 and Black Label, and
+  SaiDaiOuJou): following the finger, the ship goes exactly as
   far and as fast as the finger, as in Cave's own phone ports, instead of at the game's own speed. It still leans as
   it moves and is held at the game's own edges, and keeps up with the finger through the game's own slowdown (a
   frame of the screen in which the game's frame did not run is not taken for the game moving the ship); off unless
@@ -92,6 +94,17 @@ Slowdown off, and fixes for Batrider's sound mix and Batsugun's fade slowdown.
 - **V-Five from a split or merged set**: its tiles are looked for in the parent's zip, `grindstm.zip` (or .7z), beside it.
 - **Touch controls** (Android): a second finger put down away from the buttons, as a thumb that misses one does, no
   longer takes the steering from the finger followed: it does nothing, unless slid onto a button.
+- **Touch controls in Dai-Fukkatsu** (Ver 1.0, 1.5 and Black Label, Android): with Type B chosen at the control
+  select, which swaps the autofire and Hyper buttons, Auto shot fired the Hyper button instead of the autofire, and
+  the HYPER button was the autofire. The touch controls now follow the game's choice (`Game::touchButtons`); the keys
+  and a gamepad are as bound.
+- **Auto shot in Dai-Ou-Jou** (Android): a laser bomb from FOCUS, two seconds and more without the ship's shots, was
+  taken for a stage's end: the top button turned to SHOT and FOCUS was let go. A bomb's own time no longer counts.
+- **Auto shot in SaiDaiOuJou** (Android): the top button turned to FOCUS a dozen seconds before the game began, the
+  ship being in the game's memory through the mission's start: it now waits until the ship is the player's.
+- **The touch controls' START label** (Android): upright with Display → Scaling at Fill the window, the bottom row's
+  buttons are a few pixels smaller, and START's label (five letters) dropped to half the size of the others. A label
+  is now as large as fits inside its button's ring.
 - **Armed Police Batrider's sound effects** (shots, hits, explosions): fixed the dual-OKI mix in `machine/cave_z80.cpp` to MAME's shares (YM2151 0.25, each 12-bit OKI 0.5) — previously the OKIs were scaled as 14-bit (`* 2.4` vs FM `* 0.6`), leaving ADPCM sound effects 8× too quiet under the FM music.
 - **Batsugun's fade slowdown** (after ship select and boss defeats): enabled horizontal-blank `hsync` in `Toaplan2::LineCounter` for Toaplan's own boards (`m_batsugun`, `m_truxton2`, `m_fixeight`) so Batsugun's palette upload loops (`00066E`) wait per scanline instead of stalling a full frame per chunk.
 - **Batsugun's Bombs never run out** refilled the wrong byte (the ship's hit box): it now keeps the bombs at three.

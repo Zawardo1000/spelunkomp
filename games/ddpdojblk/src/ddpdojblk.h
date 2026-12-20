@@ -53,6 +53,9 @@ constexpr uint32_t kSafeFrames = kShip1 + 0x3E;
 // As in Dai-Ou-Jou: positions in 64ths of the board's pixels, a record's position at +2 and +4 and its box about it
 // (+0x12 left, +0x10 right, +0x16 up, +0x14 down; both ends in it)
 constexpr int kX = 2, kY = 4, kBoxRight = 0x10, kBoxLeft = 0x12, kBoxDown = 0x14, kBoxUp = 0x16;
+// Where the game's steering takes player 1's ship (the middle of its box, in the board's pixels: across its 448, down
+// its 224): measured with the finger followed to each corner, 2026-12-19
+constexpr float kShipAcross[2] = {31.0f, 403.0f}, kShipDown[2] = {12.0f, 212.0f};
 // The bullets (2459D0): records of 0x40 bytes, each a point that hits when inside the ship's box and its first byte
 // has none of the bits 0x51; 70 tested, more while the words from 81B414 are set in turn: 110, 160, 190, 210
 constexpr uint32_t kBullets = 0x817F8C;

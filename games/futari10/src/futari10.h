@@ -35,8 +35,19 @@ constexpr int kBossTunes[] = {17};
 constexpr uint32_t kShips = 0x0C3883DFu;      // the ships left (a byte)
 constexpr uint32_t kBombs = 0x0C3883E2u;      // the bombs left (a byte)
 constexpr uint32_t kShipState = 0x0C3883FCu;  // 1 while the ship is flown, 2 as it is lost and comes back
+// (not only 1: read through a game's start and five hits, 2026-12-19, it is 0 while the first ship is out of harm, 1
+// once that is over, and one more at each hit after)
 // The frames the ship is still out of harm for (0xFE as it comes back, counted down)
 constexpr uint32_t kSafeFrames = 0x0C388444u;
+// A hit ship falls off the bottom of the picture on its own while this word is set (0x10000, from the hit until the
+// next ship comes in, out of harm: read at five hits, 2026-12-19); the game ends the loss only once it has fallen
+constexpr uint32_t kShipFalling = 0x0C38845Cu;
+// Where the ship is (16.16, across then up from the bottom of the picture stood up; read with the ship moved and lost,
+// 2026-12-19): the place its collision member is placed by is copied from it each frame, one less up
+constexpr uint32_t kShipAt = 0x0C388414u;
+// Where the game's steering takes the ship (Touch movement 1:1: the board's pixels, its across the game's up, its
+// down the game's across; the middle of the ship's box): measured with the finger followed to each corner, 2026-12-19
+constexpr float kShipUp[2] = {27.5f, 281.5f}, kShipAcross[2] = {8.5f, 232.5f};
 
 // --- What hits the ship (found 2026-11-11: the ship's state set to 2 by 0x0C06B550, called from the ship's hit
 // handler 0x0C079AD0, which the collision pass calls; read from that pass, 0x0C064B00 for each player) ---

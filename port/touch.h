@@ -159,6 +159,9 @@ private:
     // m_quiet, the top button the shot until its shots are out again; then FOCUS, from the shot, as a game begins)
     int m_quietFor = 0;
     bool m_quiet = false;
+    // (frames since BOMB, the game's second button, was last held: a bomb's own time is not such a screen. Dai-Ou-Jou's
+    // laser bomb, from the shot held, has none of the ship's shots out for more than two seconds)
+    int m_sinceBomb = 1 << 16;
     bool m_relayout = false; // (laid out again at the next Layout, the window the same)
     bool m_follow = false;
     Ship m_ship;

@@ -535,8 +535,9 @@ uint32_t TouchControls::Steer(bool menuOpen) {
         Changed();
     }
     // (Ship::firing: m_quiet)
-    constexpr int kQuietFrames = 60;
-    const bool quiet = m_playing && m_ship.firing && !m_ship.firing();
+    constexpr int kQuietFrames = 60, kBombFrames = 240;
+    m_sinceBomb = (m_read & (1u << (kFirstButton + 1))) ? 0 : std::min(m_sinceBomb + 1, kBombFrames);
+    const bool quiet = m_playing && m_ship.firing && !m_ship.firing() && m_sinceBomb >= kBombFrames;
     m_quietFor = quiet ? m_quietFor + 1 : 0;
     if (const bool was = m_quiet; (m_quiet = m_playing && m_quietFor >= kQuietFrames) != was) {
         m_focused = false;
@@ -812,8 +813,10 @@ void TouchControls::Draw() {
         if (m_playing && !m_quiet && i == 0) {
             label = m_focused ? "RAPID" : "FOCUS";
         }
-        // (a long label smaller, to fit)
-        const float size = std::max(1.0f, std::floor(c.radius * by * 1.6f / (std::max<size_t>(label.size(), 3) * recomp::text::kCharWidth)));
+        // (a long label smaller, to fit: as large as goes across the ring's inside, its dots whole. Measured on its
+        // letters, not their cells' gap after the last, so that a button a few pixels smaller does not halve START's)
+        const float inside = std::max(0.0f, c.radius * by - 1.5f * dot) * 2 * 0.9f;
+        const float size = std::max(1.0f, std::floor(inside / (std::max<size_t>(label.size(), 3) * recomp::text::kCharWidth - 1)));
         p.Text(c.x * by, c.y * by, std::min(size, dot * 1.5f), label, 0.85f);
     }
 }

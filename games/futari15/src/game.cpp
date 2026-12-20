@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // Mushihimesama Futari: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 #include <string>
 
@@ -147,6 +148,56 @@ namespace {
     bool Playing(const Board &board) {
         return Long(board, NS::kGameOn) == 1;
     }
+    // Touch movement 1:1 (Game::moveShip, Game::shipAt): player 1's ship as its member of kind kShipKind places it: its
+    // middle is the place the member's +60 points to (16.16, across then up), the member's offset from it, and half a
+    // pixel (Box's boxes reach one further right and up). That place is the game's copy of kShipAt, made each frame:
+    // the ship is moved there. False: no member
+    bool ShipPlace(const Board &board, uint32_t &place, float &across, float &up) {
+        uint32_t member = 0;
+        Members(board, NS::kShipKind, [&](uint32_t m) { member = member ? member : m; });
+        place = member ? Long(board, member + NS::kPosition + 8) : 0;
+        if (!place) {
+            return false;
+        }
+        across = static_cast<float>(Word(board, member + NS::kPosition)) + 0.5f;
+        up = static_cast<float>(Word(board, member + NS::kPosition + 4)) + 0.5f;
+        return true;
+    }
+    float Fixed(const Board &board, uint32_t address) {
+        return static_cast<float>(static_cast<int32_t>(Long(board, address))) / 65536.0f;
+    }
+    bool ShipAt(const Board &board, float &x, float &y) {
+        uint32_t place = 0;
+        float across = 0, up = 0;
+        if (!ShipPlace(board, place, across, up)) {
+            return false;
+        }
+        x = Fixed(board, place + 4) + up; // (the board's across is the game's up, its down the game's across)
+        y = Fixed(board, place) + across;
+        return true;
+    }
+    // (while the player has the ship: never as a lost one falls, or the loss would never end; within where the game's
+    // own steering takes it)
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        float nowX = 0, nowY = 0;
+        if (!Playing(board) || Long(board, NS::kShipFalling) != 0 || !ShipAt(board, nowX, nowY)) {
+            return false;
+        }
+        x = std::clamp(x, NS::kShipUp[0], NS::kShipUp[1]);
+        y = std::clamp(y, NS::kShipAcross[0], NS::kShipAcross[1]);
+        if (put) {
+            auto write = [&board](uint32_t address, float value) {
+                const uint32_t fixed = static_cast<uint32_t>(static_cast<int32_t>(std::lround(value * 65536.0f)));
+                for (int i = 0; i < 4; i++) {
+                    board.cpu.NoteRamWrite(address + i); // (kept and put back with the rest: rewind, the practice point)
+                    board.ram[(address + i) & (SH3::kRamSize - 1)] = static_cast<uint8_t>(fixed >> (24 - i * 8));
+                }
+            };
+            write(NS::kShipAt, Fixed(board, NS::kShipAt) + y - nowY);
+            write(NS::kShipAt + 4, Fixed(board, NS::kShipAt + 4) + x - nowX);
+        }
+        return true;
+    }
     // Player 1's score (32 bits, or Black Label's ten digits, the lowest first)
     long long Score(const Board &board) {
         if (!NS::kScoreDigits) {
@@ -193,6 +244,8 @@ const Game &ThisGame() {
         f.hitBoxes = BoxesNow;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(futari15::kCredits, f);
+        g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
         // (the gadgets, port/gadgets.h: the rank over time, with what it is made of; the counters; and the score and
         // stage, for the score by stage)
         using Kind = Gadget::Kind;

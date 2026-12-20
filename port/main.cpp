@@ -492,7 +492,8 @@ struct Controls {
         uint32_t p1 = port::BoundBits(*table, *bindings, 0, keys, pads[0]);
         if (touch) {
             touch->Feed(); // (the fingers as they are now, as the keys are: no frame later)
-            p1 |= touch->Read(false);
+            const uint32_t fingers = touch->Read(false);
+            p1 |= ThisGame().touchButtons ? ThisGame().touchButtons(*board, fingers) : fingers;
         }
         uint32_t p2 = port::BoundBits(*table, *bindings, 1, keys, pads[1]);
         heldOver[0] &= p1;
@@ -1682,6 +1683,17 @@ int main(int argc, char **argv) {
             }
             static std::vector<HitBox> boxes;
             static float lastX = -1e9f, lastY = -1e9f;
+            if (ThisGame().shipAt) {
+                // (player 1's, exactly: Game::shipAt)
+                float bx = 0, by = 0;
+                const bool found = ThisGame().shipAt(*board, bx, by);
+                if (found) {
+                    turned(rotate, bx, by, false, x, y);
+                }
+                lastX = found ? x : -1e9f;
+                lastY = found ? y : -1e9f;
+                return found;
+            }
             boxes.clear();
             ThisGame().hitBoxes(*board, boxes);
             bool found = false;
