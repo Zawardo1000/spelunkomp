@@ -17,6 +17,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 - **68000: CHK's N flag** is now set when its value is negative and cleared otherwise, as the manual says, whether or
   not the instruction traps: it had been left as it was when CHK was in bounds.
+- **Z80: R's top bit** keeps its value while the low seven bits count on each M1 cycle (only `LD R,A` writes bit 7):
+  the interpreter and the translated code had incremented the whole byte, so bit 7 followed the wrap. Translated Z80
+  code needs translating again (`tools/translatez80.sh`).
 
 ## 0.13.0-beta.1
 
