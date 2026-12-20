@@ -20,6 +20,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Z80: R's top bit** keeps its value while the low seven bits count on each M1 cycle (only `LD R,A` writes bit 7):
   the interpreter and the translated code had incremented the whole byte, so bit 7 followed the wrap. Translated Z80
   code needs translating again (`tools/translatez80.sh`).
+- **SH-3: unknown on-chip registers** are kept by their full address instead of a six-bit hash, so two registers that
+  hashed to the same slot (such as 0xFFFFFF00 and 0xFFFFFF40) no longer overwrite each other.
 
 ## 0.13.0-beta.1
 

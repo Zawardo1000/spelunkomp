@@ -863,6 +863,25 @@ void SH3::WriteSlow(uint32 a, uint32 v, unsigned size) {
 // ---------------------------------------------------------------------------------------------------------
 // On-chip registers (SH7709S: 0xFFFFFExx up, and 0xA4000000 up)
 
+uint32 SH3::ReadMisc(uint32 a) {
+    for (const MiscReg &reg : misc) {
+        if (reg.address == a) {
+            return reg.value;
+        }
+    }
+    return 0;
+}
+
+void SH3::WriteMisc(uint32 a, uint32 v) {
+    for (MiscReg &reg : misc) {
+        if (reg.address == a) {
+            reg.value = v;
+            return;
+        }
+    }
+    misc.push_back({a, v});
+}
+
 uint32 SH3::ReadRegister(uint32 a, unsigned size) {
     (void)size;
     // (the ports' data registers: PADR at 0xA4000120, two apart, to PLDR at 0xA4000134)
@@ -908,7 +927,7 @@ uint32 SH3::ReadRegister(uint32 a, unsigned size) {
     if (getenv("SPELUNK_TRACE_ONCHIP")) {
         fprintf(stderr, "sh3: on-chip read %08X (pc %08X)\n", a, PC);
     }
-    return misc[(a ^ (a >> 7)) & 63];
+    return ReadMisc(a);
 }
 
 void SH3::WriteRegister(uint32 a, uint32 v, unsigned size) {
@@ -1009,7 +1028,7 @@ void SH3::WriteRegister(uint32 a, uint32 v, unsigned size) {
     if (getenv("SPELUNK_TRACE_ONCHIP")) {
         fprintf(stderr, "sh3: on-chip write %08X = %X (pc %08X)\n", a, v, PC);
     }
-    misc[(a ^ (a >> 7)) & 63] = v;
+    WriteMisc(a, v);
 }
 
 // A DMA channel that is enabled and asked to go by itself (auto request) runs its whole transfer at once: the games
@@ -1111,7 +1130,7 @@ void SH3::Serialize(Archive &ar) {
     ar.Pod(CHCR);
     ar.Pod(DMAOR);
     ar.Pod(portOut);
-    ar.Pod(misc);
+    ar.Vec(misc);
 #ifdef SPELUNK_SH2
     ar.Pod(sh2);
     ar.Pod(sh2Timing);
