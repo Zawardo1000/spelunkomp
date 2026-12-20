@@ -189,6 +189,9 @@ add_executable(bfi-test EXCLUDE_FROM_ALL tests/bfi_test.cpp)
 target_link_libraries(bfi-test PRIVATE SDL3::SDL3)
 # The 68000 interpreter's self-test (tests/m68k_test.cpp: issue #198's cases): built only when asked for
 add_executable(m68k-test EXCLUDE_FROM_ALL tests/m68k_test.cpp machine/m68k.cpp runtime/no_blocks68k.cpp)
+# The SH-3's unknown on-chip registers kept by address (tests/sh3_test.cpp): built only when asked for
+add_executable(sh3-test EXCLUDE_FROM_ALL tests/sh3_test.cpp)
+target_link_libraries(sh3-test PRIVATE spelunk_machine)
 # Run-ahead's Auto on made-up frame times (tests/auto_ahead_test.cpp, port/auto_ahead.h): built only when asked for
 add_executable(auto-ahead-test EXCLUDE_FROM_ALL tests/auto_ahead_test.cpp)
 # Early frame's chord and pacing rules (tests/early_frame_test.cpp, port/early_frame.h): built only when asked for

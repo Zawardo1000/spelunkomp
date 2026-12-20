@@ -95,6 +95,8 @@ jobs:
         run: ninja -C build/ddp2 run-ahead-settings-test && build/ddp2/run-ahead-settings-test
       - name: The CV1000 sound chip kept and put back in every slot (no game data)
         run: ninja -C build/ddp2 ymz770-keep-test && build/ddp2/ymz770-keep-test
+      - name: The SH-3's on-chip registers kept by address (no game data)
+        run: ninja -C build/ddp2 sh3-test && build/ddp2/sh3-test
 
   build-windows:
     runs-on: windows-latest
@@ -125,3 +127,5 @@ jobs:
         run: ninja -C build/ddp2 run-ahead-settings-test && build/ddp2/run-ahead-settings-test.exe
       - name: The CV1000 sound chip kept and put back in every slot (no game data)
         run: ninja -C build/ddp2 ymz770-keep-test && build/ddp2/ymz770-keep-test.exe
+      - name: The SH-3's on-chip registers kept by address (no game data)
+        run: ninja -C build/ddp2 sh3-test && build/ddp2/sh3-test.exe

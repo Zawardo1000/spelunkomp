@@ -727,7 +727,13 @@ private:
     uint32 SAR[4] = {}, DAR[4] = {}, DMATCR[4] = {}, CHCR[4] = {}, DMAOR = 0;
     void RunDma(unsigned channel);
     std::array<uint8, 11> portOut{};   // what was last written to each port's data register
-    std::array<uint32, 64> misc{};     // other registers games write and read back (by a small hash)
+    // Other registers games write and read back, by address (the old hash let two of them overwrite each other)
+    struct MiscReg {
+        uint32 address = 0, value = 0;
+    };
+    std::vector<MiscReg> misc;
+    uint32 ReadMisc(uint32 a);
+    void WriteMisc(uint32 a, uint32 v);
 };
 
 } // namespace spelunk
