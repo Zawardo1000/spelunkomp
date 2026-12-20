@@ -13,6 +13,16 @@ Versions follow [Semantic Versioning](https://semver.org/).
   games include free play, straight to the title, board slowdown, and full training features: Start at stage, Straight
   to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes ([docs/SKNS.md](docs/SKNS.md)).
 
+### Fixed
+
+- **68000: CHK's N flag** is now set when its value is negative and cleared otherwise, as the manual says, whether or
+  not the instruction traps: it had been left as it was when CHK was in bounds.
+- **Z80: R's top bit** keeps its value while the low seven bits count on each M1 cycle (only `LD R,A` writes bit 7):
+  the interpreter and the translated code had incremented the whole byte, so bit 7 followed the wrap. Translated Z80
+  code needs translating again (`tools/translatez80.sh`).
+- **SH-3: unknown on-chip registers** are kept by their full address instead of a six-bit hash, so two registers that
+  hashed to the same slot (such as 0xFFFFFF00 and 0xFFFFFF40) no longer overwrite each other.
+
 ## 0.13.0-beta.1
 
 Psikyo's SH-2 boards arrive with five games (Strikers 1945 II, Sol Divide, Gunbird 2, Strikers 1945 III and Dragon

@@ -118,7 +118,7 @@ void Z80::Run(uint64_t until, Mode runMode) {
         }
         const uint64_t from = cycles;
         m_jumped = false;
-        refresh++;
+        BumpRefresh();
         Execute(FetchOpcode(), 0);
         cycles += m_cycles;
         interpretedCycles += cycles - from;
