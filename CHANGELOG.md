@@ -7,6 +7,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Space Bomber** (`sbomber`, Psikyo, 1998) on Psikyo's PS3-V1 board: free play, straight to the title, the board's
+  slowdown, and its training features: Start at stage (any part of its six worlds), Out of harm, Ships never run out,
+  and Hit boxes ([docs/PSIKYOSH.md](docs/PSIKYOSH.md)).
 - **Kaneko Super Nova (SKNS) board, with Cyvern: The Dragon Weapons and Sengeki Striker.** Reuses the SH-2 CPU core,
   on-chip peripherals, static translator, SH-2 bus/cache slowdown model and YMZ280B sound chip, adding Kaneko's
   VIEWIII-A ROZ/line-scroll tilemaps, SPCII-A/B RLE-compressed scaling sprites, HIT chip, MSM6242 RTC and NVRAM. Both
