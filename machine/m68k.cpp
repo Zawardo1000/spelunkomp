@@ -714,8 +714,8 @@ void M68K::Execute(uint16_t op) {
             const int16_t bound = static_cast<int16_t>(Load(Locate(mode, reg, 1), 1));
             const int16_t value = static_cast<int16_t>(d[reg2]);
             m_cycles += 10 + operandCycles(1);
+            flagN = value < 0; // (N is set if the value is negative, cleared otherwise, whether or not it traps)
             if (value < 0 || value > bound) {
-                flagN = value < 0;
                 Exception(6, pc, -1);
                 m_cycles += 28; // (38 in all, as fx68k)
             }
