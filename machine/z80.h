@@ -178,6 +178,10 @@ public:
     void Bit(unsigned bit, uint8_t value, uint8_t undocumented);
     void Neg();
     void LoadAFromIR(uint8_t value); // ld a,i / ld a,r
+    // (R's low seven bits count M1 cycles; bit 7 is latched only by LD R,A and keeps its value as they wrap)
+    void BumpRefresh(unsigned count = 1) {
+        refresh = static_cast<uint8_t>((refresh & 0x80) | ((refresh + count) & 0x7F));
+    }
     void Rrd();
     void Rld();
     // One step of ldi/ldd (step 1 / -1), cpi/cpd; true if a repeating one (ldir, cpir...) goes round again

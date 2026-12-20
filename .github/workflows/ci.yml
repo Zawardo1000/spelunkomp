@@ -89,6 +89,8 @@ jobs:
         run: ninja -C build/ddp2 arm7-test && build/ddp2/arm7-test
       - name: The 68000 interpreter's self-test (no game data)
         run: ninja -C build/ddp2 m68k-test && build/ddp2/m68k-test
+      - name: The Z80 interpreter's self-test (no game data)
+        run: ninja -C build/ddp2 z80-test && build/ddp2/z80-test
       - name: Run-ahead's Auto on made-up frame times (no game data)
         run: ninja -C build/ddp2 auto-ahead-test && build/ddp2/auto-ahead-test
       - name: The Run-ahead row's settings, kept by name (no game data)
@@ -119,6 +121,8 @@ jobs:
         run: ninja -C build/ddp2 arm7-test && build/ddp2/arm7-test.exe
       - name: The 68000 interpreter's self-test (no game data)
         run: ninja -C build/ddp2 m68k-test && build/ddp2/m68k-test.exe
+      - name: The Z80 interpreter's self-test (no game data)
+        run: ninja -C build/ddp2 z80-test && build/ddp2/z80-test.exe
       - name: Run-ahead's Auto on made-up frame times (no game data)
         run: ninja -C build/ddp2 auto-ahead-test && build/ddp2/auto-ahead-test.exe
       - name: The Run-ahead row's settings, kept by name (no game data)

@@ -5,6 +5,12 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Fixed
+
+- **Z80: R's top bit** keeps its value while the low seven bits count on each M1 cycle (only `LD R,A` writes bit 7):
+  the interpreter and the translated code had incremented the whole byte, so bit 7 followed the wrap. Translated Z80
+  code needs translating again (`tools/translatez80.sh`).
+
 ## 0.13.0-beta.1
 
 Psikyo's SH-2 boards arrive with five games (Strikers 1945 II, Sol Divide, Gunbird 2, Strikers 1945 III and Dragon
