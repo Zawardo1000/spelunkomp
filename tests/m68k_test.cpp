@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
-// The 68000 interpreter's self-test (machine/m68k.h) for what issue #198 found: a divide by zero counting its source's
-// time, 4AFC (ILLEGAL) trapping instead of running as TAS, and the privileged instructions trapping in user mode.
+// The 68000 interpreter's self-test (machine/m68k.h): what issue #198 found (a divide by zero counting its source's
+// time, 4AFC (ILLEGAL) trapping instead of running as TAS, and the privileged instructions trapping in user mode), and
+// CHK's N flag (set if its value is negative, cleared otherwise, whether or not it traps).
 // Each case runs one instruction at 0x400 with Step and looks at the time, the PC, SR and what was stacked. What is
-// expected is from the MC68000 User's Manual (table 8-14, sections 6.3.6 and 6.3.7), not from running it.
+// expected is from the MC68000 User's Manual (table 8-14, sections 6.3.6 and 6.3.7, and CHK's condition codes), not
+// from running it.
 //   ninja -C build/<game> m68k-test && build/<game>/m68k-test
 #include "../machine/m68k.h"
 
@@ -48,6 +50,9 @@ struct Case {
     uint32_t cycles;             // expected
     int vector;                  // the exception expected (-1: none)
     uint32_t stacked;            // the PC it stacks
+    uint32_t d0 = 0, d1 = 0;     // before
+    int n = -1;                  // the N flag expected after (-1: not checked)
+    int stackedSR = -1;          // the SR it stacks, if not the one before (-1: the one before)
 };
 
 const Case kCases[] = {
@@ -73,8 +78,13 @@ const Case kCases[] = {
     // and what is not privileged on the 68000, or is run by the supervisor
     {"MOVE SR,D0 in user mode", {0x40C0}, 0x0000, 6, -1, 0},
     {"ORI #1,CCR in user mode", {0x003C, 0x0001}, 0x0000, 20, -1, 0},
-    {"MOVE.W D0,SR as supervisor", {0x46C0}, 0x2000, 12, -1, 0},
+    {"MOVE.W D0,SR as supervisor", {0x46C0}, 0x2000, 12, -1, 0, 0x2700},
     {"MOVE USP,A0 as supervisor", {0x4E68}, 0x2000, 4, -1, 0},
+    // CHK.W D1,D0 (bound D1, value D0): N is set if the value is negative, cleared otherwise (whether or not it traps)
+    {"CHK.W D1,D0 in bounds clears N", {0x4181}, 0x2008, 10, -1, 0, 5, 10, 0},
+    // (CHK sets N before it traps, so the SR it stacks is the one after N changed)
+    {"CHK.W D1,D0 negative traps, sets N", {0x4181}, 0x2000, 38, 6, 0x402, 0xFFFF, 0, 1, 0x2008},
+    {"CHK.W D1,D0 over bound traps, clears N", {0x4181}, 0x2008, 38, 6, 0x402, 20, 10, 0, 0x2000},
 };
 
 bool Run(const Case &c) {
@@ -93,21 +103,26 @@ bool Run(const Case &c) {
     cpu.SetSR(c.sr); // (to user mode, where asked: the stacks change places)
     cpu.a[0] = 0x1000;
     cpu.a[1] = 0x1100;
-    cpu.d[0] = c.sr & 0x2000 ? 0x2700 : 0x0000; // (what MOVE D0,SR puts: the same mode)
-    cpu.d[1] = 0;
+    cpu.d[0] = c.d0;
+    cpu.d[1] = c.d1;
     cpu.pc = kStart;
     const uint32_t cycles = cpu.Step();
     bool ok = cycles == c.cycles;
+    if (c.n >= 0 && cpu.flagN != (c.n != 0)) {
+        ok = false;
+        printf("FAIL %s: N %d (%d)\n", c.name, cpu.flagN, c.n);
+    }
     if (c.vector >= 0) {
         const uint32_t handler = kHandler + static_cast<uint32_t>(c.vector) * 4;
         const uint32_t stacked = memory.Read16(cpu.a[7] + 2) << 16 | memory.Read16(cpu.a[7] + 4);
         const uint16_t stackedSR = memory.Read16(cpu.a[7]);
+        const uint16_t expectedSR = static_cast<uint16_t>(c.stackedSR >= 0 ? c.stackedSR : c.sr);
         ok = ok && cpu.pc == handler && cpu.supervisor && cpu.a[7] == kStack - 6 && stacked == c.stacked &&
-             stackedSR == c.sr;
+             stackedSR == expectedSR;
         if (!ok) {
             printf("FAIL %s: %u cycles (%u), PC %06X (%06X), S %d, SP %06X (%06X), stacked %06X (%06X) SR %04X (%04X)\n",
                    c.name, cycles, c.cycles, cpu.pc, handler, cpu.supervisor, cpu.a[7], kStack - 6, stacked, c.stacked,
-                   stackedSR, c.sr);
+                   stackedSR, expectedSR);
         }
     } else {
         ok = ok && cpu.pc == kStart + 2 * static_cast<uint32_t>(c.words.size());
