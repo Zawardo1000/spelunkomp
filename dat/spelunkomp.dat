@@ -450,6 +450,22 @@
 		<rom name="tp027_02.bin" size="1048576" crc="877b45e8" sha1="b3ed8d8dbbe51a1919afc55d619d2b6771971493"/>
 		<rom name="tp027_03.bin" size="1048576" crc="b1fc6362" sha1="5e97e3cce31be57689d394a50178cda4d80cce5f"/>
 	</game>
+	<game name="gunbird">
+		<description>Gunbird (World)</description>
+		<year>1994</year>
+		<manufacturer>Psikyo</manufacturer>
+		<rom name="4.u46" size="262144" crc="b78ec99d" sha1="399b79931652d9df1632cd4d7ec3d214e473a5c3"/>
+		<rom name="5.u39" size="262144" crc="925f095d" sha1="301a536119a0320a756e9c6e51fb10e36b90ef16"/>
+		<rom name="u56.bin" size="1048576" crc="9e07104d" sha1="3bc54cb755bb3194197706965b532d62b48c4d12"/>
+		<rom name="u14.bin" size="2097152" crc="7d7e8a00" sha1="9f35f5b54ae928e9bf2aa6ad4604f669857955ec"/>
+		<rom name="u24.bin" size="2097152" crc="5e3ffc9d" sha1="c284eb9ef56c8e6261fe11f91a10c5c5a56c9803"/>
+		<rom name="u15.bin" size="2097152" crc="a827bfb5" sha1="6e02436e12085016cf1982c9ae07b6c6dec82f1b"/>
+		<rom name="u25.bin" size="1048576" crc="ef652e0c" sha1="6dd994a15ced31d1bbd1a3b0e9d8d86eca33e217"/>
+		<rom name="u33.bin" size="2097152" crc="54494e6b" sha1="f5d090d2d34d908b56b53a246def194929eba990"/>
+		<rom name="3.u71" size="131072" crc="2168e4ba" sha1="ca7ad6acb5f806ce2528e7b52c19e8cceecb8543"/>
+		<rom name="u3.bin" size="262144" crc="0905aeb2" sha1="8cca09f7dfe3f804e77515f7b1b1bdbeb7bb3d80"/>
+		<rom name="u64.bin" size="524288" crc="e187ed4f" sha1="05060723d89b1d05714447a14b5f5888ff3c2306"/>
+	</game>
 	<game name="gunbird2">
 		<description>Gunbird 2 (set 1)</description>
 		<year>1998</year>
@@ -637,6 +653,21 @@
 		<rom name="u23" merge="u23" size="4194304" crc="4b82d250" sha1="ee98dbc3f791efb6d58f3945bcb2044667ae7978"/>
 		<rom name="u24" merge="u24" size="4194304" crc="e93f0627" sha1="6f5ec0ade87f7fc42a58a8f125557a4d1f3f187d"/>
 	</game>
+	<game name="s1945">
+		<description>Strikers 1945 (World)</description>
+		<year>1995</year>
+		<manufacturer>Psikyo</manufacturer>
+		<rom name="2s.u40" size="262144" crc="9b10062a" sha1="cf963bba157422b659d8d64b4493eb7d69cd07b7"/>
+		<rom name="3s.u41" size="262144" crc="f87e871a" sha1="567167c7fcfb622f78e211d74b04060c3d29d6b7"/>
+		<rom name="u61.bin" size="2097152" crc="a839cf47" sha1="e179eb505c80d5bb3ccd9e228f2cf428c62b72ee"/>
+		<rom name="u20.bin" size="2097152" crc="28a27fee" sha1="913f3bc4d0c6fb6b776a020c8099bf96f16fd06f"/>
+		<rom name="u22.bin" size="2097152" crc="ca152a32" sha1="63efee83cb5982c77ca473288b3d1a96b89e6388"/>
+		<rom name="u21.bin" size="2097152" crc="c5d60ea9" sha1="e5ce90788211c856172e5323b01b2c7ab3d3fe50"/>
+		<rom name="u23.bin" size="2097152" crc="48710332" sha1="db38b732a09b31ce55a96ec62987baae9b7a00c1"/>
+		<rom name="u34.bin" size="2097152" crc="aaf83e23" sha1="1c75d09ff42c0c215f8c66c699ca75688c95a05e"/>
+		<rom name="3-u63.bin" size="131072" crc="42d40ae1" sha1="530a5a3f78ac489b84a631ea6ce21010a4f4d31b"/>
+		<rom name="u1.bin" size="262144" crc="dee22654" sha1="5df05b0029ff7b1f7f04b41da7823d2aa8034bd2"/>
+	</game>
 	<game name="s1945ii">
 		<description>Strikers 1945 II</description>
 		<year>1997</year>
@@ -671,6 +702,19 @@
 		<rom name="3h.u13" size="4194304" crc="2d0c334f" sha1="74d94abb34484c7b79dbb989645f53124e53e3b7"/>
 		<rom name="eeprom-s1945iii.bin" size="256" crc="b39f3604" sha1="d7c66210598096fcafb20adac2f0b293755f4926"/>
 		<rom name="3_data.u1" size="524288" crc="8ff5f7d3" sha1="420a3d7f2d5ab6a56789d36b418431f12f5f73f5"/>
+	</game>
+	<game name="samuraia">
+		<description>Samurai Aces (World)</description>
+		<year>1993</year>
+		<manufacturer>Psikyo (Banpresto license)</manufacturer>
+		<rom name="4-u127.bin" size="262144" crc="8c9911ca" sha1="821ba648b9a1d495c600cbf4606f2dbddc6f9e6f"/>
+		<rom name="5-u126.bin" size="262144" crc="d20c3ef0" sha1="264e5a7e45e130a9e7152468733337668dc5b65f"/>
+		<rom name="u68.bin" size="1048576" crc="9a7f6c34" sha1="c549b209bce1d2c6eeb512db198ad20c3f5fb0ea"/>
+		<rom name="u14.bin" size="2097152" crc="00a546cb" sha1="30a8679b49928d5fcbe58b5eecc2ebd08173adf8"/>
+		<rom name="u34.bin" size="1048576" crc="e6a75bd8" sha1="1aa84ea54584b6c8b2846194b48bf6d2afa67fee"/>
+		<rom name="u35.bin" size="1048576" crc="c4ca0164" sha1="c75422de2e0127cdc23d8c223b674a5bd85b00fb"/>
+		<rom name="3-u58.bin" size="131072" crc="310f5c76" sha1="dbfd1c5a7a514bccd89fc4f7191744cf76bb745d"/>
+		<rom name="u11.bin" size="262144" crc="11a04d91" sha1="5d146a9a39a70f2ee212ceab9a5469598432449e"/>
 	</game>
 	<game name="sengekis" romof="skns">
 		<description>Sengeki Striker (Asia)</description>
@@ -719,6 +763,21 @@
 		<rom name="ra-ma01-rom3.u1" size="1048576" crc="21cd378f" sha1="e1695bccec949d18b1c03e9c42dca384554b0d7c"/>
 		<rom name="ra-ma-01_02.u66" size="65536" crc="eabfa46d" sha1="402c99ebf88f9025f74f0a28ced22b7882a65eb3"/>
 		<rom name="ra-ma-01_05.u81" size="32768" crc="88b58841" sha1="1d16b538c11a291bd1f46a510bfbd6259b45a0b5"/>
+	</game>
+	<game name="tengai">
+		<description>Tengai (World)</description>
+		<year>1996</year>
+		<manufacturer>Psikyo</manufacturer>
+		<rom name="5-u40.bin" size="524288" crc="90088195" sha1="8ec48d581ecd14b3dad36edc65d5a273324cf3c1"/>
+		<rom name="4-u41.bin" size="524288" crc="0d53196c" sha1="454bb4695b13ce44ca5dac7c6d4142a8b9afa798"/>
+		<rom name="u61.bin" size="2097152" crc="a63633c5" sha1="89e75a40518926ebcc7d88dea86c01ba0bb496e5"/>
+		<rom name="u62.bin" size="2097152" crc="3ad0c357" sha1="35f78cfa2eafa93ab96b24e336f569ee84af06b6"/>
+		<rom name="u20.bin" size="2097152" crc="ed42ef73" sha1="74693fcc83a2654ddb18fd513d528033863d6116"/>
+		<rom name="u22.bin" size="2097152" crc="8d21caee" sha1="2a68af8b2be2158dcb152c434e91a75871478d41"/>
+		<rom name="u21.bin" size="2097152" crc="efe34eed" sha1="7891495b443a5acc7b2f17fe694584f6cb0afacc"/>
+		<rom name="u34.bin" size="4194304" crc="2a2e2eeb" sha1="f1d99353c0affc5c908985e6f2a5724e5223cccc"/>
+		<rom name="1-u63.bin" size="131072" crc="2025e387" sha1="334b0eb3b416d46ccaadff3eee6f1abba63285fb"/>
+		<rom name="u1.bin" size="262144" crc="681d7d55" sha1="b0b28471440d747adbc4d22d1918f89f6ede1615"/>
 	</game>
 	<game name="truxton2">
 		<description>Truxton II / Tatsujin Oh</description>

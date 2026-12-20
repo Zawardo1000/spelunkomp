@@ -7,6 +7,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Psikyo's first boards, with Samurai Aces, Gunbird, Strikers 1945 and Tengai.** The 68000 core runs as their 68EC020
+  (its own instructions, operands, stack frames and times, from its manual), interpreted and translated; the two tile
+  layers and zooming sprites, and the YM2610 and YMF278B sound sides, are new. Free play, straight to the title, the
+  board's switches on the Board page, and the tools every board has ([docs/PSIKYO.md](docs/PSIKYO.md)).
 - **Kaneko Super Nova (SKNS) board, with Cyvern: The Dragon Weapons and Sengeki Striker.** Reuses the SH-2 CPU core,
   on-chip peripherals, static translator, SH-2 bus/cache slowdown model and YMZ280B sound chip, adding Kaneko's
   VIEWIII-A ROZ/line-scroll tilemaps, SPCII-A/B RLE-compressed scaling sprites, HIT chip, MSM6242 RTC and NVRAM. Both

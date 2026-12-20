@@ -6,4 +6,8 @@
 #include <cstdint>
 
 namespace spelunk::gunbird {
+
+// The credits (a byte: how many there are)
+constexpr uint32_t kCredits = 0xFE4331;
+
 } // namespace spelunk::gunbird
