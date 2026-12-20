@@ -45,6 +45,7 @@ void M68K::Reset(bool hard) {
     interruptMask = 7;
     stopped = false;
     depth = 0;
+    vectorBase = cacheControl = 0;
 }
 
 // --- memory ---
@@ -62,6 +63,13 @@ uint32_t M68K::Read(uint32_t address, unsigned size) {
         return native::CheckRead(*this, address, size);
     }
 #endif
+    if (is020 && size && (address & 1)) [[unlikely]] { // (a word or long at an odd address, in two or three goes)
+        uint32_t value = 0;
+        for (uint32_t i = 0; i < kBytes[size]; i++) {
+            value = (value << 8) | bus.Read8((address + i) & 0xFFFFFF);
+        }
+        return value;
+    }
     switch (size) {
     case 0: return bus.Read8(address & 0xFFFFFF);
     case 1: return bus.Read16(address & 0xFFFFFE);
@@ -83,6 +91,12 @@ void M68K::Write(uint32_t address, unsigned size, uint32_t value) {
     if (size == 2) {
         accessInto += 4;
         DataWait(address + 2, true);
+    }
+    if (is020 && size && (address & 1)) [[unlikely]] {
+        for (uint32_t i = 0; i < kBytes[size]; i++) {
+            Write(address + i, 0, value >> ((kBytes[size] - 1 - i) * 8));
+        }
+        return;
     }
 #ifdef SPELUNK_CHECK68K
     if (check::side) {
@@ -125,6 +139,14 @@ uint32_t M68K::ReadProgram(uint32_t address, unsigned size) {
     BusWait(address);
     if (size == 2) {
         BusWait(address + 2);
+    }
+    if (is020 && size && (address & 1)) [[unlikely]] {
+        uint32_t value = 0;
+        for (uint32_t i = 0; i < kBytes[size]; i++) {
+            const uint16_t word = bus.Fetch16((address + i) & 0xFFFFFE);
+            value = (value << 8) | (((address + i) & 1) ? (word & 0xFF) : (word >> 8));
+        }
+        return value;
     }
     switch (size) {
     case 0: {
@@ -174,9 +196,13 @@ M68K::Operand M68K::Locate(unsigned mode, unsigned reg, unsigned size) {
 
 M68K::Operand M68K::LocateEa(unsigned mode, unsigned reg, unsigned size) {
     using Kind = Operand::Kind;
+    bool throughMemory = false; // (the 68EC020: not relative to the PC after all, or by an address in memory)
     auto indexed = [&](uint32_t base) {
         m_early += 2; // (the index is added before the extension word is fetched)
         const uint16_t ext = Fetch();
+        if (is020) [[unlikely]] {
+            return Indexed020(base, ext, throughMemory);
+        }
         const uint32_t index = (ext & 0x8000) ? a[(ext >> 12) & 7] : d[(ext >> 12) & 7];
         return base + static_cast<int8_t>(ext) + ((ext & 0x0800) ? index : static_cast<uint32_t>(static_cast<int16_t>(index)));
     };
@@ -205,7 +231,8 @@ M68K::Operand M68K::LocateEa(unsigned mode, unsigned reg, unsigned size) {
         }
         case 3: {
             const uint32_t base = pc;
-            return {Kind::Program, indexed(base)};
+            const uint32_t at = indexed(base);
+            return {throughMemory ? Kind::Memory : Kind::Program, at};
         }
         default: return {Kind::Immediate, size == 2 ? Fetch32() : (Fetch() & kMask[size])};
         }
@@ -241,9 +268,19 @@ void M68K::Exception(unsigned vector, uint32_t returnAddress, int level) {
     if (level >= 0) {
         interruptMask = static_cast<uint8_t>(level);
     }
+    if (is020) {
+        // (its frames say what they are: format 2, with the instruction's address, for the traps an instruction's own
+        // work makes; format 0 for the rest)
+        const bool longer = vector >= 5 && vector <= 7;
+        if (longer) {
+            Push32(instruction);
+        }
+        Push16(static_cast<uint16_t>((longer ? 0x2000 : 0) | (vector * 4)));
+        m_exceptionTime = kException020;
+    }
     Push32(returnAddress);
     Push16(before);
-    pc = Read(vector * 4, 2);
+    pc = Read(vectorBase + vector * 4, 2);
     m_jumped = true;
 }
 
@@ -263,6 +300,16 @@ void M68K::Illegal(uint16_t op, uint32_t address) {
     }
     Exception((op >> 12) == 0xA ? 10 : (op >> 12) == 0xF ? 11 : 4, address, -1);
     m_cycles += 34;
+}
+
+// What an RTE takes off the stack: the PC, and the status register given back (the 68EC020's frame, whole)
+uint16_t M68K::PopFrame() {
+    const uint16_t sr = Pop16();
+    pc = Pop32();
+    if (is020 && (Pop16() >> 12) == 2) {
+        a[7] += 4;
+    }
+    return sr;
 }
 
 // An instruction only the supervisor may run, met in user mode: the privilege violation, with the instruction's
@@ -618,9 +665,7 @@ void M68K::Execute(uint16_t op) {
             if (Privileged(at)) {
                 return;
             }
-            const uint16_t sr = Pop16();
-            pc = Pop32();
-            SetSR(sr & 0xA71F);
+            SetSR(PopFrame() & 0xA71F);
             m_cycles += 20;
             m_returned = true;
             return;
@@ -809,6 +854,7 @@ void M68K::Execute(uint16_t op) {
             const uint16_t list = Fetch();
             const bool toRegisters = op & 0x0400;
             const unsigned count = static_cast<unsigned>(std::popcount(list));
+            m_listed = count;
             if (!toRegisters && mode == 4) {
                 // (to memory going down: the list is the other way round, A7 first)
                 uint32_t address = a[reg];
@@ -1132,6 +1178,13 @@ void M68K::Serialize(Archive &ar) {
     ar.Pod(m_irqFrom);
     ar.Pod(m_lastTail);
     ar.Pod(cycles);
+    if (is020) {
+        ar.Pod(vectorBase);
+        ar.Pod(cacheControl);
+        ar.Pod(cacheAddress);
+        ar.Pod(sourceCode);
+        ar.Pod(destinationCode);
+    }
 }
 
 } // namespace spelunk

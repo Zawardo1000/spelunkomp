@@ -62,6 +62,15 @@ uint64_t BlocksUnsure();
 namespace native {
 
     constexpr unsigned kMaxDepth = 64;
+    // A 68000 has no words at odd addresses; a 68EC020 (Psikyo's first boards: M68K::is020) has, and the board's own
+    // SPELUNK_M68020 makes translated code read and write them
+#ifdef SPELUNK_M68020
+    constexpr bool kOddWords = true;
+#else
+    constexpr bool kOddWords = false;
+#endif
+    constexpr uint32_t kWordMask = kOddWords ? 0xFFFFFF : 0xFFFFFE;
+    constexpr uint32_t kWordSpare = kOddWords ? 1 : 0; // (a word at a memory's last byte is not all in it)
 
     // A routine was entered at an address none of its blocks starts at (the tables are wrong)
     [[noreturn]] void NotHere(M68K &c, uint32_t routine);
@@ -99,14 +108,17 @@ namespace native {
         return BusRead8(c, address);
     }
     inline uint32_t R16(M68K &c, uint32_t address) {
-        address &= 0xFFFFFE;
-        if (address - c.ramBase < c.ramSize) {
+        address &= kWordMask;
+        if (address - c.ramBase < c.ramSize - kWordSpare) {
             const uint8_t *p = &c.ram[address - c.ramBase];
             return static_cast<uint32_t>((p[0] << 8) | p[1]);
         }
-        if (address < c.romSize) {
+        if (address + kWordSpare < c.romSize) {
             const uint8_t *p = &c.rom[address];
             return static_cast<uint32_t>((p[0] << 8) | p[1]);
+        }
+        if (kOddWords && (address & 1)) {
+            return (R8(c, address) << 8) | R8(c, address + 1);
         }
         return BusRead16(c, address);
     }
@@ -124,11 +136,14 @@ namespace native {
         }
     }
     inline void W16(M68K &c, uint32_t address, uint32_t value) {
-        address &= 0xFFFFFE;
-        if (address - c.ramBase < c.ramSize) {
+        address &= kWordMask;
+        if (address - c.ramBase < c.ramSize - kWordSpare) {
             uint8_t *p = &c.ram[address - c.ramBase];
             p[0] = static_cast<uint8_t>(value >> 8);
             p[1] = static_cast<uint8_t>(value);
+        } else if (kOddWords && (address & 1)) {
+            W8(c, address, value >> 8);
+            W8(c, address + 1, value);
         } else {
             BusWrite16(c, address, value);
         }
@@ -142,15 +157,18 @@ namespace native {
 
     // Memory as program (what addressing relative to the PC reads)
     inline uint32_t P16(M68K &c, uint32_t address) {
-        address &= 0xFFFFFE;
-        if (address < c.romSize) {
+        address &= kWordMask;
+        if (address + kWordSpare < c.romSize) {
             const uint8_t *p = &c.rom[address];
             return static_cast<uint32_t>((p[0] << 8) | p[1]);
+        }
+        if (kOddWords && (address & 1)) {
+            return static_cast<uint32_t>(((c.bus.Fetch16(address - 1) & 0xFF) << 8) | (c.bus.Fetch16((address + 1) & 0xFFFFFF) >> 8));
         }
         return c.bus.Fetch16(address);
     }
     inline uint32_t P8(M68K &c, uint32_t address) {
-        const uint32_t word = P16(c, address);
+        const uint32_t word = P16(c, address & 0xFFFFFE);
         return (address & 1) ? (word & 0xFF) : (word >> 8);
     }
     inline uint32_t P32(M68K &c, uint32_t address) {

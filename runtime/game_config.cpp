@@ -7,6 +7,7 @@
 #include "../machine/cave68k.h"
 #include "../machine/cv1000.h"
 #include "../machine/pgm.h"
+#include "../machine/psikyo.h"
 #include "../machine/toaplan2.h"
 
 #include <memory>
@@ -165,6 +166,10 @@ bool CheckSetFor(const char *text, const std::string &path, std::string &message
     }
     if (config["hardware"] == "skns") {
         return CheckSknsSet(path, config, message);
+    }
+    if (config["hardware"] == "psikyo") {
+        auto board = std::make_unique<Psikyo>();
+        return LoadSet(path, config, *board, message);
     }
     if (config["hardware"] == "toaplan2") {
         auto board = std::make_unique<Toaplan2>();

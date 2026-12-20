@@ -5,7 +5,7 @@
 // CHK's N flag (set if its value is negative, cleared otherwise, whether or not it traps).
 // Each case runs one instruction at 0x400 with Step and looks at the time, the PC, SR and what was stacked. What is
 // expected is from the MC68000 User's Manual (table 8-14, sections 6.3.6 and 6.3.7, and CHK's condition codes), not
-// from running it.
+// from running it. The 68EC020's cases (M68K::is020, kCases020) are from the MC68020 User's Manual.
 //   ninja -C build/<game> m68k-test && build/<game>/m68k-test
 #include "../machine/m68k.h"
 
@@ -134,10 +134,119 @@ bool Run(const Case &c) {
     return ok;
 }
 
+// The 68EC020: what it has over the 68000. (A0) is 1000, (A1) 1100, (A2) 1200, where the longs below are
+struct Case020 {
+    const char *name;
+    std::vector<uint16_t> words;
+    uint32_t d[4];            // D0 to D3 before
+    uint32_t after[4];        // and after
+    uint32_t cycles;          // expected
+    int ccr = -1;             // expected after (-1: not checked)
+    uint32_t at = 0, long_ = 0; // a long in memory after (at 0: not checked)
+};
+// 1000: 00001100 12345678 ...   1100: 89ABCDEF 01234567   1200: 00001000
+const Case020 kCases020[] = {
+    {"MOVE.L 1(A0),D0 at an odd address", {0x2028, 0x0001}, {}, {0x00110012}, 7},
+    {"MOVE.W D0,1(A1) at an odd address", {0x3340, 0x0001}, {0xBEEF}, {0xBEEF}, 5, 8, 0x1100, 0x89BEEFEF},
+    {"MOVE.L (A0,D1.W*4),D0", {0x2030, 0x1400}, {0, 1}, {0x12345678, 1}, 9},
+    {"MOVE.L (A0,D1.L*2,4) full form", {0x2030, 0x1B20, 0x0000}, {0, 2}, {0x12345678, 2}, 11},
+    {"MOVE.L ([A0]),D0 through memory", {0x2030, 0x0151}, {}, {0x89ABCDEF}, 14},
+    {"MOVE.L ([A0],D1.W,4) index after", {0x2030, 0x1116 | 0x0000, 0x0002}, {0, 2}, {0x01234567, 2}, 16},
+    {"MULU.L D1,D2", {0x4C01, 0x2000}, {0, 0x10000, 0x10001}, {0, 0x10000, 0x10000}, 43, 2},
+    {"MULU.L D1,D3:D2", {0x4C01, 0x2403}, {0, 0x10000, 0x10001}, {0, 0x10000, 0x10000, 1}, 43, 0},
+    {"MULS.L D1,D3:D2", {0x4C01, 0x2C03}, {0, 0xFFFFFFFF, 2}, {0, 0xFFFFFFFF, 0xFFFFFFFE, 0xFFFFFFFF}, 43, 8},
+    {"DIVU.L D1,D2 (D3 the rest)", {0x4C41, 0x2003}, {0, 10, 1234567}, {0, 10, 123456, 7}, 78, 0},
+    {"DIVU.L D1,D2 alone", {0x4C41, 0x2002}, {0, 10, 1234567}, {0, 10, 123456}, 78, 0},
+    {"DIVS.L D1,D2 (D3 the rest)", {0x4C41, 0x2803}, {0, 10, 0xFFFFFFF9 - 10}, {0, 10, 0xFFFFFFFF, 0xFFFFFFF9}, 90, 8},
+    {"DIVU.L D1,D3:D2 of 64 bits", {0x4C41, 0x2403}, {0, 0x10, 0, 1}, {0, 0x10, 0x10000000, 0}, 78, 0},
+    {"DIVU.L that overflows changes nothing", {0x4C41, 0x2403}, {0, 1, 5, 1}, {0, 1, 5, 1}, 78},
+    {"EXTB.L D0", {0x49C0}, {0x1280}, {0xFFFFFF80}, 4, 8},
+    {"BFEXTU D0{4:8},D1", {0xE9C0, 0x1108}, {0x12345678}, {0x12345678, 0x23}, 8, 0},
+    {"BFEXTS D0{28:8},D1 goes round", {0xEBC0, 0x1708}, {0x92345678}, {0x92345678, 0xFFFFFF89}, 8, 8},
+    {"BFINS D0,D1{8:4}", {0xEFC1, 0x0204}, {0xA, 0}, {0xA, 0x00A00000}, 10, 8},
+    {"BFFFO D0{0:32},D1", {0xEDC0, 0x1000}, {0x00010000}, {0x00010000, 15}, 18, 0},
+    {"BFEXTU (A0){36:8},D1 of memory", {0xE9D0, 0x1888}, {0, 0, 36}, {0, 0x23, 36}, 15, 0},
+    {"BFSET (A1){4:32} over five bytes", {0xEED1, 0x0100}, {}, {}, 26, 8, 0x1100, 0x8FFFFFFF},
+    {"MOVEC D0,VBR", {0x4E7B, 0x0801}, {0x2000}, {0x2000}, 12},
+    {"TST.L A0", {0x4A88}, {}, {}, 2, 0},
+    {"ADDQ.L #1,D0", {0x5280}, {1}, {2}, 2, 0},
+    {"MULU.W D1,D0", {0xC0C1}, {3, 4}, {12, 4}, 27, 0},
+    {"LSL.L #4,D0", {0xE988}, {1}, {16}, 4, 0},
+};
+
+bool Run020(const Case020 &c) {
+    Memory memory;
+    memory.Put32(0x1000, 0x00001100);
+    memory.Put32(0x1004, 0x12345678);
+    memory.Put32(0x1100, 0x89ABCDEF);
+    memory.Put32(0x1104, 0x01234567);
+    for (size_t n = 0; n < c.words.size(); n++) {
+        memory.Write16(kStart + 2 * static_cast<uint32_t>(n), c.words[n]);
+    }
+    M68K cpu(memory);
+    cpu.is020 = true;
+    cpu.supervisor = true;
+    cpu.a[7] = kStack;
+    cpu.a[0] = 0x1000;
+    cpu.a[1] = 0x1100;
+    for (int n = 0; n < 4; n++) {
+        cpu.d[n] = c.d[n];
+    }
+    cpu.pc = kStart;
+    const uint32_t cycles = cpu.Step();
+    bool ok = cycles == c.cycles && cpu.pc == kStart + 2 * static_cast<uint32_t>(c.words.size());
+    for (int n = 0; n < 4; n++) {
+        ok = ok && cpu.d[n] == c.after[n];
+    }
+    const int ccr = cpu.SR() & 0xF; // (X aside)
+    ok = ok && (c.ccr < 0 || ccr == c.ccr);
+    const uint32_t found = c.at ? static_cast<uint32_t>(memory.Read16(c.at) << 16 | memory.Read16(c.at + 2)) : 0;
+    ok = ok && (!c.at || found == c.long_);
+    if (!ok) {
+        printf("FAIL %s: %u cycles (%u), PC %06X, D %08X %08X %08X %08X, CCR %X (%d), memory %08X (%08X)\n", c.name, cycles, c.cycles,
+               cpu.pc, cpu.d[0], cpu.d[1], cpu.d[2], cpu.d[3], ccr, c.ccr, found, c.long_);
+    }
+    return ok;
+}
+
+// An exception and the RTE from it: the frame with its format word, through the vector base
+bool Frames020() {
+    Memory memory;
+    memory.Put32(0x2000 + 33 * 4, kHandler);
+    memory.Put32(0x2000 + 5 * 4, kHandler);
+    memory.Write16(kStart, 0x4E41);     // TRAP #1
+    memory.Write16(kStart + 2, 0x80C1); // DIVU.W D1,D0, by zero
+    memory.Write16(kHandler, 0x4E73);   // RTE
+    M68K cpu(memory);
+    cpu.is020 = true;
+    cpu.supervisor = true;
+    cpu.vectorBase = 0x2000;
+    cpu.a[7] = kStack;
+    cpu.pc = kStart;
+    cpu.Step();
+    bool ok = cpu.pc == kHandler && cpu.a[7] == kStack - 8 && memory.Read16(kStack - 2) == 33 * 4;
+    cpu.Step();
+    ok = ok && cpu.pc == kStart + 2 && cpu.a[7] == kStack;
+    cpu.Step();
+    ok = ok && cpu.pc == kHandler && cpu.a[7] == kStack - 12 && memory.Read16(kStack - 6) == (0x2000 | 5 * 4) &&
+         memory.Read16(kStack - 2) == kStart + 2;
+    cpu.Step();
+    ok = ok && cpu.pc == kStart + 4 && cpu.a[7] == kStack;
+    if (!ok) {
+        printf("FAIL 68EC020 exception frames: PC %06X, SP %06X\n", cpu.pc, cpu.a[7]);
+    }
+    return ok;
+}
+
 } // namespace
 
 int main() {
-    unsigned failed = 0, count = 0;
+    unsigned failed = 0, count = 1;
+    failed += !Frames020();
+    for (const Case020 &c : kCases020) {
+        count++;
+        failed += !Run020(c);
+    }
     for (const Case &c : kCases) {
         count++;
         failed += !Run(c);

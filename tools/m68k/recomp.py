@@ -221,8 +221,8 @@ def liveness(block):
 def directly(insn, mem, nxt):
     """C++ for the few instructions the translator has no emitter for but that need no interpreter: traps,
     the return from an exception, a constant moved to the status register. None for any other."""
-    if not insn.interp or insn.text == "?":
-        return None
+    if not insn.interp or insn.text == "?" or m68k.CPU020:
+        return None  # (the 68EC020's exceptions are longer: the interpreter's)
     op = (mem[insn.addr] << 8) | mem[insn.addr + 1]
     # (rte and move to sr are privileged: in user mode the interpreter takes the privilege violation)
     if op == 0x4E73:  # rte
@@ -315,15 +315,15 @@ def emit_routine(out, head, members, blocks, mem, hooks=(), watches=()):
             if insn.flow == "dbcc":
                 r = insn.reg
                 out.append("    if (%s) {" % insn.cond)
-                out.append("        c.cycles += 12;")
+                out.append("        c.cycles += %d;" % insn.held)
                 out.append("    } else {")
                 out.append("        const uint32_t count = (c.d[%d] - 1) & 0xFFFF;" % r)
                 out.append("        Set16(c.d[%d], count);" % r)
                 out.append("        if (count != 0xFFFF) {")
-                out.append("            c.cycles += 10;")
+                out.append("            c.cycles += %d;" % insn.taken)
                 out.append("            %s" % go(insn.target))
                 out.append("        }")
-                out.append("        c.cycles += 14;")
+                out.append("        c.cycles += %d;" % insn.expired)
                 out.append("    }")
                 continue
             out.append("    {")
@@ -393,9 +393,14 @@ def main():
                                                for line in open(cfg) if "=" in line):
             ACCESS_TIMES = True
 
+        # (and a 68EC020's program for a game on Psikyo's first boards)
+        if cfg and os.path.exists(cfg) and any(line.split("=")[0].strip() == "hardware" and line.split("=", 1)[1].strip() == "psikyo"
+                                               for line in open(cfg) if "=" in line):
+            m68k.CPU020 = True
+
     mem = open(args.program, "rb").read()
     limit = int(args.limit, 16) if args.limit else len(mem)
-    reset = int.from_bytes(mem[4:8], "big")
+    reset = int.from_bytes(mem[4:8], "big") & 0xFFFFFF
     entries = [reset]
     if args.entries and os.path.exists(args.entries):
         for line in open(args.entries):

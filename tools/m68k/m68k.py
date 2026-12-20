@@ -9,7 +9,12 @@ in the same order and with the same cycle counts. Instructions the game hardly u
 interpreter (Insn.interp): the translated code calls it for that one instruction.
 """
 import re
+import sys
 
+import m68k020
+
+# The program is a 68EC020's (recomp.py sets it from game.cfg's `hardware`): m68k020.py has what that changes
+CPU020 = False
 
 X, N, Z, V, C = 16, 8, 4, 2, 1
 NZVC = N | Z | V | C
@@ -75,6 +80,8 @@ class Insn:
         self.taken = 0          # cycles of a branch when taken / not (the others are in the emitted lines)
         self.not_taken = 0
         self.reg = None         # dbcc's counter
+        self.expired = 14       # dbcc's cycles: the count run out; the condition held (a branch's: 10)
+        self.held = 12
 
 
 class Ea:
@@ -84,7 +91,8 @@ class Ea:
     def __init__(self, dec, mode, reg, size):
         self.mode, self.reg, self.size = mode, reg, size
         self.index = mode_index(mode, reg)
-        first = dec.pos
+        self.more = 0      # (the 68EC020: the time of an index's full extension words, and the read on the way)
+        self.before = []
         self.pre = []     # statements before the operand can be used (the address in `var`)
         self.var = None
         self.const = None  # a fixed address
@@ -111,9 +119,14 @@ class Ea:
             self.addr_expr = "c.a[%d] + %s" % (reg, hexs(d)) if d >= 0 else "c.a[%d] - 0x%X" % (reg, -d)
         elif mode == 6:
             self.kind = "m"
-            idx, text = self.indexed(dec.word())
-            self.text = "%s(a%d,%s)" % (text[0], reg, text[1])
-            self.addr_expr = "c.a[%d] + %s" % (reg, idx)
+            ext = dec.word()
+            if CPU020:
+                self.addr_expr, _, text = m68k020.indexed(self, dec, "c.a[%d]" % reg, ext, n, sext8, sext16)
+                self.text = "(a%d,%s)" % (reg, text)
+            else:
+                idx, text = self.indexed(ext)
+                self.text = "%s(a%d,%s)" % (text[0], reg, text[1])
+                self.addr_expr = "c.a[%d] + %s" % (reg, idx)
         elif reg == 0:
             a = sext16(dec.word()) & 0xFFFFFFFF
             self.kind, self.text, self.const = "m", "$%X.w" % (a & 0xFFFFFF), a
@@ -129,10 +142,16 @@ class Ea:
             self.addr_expr = "0x%Xu" % a
         elif reg == 3:
             base = dec.pos
-            idx, text = self.indexed(dec.word())
-            self.kind = "p"
-            self.text = "$%X(pc,%s)" % ((base + int(text[0], 16)) & 0xFFFFFF, text[1])
-            self.addr_expr = "0x%Xu + %s" % (base, idx)
+            ext = dec.word()
+            if CPU020 and ext & 0x0700:
+                self.addr_expr, memory, text = m68k020.indexed(self, dec, "0x%Xu" % base, ext, n, sext8, sext16)
+                self.kind = "m" if memory else "p"
+                self.text = "%06X[pc,%s]" % (base, text)
+            else:
+                idx, text = self.indexed(ext)
+                self.kind = "p"
+                self.text = "$%X(pc,%s)" % ((base + int(text[0], 16)) & 0xFFFFFF, text[1])
+                self.addr_expr = "0x%Xu + %s" % (base, idx)
         elif reg == 4:
             v = dec.long() if size == 2 else dec.word() & MASK[size]
             self.kind, self.text, self.value = "i", "#$%X" % v, v
@@ -140,7 +159,7 @@ class Ea:
             raise NotCode()
         if self.kind in "mp" and self.var is None:
             self.var = "ea%d" % n
-            self.pre = ["const uint32_t %s = %s;" % (self.var, self.addr_expr)]
+            self.pre = self.before + ["const uint32_t %s = %s;" % (self.var, self.addr_expr)]
         # (when a read of it makes its bus cycle, from the instruction's start: after the instruction's words up to
         # its address words, and an index's or a predecrement's 2 cycles: M68K::readTime)
         self.read_at = 4 * ((dec.pos - dec.addr - 2) // 2) + (2 if mode in (4, 6) else 0)
@@ -184,6 +203,7 @@ class Decoder:
     def __init__(self, mem, addr):
         self.mem, self.addr, self.pos = mem, addr, addr + 2
         self.temps = 0
+        self.more = 0  # (the 68EC020: the operands' full index words' time)
 
     def temp(self):
         self.temps += 1
@@ -196,6 +216,12 @@ class Decoder:
         self.pos += 2
         return v
 
+    def peek(self):
+        at = self.pos
+        v = self.word()
+        self.pos = at
+        return v
+
     def long(self):
         high = self.word()
         return (high << 16) | self.word()
@@ -205,6 +231,7 @@ class Decoder:
         # (the instruction's extension words read by the time this operand is used: where in the instruction its
         # memory access falls, for the board's waits: access_times)
         e.words = (self.pos - self.addr) // 2 - 1
+        self.more += e.more
         return e
 
 
@@ -252,7 +279,10 @@ def decode(mem, addr):
         if addr & 1 or addr + 2 > len(mem):
             raise NotCode()
         op = (mem[addr] << 8) | mem[addr + 1]
-        _decode(insn, dec, op)
+        if CPU020:
+            _decode020(insn, dec, op)
+        else:
+            _decode(insn, dec, op)
     except NotCode:
         insn.interp = True
         insn.flow = "stop"
@@ -264,6 +294,33 @@ def decode(mem, addr):
         return insn
     insn.length = dec.pos - addr
     return insn
+
+
+def _decode020(insn, dec, op):
+    """The same as _decode for a 68EC020: its own instructions first, then the 68000's with its times"""
+    if m68k020.decode(insn, dec, op, sys.modules[__name__]):
+        return
+    listed = 0
+    if op & 0xFB80 == 0x4880 and (op >> 3) & 7:
+        listed = bin(dec.peek()).count("1")
+    _decode(insn, dec, op)
+    if insn.interp:
+        return
+    cycles = m68k020.time(op, dec.more, listed)
+    if insn.flow == "cond":
+        insn.taken, insn.not_taken = m68k020.BRANCH_TAKEN, cycles
+    elif insn.flow == "dbcc":
+        insn.taken, insn.expired, insn.held = 6, 10, 6
+    else:
+        # (what an instruction emits ends with its time, the 68000's: this one's in its place)
+        emit = insn.emit
+
+        def timed(live):
+            lines = emit(live)
+            assert lines[-1].startswith("c.cycles += ")
+            return lines[:-1] + [cyc(cycles)]
+
+        insn.emit = timed
 
 
 def by_interpreter(insn, dec, text, flow="next", length=2):
@@ -654,7 +711,7 @@ def _decode(insn, dec, op):
                 ea = dec.ea(mode, reg, 0)
                 return by_interpreter(insn, dec, "tas %s" % ea.text, length=dec.pos - insn.addr)
             ea = dec.ea(mode, reg, size)
-            if ea.kind == "i" or (ea.kind == "a" and size == 0):
+            if (ea.kind == "i" and not CPU020) or (ea.kind == "a" and size == 0):
                 raise NotCode()
             insn.text = "tst.%s %s" % (SUFFIX[size], ea.text)
             insn.defs = insn.kills = NZVC
@@ -671,6 +728,7 @@ def _decode(insn, dec, op):
                 base = dec.pos
                 insn.target = (base + sext16(dec.word())) & 0xFFFFFF
                 insn.text = "db%s d%d,$%X" % (CC_NAMES[cc] if cc != 1 else "ra", reg, insn.target)
+                insn.taken = 10
                 insn.flow, insn.cond, insn.reg, insn.uses = "dbcc", CC_EXPR[cc], reg, CC_USES[cc]
                 insn.emit = lambda live: []
                 return
@@ -720,6 +778,8 @@ def _decode(insn, dec, op):
         wide = d == 0
         if wide:
             d = sext16(dec.word())
+        elif d == -1 and CPU020:
+            d = dec.long()
         insn.target = (base + d) & 0xFFFFFF
         if insn.target & 1:
             raise NotCode()
