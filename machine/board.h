@@ -12,6 +12,11 @@
 namespace spelunk {
 using Board = PsikyoSh;
 }
+#elif defined(SPELUNK_SKNS)
+#include "skns.h"
+namespace spelunk {
+using Board = Skns;
+}
 #elif defined(SPELUNK_PGM)
 #include "pgm.h"
 namespace spelunk {

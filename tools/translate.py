@@ -33,7 +33,7 @@ def is_sh2(outdir):
     """whether the game translated (work/<game>/gen) is on Psikyo's SH-2 boards, whose instructions' cycles differ"""
     game = os.path.basename(os.path.dirname(os.path.abspath(outdir)))
     try:
-        return re.search(r"^hardware = psikyosh$", open(os.path.join(ROOT, "games", game, "game.cfg")).read(), re.M) is not None
+        return re.search(r"^hardware = (psikyosh|skns)$", open(os.path.join(ROOT, "games", game, "game.cfg")).read(), re.M) is not None
     except OSError:
         return False
 

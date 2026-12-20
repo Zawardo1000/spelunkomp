@@ -5,6 +5,14 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+
+- **Kaneko Super Nova (SKNS) board, with Cyvern: The Dragon Weapons and Sengeki Striker.** Reuses the SH-2 CPU core,
+  on-chip peripherals, static translator, SH-2 bus/cache slowdown model and YMZ280B sound chip, adding Kaneko's
+  VIEWIII-A ROZ/line-scroll tilemaps, SPCII-A/B RLE-compressed scaling sprites, HIT chip, MSM6242 RTC and NVRAM. Both
+  games include free play, straight to the title, board slowdown, and full training features: Start at stage, Straight
+  to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes ([docs/SKNS.md](docs/SKNS.md)).
+
 ## 0.13.0-beta.1
 
 Psikyo's SH-2 boards arrive with five games (Strikers 1945 II, Sol Divide, Gunbird 2, Strikers 1945 III and Dragon

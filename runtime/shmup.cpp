@@ -100,8 +100,8 @@ namespace {
 #ifdef SPELUNK_CAVE68K
         return facts.bossWord != 0 || facts.bossOn;
 #else
-#ifdef SPELUNK_PSIKYOSH
-        return facts.shipState && (facts.bossWord || (facts.tuneByte && !facts.bossTunes.empty()));
+#ifdef SPELUNK_SH2
+        return facts.shipState && (facts.bossWord || facts.bossOn || (facts.tuneByte && !facts.bossTunes.empty()));
 #else
         return !facts.bossTunes.empty() && (facts.shipState || (facts.scriptStage && facts.toStage));
 #endif
@@ -440,7 +440,7 @@ int Unseen(Board &board, const Facts &facts, const int *values) {
         return -1;
     }
     // (there, or it has taken longer than any stage is: something is not as expected, and the game is the player's)
-#ifdef SPELUNK_PSIKYOSH
+#ifdef SPELUNK_SH2
     const int tune = facts.tuneByte ? Byte(board, facts.tuneByte) : -1;
 #else
     const int tune = board.sound.SequencePlaying(0);
@@ -449,8 +449,9 @@ int Unseen(Board &board, const Facts &facts, const int *values) {
     for (int boss : facts.bossTunes) {
         there = there || tune == boss;
     }
-#ifdef SPELUNK_PSIKYOSH
+#ifdef SPELUNK_SH2
     there = there || (facts.bossWord && (Read(board, facts.bossWord, 2) & facts.bossBits) != 0);
+    there = there || (facts.bossOn && facts.bossOn(board));
 #endif
     if (getenv("SPELUNK_TRACE_MODES") && (there || g_toBossFrames % 2000 == 0)) {
         fprintf(stderr, "to boss: frame %llu, %u on the way, tune %d\n", static_cast<unsigned long long>(board.frame), g_toBossFrames, tune);
@@ -460,7 +461,7 @@ int Unseen(Board &board, const Facts &facts, const int *values) {
         return -1;
     }
 #endif
-#ifdef SPELUNK_PSIKYOSH
+#ifdef SPELUNK_SH2
     return board.frame % 10 < 5 ? static_cast<int>(kInButton1) : 0; // (tapped: held, the shot is charged and few are fired)
 #else
     return kInButton1; // (the shot, held)

@@ -16,6 +16,7 @@ class Cave68k;
 class Pgm;
 class Toaplan2;
 class PsikyoSh;
+class Skns;
 
 // game.cfg: key = value lines
 using GameConfig = std::map<std::string, std::string>;
@@ -46,5 +47,7 @@ bool LoadSet(const std::string &where, const GameConfig &config, Pgm &board, std
 bool LoadSet(const std::string &where, const GameConfig &config, Toaplan2 &board, std::string &error);
 // (runtime/romset_psikyosh.cpp)
 bool LoadSet(const std::string &where, const GameConfig &config, PsikyoSh &board, std::string &error);
+// (runtime/romset_skns.cpp)
+bool LoadSet(const std::string &where, const GameConfig &config, Skns &board, std::string &error);
 
 } // namespace spelunk

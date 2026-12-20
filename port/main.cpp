@@ -62,7 +62,7 @@
 #include "shading.h"
 #include "sound_filter.h"
 #include "state_file.h"
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_PSIKYOSH)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2)
 #include "soundtrack.h"
 #endif
 #include "gadgets.h"
@@ -75,6 +75,8 @@
 #endif
 #if defined(SPELUNK_PSIKYOSH)
 #include "hw_psikyosh.h"
+#elif defined(SPELUNK_SKNS)
+#include "hw_skns.h"
 #elif defined(SPELUNK_PGM)
 #include "hw_pgm.h"
 #elif defined(SPELUNK_TOAPLAN2)
@@ -258,7 +260,7 @@ const std::vector<HitBox> &ShownHitBoxes(const Board &board) {
     now.frame = board.frame;
     now.boxes.clear();
     ThisGame().hitBoxes(board, now.boxes);
-#if defined(SPELUNK_PSIKYOSH)
+#if defined(SPELUNK_SH2)
     const uint64_t picLag = Hw::kPictureLag;
 #elif defined(SPELUNK_PGM)
     const uint64_t picLag = Hw::kPictureLag; // (One frame less rests while the boxes are shown: beforeFrame)
@@ -1966,7 +1968,7 @@ int main(int argc, char **argv) {
     uint32_t audioRate = 0;
     const bool audioLog = getenv("SPELUNK_AUDIO_LOG") != nullptr;
     // (the Sound page's Sound filter, port/sound_filter.h: on what is played only, as it is handed to SDL)
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_PSIKYOSH)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2)
     static_assert(port::Soundtrack::kRate == Ymz770::kMusicRate);
     port::Soundtrack soundtrack;
     const size_t soundtrackAt = FeatureIndex("soundtrack");
@@ -2528,7 +2530,7 @@ int main(int argc, char **argv) {
                 return;
             }
             (attract && attractOff(i) ? attractOwn[i] : features[i]) = v;
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_PSIKYOSH)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2)
             if (i == soundtrackAt || i == musicAt || i == effectsAt) {
                 setMusic();
             }
@@ -2992,7 +2994,7 @@ int main(int argc, char **argv) {
         ownMenuRow(); // (the presets there now)
         shaderSettingsRows(); // (the preset drawing now's settings)
         replaySlotRow();
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_PSIKYOSH)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2)
         for (size_t at = 0; at < rowFeature.size(); ++at) {
             if (rowFeature[at] == soundtrackAt) {
                 const int tune = board->sound.SequencePlaying(0), stage = musicStage();
@@ -5386,7 +5388,7 @@ int main(int argc, char **argv) {
             }
         }
 
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_PSIKYOSH)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2)
         setMusic(); // also picks up Reset all options and the player's settings after a match
 #endif
         setTiming();

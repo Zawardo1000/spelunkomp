@@ -108,6 +108,20 @@
 		<rom name="snd.bin" size="131072" crc="68632952" sha1="fb834db83157948e2b420b6051102a9c6ac3969b"/>
 		<rom name="text.u81" size="32768" crc="e67fd534" sha1="987d0edffc2c243a13d4567319ea3d185eaadbf8"/>
 	</game>
+	<game name="cyvern" romof="skns">
+		<description>Cyvern - The Dragon Weapons (US)</description>
+		<year>1998</year>
+		<manufacturer>Kaneko</manufacturer>
+		<rom name="sknsu1.u10" merge="sknsu1.u10" size="524288" crc="384d21ec" sha1="a27e8a18099d9cea64fa32db28d01101c2a78815"/>
+		<rom name="cv-usa.u10" size="1048576" crc="1023ddca" sha1="7967e3e876cdb797bdaa2eb5136a33cd43941501"/>
+		<rom name="cv-usa.u8" size="1048576" crc="f696f6be" sha1="d9e66173ca12693255d2bb0982da2fb96bfd155d"/>
+		<rom name="cv300-00.u4" size="4194304" crc="fbeda465" sha1="4d5066a22f4589b6b7f85b3e77c348d900ac4bdd"/>
+		<rom name="cv100-00.u24" size="4194304" crc="cd4ae88a" sha1="925f4ae01a6ad3633be2a61be69e163f05401cf6"/>
+		<rom name="cv101-00.u20" size="4194304" crc="a6cb3f0b" sha1="8d83f44a096ca0a70962ca4c602c4331874c8560"/>
+		<rom name="cv200-00.u16" size="4194304" crc="ddc8c67e" sha1="9b99e87e69e88011e6d693d19ac5e115b4fa50b0"/>
+		<rom name="cv201-00.u13" size="4194304" crc="65863321" sha1="b8b75f50406068ffc3fca3887d2f0a653ca491c9"/>
+		<rom name="cv210-00.u18" size="4194304" crc="7486bf3a" sha1="3b4285ca570e9c5ad396c615bfc054372d1b0162"/>
+	</game>
 	<game name="ddonpach">
 		<description>DoDonPachi (World, 1997 2/ 5 Master Ver.)</description>
 		<year>1997</year>
@@ -657,6 +671,29 @@
 		<rom name="3h.u13" size="4194304" crc="2d0c334f" sha1="74d94abb34484c7b79dbb989645f53124e53e3b7"/>
 		<rom name="eeprom-s1945iii.bin" size="256" crc="b39f3604" sha1="d7c66210598096fcafb20adac2f0b293755f4926"/>
 		<rom name="3_data.u1" size="524288" crc="8ff5f7d3" sha1="420a3d7f2d5ab6a56789d36b418431f12f5f73f5"/>
+	</game>
+	<game name="sengekis" romof="skns">
+		<description>Sengeki Striker (Asia)</description>
+		<year>1997</year>
+		<manufacturer>Kaneko / Warashi</manufacturer>
+		<rom name="sknsa1.u10" merge="sknsa1.u10" size="524288" crc="745e5212" sha1="caba649ab2d83b2d7e007eecee0fc582c019df38"/>
+		<rom name="ss01a.u6" size="524288" crc="962fe857" sha1="3df74c5efff11333dea9316a063129dcec0d7bdd"/>
+		<rom name="ss01a.u4" size="524288" crc="ee853c23" sha1="ddbf7f7cf509788ee3daf7b4d8ae1482e6e31a03"/>
+		<rom name="ss300-00.u1" size="4194304" crc="35b04b18" sha1="b69f33fc6a50ec20382329317d20b3c1e7f01b87"/>
+		<rom name="ss100-00.u21" size="4194304" crc="bc7b3dfa" sha1="dff10a7aef548abda48470293382057a2ca9557e"/>
+		<rom name="ss101-00.u20" size="4194304" crc="ab2df280" sha1="e456c578a36f585b24379d74def1bcab276c2b1b"/>
+		<rom name="ss102-00.u8" size="4194304" crc="0845eafe" sha1="663b163bf4e87c7df0030e791f95b1a5827de315"/>
+		<rom name="ss103-00.u32" size="4194304" crc="ee451ac9" sha1="01cc6b6f371c0090a6a7f4c33d05f4b9a6c59fee"/>
+		<rom name="ss200-00.u17" size="4194304" crc="cd773976" sha1="38b8df5e685be65c3fde09f9e585591f678632d4"/>
+		<rom name="ss201-00.u9" size="4194304" crc="301fad4c" sha1="15faf37eeec5cc46afcb4bd236345b5c3dd647ac"/>
+		<rom name="ss210-00.u3" size="2097152" crc="c3697805" sha1="bd41064e3527cdc4b9a4ab9c423c916309b3f057"/>
+	</game>
+	<game name="skns" isbios="yes">
+		<description>Super Kaneko Nova System BIOS</description>
+		<year>1996</year>
+		<manufacturer>Kaneko</manufacturer>
+		<rom name="sknsu1.u10" size="524288" crc="384d21ec" sha1="a27e8a18099d9cea64fa32db28d01101c2a78815"/>
+		<rom name="sknsa1.u10" size="524288" crc="745e5212" sha1="caba649ab2d83b2d7e007eecee0fc582c019df38"/>
 	</game>
 	<game name="soldivid">
 		<description>Sol Divide: Sword Of Darkness</description>
