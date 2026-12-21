@@ -22,6 +22,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
   games include free play, straight to the title, board slowdown, and full training features: Start at stage, Straight
   to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes ([docs/SKNS.md](docs/SKNS.md)).
 
+### Changed
+
+- Frame advance is no longer a row in the menu: P stops the game and O goes on a frame at a time, as before.
+
 ### Fixed
 
 - **68000: CHK's N flag** is now set when its value is negative and cleared otherwise, as the manual says, whether or
