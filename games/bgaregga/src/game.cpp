@@ -6,6 +6,7 @@
 #include "bgaregga.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <string>
 
@@ -180,6 +181,67 @@ namespace {
             out.push_back(Box(board, box, Word(board, kPlayer1 + kShipAlong), Word(board, kPlayer1 + kShipAcross), HitBox::Ship));
         }
     }
+
+    // Touch movement 1:1 (Game::moveShip, Game::shipAt): player 1's ship while the player steers it in a game, the
+    // middle of its box (as HitBoxes gives it, the view's place taken off). Across, the view is moved as the game's own
+    // steering moves it with the ship (as far as the stick would have, for as far as the ship goes in the picture), so
+    // the field is seen as far to each side as with the stick
+    bool Steered(const Board &board) {
+        using namespace bgaregga;
+        const uint8_t stage = board.ram[kStage & 0xFFFF];
+        return (Word(board, kPlayer1) & 0x8000) && static_cast<int>(Word(board, kPlayer1 + kShipLook1)) <= kShipFlownMost && stage != 0 &&
+               !(stage & kStageDemonstration);
+    }
+    // From the position to the box's middle, in 128ths (along, across)
+    void Middle(const Board &board, int &along, int &across) {
+        using namespace bgaregga;
+        const uint32_t box = Look(board, kPlayer1, kShipBoxes, kShipLook1, kShipLook2);
+        along = Signed(board, box + 2);
+        across = Signed(board, box + 6);
+    }
+    bool ShipAt(const Board &board, float &x, float &y) {
+        using namespace bgaregga;
+        if (!Steered(board)) {
+            return false;
+        }
+        int along = 0, across = 0;
+        Middle(board, along, across);
+        x = static_cast<float>(static_cast<int>(Word(board, kPlayer1 + kShipAlong)) + along) / 128.0f;
+        y = static_cast<float>(static_cast<int>(Word(board, kPlayer1 + kShipAcross)) - static_cast<int>(Word(board, kView)) + across) / 128.0f;
+        return true;
+    }
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        using namespace bgaregga;
+        if (!Steered(board)) {
+            return false;
+        }
+        int middleAlong = 0, middleAcross = 0;
+        Middle(board, middleAlong, middleAcross);
+        const int along = std::clamp(static_cast<int>(std::lround(x * 128.0f)) - middleAlong, kEdgesAlong[0], kEdgesAlong[1]);
+        const int view = static_cast<int>(Word(board, kView)), across = static_cast<int>(Word(board, kPlayer1 + kShipAcross));
+        const int inView = std::clamp(static_cast<int>(std::lround(y * 128.0f)) - middleAcross, kEdgesInView[0], kEdgesInView[1]);
+        x = static_cast<float>(along + middleAlong) / 128.0f;
+        y = static_cast<float>(inView + middleAcross) / 128.0f;
+        if (put) {
+            // (the view moved by the stick's share of the way in the picture: the game moves it speed x 0x50 / 0x130 a
+            // frame while the ship goes speed across the field, so speed less that in the picture; not with player 2 in)
+            const int speed = Signed(board, kPlayer1 + kAcrossSpeed);
+            const int viewSpeed = speed * kViewSpeedTimes / kViewSpeedOver;
+            int newView = view;
+            if (speed > viewSpeed && viewSpeed > 0 && !(Word(board, kPlayer2) & 0x8000)) {
+                const int way = inView - (across - view);
+                newView = std::clamp(view + static_cast<int>(std::lround(static_cast<double>(way) * viewSpeed / (speed - viewSpeed))), 0, kViewMost);
+            }
+            const auto write = [&board](uint32_t at, int word) {
+                Byte(board, at) = static_cast<uint8_t>(word >> 8);
+                Byte(board, at + 1) = static_cast<uint8_t>(word);
+            };
+            write(kPlayer1 + kShipAlong, along);
+            write(kPlayer1 + kShipAcross, inView + newView);
+            write(kView, newView);
+        }
+        return true;
+    }
 } // namespace
 
 const Game &ThisGame() {
@@ -273,6 +335,8 @@ const Game &ThisGame() {
                 Byte(board, bgaregga::kSafeFrames) = safe;
             }
         };
+        g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
         return g;
     }();
     return game;
