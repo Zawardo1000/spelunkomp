@@ -17,6 +17,7 @@ const Game &ThisGame() {
         Game g = shmup::MakeGame(kCredits, psikyosh::TrainingFacts({kCredits, kState, kBeginStage, kMode, kStage, kStagesPerLoop,
                                                                   kShips, kBombs, kSafeFrames, 0, {}, kBossOn, HitBoxes}));
         psikyosh::AddScoreByStage(g);
+        psikyosh::TouchDirect(g, kShip);
         return g;
     }();
     return game;
