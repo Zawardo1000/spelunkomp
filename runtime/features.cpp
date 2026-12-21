@@ -148,6 +148,10 @@ namespace {
              "shader, a slow processor). The game's own slowdown is not counted here (the board's screen goes on at its "
              "rate): Speed readout shows that.",
              0, {}},
+            // (as cps2recomp's display_vsync: port/main.cpp's setVsync; off, a frame is shown the moment it is done)
+            {"display_vsync", "Display", "VSync",
+             "Shows each frame on the screen's refresh, so the picture never tears. Off: each frame shown as soon as it's ready.",
+             0, {}},
             // (as cps2recomp's: port/hud.h's kOverlayOpacity, the boxes behind the words and the words' own)
             {"overlay_opacity", "Display", "Overlay opacity",
              "How solid everything the port draws over the game's picture is: the training tools' readouts and notes, the "
