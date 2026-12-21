@@ -33,6 +33,10 @@ constexpr int kLifePerShip = 130;
 constexpr uint32_t kBombs = 0x0C660B67u;         // (button 3; found by RAM dumps with and without bombs used)
 // The safe count: the collision routine leaves the ship alone while it is not 0 (0x0C1F1EC0 reads kPlayer + 0xBC + 28)
 constexpr uint32_t kSafeFrames = kPlayer + 0xD8;
+// Where the ship is (as Deathsmiles' kShipAt: 16.16, across then up from the bottom, the up 3 more than the ship's
+// object's copy; found 2026-12-21 the same way), and the same edges (the ship handler's constants, 0x0C202954)
+constexpr uint32_t kShipAt = kPlayer + 0x70;
+constexpr float kShipAcross[2] = {10.0f, 300.0f}, kShipUp[2] = {6.0f, 226.0f};
 
 // --- What hits the ship ---
 // The collision kinds as Deathsmiles' (12 bytes each, kind k at kKinds + 12k), except that a group's and a member's
