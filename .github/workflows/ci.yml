@@ -95,6 +95,8 @@ jobs:
         run: ninja -C build/ddp2 auto-ahead-test && build/ddp2/auto-ahead-test
       - name: The score by stage on made-up games
         run: ninja -C build/ddp2 stage-scores-test && build/ddp2/stage-scores-test
+      - name: A save written over the one before (no game data)
+        run: ninja -C build/ddp2 save-file-test && build/ddp2/save-file-test
       - name: The Run-ahead row's settings, kept by name (no game data)
         run: ninja -C build/ddp2 run-ahead-settings-test && build/ddp2/run-ahead-settings-test
       - name: The CV1000 sound chip kept and put back in every slot (no game data)
@@ -141,6 +143,8 @@ jobs:
         run: ninja -C build/ddp2 auto-ahead-test && build/ddp2/auto-ahead-test.exe
       - name: The score by stage on made-up games
         run: ninja -C build/ddp2 stage-scores-test && build/ddp2/stage-scores-test.exe
+      - name: A save written over the one before (no game data)
+        run: ninja -C build/ddp2 save-file-test && build/ddp2/save-file-test.exe
       - name: The Run-ahead row's settings, kept by name (no game data)
         run: ninja -C build/ddp2 run-ahead-settings-test && build/ddp2/run-ahead-settings-test.exe
       - name: The CV1000 sound chip kept and put back in every slot (no game data)

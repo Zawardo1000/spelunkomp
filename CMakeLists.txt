@@ -226,6 +226,8 @@ add_executable(sh3-test EXCLUDE_FROM_ALL tests/sh3_test.cpp)
 target_link_libraries(sh3-test PRIVATE spelunk_machine)
 # Run-ahead's Auto on made-up frame times (tests/auto_ahead_test.cpp, port/auto_ahead.h): built only when asked for
 add_executable(auto-ahead-test EXCLUDE_FROM_ALL tests/auto_ahead_test.cpp)
+# A save written over the one before (tests/save_file_test.cpp, machine/read_file.h): built only when asked for
+add_executable(save-file-test EXCLUDE_FROM_ALL tests/save_file_test.cpp)
 # Early frame's chord and pacing rules (tests/early_frame_test.cpp, port/early_frame.h): built only when asked for
 add_executable(early-frame-test EXCLUDE_FROM_ALL tests/early_frame_test.cpp)
 # Which frames a game on Cave's 68000 boards was late with (tests/list_pace_test.cpp, machine/list_pace.h): built only
