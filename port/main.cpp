@@ -175,7 +175,7 @@ int MenuRank(const std::string &name) {
     static const char *const kOrder[] = {
         "free_play", "slowdown", "run_ahead", "early_frame", "one_frame_less",                      // Game
         "autofire_1", "autofire_2", "autofire_3", "autofire_4", "autofire_5", "autofire_6",
-        "shader", "aspect", "scaling", "black_frame_insertion", "overlay_opacity", "fps_counter", "input_lag", // Display
+        "shader", "aspect", "scaling", "display_vsync", "black_frame_insertion", "overlay_opacity", "fps_counter", "input_lag", // Display
         "sound_filter",                                                                              // Sound
         "start_stage", "to_boss", "out_of_harm", "endless_ships", "endless_bombs", "practice_point", "rewind", "rewind_countdown", "fast_forward",
         "input_display", "speed_readout", "readouts", "hit_boxes",                                   // Training
@@ -1472,6 +1472,10 @@ int main(int argc, char **argv) {
     bool rendererBackdrop = false;
     int backdropStrength = 0; // (Side art blur's choice: port/backdrop.h)
     unsigned sideArtPolls = 0; // (side-art.txt looked at every 30th time while the pictures are made)
+    // (after Show side art folder: the player's own pictures looked at every 30th time, shown as soon as one is put there)
+    bool sideArtWatch = false;
+    unsigned sideArtWatchPolls = 0;
+    std::string sideArtOwnStamp;
     std::vector<SDL_Texture *> backdropTextures;
     bool overlayStale = false; // (the shader's overlay to be given the tools' writing again)
     bool rendererVsync = false; // (SDL's renderer waits for the screen's refresh: setVsync)
@@ -2395,6 +2399,11 @@ int main(int argc, char **argv) {
     const recomp::MenuCommand folderRow{kScenePage, "Show scenes folder",
                                         "Opens exports/scenes beside your saves, where Save scene and Record clip write, in your file "
                                         "manager."};
+    // (the Side art page's: its folder, where the player's own left.png, right.png and split.png go; port/side_art.h)
+    const recomp::MenuCommand sideArtFolderRow{kSideArtPage, "Show side art folder",
+                                               "Opens side-art beside your saves in your file manager. Put your own left.png, "
+                                               "right.png or split.png there to show it in place of the cover or the game's "
+                                               "pictures: it shows as soon as it is there."};
     // (the Capture tab's, after the scene's, where the game has side art and the system can run this program again: port/side_art.h)
     const recomp::MenuCommand exportRow{kScenePage, "Export pictures",
                                         "Writes the game's pictures (its title, illustrations and the like, as Side art has them) as PNG "
@@ -2460,6 +2469,7 @@ int main(int argc, char **argv) {
 #ifndef __ANDROID__
         crtCommand = static_cast<int>(menuConfig.commands.size());
         menuConfig.commands.push_back(crtRow);
+        menuConfig.commands.push_back(sideArtFolderRow); // (a phone has no file manager to show it in, nor side art)
 #endif
         buttonSetupCommand = static_cast<int>(menuConfig.commands.size());
         menuConfig.commands.push_back(buttonSetupRow);
@@ -3265,6 +3275,12 @@ int main(int argc, char **argv) {
             shading->SetBackdrop(sideArtChoice == 3, backdropStrength);
         }
         rendererBackdrop = sideArtChoice == 3;
+        if (sideArtWatch && ++sideArtWatchPolls % 30 == 0) {
+            if (std::string stamp = port::OwnSideArtStamp(sideArtFolder); stamp != sideArtOwnStamp) {
+                sideArtOwnStamp = std::move(stamp);
+                sideArt.Load(sideArtFolder);
+            }
+        }
         if (sideArtMaking) {
             int code = 0;
             // (the pictures made so far, shown while the rest are made: side-art.txt written again after each run)
@@ -3434,6 +3450,10 @@ int main(int argc, char **argv) {
                 wantExport();
             } else if (picturesCommand >= 0 && chosen.id == picturesCommand + 1) {
                 showFolder(picturesFolder());
+            } else if (crtCommand >= 0 && chosen.id == crtCommand + 1) {
+                showFolder(sideArtFolder);
+                sideArtWatch = true;
+                sideArtOwnStamp = port::OwnSideArtStamp(sideArtFolder);
             } else if (crtCommand >= 0 && chosen.id == crtCommand) {
                 if (recomp::sdl::SwitchresActive()) {
                     crtPictureAsked = true;
@@ -4207,6 +4227,7 @@ int main(int argc, char **argv) {
     next = std::chrono::steady_clock::now();
     // The FPS counter (Display): frames handed to the screen, counted over the last half second (as Soulcalibur II's)
     const size_t fpsAt = FeatureIndex("fps_counter");
+    const size_t vsyncAt = FeatureIndex("display_vsync");
     uint64_t fpsFrom = SDL_GetTicksNS();
     unsigned fpsFrames = 0;
     double fpsRate = 0;
@@ -5974,7 +5995,8 @@ int main(int argc, char **argv) {
 #endif
         const bool bfiActive = !paced && bfiBackendOk && bfi.Cadence().active() && net == nullptr && !fast &&
                                speed == recomp::layout::kFull && !(stopAfter && !realTime) && !unseen && !booting;
-        setVsync(paced || bfiActive);
+        // (or the Display page's VSync, chosen: every picture waits for the screen's refresh, so it never tears)
+        setVsync(paced || bfiActive || (vsyncAt < features.size() && features[vsyncAt]));
         arcade.WorkDone();
         const bool frameCounted = !paused && !menu.IsOpen();
         uint64_t frameWorkNs = 0;
