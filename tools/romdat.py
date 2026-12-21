@@ -31,7 +31,8 @@ HOME = "https://github.com/tmcleroy/spelunkomp"
 # The game.cfg keys that name files (the ones runtime/romset*.cpp reads)
 FILE_KEYS = ("bios", "program", "program2", "nand", "sound", "sound2", "sprites", "tiles", "tiles0", "tiles1", "tiles2", "sprite_pixels", "sprite_masks",
              "samples", "nvram", "eeprom", "layer0", "layer1", "layer2", "layer2_high", "z80", "arm_internal",
-             "arm_external", "text", "data")
+             "arm_external", "text", "data",
+             "sprite_table", "sound_b", "chars", "flash")
 WORD = re.compile(r"^[^\s:]+:[0-9a-fA-F]{8}(@[0-9a-fA-F]+)?$")
 
 

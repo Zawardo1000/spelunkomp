@@ -90,12 +90,34 @@ machine/cave_z80.*) was written with MAME's `src/mame/toaplan/fixeight.cpp` (the
 Dogyuun's board (machine/toaplan2_batsugun.cpp, 12.5 MHz V25 with `nitro` decryption and swapped DIP ports in
 machine/cave_z80.*) was written with MAME's `src/mame/toaplan/dogyuun.cpp` (the same authors) read as documentation.
 
+## MAME: Psikyo's 68EC020 boards (BSD-3-Clause, as above)
+
+The memory map, inputs, interrupts, frame and sound ports of Psikyo's SH201B, SH302C and SH404 boards (machine/psikyo.*,
+machine/psikyo_sound.*), what SH404's PIC answers the games (its commands, and Strikers 1945's table in
+games/s1945/game.cfg: MAME worked these out, no dump of it is used), and the two tile layers and the sprites
+(machine/psikyo_video.cpp) were written with MAME's `src/mame/psikyo/psikyo.cpp` and `psikyo_v.cpp` (Luca Elia, Olivier
+Galibert, Paul Priest) as the reference.
+
 ## MAME: Psikyo's SH-2 boards (BSD-3-Clause, as above)
 
 The memory map, interrupts, inputs, EEPROM wiring and frame of Psikyo's PS5 and PS5V2 boards (machine/psikyosh.*), and
 the PS6406B video chip's memory, registers, sprites, zoom, layers, line effects, alpha and order of drawing
 (machine/psikyosh_video.cpp), were written with MAME's `src/mame/psikyo/psikyosh.cpp` and `psikyosh_v.cpp` (David
 Haywood, Paul Priest) as the reference.
+
+## MAME: Seibu's SPI board (BSD-3-Clause, as above)
+
+The memory map, interrupts, inputs, the DS2404 clock and battery RAM, the CRTC and DMA registers, the sound side (the Z80's
+program uploaded by the CPU, the two FIFOs, the chip's flash memory) and the frame of Seibu's SPI board (machine/seibuspi.*,
+machine/seibuspi_sound.*), and the three tile layers, the text layer, the sprites, the colour RAM and the order and blending of
+the layers (machine/seibuspi_video.cpp), were written with MAME's `src/mame/seibu/seibuspi.cpp`, `seibuspi_v.cpp` and
+`seibuspi_m.cpp` (Ville Linde, hap, Nicola Salmoria), `seibu_crtc.cpp` (Angelo Salese), `sei25x_rise1x_spr.cpp` (Olivier Galibert,
+Angelo Salese, David Haywood, Tomasz Slanina, Nicola Salmoria, Ville Linde, hap) and the DS2404 (`src/devices/machine/ds2404.cpp`)
+and Intel flash (`intelfsh.cpp`) devices (both Aaron Giles) as the reference. The tile and text decryption (the key words of each game in games/rdft/game.cfg, a 24-bit permutation and a
+partial-carry sum) and the sprite decryption (SEI252: a 256-entry key table and sixteen 16-entry bit-swap tables, and two
+partial-carry sums) follow MAME's closely: the two tables in machine/seibuspi_video.cpp are MAME's data, copied (BSD-3-Clause, the
+copyright line and licence text above, MAME's contributors). The YMF271 (machine/ymf271.*) follows MAME's `src/devices/sound/ymf271.cpp`
+(superctr and others) as its own header says. The 386 (machine/i386.*) is the project's own.
 
 ## MAME: Kaneko Super Nova (BSD-3-Clause, as above)
 
@@ -108,7 +130,7 @@ Olivier Galibert) as the reference.
 ## ymfm (BSD-3-Clause)
 
 Yamaha FM synthesis by Aaron Giles, [ymfm](https://github.com/aaronsgiles/ymfm) revision 81aec25, copyright (c) 2021
-Aaron Giles: the YM2203 of Mazinger Z's board, the YM2151 of Air Gallet's and the YMF278B of Psikyo's SH-2 boards. Its
+Aaron Giles: the YM2203 of Mazinger Z's board, the YM2151 of Air Gallet's, and the YM2610 and YMF278B of Psikyo's boards. Its
 sources are kept as published: `third_party/ymfm.h`, `ymfm_fm.h`, `ymfm_fm.ipp`, `ymfm_opn.*`, `ymfm_ssg.*`,
 `ymfm_adpcm.*` (the YM2203's file includes them), `ymfm_opm.*`, `ymfm_opl.*` and `ymfm_pcm.*`. The licence's text is the one above, with its own copyright line, at the top of each file.
 
@@ -216,7 +238,7 @@ settings, the launcher), kept by tools/sync-common.sh. Its own notices apply and
   and `embedded.h` are that project's nearly unchanged; `layout.h`, `main.cpp`, `game_process.cpp` and
   `embed_fonts.cmake` carry parts of it, as each file says.
 - Downloaded when the launcher is built and inside the built launcher: **SDL 3.4.16** (zlib License, Copyright (C)
-  1997-2026 Sam Lantinga), **Dear ImGui 1.92.9b** (MIT License, Copyright (c) 2014-2026 Omar Cornut), **Inter 4.1**
+  1997-2026 Sam Lantinga; altered in the macOS, Linux and Android releases: `tools/release/patch_sdl.py`), **Dear ImGui 1.92.9b** (MIT License, Copyright (c) 2014-2026 Omar Cornut), **Inter 4.1**
   (SIL Open Font License 1.1, Copyright (c) 2016 The Inter Project Authors), **stb_image 2.34**, its JPEG reader alone
   (public domain or MIT License, Copyright (c) 2017 Sean Barrett).
 - `recomp-common/launcher/flags.png`: the flags of **flag-icons 7.2.3** (MIT License, Copyright (c) 2013 Panayiotis

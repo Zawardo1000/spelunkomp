@@ -47,6 +47,7 @@ add_library(spelunk_machine STATIC
   runtime/timeline.cpp
   # Cave's 68000 boards
   machine/m68k.cpp
+  machine/m68k_020.cpp
   machine/cave68k.cpp
   machine/cave_video.cpp
   machine/ymz280b.cpp
@@ -78,8 +79,16 @@ add_library(spelunk_machine STATIC
   machine/v25.cpp
   machine/gp9001.cpp
   runtime/romset_toaplan2.cpp
+  # Psikyo's first boards (a 68EC020, and a Z80 for sound with a YM2610 or a YMF278B)
+  machine/psikyo.cpp
+  machine/psikyo_video.cpp
+  machine/psikyo_sound.cpp
+  runtime/romset_psikyo.cpp
+  third_party/ymfm_opl.cpp
+  third_party/ymfm_pcm.cpp
 )
 set_source_files_properties(third_party/ymfm_opn.cpp third_party/ymfm_ssg.cpp third_party/ymfm_adpcm.cpp third_party/ymfm_opm.cpp
+                            third_party/ymfm_opl.cpp third_party/ymfm_pcm.cpp
                             PROPERTIES COMPILE_OPTIONS "-w")
 option(SHADOW_TIMING "the CV1000's timing model run beside its reference (machine/bus_timing_ref.h) at every event, and compared: tools/shadow/" OFF)
 if(SHADOW_TIMING)
@@ -96,15 +105,15 @@ target_link_libraries(spelunk_machine PUBLIC ZLIB::ZLIB recomp_archive)
 set(GAME mushisam CACHE STRING "the game whose translations are linked in")
 file(READ ${CMAKE_SOURCE_DIR}/games/${GAME}/game.cfg GAME_CFG_TEXT)
 # The game's hardware: a CV1000 (an SH-3; game.cfg names none), one of Cave's 68000 boards (hardware = cave68k),
-# IGS's PGM (hardware = pgm: a 68000 too, so SPELUNK_CAVE68K as well) or Toaplan's second board (hardware = toaplan2:
-# the same)
+# IGS's PGM (hardware = pgm: a 68000 too, so SPELUNK_CAVE68K as well), Toaplan's second board (hardware = toaplan2:
+# the same) or Psikyo's first ones (hardware = psikyo: the same, and the 68000 a 68EC020: SPELUNK_M68020)
 string(REGEX MATCH "\nhardware = ([^\n]*)" _ "\n${GAME_CFG_TEXT}")
 set(HARDWARE "${CMAKE_MATCH_1}")
 if(NOT HARDWARE)
   set(HARDWARE cv1000)
 endif()
 set(M68K_BOARD OFF)
-if(HARDWARE STREQUAL cave68k OR HARDWARE STREQUAL pgm OR HARDWARE STREQUAL toaplan2)
+if(HARDWARE STREQUAL cave68k OR HARDWARE STREQUAL pgm OR HARDWARE STREQUAL toaplan2 OR HARDWARE STREQUAL psikyo)
   set(M68K_BOARD ON)
   add_compile_definitions(SPELUNK_CAVE68K)
 endif()
@@ -114,12 +123,20 @@ endif()
 if(HARDWARE STREQUAL toaplan2)
   add_compile_definitions(SPELUNK_TOAPLAN2)
 endif()
+if(HARDWARE STREQUAL psikyo)
+  add_compile_definitions(SPELUNK_PSIKYO SPELUNK_M68020)
+endif()
 # (Psikyo's SH-2 boards: the CPU core built as an SH-2, and the board's own sources)
 if(HARDWARE STREQUAL psikyosh)
   add_compile_definitions(SPELUNK_SH2 SPELUNK_PSIKYOSH)
   target_sources(spelunk_machine PRIVATE machine/sh2_onchip.cpp machine/sh2_timing.cpp machine/psikyosh.cpp machine/psikyosh_video.cpp
-                 runtime/romset_psikyosh.cpp third_party/ymfm_opl.cpp third_party/ymfm_pcm.cpp)
-  set_source_files_properties(third_party/ymfm_opl.cpp third_party/ymfm_pcm.cpp PROPERTIES COMPILE_OPTIONS "-w")
+                 runtime/romset_psikyosh.cpp)
+endif()
+# (Seibu's SPI board: a 386 interpreter (there is no translated code for it), a Z80 and the YMF271)
+if(HARDWARE STREQUAL seibuspi)
+  add_compile_definitions(SPELUNK_SEIBUSPI)
+  target_sources(spelunk_machine PRIVATE machine/i386.cpp machine/i386_ops.cpp machine/i386_0f.cpp machine/seibuspi.cpp
+                 machine/seibuspi_video.cpp machine/seibuspi_sound.cpp machine/ymf271.cpp runtime/romset_seibuspi.cpp)
 endif()
 # (Kaneko Super Nova SH-2 board: SH-2 + YMZ280B + VIEWIII-A + SPCII-A/B)
 if(HARDWARE STREQUAL skns)
@@ -170,7 +187,9 @@ file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/generated/all_games.inc CONTENT "${ALL
 add_library(spelunk_game_config STATIC runtime/game_config.cpp)
 target_include_directories(spelunk_game_config PRIVATE ${CMAKE_BINARY_DIR}/generated)
 
-if(HARDWARE STREQUAL psikyosh)
+if(HARDWARE STREQUAL seibuspi)
+  add_executable(spelunk-headless port/headless_seibuspi.cpp)
+elseif(HARDWARE STREQUAL psikyosh)
   add_executable(spelunk-headless port/headless_psikyosh.cpp)
 elseif(HARDWARE STREQUAL skns)
   add_executable(spelunk-headless port/headless_skns.cpp)
@@ -178,6 +197,8 @@ elseif(HARDWARE STREQUAL pgm)
   add_executable(spelunk-headless port/headless_pgm.cpp)
 elseif(HARDWARE STREQUAL toaplan2)
   add_executable(spelunk-headless port/headless_toaplan2.cpp)
+elseif(HARDWARE STREQUAL psikyo)
+  add_executable(spelunk-headless port/headless_psikyo.cpp)
 elseif(HARDWARE STREQUAL cave68k)
   add_executable(spelunk-headless port/headless68k.cpp)
 else()
@@ -196,7 +217,7 @@ add_executable(arm7-test EXCLUDE_FROM_ALL tests/arm7_test.cpp machine/arm7.cpp)
 add_executable(bfi-test EXCLUDE_FROM_ALL tests/bfi_test.cpp)
 target_link_libraries(bfi-test PRIVATE SDL3::SDL3)
 # The 68000 interpreter's self-test (tests/m68k_test.cpp: issue #198's cases): built only when asked for
-add_executable(m68k-test EXCLUDE_FROM_ALL tests/m68k_test.cpp machine/m68k.cpp runtime/no_blocks68k.cpp)
+add_executable(m68k-test EXCLUDE_FROM_ALL tests/m68k_test.cpp machine/m68k.cpp machine/m68k_020.cpp runtime/no_blocks68k.cpp)
 # The Z80 interpreter's self-test (tests/z80_test.cpp: R's top bit kept while its low seven bits count): built only
 # when asked for
 add_executable(z80-test EXCLUDE_FROM_ALL tests/z80_test.cpp machine/z80.cpp)
@@ -224,8 +245,9 @@ target_link_libraries(romset-test spelunk_machine spelunk_gen spelunk_game_confi
 # The game's own sources (its features and what they do)
 file(GLOB GAME_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/games/${GAME}/src/*.cpp)
 # (runtime/shmup.cpp: the training features of a shooting game, from its facts)
-add_library(spelunk_game STATIC ${GAME_SOURCES} runtime/features.cpp runtime/board_settings.cpp runtime/shmup.cpp runtime/dodge.cpp
+add_library(spelunk_game STATIC ${GAME_SOURCES} runtime/features.cpp runtime/board_settings.cpp runtime/dodge.cpp
             runtime/dodge_custom.cpp recomp-common/settings.cpp recomp-common/menu.cpp)
+target_sources(spelunk_game PRIVATE runtime/shmup.cpp)
 # (Dodge training: built when its recorded patterns are there (data recorded from the game, kept in WORK_DIR like the
 # translations), or with -DDODGE=ON for the players' own patterns alone; games/ddonpach/src/dodge.cpp)
 # (its example patterns, put in a player's dodge folder when it is first made: runtime/dodge_custom.cpp)
@@ -264,7 +286,7 @@ if(SDL3_FOUND)
 add_executable(rapid-shot-test EXCLUDE_FROM_ALL tests/rapid_shot_test.cpp)
 target_link_libraries(rapid-shot-test spelunk_game spelunk_machine spelunk_gen spelunk_game_config SDL3::SDL3)
 
-if(HARDWARE STREQUAL psikyosh OR HARDWARE STREQUAL skns)
+if(HARDWARE STREQUAL psikyosh OR HARDWARE STREQUAL skns OR HARDWARE STREQUAL psikyo OR HARDWARE STREQUAL seibuspi)
   set(GAME_GPU port/gpu_toaplan2.cpp)
 elseif(HARDWARE STREQUAL pgm)
   set(GAME_GPU port/gpu_pgm.cpp)

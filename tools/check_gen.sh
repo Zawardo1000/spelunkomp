@@ -19,6 +19,8 @@ WORK=${WORK:-$ROOT/work}
 ROMS=${ROMS:-path/to}
 missing=""
 for game in $GAMES; do
+    # (Seibu's SPI games have none to make: their 386 is interpreted, docs/SEIBUSPI.md)
+    grep -q '^hardware *= *seibuspi' "$ROOT/games/$game/game.cfg" && continue
     ls "$WORK/$game/gen/"*.cpp > /dev/null 2>&1 || missing="$missing $game"
 done
 if [ "$missing_only" = 1 ]; then
@@ -34,7 +36,7 @@ for game in $missing; do
     hw=$(sed -n 's/^hardware = //p' "$cfg" | head -1)
     zip="$ROMS/${set:-$game}.zip"
     case "$hw" in
-        cave68k|pgm|toaplan2)
+        cave68k|pgm|toaplan2|psikyo)
             cmd="GAME=$game tools/translate68k.sh $zip"
             # (a PGM game's sound driver, and the Cave 68000 games whose driver is in a ROM: tools/translatez80.sh)
             if [ "$hw" = pgm ] || grep -q '^z80 = ' "$cfg"; then

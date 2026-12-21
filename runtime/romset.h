@@ -15,8 +15,10 @@ class Cv1000;
 class Cave68k;
 class Pgm;
 class Toaplan2;
+class Psikyo;
 class PsikyoSh;
 class Skns;
+class SeibuSpi;
 
 // game.cfg: key = value lines
 using GameConfig = std::map<std::string, std::string>;
@@ -45,8 +47,12 @@ bool LoadSet(const std::string &where, const GameConfig &config, Cave68k &board,
 bool LoadSet(const std::string &where, const GameConfig &config, Pgm &board, std::string &error);
 // (runtime/romset_toaplan2.cpp)
 bool LoadSet(const std::string &where, const GameConfig &config, Toaplan2 &board, std::string &error);
+// (runtime/romset_psikyo.cpp)
+bool LoadSet(const std::string &where, const GameConfig &config, Psikyo &board, std::string &error);
 // (runtime/romset_psikyosh.cpp)
 bool LoadSet(const std::string &where, const GameConfig &config, PsikyoSh &board, std::string &error);
+// (runtime/romset_seibuspi.cpp)
+bool LoadSet(const std::string &where, const GameConfig &config, SeibuSpi &board, std::string &error);
 // (runtime/romset_skns.cpp)
 bool LoadSet(const std::string &where, const GameConfig &config, Skns &board, std::string &error);
 

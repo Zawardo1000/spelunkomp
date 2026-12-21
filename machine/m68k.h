@@ -4,7 +4,7 @@
 // The Motorola 68000 of Cave's first boards (machine/cave68k.h), which runs the game's program from ROM.
 //
 // An interpreter: Step runs one instruction (or takes an interrupt) and says how many clock cycles it took.
-// Bus and address errors are not modelled.
+// Bus and address errors are not modelled. With is020 it is a 68EC020 (machine/m68k_020.cpp).
 #pragma once
 
 #include <cstdio>
@@ -99,6 +99,11 @@ public:
     // For translated code: the instruction at `address` done by the interpreter (the rare ones)
     void Interpret(uint32_t address);
 
+    // A 68EC020 in the 68000's place (Psikyo's first boards): its instructions, operands, stack frames and times. Set
+    // before Reset and left alone
+    bool is020 = false;
+    uint32_t vectorBase = 0, cacheControl = 0, cacheAddress = 0, sourceCode = 0, destinationCode = 0; // (MOVEC's)
+
     uint32_t d[8] = {}, a[8] = {}; // a[7] is the stack pointer in use
     uint32_t otherSP = 0;          // the user or supervisor stack pointer not in use
     uint32_t pc = 0;               // of the next instruction
@@ -172,6 +177,16 @@ public:
             notedStart = cycles;
         }
         const uint16_t op = Fetch();
+        if (is020) [[unlikely]] {
+            m_indexTime = m_listed = m_exceptionTime = 0;
+            if (!Execute020(op)) {
+                Execute(op);
+                m_cycles = Time020(op);
+            }
+            m_cycles += m_exceptionTime;
+            m_lastTail = 0; // (an interrupt is looked for where each instruction ends)
+            return;
+        }
         Execute(op);
         m_lastTail = InstructionTail(op);
         if (noteWrites) [[unlikely]] {
@@ -216,7 +231,11 @@ public:
     // free-running): 13 to 22 cycles by the E clock's phase when it begins, 10 cycles after the exception does
     // (`cycles` + eclockPhase: the E clock's count; measured on fx68k in Arcade-Cave_MiSTer, docs/SLOWDOWN.md)
     unsigned eclockPhase = 6;
+    static constexpr uint32_t kException020 = 20, kInterrupt020 = 26;
     uint32_t InterruptTime() const {
+        if (is020) {
+            return kInterrupt020;
+        }
         return 58u - static_cast<uint32_t>((cycles + eclockPhase) % 10);
     }
     // (measurement: each instruction the interpreter starts, its address and the clock then, a line each; set by
@@ -390,6 +409,14 @@ private:
     // internal cycles before its last prefetch that an addressing mode adds)
     uint8_t m_readCycles = 0, m_writeCycles = 0, m_early = 0, m_tail = 0;
     uint32_t InstructionTail(uint16_t op) const;
+    // (the 68EC020's: machine/m68k_020.cpp. The time of the instruction's full index words, the registers a MOVEM
+    // moved, and an exception's time)
+    uint32_t m_indexTime = 0, m_listed = 0, m_exceptionTime = 0;
+    bool Execute020(uint16_t op);
+    uint32_t Time020(uint16_t op) const;
+    uint32_t Indexed020(uint32_t base, uint16_t ext, bool &memory);
+    void BitField(uint16_t op);
+    uint16_t PopFrame();
     static uint32_t DivideTime(uint32_t dividend, uint16_t divisor, bool isSigned);
     // (an interrupt is above the mask but waits for an instruction's last prefetch)
     bool InterruptWaiting() const {
@@ -430,9 +457,7 @@ public:
         Exception(vector, address, -1);
     }
     void ReturnFromException() {
-        const uint16_t sr = Pop16();
-        pc = Pop32();
-        SetSR(sr & 0xA71F);
+        SetSR(PopFrame() & 0xA71F);
     }
     void MoveToSR(uint16_t value) {
         SetSR(value & 0xA71F);

@@ -7,6 +7,7 @@
 #include "../machine/cave68k.h"
 #include "../machine/cv1000.h"
 #include "../machine/pgm.h"
+#include "../machine/psikyo.h"
 #include "../machine/toaplan2.h"
 
 #include <memory>
@@ -103,6 +104,47 @@ bool CheckPsikyoShSet(const std::string &where, const GameConfig &config, std::s
     error = missing.empty() ? "no " + set + " set in " + where : "the " + set + " set in " + where + " has no " + missing + " with the checksum expected" + ParentsNeeded(value("rom_parent"));
     return false;
 }
+// (Seibu's SPI set: the files named in game.cfg's program, chars, tiles, sprites, sound, sound2 and flash, found by
+// checksum, as runtime/romset_seibuspi.cpp loads them)
+bool CheckSeibuSpiSet(const std::string &where, const GameConfig &config, std::string &error) {
+    using namespace romset;
+    auto value = [&](const char *key) {
+        const auto it = config.find(key);
+        return it == config.end() ? std::string() : it->second;
+    };
+    const std::string set = value("rom_set");
+    std::string missing, first;
+    for (const std::string &place : Places(where, set, value("rom_parent"))) {
+        Source source;
+        if (!source.Open(place)) {
+            continue;
+        }
+        source.OpenParents(place, where, value("rom_parent"));
+        if (first.empty()) {
+            first = missing;
+        }
+        missing.clear();
+        bool all = true;
+        for (const char *key : {"program", "chars", "tiles", "sprites", "sound", "sound2", "flash"}) {
+            std::istringstream list(value(key));
+            std::string one, name;
+            uint32_t crc = 0;
+            while (all && list >> one) {
+                std::vector<uint8_t> data;
+                if (!ParseFile(one, name, crc) || !source.FindAny(crc, data)) {
+                    missing = name.empty() ? key : name;
+                    all = false;
+                }
+            }
+        }
+        if (all) {
+            return true;
+        }
+    }
+    missing = first.empty() ? missing : first;
+    error = missing.empty() ? "no " + set + " set in " + where : "the " + set + " set in " + where + " has no " + missing + " with the checksum expected" + ParentsNeeded(value("rom_parent"));
+    return false;
+}
 bool CheckSknsSet(const std::string &where, const GameConfig &config, std::string &error) {
     using namespace romset;
     auto value = [&](const char *key) {
@@ -163,8 +205,15 @@ bool CheckSetFor(const char *text, const std::string &path, std::string &message
     if (config["hardware"] == "psikyosh") {
         return CheckPsikyoShSet(path, config, message);
     }
+    if (config["hardware"] == "seibuspi") {
+        return CheckSeibuSpiSet(path, config, message);
+    }
     if (config["hardware"] == "skns") {
         return CheckSknsSet(path, config, message);
+    }
+    if (config["hardware"] == "psikyo") {
+        auto board = std::make_unique<Psikyo>();
+        return LoadSet(path, config, *board, message);
     }
     if (config["hardware"] == "toaplan2") {
         auto board = std::make_unique<Toaplan2>();

@@ -7,6 +7,17 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Seibu's SPI board, with Raiden Fighters.** A 386 of its own (tested against SingleStepTests' recordings of a real
+  chip), the YMF271 sound chip, and the board's decryption of its graphics. The samples the game takes
+  minutes to copy into the board's flash at its first start are put there as it loads. Free play, straight to the
+  title, and the training features: Start at stage (both loops), Straight to the boss, Out of harm, Bombs and Ships
+  never run out, and Hit boxes ([docs/SEIBUSPI.md](docs/SEIBUSPI.md)).
+- **Psikyo's first boards, with Samurai Aces, Gunbird, Strikers 1945 and Tengai.** The 68000 core runs as their 68EC020
+  (its own instructions, operands, stack frames and times, from its manual), interpreted and translated; the two tile
+  layers and zooming sprites, and the YM2610 and YMF278B sound sides, are new. Free play, straight to the title, the
+  board's switches on the Board page, and the tools every board has ([docs/PSIKYO.md](docs/PSIKYO.md)).
+- **Training features for Samurai Aces, Gunbird, Strikers 1945 and Tengai**: Start at stage (both loops), Straight to
+  the boss, Out of harm, Bombs and Ships never run out, and Hit boxes.
 - **Show side art folder**: a row on Display > Side art that opens the folder your own left.png, right.png and
   split.png go in; a picture put there shows at once, without starting the game again.
 - **Space Bomber** (`sbomber`, Psikyo, 1998) on Psikyo's PS3-V1 board: free play, straight to the title, the board's
@@ -18,8 +29,14 @@ Versions follow [Semantic Versioning](https://semver.org/).
   games include free play, straight to the title, board slowdown, and full training features: Start at stage, Straight
   to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes ([docs/SKNS.md](docs/SKNS.md)).
 
+### Changed
+
+- Frame advance is no longer a row in the menu: P stops the game and O goes on a frame at a time, as before.
+
 ### Fixed
 
+- **Razer Panthera (PS4) on Linux, the Steam Deck and Steam Machine**: a game closes at once, and reads the stick from its
+  first frame. SDL sent the stick a rumble packet it never takes, and waited 5 seconds on it.
 - **68000: CHK's N flag** is now set when its value is negative and cleared otherwise, as the manual says, whether or
   not the instruction traps: it had been left as it was when CHK was in bounds.
 - **Z80: R's top bit** keeps its value while the low seven bits count on each M1 cycle (only `LD R,A` writes bit 7):

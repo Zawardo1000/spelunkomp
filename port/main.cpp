@@ -45,7 +45,7 @@
 #include "../runtime/hit_boxes.h"
 #include "../runtime/romset.h"
 #include "../runtime/score_table.h"
-#ifndef SPELUNK_CAVE68K
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI)
 #include "../runtime/todays_ranking.h"
 #endif
 #include "../runtime/state.h"
@@ -62,7 +62,7 @@
 #include "shading.h"
 #include "sound_filter.h"
 #include "state_file.h"
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI)
 #include "soundtrack.h"
 #endif
 #include "gadgets.h"
@@ -73,7 +73,9 @@
 #ifdef __ANDROID__
 #include "android.h"
 #endif
-#if defined(SPELUNK_PSIKYOSH)
+#if defined(SPELUNK_SEIBUSPI)
+#include "hw_seibuspi.h"
+#elif defined(SPELUNK_PSIKYOSH)
 #include "hw_psikyosh.h"
 #elif defined(SPELUNK_SKNS)
 #include "hw_skns.h"
@@ -81,6 +83,8 @@
 #include "hw_pgm.h"
 #elif defined(SPELUNK_TOAPLAN2)
 #include "hw_toaplan2.h"
+#elif defined(SPELUNK_PSIKYO)
+#include "hw_psikyo.h"
 #elif defined(SPELUNK_CAVE68K)
 #include "hw_cave68k.h"
 #else
@@ -260,7 +264,7 @@ const std::vector<HitBox> &ShownHitBoxes(const Board &board) {
     now.frame = board.frame;
     now.boxes.clear();
     ThisGame().hitBoxes(board, now.boxes);
-#if defined(SPELUNK_SH2)
+#if defined(SPELUNK_SH2) || defined(SPELUNK_SEIBUSPI)
     const uint64_t picLag = Hw::kPictureLag;
 #elif defined(SPELUNK_PGM)
     const uint64_t picLag = Hw::kPictureLag; // (One frame less rests while the boxes are shown: beforeFrame)
@@ -1075,7 +1079,7 @@ int main(int argc, char **argv) {
     }
     bool scoresOff = false; // (in an online match)
     bool replayShown = false; // (a replay playing: the board is the replay's, and nothing of it is kept)
-#ifndef SPELUNK_CAVE68K
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI)
     // ... and today's ranking made the kept one's (the Board page's choice: runtime/todays_ranking.h), not after a
     // save state is loaded until the next reset (todaysHeld)
     TodaysRanking todays;
@@ -1100,7 +1104,7 @@ int main(int argc, char **argv) {
         if (scores.Any() && !scoresOff) {
             scores.BeforeFrame(hw.ScoreRam(scoreBase), scoreBase);
         }
-#ifndef SPELUNK_CAVE68K
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI)
         if (todays.Any() && todaysAt < features.size() && features[todaysAt] && !scoresOff && !replayShown && !todaysHeld) {
             todays.BeforeFrame(*board);
         }
@@ -1984,7 +1988,7 @@ int main(int argc, char **argv) {
     uint32_t audioRate = 0;
     const bool audioLog = getenv("SPELUNK_AUDIO_LOG") != nullptr;
     // (the Sound page's Sound filter, port/sound_filter.h: on what is played only, as it is handed to SDL)
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI)
     static_assert(port::Soundtrack::kRate == Ymz770::kMusicRate);
     port::Soundtrack soundtrack;
     const size_t soundtrackAt = FeatureIndex("soundtrack");
@@ -2294,7 +2298,7 @@ int main(int argc, char **argv) {
         if (scores.Any()) {
             scores.PutOver(hw.ScoreRam(scoreBase), scoreBase);
         }
-#ifndef SPELUNK_CAVE68K
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI)
         todaysHeld = true; // (the state's ranking, as it was saved)
 #endif
         hw.AfterLoad();
@@ -2361,12 +2365,7 @@ int main(int argc, char **argv) {
                                        "A new game now, at the stage chosen below (Start at stage; Off: the first), from wherever the "
                                        "game is: the board starts again and is run on unseen, through a coin and Start, to that stage's "
                                        "beginning."};
-    // (the Training mode page's Frame advance, and Attract mode's Start: after the game's own commands)
-    const recomp::MenuCommand stepRow{kTrainingPage, "Frame advance",
-                                      "Stops the game, for studying it a frame at a time: then O, Tab or a gamepad's right trigger "
-                                      "goes on by one frame (held: frame after frame), and the frame's number is at the bottom of "
-                                      "the picture. P, or this row again, starts it again. The game runs exactly the frames it "
-                                      "would; the Speed row above slows it instead."};
+    // (Attract mode's Start: after the game's own commands. Frame advance is never a menu row: P and O)
     const recomp::MenuCommand attractRow{kAttractPage, "Start", "Starts attract mode: the game's own show, over and over. Start (or a coin) ends it."};
     // (the Replays page's: ReplayRun)
     const recomp::MenuCommand replayRecordRow{kReplaysPage, "Record replay",
@@ -2429,7 +2428,7 @@ int main(int argc, char **argv) {
     const bool hasPictures = !sideArtPlan.moments.empty();
 #endif
     bool hostWanted = false, attractWanted = false;
-    int firstGameCommand = 0, stepCommand = -1, attractCommand = -1, replayCommand = -1, sceneCommand = -1, picturesCommand = -1, crtCommand = -1;
+    int firstGameCommand = 0, attractCommand = -1, replayCommand = -1, sceneCommand = -1, picturesCommand = -1, crtCommand = -1;
     bool crtPictureAsked = false; // (the Arcade monitor page's CRT picture, opened at the loop's next turn)
     int buttonSetupCommand = -1;
     bool buttonSetupAsked = false; // (the Controls page's Set up buttons, opened at the loop's next turn)
@@ -2441,8 +2440,6 @@ int main(int argc, char **argv) {
         // (then the game's own: an alternative mode begun from its page)
         firstGameCommand = static_cast<int>(menuConfig.commands.size());
         menuConfig.commands.insert(menuConfig.commands.end(), ThisGame().commands.begin(), ThisGame().commands.end());
-        stepCommand = static_cast<int>(menuConfig.commands.size());
-        menuConfig.commands.push_back(stepRow);
         attractCommand = static_cast<int>(menuConfig.commands.size());
         menuConfig.commands.push_back(attractRow);
         replayCommand = static_cast<int>(menuConfig.commands.size());
@@ -2552,7 +2549,7 @@ int main(int argc, char **argv) {
                 return;
             }
             (attract && attractOff(i) ? attractOwn[i] : features[i]) = v;
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI)
             if (i == soundtrackAt || i == musicAt || i == effectsAt) {
                 setMusic();
             }
@@ -2649,7 +2646,7 @@ int main(int argc, char **argv) {
             mc.pages.push_back({dodge::kPage, kModesPage,
                                 "Your ship alone against the game's own enemy fire, a pattern at a time: begin it here, and choose what is fired.", false});
         }
-        // (the Training mode page has the Speed row too, at its top: slow motion for study, beside Frame advance)
+        // (the Training mode page has the Speed row too, at its top: slow motion for study; frame advance is P and O)
         mc.pages.push_back({kTrainingPage, kModesPage,
                             "The training tools: a practice point, rewind, slow motion and frame advance, a start at any stage or its boss, "
                             "a ship nothing can hit, hit boxes.",
@@ -3016,7 +3013,7 @@ int main(int argc, char **argv) {
         ownMenuRow(); // (the presets there now)
         shaderSettingsRows(); // (the preset drawing now's settings)
         replaySlotRow();
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI)
         for (size_t at = 0; at < rowFeature.size(); ++at) {
             if (rowFeature[at] == soundtrackAt) {
                 const int tune = board->sound.SequencePlaying(0), stage = musicStage();
@@ -3391,7 +3388,7 @@ int main(int argc, char **argv) {
     };
     bool resetWanted = false, beginWanted = false, paused = false;
     int gameCommandWanted = -1;
-    // Stopped (P, the Training mode page's Frame advance): `steps` frames still to go on by one at a time (O; Tab or a
+    // Stopped (P; never a menu row): `steps` frames still to go on by one at a time (O; Tab or a
     // gamepad's right trigger, fast forward's controls, held: frame after frame after a moment); the picture shown
     // again with the frame's number once stopped (pauseShown)
     int steps = 0, stepHeld = 0;
@@ -3434,12 +3431,10 @@ int main(int argc, char **argv) {
             break;
         case recomp::Menu::Chosen::Command:
             // (the first command: Host a match, or Stop hosting; the second: Begin at the stage; then the game's own,
-            // each of which begins a new game its own way: Game::command; then Frame advance and Attract mode's Start)
+            // each of which begins a new game its own way: Game::command; then Attract mode's Start)
             if (buttonSetupCommand >= 0 && chosen.id == buttonSetupCommand) {
                 buttonSetupAsked = true; // (over the menu, which stays open: back to it after)
                 return;
-            } else if (chosen.id == stepCommand) {
-                stop(!paused);
             } else if (chosen.id == sceneCommand) {
                 saveScene();
             } else if (chosen.id == sceneCommand + 1) {
@@ -3538,7 +3533,7 @@ int main(int argc, char **argv) {
         if (LoadSet(romFolder, config, *fresh, why)) {
             saveScores();
             scores.BoardMade();
-#ifndef SPELUNK_CAVE68K
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI)
             todaysHeld = false;
 #endif
             hw.CarryOver(*fresh);
@@ -5421,7 +5416,7 @@ int main(int argc, char **argv) {
             }
         }
 
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI)
         setMusic(); // also picks up Reset all options and the player's settings after a match
 #endif
         setTiming();

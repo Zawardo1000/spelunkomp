@@ -104,6 +104,9 @@ jobs:
 
   build-windows:
     runs-on: windows-latest
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 5G
     defaults:
       run:
         shell: msys2 {0}
@@ -115,6 +118,13 @@ jobs:
           install: >-
             make mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-ccache
             mingw-w64-x86_64-python mingw-w64-x86_64-sdl3 mingw-w64-x86_64-zlib
+      # (the compiler's objects, kept between runs as the other systems keep theirs: without them every run compiled
+      # every game's boards from nothing, nearly three hours)
+      - uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-windows-${{ github.run_id }}
+          restore-keys: ccache-windows-
       - name: Build every game's program (no translated code) and the launcher
         run: |
           make games

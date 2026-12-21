@@ -283,6 +283,13 @@ namespace {
     uint64_t g_blocksChecked = 0;
 
     uint32_t RawRead(M68K &c, uint32_t address, unsigned size) {
+        if (native::kOddWords && size && (address & 1)) {
+            uint32_t value = 0;
+            for (uint32_t i = 0; i < M68K::kBytes[size]; i++) {
+                value = (value << 8) | c.bus.Read8((address + i) & 0xFFFFFF);
+            }
+            return value;
+        }
         switch (size) {
         case 0: return c.bus.Read8(address & 0xFFFFFF);
         case 1: return c.bus.Read16(address & 0xFFFFFE);
@@ -314,7 +321,7 @@ namespace {
 
 namespace native {
     uint32_t CheckRead(M68K &c, uint32_t address, unsigned size) {
-        address &= size == 0 ? 0xFFFFFF : 0xFFFFFE;
+        address &= size == 0 ? 0xFFFFFF : kWordMask;
         const uint32_t value = RawRead(c, address, size);
         if (c.bus.sideReadUnsure) {
             c.bus.sideReadUnsure = false;
@@ -332,7 +339,13 @@ namespace native {
         return Overlay(c, address, size, value);
     }
     void CheckWrite(M68K &c, uint32_t address, unsigned size, uint32_t value) {
-        address &= size == 0 ? 0xFFFFFF : 0xFFFFFE;
+        address &= size == 0 ? 0xFFFFFF : kWordMask;
+        if (kOddWords && size && (address & 1)) { // (a byte at a time, as the interpreter)
+            for (uint32_t i = 0; i < M68K::kBytes[size]; i++) {
+                CheckWrite(c, address + i, 0, value >> ((M68K::kBytes[size] - 1 - i) * 8));
+            }
+            return;
+        }
         g_nativeWrites.push_back({address, static_cast<uint8_t>(size), value & M68K::kMask[size]});
     }
     uint32_t WaitedCheckRead(M68K &c, uint32_t address, unsigned size) {

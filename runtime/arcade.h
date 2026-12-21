@@ -22,13 +22,13 @@ inline void KeepCredit(Board &board, uint32_t creditsAddress, bool on) {
     if (!on || !creditsAddress || board.frame < 1200) {
         return;
     }
-#ifdef SPELUNK_CAVE68K
+#if defined(SPELUNK_CAVE68K) || defined(SPELUNK_SEIBUSPI)
     uint8_t &credits = board.ram[creditsAddress & (board.ram.size() - 1)];
 #else
     uint8_t &credits = board.ram[creditsAddress & (SH3::kRamSize - 1)];
 #endif
     if (credits == 0) {
-#ifndef SPELUNK_CAVE68K
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI)
         board.cpu.NoteRamWrite(creditsAddress); // (run-ahead's keeps: the page written)
 #endif
         credits = 1;
