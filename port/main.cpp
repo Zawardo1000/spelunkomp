@@ -45,7 +45,7 @@
 #include "../runtime/hit_boxes.h"
 #include "../runtime/romset.h"
 #include "../runtime/score_table.h"
-#ifndef SPELUNK_CAVE68K
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI)
 #include "../runtime/todays_ranking.h"
 #endif
 #include "../runtime/state.h"
@@ -62,7 +62,7 @@
 #include "shading.h"
 #include "sound_filter.h"
 #include "state_file.h"
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI)
 #include "soundtrack.h"
 #endif
 #include "gadgets.h"
@@ -73,7 +73,9 @@
 #ifdef __ANDROID__
 #include "android.h"
 #endif
-#if defined(SPELUNK_PSIKYOSH)
+#if defined(SPELUNK_SEIBUSPI)
+#include "hw_seibuspi.h"
+#elif defined(SPELUNK_PSIKYOSH)
 #include "hw_psikyosh.h"
 #elif defined(SPELUNK_SKNS)
 #include "hw_skns.h"
@@ -262,7 +264,7 @@ const std::vector<HitBox> &ShownHitBoxes(const Board &board) {
     now.frame = board.frame;
     now.boxes.clear();
     ThisGame().hitBoxes(board, now.boxes);
-#if defined(SPELUNK_SH2)
+#if defined(SPELUNK_SH2) || defined(SPELUNK_SEIBUSPI)
     const uint64_t picLag = Hw::kPictureLag;
 #elif defined(SPELUNK_PGM)
     const uint64_t picLag = Hw::kPictureLag; // (One frame less rests while the boxes are shown: beforeFrame)
@@ -1077,7 +1079,7 @@ int main(int argc, char **argv) {
     }
     bool scoresOff = false; // (in an online match)
     bool replayShown = false; // (a replay playing: the board is the replay's, and nothing of it is kept)
-#ifndef SPELUNK_CAVE68K
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI)
     // ... and today's ranking made the kept one's (the Board page's choice: runtime/todays_ranking.h), not after a
     // save state is loaded until the next reset (todaysHeld)
     TodaysRanking todays;
@@ -1102,7 +1104,7 @@ int main(int argc, char **argv) {
         if (scores.Any() && !scoresOff) {
             scores.BeforeFrame(hw.ScoreRam(scoreBase), scoreBase);
         }
-#ifndef SPELUNK_CAVE68K
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI)
         if (todays.Any() && todaysAt < features.size() && features[todaysAt] && !scoresOff && !replayShown && !todaysHeld) {
             todays.BeforeFrame(*board);
         }
@@ -1982,7 +1984,7 @@ int main(int argc, char **argv) {
     uint32_t audioRate = 0;
     const bool audioLog = getenv("SPELUNK_AUDIO_LOG") != nullptr;
     // (the Sound page's Sound filter, port/sound_filter.h: on what is played only, as it is handed to SDL)
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI)
     static_assert(port::Soundtrack::kRate == Ymz770::kMusicRate);
     port::Soundtrack soundtrack;
     const size_t soundtrackAt = FeatureIndex("soundtrack");
@@ -2292,7 +2294,7 @@ int main(int argc, char **argv) {
         if (scores.Any()) {
             scores.PutOver(hw.ScoreRam(scoreBase), scoreBase);
         }
-#ifndef SPELUNK_CAVE68K
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI)
         todaysHeld = true; // (the state's ranking, as it was saved)
 #endif
         hw.AfterLoad();
@@ -2544,7 +2546,7 @@ int main(int argc, char **argv) {
                 return;
             }
             (attract && attractOff(i) ? attractOwn[i] : features[i]) = v;
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI)
             if (i == soundtrackAt || i == musicAt || i == effectsAt) {
                 setMusic();
             }
@@ -3008,7 +3010,7 @@ int main(int argc, char **argv) {
         ownMenuRow(); // (the presets there now)
         shaderSettingsRows(); // (the preset drawing now's settings)
         replaySlotRow();
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI)
         for (size_t at = 0; at < rowFeature.size(); ++at) {
             if (rowFeature[at] == soundtrackAt) {
                 const int tune = board->sound.SequencePlaying(0), stage = musicStage();
@@ -3520,7 +3522,7 @@ int main(int argc, char **argv) {
         if (LoadSet(romFolder, config, *fresh, why)) {
             saveScores();
             scores.BoardMade();
-#ifndef SPELUNK_CAVE68K
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI)
             todaysHeld = false;
 #endif
             hw.CarryOver(*fresh);
@@ -5402,7 +5404,7 @@ int main(int argc, char **argv) {
             }
         }
 
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI)
         setMusic(); // also picks up Reset all options and the player's settings after a match
 #endif
         setTiming();

@@ -105,6 +105,20 @@ the PS6406B video chip's memory, registers, sprites, zoom, layers, line effects,
 (machine/psikyosh_video.cpp), were written with MAME's `src/mame/psikyo/psikyosh.cpp` and `psikyosh_v.cpp` (David
 Haywood, Paul Priest) as the reference.
 
+## MAME: Seibu's SPI board (BSD-3-Clause, as above)
+
+The memory map, interrupts, inputs, the DS2404 clock and battery RAM, the CRTC and DMA registers, the sound side (the Z80's
+program uploaded by the CPU, the two FIFOs, the chip's flash memory) and the frame of Seibu's SPI board (machine/seibuspi.*,
+machine/seibuspi_sound.*), and the three tile layers, the text layer, the sprites, the colour RAM and the order and blending of
+the layers (machine/seibuspi_video.cpp), were written with MAME's `src/mame/seibu/seibuspi.cpp`, `seibuspi_v.cpp` and
+`seibuspi_m.cpp` (Ville Linde, hap, Nicola Salmoria), `seibu_crtc.cpp` (Angelo Salese), `sei25x_rise1x_spr.cpp` (Olivier Galibert,
+Angelo Salese, David Haywood, Tomasz Slanina, Nicola Salmoria, Ville Linde, hap) and the DS2404 (`src/devices/machine/ds2404.cpp`)
+and Intel flash (`intelfsh.cpp`) devices (both Aaron Giles) as the reference. The tile and text decryption (the key words of each game in games/rdft/game.cfg, a 24-bit permutation and a
+partial-carry sum) and the sprite decryption (SEI252: a 256-entry key table and sixteen 16-entry bit-swap tables, and two
+partial-carry sums) follow MAME's closely: the two tables in machine/seibuspi_video.cpp are MAME's data, copied (BSD-3-Clause, the
+copyright line and licence text above, MAME's contributors). The YMF271 (machine/ymf271.*) follows MAME's `src/devices/sound/ymf271.cpp`
+(superctr and others) as its own header says. The 386 (machine/i386.*) is the project's own.
+
 ## MAME: Kaneko Super Nova (BSD-3-Clause, as above)
 
 The memory map, interrupts, inputs, HIT collision/region-protection chip and frame of Kaneko's Super Kaneko Nova
