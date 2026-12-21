@@ -141,7 +141,7 @@ pgo_made() {
       echo "built $(date -u +%Y-%m-%dT%H:%MZ)"; } > "$1"
 }
 
-# SDL 3's source, checked against its published checksum: $DEPS/SDL3-$SDL_VERSION
+# SDL 3's source, checked against its published checksum, with our one change (patch_sdl.py): $DEPS/SDL3-$SDL_VERSION
 sdl_source() {
     if [ ! -d "$DEPS/SDL3-$SDL_VERSION/src" ]; then
         [ -f "$DEPS/SDL3-$SDL_VERSION.tar.gz" ] || curl -fsSL -o "$DEPS/SDL3-$SDL_VERSION.tar.gz" \
@@ -149,6 +149,7 @@ sdl_source() {
         echo "$SDL_SHA256  $DEPS/SDL3-$SDL_VERSION.tar.gz" | sha256 -c - >/dev/null
         tar -xzf "$DEPS/SDL3-$SDL_VERSION.tar.gz" -C "$DEPS"
     fi
+    python3 "$ROOT/tools/release/patch_sdl.py" "$DEPS/SDL3-$SDL_VERSION"
 }
 # ccache across releases, per target (CCACHE_BASE defaults to $ROOT/build/ccache)
 setup_ccache() {
@@ -164,13 +165,16 @@ setup_ccache() {
 # SDL 3 as a static library in $DEPS/sdl-$1 (the rest: more arguments for CMake)
 sdl_static() {
     name=$1; shift
-    if [ ! -f "$DEPS/sdl-$name/lib/cmake/SDL3/SDL3Config.cmake" ]; then
+    # (built again when our change to it does: the copy of patch_sdl.py it was built with is kept beside it)
+    if [ ! -f "$DEPS/sdl-$name/lib/cmake/SDL3/SDL3Config.cmake" ] ||
+        ! cmp -s "$ROOT/tools/release/patch_sdl.py" "$DEPS/sdl-$name/patch_sdl.py"; then
         sdl_source
         setup_ccache "$name"
         cmake -S "$DEPS/SDL3-$SDL_VERSION" -B "$DEPS/sdl-$name-build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DSDL_SHARED=OFF \
             -DSDL_STATIC=ON -DSDL_TEST_LIBRARY=OFF -DCMAKE_INSTALL_PREFIX="$DEPS/sdl-$name" $CCACHE_ARGS "$@" >/dev/null
         cmake --build "$DEPS/sdl-$name-build" --target install >/dev/null
         rm -rf "$DEPS/sdl-$name-build"
+        cp "$ROOT/tools/release/patch_sdl.py" "$DEPS/sdl-$name/"
     fi
 }
 
