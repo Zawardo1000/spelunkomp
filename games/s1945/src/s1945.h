@@ -51,6 +51,19 @@ constexpr uint32_t kBombs = 0xFE1159;      // +0x40: the bombs (a word: its low 
 constexpr uint32_t kSafeFrames = 0xFE1182;
 constexpr uint32_t kHitRoutine = 0x00A5F6;
 
+// --- Touch movement 1:1 ---
+// The ship's place: 16.16 longs at +0 (across the game's 224) and +4 (up its 320, the board's x), stepped by the stick
+// at 00953E (the longs at +8 to +0x14 its steps) and its whole pixels kept within 10 to 213 across and 24 to 272 up
+// (009740 on). The player steers it while the word at +0x3A has bits 0 and 4 but not 5, the demo's (00B95A: its stick
+// read from the demo's moves), nor 6 (00B942), the word at kSteering has bit 0 (00B94E: not at a stage's end) and the
+// word at +0x68 has not bit 6 (009542: the routine steps nothing then)
+constexpr uint32_t kSteering = 0xFE2228;
+constexpr uint16_t kShipFlown = 0x11, kShipNotSteered = 0x60, kShipHeld = 0x40;
+constexpr int kEdgesAcross[2] = {10, 0xD5}, kEdgesUp[2] = {0x18, 0x110};
+// The ship's first box about its place, from its whole pixels (words at +0x44 left, +0x46 top, +0x48 right, +0x4A
+// bottom: 00BC9C on); the second, at +0x4C on, is narrower and taller about nearly the same middle
+constexpr int kBoxFrom = 0x44;
+
 // --- The music: the stage script's sound command ---
 // A stage's script is run by the interpreter at 00F000 on: its operation 85 (0001A054 in the table at 00019F00) puts
 // the
