@@ -45,6 +45,21 @@ Each game's attract show was run in MAME 0.289 and in the port, and the same fra
 for pixel, but a scene can begin a frame or so sooner or later than in MAME, which then shows in what blinks or is
 random after it. MAME is a reference here for what the board draws, not for its speed.
 
+## The training features
+
+Each game has its own (games/<id>/src); its header has every place and how it was found.
+
+- **Start at stage**: any stage of both loops (7 each in Samurai Aces, Gunbird and Tengai, 8 in Strikers 1945). The
+  games shuffle their first three or four stages at the start of a game, so "Stage 2" is the second the game plays,
+  whichever that is.
+- **Straight to the boss**: the trip ends at the boss's tune (Gunbird, Strikers 1945), at a boss in the game's list of
+  enemies (Samurai Aces) or at a boss's own hit boxes (Tengai). Gunbird and Strikers 1945 keep what they heard in a byte
+  of work RAM the game leaves alone, so a saved state or a rollback keeps it.
+- **Out of harm, Bombs and Ships never run out**: the game's own hit test told no, or its count of safe frames held;
+  its bombs and its ships.
+- **Hit boxes**: what the games' own tests compare: the ship, the enemies' bullets, the enemies that hurt the ship by
+  touch, those only the shots hurt (ground targets), and the player's shots.
+
 ## The checks
 
 - `m68k-test`: 27 of its cases are the 68EC020's.

@@ -11,6 +11,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   (its own instructions, operands, stack frames and times, from its manual), interpreted and translated; the two tile
   layers and zooming sprites, and the YM2610 and YMF278B sound sides, are new. Free play, straight to the title, the
   board's switches on the Board page, and the tools every board has ([docs/PSIKYO.md](docs/PSIKYO.md)).
+- **Training features for Samurai Aces, Gunbird, Strikers 1945 and Tengai**: Start at stage (both loops), Straight to
+  the boss, Out of harm, Bombs and Ships never run out, and Hit boxes.
 - **Kaneko Super Nova (SKNS) board, with Cyvern: The Dragon Weapons and Sengeki Striker.** Reuses the SH-2 CPU core,
   on-chip peripherals, static translator, SH-2 bus/cache slowdown model and YMZ280B sound chip, adding Kaneko's
   VIEWIII-A ROZ/line-scroll tilemaps, SPCII-A/B RLE-compressed scaling sprites, HIT chip, MSM6242 RTC and NVRAM. Both
