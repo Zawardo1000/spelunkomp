@@ -5,6 +5,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+- **Saves and settings from before are back**: a launcher update in December kept each game's things in a new folder and
+  began with an empty one, leaving the old folder unused. The old folder is now moved in, and where the game has been
+  played since, the two are joined: nothing is written over, and a file both have is kept in `earlier/`.
 ### Added
 
 - **Seibu's SPI board, with Raiden Fighters.** A 386 of its own (tested against SingleStepTests' recordings of a real

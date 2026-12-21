@@ -252,3 +252,9 @@ settings, the launcher), kept by tools/sync-common.sh. Its own notices apply and
   (checked against their SHA-256: `recomp-common/switchres.cmake`), compiled into the program for the Arcade monitor
   page's modes made at the board's exact rate (`recomp-common/arcade_screen.h`). Its sources state their licence
   (it ships no licence file); the Windows download's programs are under the GPL-3.0 in its `LICENSE.txt`.
+
+### Korean fonts
+
+The launcher uses [Gowun Dodum](https://github.com/yangheeryu/Gowun-Dodum), copyright 2021 The Gowun Dodum Project Authors.
+The in-game menu uses the Hangul syllables from [Galmuri7](https://github.com/quiple/galmuri), copyright 2019–2025 Lee Minseo.
+Both fonts use the SIL Open Font License 1.1. See `recomp-common/launcher/GowunDodum-OFL.txt` and `recomp-common/Galmuri-OFL.txt`.
