@@ -35,6 +35,10 @@ constexpr float kShipUp[2] = {26.5f, 280.5f}, kShipAcross[2] = {8.5f, 232.5f};
 // The control select's choice for player 1 (a byte: 0 Type A, 1 Type B, which swaps the third and fourth buttons, the
 // autofire and the Hyper; found 2026-12-19 by choosing each and comparing RAM, the ship's state + 0xF)
 constexpr uint32_t kControlType = 0x0C7174A7u;
+// The style chosen for player 1 (a byte in its record: 0 Bomb, 1 Power, whose bomb button switches the shot between
+// Normal and Boost, 2 Strong; found 2026-12-21 by choosing each and comparing RAM, the ships left + 7, the next byte
+// the same)
+constexpr uint32_t kStyle = 0x0C717432u;
 
 // What hits the ship: the collision kinds of games/ddpdfk/src/ddpdfk.h (found 2026-11-11 from the ship's own member:
 // its box, 2 each way, found in RAM, back through the group that holds it to the table), tested by a pass rewritten for

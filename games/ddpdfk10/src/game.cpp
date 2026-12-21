@@ -155,7 +155,6 @@ namespace {
         y = Fixed(board, place) + across;
         return true;
     }
-    // (while the player has the ship, never as a lost one is replaced; within where the game's own steering takes it)
     // The touch controls' Full auto and Hyper where the control select put them (Game::touchButtons): Type B has the
     // board's third and fourth buttons the other way round
     uint32_t TouchButtons(const Board &board, uint32_t bits) {
@@ -164,6 +163,11 @@ namespace {
         }
         return (bits & ~(kInButton3 | kInButton4)) | (bits & kInButton3 ? kInButton4 : 0u) | (bits & kInButton4 ? kInButton3 : 0u);
     }
+    // The bomb button BOOST in the Power style, where it switches the shot between Normal and Boost (Game::touchLabel)
+    const char *TouchLabel(const Board &board, int button) {
+        return button == 1 && board.ram[NS::kStyle & (SH3::kRamSize - 1)] == 1 ? "BOOST" : nullptr;
+    }
+    // (while the player has the ship, never as a lost one is replaced; within where the game's own steering takes it)
     bool MoveShip(Board &board, float &x, float &y, bool put) {
         float nowX = 0, nowY = 0;
         if (Long(board, NS::kShipLost) != 0 || !ShipAt(board, nowX, nowY)) {
@@ -205,6 +209,7 @@ const Game &ThisGame() {
         Game g = shmup::MakeGame(ddpdfk10::kCredits, f);
         g.moveShip = MoveShip;
         g.touchButtons = TouchButtons;
+        g.touchLabel = TouchLabel;
         g.shipAt = ShipAt;
         return g;
     }();

@@ -62,6 +62,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   Batsugun and its Special Version, Battle Bakraid, Cyvern, DoDonPachi II (Practice apart), Samurai Aces, Gunbird,
   Gunbird 2, Strikers 1945, II and III, Tengai and Dragon Blaze. Where a game shuffles its stages, the panel counts them
   in the order played. Batrider and Battle Bakraid's side art now follows the stage played.
+- **Dai-Fukkatsu's touch BOMB button reads BOOST in the Power style** (Ver 1.0, 1.5 and Black Label, Android), where
+  the bomb button switches the shot between Normal and Boost and there are no bombs to drop (`Game::touchLabel`).
 
 ### Fixed
 

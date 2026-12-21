@@ -189,4 +189,20 @@ int main() {
         assert(press(bombAt) == bomb);
         assert(press(bombAt + big * 1.2f) == bomb); // (BOMB the larger)
     }
+    // A button named another way for now (Game::touchLabel: Dai-Fukkatsu's Power style, its bomb button BOOST): drawn
+    // anew, and as before at its own name again; pressing what it pressed
+    {
+        TouchControls pad("Shot|Bomb|Full auto|Hyper");
+        pad.Layout(1000, 500, {300, 0, 400, 500});
+        pad.Scripted(SDL_EVENT_FINGER_DOWN, 500, 250); // (shown, a finger held: not idle)
+        std::vector<uint32_t> own, renamed, again;
+        int w = 0, h = 0;
+        assert(pad.TakePicture(own, w, h) && !own.empty());
+        pad.Relabel(1, "BOOST");
+        assert(pad.TakePicture(renamed, w, h) && renamed != own);
+        pad.Relabel(1, "BOOST");
+        assert(!pad.TakePicture(renamed, w, h));
+        pad.Relabel(1, nullptr);
+        assert(pad.TakePicture(again, w, h) && again == own);
+    }
 }

@@ -87,6 +87,9 @@ public:
     void ButtonsRight(bool on);
     // (checks: a finger put down, moved and lifted, in the window's pixels, as a touch screen's would be)
     void Scripted(SDL_EventType type, float x, float y, SDL_FingerID finger = 1);
+    // One of the game's buttons named another way for now (Game::touchLabel: Dai-Fukkatsu's bomb button BOOST in its
+    // Power style), by its place in `buttons` (0 the first); nullptr or "" its own name again
+    void Relabel(int button, const char *label);
     // (checks: what the top button says now: SHOT, FOCUS or RAPID with Auto shot)
     std::string TopLabel() const;
     // (checks: the last frame's steering, for a log)
@@ -138,6 +141,7 @@ private:
     SDL_FRect m_stickArea{};                             // where a finger going down takes the stick
     std::vector<Control> m_controls;
     std::vector<std::string> m_names; // the game's buttons'
+    std::map<int, std::string> m_relabel; // (named another way for now: Relabel)
     struct Finger {
         int control; // the stick (-1), the finger followed (kFollowing), a stray one (kStray) or a control
         int reads;   // frames it has been read in

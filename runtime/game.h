@@ -104,6 +104,9 @@ struct Game {
     // wants them now: a game whose player chooses where its buttons are (Dai-Fukkatsu's control select, whose Type B
     // swaps Full auto and Hyper) has them moved there. The keys' and a gamepad's are the player's own, as bound
     uint32_t (*touchButtons)(const Board &board, uint32_t bits) = nullptr;
+    // A touch button's name as what it does now, where the game changes that (Dai-Fukkatsu's Power style, whose bomb
+    // button switches its shot to Boost and back): `button` its place in `buttons` (0 the first); nullptr its own name
+    const char *(*touchLabel)(const Board &board, int button) = nullptr;
     // The game's own rows in the in-game menu that begin a new game its own way (an alternative mode, from its page):
     // `command` is told which was chosen just before the board is made anew, and has `unseen` run the new board to
     // where the mode begins; -1: the board is being made anew for something else (Reset, Begin at the stage: no mode)

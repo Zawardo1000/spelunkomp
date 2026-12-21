@@ -216,6 +216,20 @@ void TouchControls::Scripted(SDL_EventType type, float x, float y, SDL_FingerID 
     Event(event);
 }
 
+void TouchControls::Relabel(int button, const char *label) {
+    const std::string now = label ? label : "";
+    const auto at = m_relabel.find(button);
+    if (now == (at == m_relabel.end() ? std::string() : at->second)) {
+        return;
+    }
+    if (now.empty()) {
+        m_relabel.erase(button);
+    } else {
+        m_relabel[button] = now;
+    }
+    Changed();
+}
+
 std::string TouchControls::TopLabel() const {
     if (m_controls.empty()) {
         return "";
@@ -810,6 +824,9 @@ void TouchControls::Draw() {
         p.Disc(c.x * by, c.y * by, c.radius * by, 0, r, g, b, down[i] ? 0.65f : 0.25f);
         p.Disc(c.x * by, c.y * by, c.radius * by, 1.5f * dot, r, g, b, 0.7f);
         std::string label = c.label;
+        if (const auto at = m_relabel.find(button); button >= 0 && at != m_relabel.end()) {
+            label = at->second;
+        }
         if (m_playing && !m_quiet && i == 0) {
             label = m_focused ? "RAPID" : "FOCUS";
         }

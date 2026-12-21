@@ -500,6 +500,11 @@ struct Controls {
             touch->Feed(); // (the fingers as they are now, as the keys are: no frame later)
             const uint32_t fingers = touch->Read(false);
             p1 |= ThisGame().touchButtons ? ThisGame().touchButtons(*board, fingers) : fingers;
+            if (ThisGame().touchLabel) {
+                for (int b = 0; b < port::kButtons; b++) {
+                    touch->Relabel(b, ThisGame().touchLabel(*board, b));
+                }
+            }
         }
         uint32_t p2 = port::BoundBits(*table, *bindings, 1, keys, pads[1]);
         heldOver[0] &= p1;
