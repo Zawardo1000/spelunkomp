@@ -100,6 +100,11 @@ namespace {
              "writes during a frame are not shown until the next frame. On, the list is copied and drawn at the end of the "
              "frame instead: a full frame (16.8 ms) less input lag at no extra processor cost, and the game itself runs "
              "identically. Online too, each player's own.",
+#elif defined(SPELUNK_PSIKYO)
+             "The board copies the sprites a game has made at the start of the next blank, and shows them in the picture after. "
+             "On, they are copied and drawn at the end of the frame instead: a full frame (16.7 ms) less input lag at no extra "
+             "processor cost, and the game itself runs identically. The sprites are then in step with the background, which on "
+             "the board is a frame ahead of them. Online too, each player's own.",
 #elif defined(SPELUNK_CAVE68K)
              "The board normally latches the sprite list at the start of the frame, so the sprites the game writes during the "
              "frame are not shown until the next frame. On, the sprites are latched and drawn at the end of the frame instead: "

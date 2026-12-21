@@ -90,6 +90,14 @@ machine/cave_z80.*) was written with MAME's `src/mame/toaplan/fixeight.cpp` (the
 Dogyuun's board (machine/toaplan2_batsugun.cpp, 12.5 MHz V25 with `nitro` decryption and swapped DIP ports in
 machine/cave_z80.*) was written with MAME's `src/mame/toaplan/dogyuun.cpp` (the same authors) read as documentation.
 
+## MAME: Psikyo's 68EC020 boards (BSD-3-Clause, as above)
+
+The memory map, inputs, interrupts, frame and sound ports of Psikyo's SH201B, SH302C and SH404 boards (machine/psikyo.*,
+machine/psikyo_sound.*), what SH404's PIC answers the games (its commands, and Strikers 1945's table in
+games/s1945/game.cfg: MAME worked these out, no dump of it is used), and the two tile layers and the sprites
+(machine/psikyo_video.cpp) were written with MAME's `src/mame/psikyo/psikyo.cpp` and `psikyo_v.cpp` (Luca Elia, Olivier
+Galibert, Paul Priest) as the reference.
+
 ## MAME: Psikyo's SH-2 boards (BSD-3-Clause, as above)
 
 The memory map, interrupts, inputs, EEPROM wiring and frame of Psikyo's PS5 and PS5V2 boards (machine/psikyosh.*), and
@@ -108,7 +116,7 @@ Olivier Galibert) as the reference.
 ## ymfm (BSD-3-Clause)
 
 Yamaha FM synthesis by Aaron Giles, [ymfm](https://github.com/aaronsgiles/ymfm) revision 81aec25, copyright (c) 2021
-Aaron Giles: the YM2203 of Mazinger Z's board, the YM2151 of Air Gallet's and the YMF278B of Psikyo's SH-2 boards. Its
+Aaron Giles: the YM2203 of Mazinger Z's board, the YM2151 of Air Gallet's, and the YM2610 and YMF278B of Psikyo's boards. Its
 sources are kept as published: `third_party/ymfm.h`, `ymfm_fm.h`, `ymfm_fm.ipp`, `ymfm_opn.*`, `ymfm_ssg.*`,
 `ymfm_adpcm.*` (the YM2203's file includes them), `ymfm_opm.*`, `ymfm_opl.*` and `ymfm_pcm.*`. The licence's text is the one above, with its own copyright line, at the top of each file.
 
