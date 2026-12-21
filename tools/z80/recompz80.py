@@ -165,7 +165,7 @@ def emit_routine(out, head, members, blocks, mem):
                 ended = True
                 continue
             out.append("    {")
-            out.append("        c.refresh += %d;" % insn.refresh)
+            out.append("        c.BumpRefresh(%d);" % insn.refresh)
             for line in insn.lines:
                 out.append("        " + line)
             flow = insn.flow

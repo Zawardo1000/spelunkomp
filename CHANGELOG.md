@@ -7,6 +7,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Show side art folder**: a row on Display > Side art that opens the folder your own left.png, right.png and
+  split.png go in; a picture put there shows at once, without starting the game again.
+- **Space Bomber** (`sbomber`, Psikyo, 1998) on Psikyo's PS3-V1 board: free play, straight to the title, the board's
+  slowdown, and its training features: Start at stage (any part of its six worlds), Out of harm, Ships never run out,
+  and Hit boxes ([docs/PSIKYOSH.md](docs/PSIKYOSH.md)).
 - **Kaneko Super Nova (SKNS) board, with Cyvern: The Dragon Weapons and Sengeki Striker.** Reuses the SH-2 CPU core,
   on-chip peripherals, static translator, SH-2 bus/cache slowdown model and YMZ280B sound chip, adding Kaneko's
   VIEWIII-A ROZ/line-scroll tilemaps, SPCII-A/B RLE-compressed scaling sprites, HIT chip, MSM6242 RTC and NVRAM. Both
@@ -16,6 +21,16 @@ Versions follow [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - Frame advance is no longer a row in the menu: P stops the game and O goes on a frame at a time, as before.
+
+### Fixed
+
+- **68000: CHK's N flag** is now set when its value is negative and cleared otherwise, as the manual says, whether or
+  not the instruction traps: it had been left as it was when CHK was in bounds.
+- **Z80: R's top bit** keeps its value while the low seven bits count on each M1 cycle (only `LD R,A` writes bit 7):
+  the interpreter and the translated code had incremented the whole byte, so bit 7 followed the wrap. Translated Z80
+  code needs translating again (`tools/translatez80.sh`).
+- **SH-3: unknown on-chip registers** are kept by their full address instead of a six-bit hash, so two registers that
+  hashed to the same slot (such as 0xFFFFFF00 and 0xFFFFFF40) no longer overwrite each other.
 
 ## 0.13.0-beta.1
 
