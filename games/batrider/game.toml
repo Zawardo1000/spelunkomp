@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Its catalog entry: recomp-common/launcher/catalog/README.md
+schema = 1
+id = "batrider"
+title = "Armed Police Batrider"
+released = "1998-02"
+developer = ["Raizing", "Eighting"]
+board = "toaplan2"
+genre = "shmup"
+subgenre = ["vertical", "bullet-hell"]
+players = { max = 2, simultaneous = true, coop = true, versus = false }
+orientation = "vertical"
+controls = { stick = "8-way", buttons = 3 }
+status = "beta"
