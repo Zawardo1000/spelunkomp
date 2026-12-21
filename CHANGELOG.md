@@ -16,6 +16,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   (its own instructions, operands, stack frames and times, from its manual), interpreted and translated; the two tile
   layers and zooming sprites, and the YM2610 and YMF278B sound sides, are new. Free play, straight to the title, the
   board's switches on the Board page, and the tools every board has ([docs/PSIKYO.md](docs/PSIKYO.md)).
+- **Training features for Samurai Aces, Gunbird, Strikers 1945 and Tengai**: Start at stage (both loops), Straight to
+  the boss, Out of harm, Bombs and Ships never run out, and Hit boxes.
 - **Show side art folder**: a row on Display > Side art that opens the folder your own left.png, right.png and
   split.png go in; a picture put there shows at once, without starting the game again.
 - **Space Bomber** (`sbomber`, Psikyo, 1998) on Psikyo's PS3-V1 board: free play, straight to the title, the board's
