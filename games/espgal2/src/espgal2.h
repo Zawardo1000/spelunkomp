@@ -36,6 +36,15 @@ constexpr uint32_t kGems = 0x0C37D76Cu;
 constexpr uint32_t kGemsFull = 500;
 // The frames the ship is still out of harm for (0xDA as it comes back, counted down)
 constexpr uint32_t kSafeFrames = 0x0C37D7B0u;
+// Where the ship is (16.16, across then up from the bottom of the picture stood up: the record + 0x30; found 2026-12-21
+// as the words the ship's collision member's owner, the ship task, copies, less 4 up, and the one place written to
+// move the ship that it stays at); its box, 2 each way, is about the whole pixels of it. A byte that is 1 while the
+// player steers the ship: 0 as a game's first ship drops in, from a ship lost until the next is the player's (it drops
+// back to the bottom and waits), and at the continue (found by comparing RAM across those against play)
+constexpr uint32_t kShipAt = 0x0C37D72Cu, kSteering = 0x0C4645E7u;
+// Where the game's steering takes the ship (the middle of its box, in the board's pixels: its across the game's up,
+// its down the game's across): measured with the finger followed to each corner, 2026-12-21
+constexpr float kShipUp[2] = {22.5f, 284.5f}, kShipAcross[2] = {8.5f, 232.5f};
 
 // --- What hits the ship (found 2026-11-11, from the ship's hit handler 0x0C07EF50 back to its callers) ---
 // The game tests collisions by kinds: two tables of list heads, 12 bytes a kind, the first group at +4. A group: the
