@@ -7,6 +7,8 @@
 // and one entry a frame of the controls, uncompressed; read without the state (75 MB on a CV1000), which is passed over.
 #pragma once
 
+#include "../machine/read_file.h"
+
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -26,7 +28,7 @@ struct ReplayFileHead {
 
 // false: not a replay of this program's kind (or cut short)
 inline bool ReadReplayFileHead(const std::string &path, ReplayFileHead &head) {
-    FILE *f = fopen(path.c_str(), "rb");
+    FILE *f = spelunk::OpenFile(path, "rb");
     if (!f) {
         return false;
     }
