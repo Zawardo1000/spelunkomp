@@ -4,6 +4,9 @@
 #include "../../../runtime/shmup.h"
 #include "agallet.h"
 
+#include <algorithm>
+#include <cmath>
+
 namespace spelunk {
 
 namespace {
@@ -62,6 +65,51 @@ namespace {
             }
         }
     }
+
+    // Touch movement 1:1 (Game::moveShip, Game::shipAt): player 1's ship's place, the words at +2 and +4 in 128ths of a
+    // pixel, and the middle of its box (as HitBoxes gives it) from them, while the player steers it in a game
+    bool Steered(const Board &board) {
+        using namespace agallet;
+        return Word(board, kMode) == static_cast<int>(kModePlay) && (Word(board, kShip1) & 0x8000) &&
+               !(board.ram[kShip1 & 0xFFFF] & 1) && !(board.ram[kFlags & 0xFFFF] & kStageEnds);
+    }
+    // From the place's word to the middle of the box, in pixels
+    float Middle(int less, int more, float left) {
+        return (more - less + 1) / 256.0f - left;
+    }
+    bool ShipAt(const Board &board, float &x, float &y) {
+        using namespace agallet;
+        if (!Steered(board)) {
+            return false;
+        }
+        const float left = static_cast<float>(board.video.left);
+        x = Word(board, kShip1 + 2) / 128.0f + Middle(Word(board, kShip1 + kBoxLeft), Word(board, kShip1 + kBoxRight), left);
+        y = Word(board, kShip1 + 4) / 128.0f + Middle(Word(board, kShip1 + kBoxUp), Word(board, kShip1 + kBoxDown), 0);
+        return true;
+    }
+    // (the place given back as written: the 128ths round it)
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        using namespace agallet;
+        if (!Steered(board)) {
+            return false;
+        }
+        const float left = static_cast<float>(board.video.left);
+        const float middleX = Middle(Word(board, kShip1 + kBoxLeft), Word(board, kShip1 + kBoxRight), left);
+        const float middleY = Middle(Word(board, kShip1 + kBoxUp), Word(board, kShip1 + kBoxDown), 0);
+        const int across = std::clamp(static_cast<int>(std::lround((x - middleX) * 128.0f)), kEdgesAcross[0], kEdgesAcross[1]);
+        const int down = std::clamp(static_cast<int>(std::lround((y - middleY) * 128.0f)), kEdgesDown[0], kEdgesDown[1]);
+        x = across / 128.0f + middleX;
+        y = down / 128.0f + middleY;
+        if (put) {
+            const auto write = [&board](uint32_t at, int word) {
+                board.ram[at & 0xFFFF] = static_cast<uint8_t>(word >> 8);
+                board.ram[(at + 1) & 0xFFFF] = static_cast<uint8_t>(word);
+            };
+            write(kShip1 + 2, across);
+            write(kShip1 + 4, down);
+        }
+        return true;
+    }
 } // namespace
 
 const Game &ThisGame() {
@@ -117,6 +165,8 @@ const Game &ThisGame() {
             return Word(board, agallet::kMode) == agallet::kModePlay && stage < 6 ? stage : -1;
         };
         g.stageNames = f.stages;
+        g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
         return g;
     }();
     return game;

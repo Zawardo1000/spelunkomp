@@ -65,6 +65,13 @@ constexpr uint32_t kShip1 = 0x100D50, kShip2 = 0x100E10;
 constexpr uint32_t kSafeFrames = kShip1 + 0x20;
 // The bombs left (a word at +0x22, its low byte this: 3 for a new ship, 5 at most: 0025F4)
 constexpr uint32_t kBombs = kShip1 + 0x23;
+// Touch movement 1:1: the ship's task (001FF6) steps the place the stick's way (002414: a table of directions) at the
+// speed the record says (+0x1A: 002428; the step made at 00E25C), and keeps it within 0x1000 to 0x8C00 across and 0x3C0
+// to 0x7440 down (00233C, 00246E on). The player steers it while the record's first word is negative without bit 0
+// (0020E6: the ship's loss) and kFlags has not bit 2 (002354: a stage's end flies it off by itself)
+constexpr int kEdgesAcross[2] = {0x1000, 0x8C00}, kEdgesDown[2] = {0x3C0, 0x7440};
+constexpr uint32_t kFlags = 0x10080A;
+constexpr uint8_t kStageEnds = 0x04;
 
 // --- What hits the ship (the game's own test, 01005E for player 1 and 01004E for player 2, a5 the ship's record) ---
 // A record's box goes from its place less the word at +0x12 to its place plus the word at +0x10 across, less +0x16 to
