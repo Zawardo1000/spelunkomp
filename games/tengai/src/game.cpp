@@ -107,7 +107,7 @@ const Game &ThisGame() {
         f.playModes = {tengai::kScenePlay};
         f.ships = tengai::kShips;
         f.shipsBytes = 2;
-        f.shipsKept = 1;
+        f.shipsKept = 2; // (the count has the ship flown in it: a ship lost with it at 1 ends the game, 00FA50)
         f.bombs = tengai::kBombs + 1; // (the low byte of the big-endian word: shmup keeps a byte)
         f.bombsHeld = 2;
         f.safeFrames = tengai::kSafeFrames;

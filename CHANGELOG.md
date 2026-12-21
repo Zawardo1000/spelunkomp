@@ -103,6 +103,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
   lost still ended the game, and the game stood still at the continue with the count put back. It now keeps two.
 - **The touch controls' START label** (Android) was still half the size of MENU's and COIN's where a phone's
   navigation bar leaves a little less room under the picture: the bottom row is now a little larger there.
+- **Tengai's Ships never run out** let the game end: the count has the ship flown in it, so it is kept at 2, not 1.
 
 ## 0.13.0-beta.1
 
