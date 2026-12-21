@@ -2,8 +2,8 @@
 
 Unofficial native ports of 26 of Cave's arcade shooting games (32 versions), from three of the boards they ran on (the
 CV1000, Cave's 68000 board and IGS's PGM), of Raizing's and Toaplan's on Toaplan's second board, of Psikyo's on its
-68EC020 and SH-2 boards, and of Kaneko's on the Super Kaneko Nova System, in one collection with one launcher, for macOS, Linux (the Steam Deck included), Windows and Android. Each
-game's code is translated to C++ ahead of time and runs on the board's hardware written fresh, with its board's speed
+68EC020 and SH-2 boards, of Kaneko's on the Super Kaneko Nova System, and of Seibu's on its SPI board, in one collection with one launcher, for macOS, Linux (the Steam Deck included), Windows and Android. Each
+game's code is translated to C++ ahead of time (Raiden Fighters' is interpreted for now) and runs on the board's hardware written fresh, with its board's speed
 and slowdown, and training tools on top. You supply the games.
 
 **[Join me on Discord](https://discord.gg/cyVJBEgvbE)**
@@ -89,7 +89,8 @@ The games' names are their owners' trademarks.
 | IGS's PGM | DoDonPachi Dai-Ou-Jou and Black Label (and retromeister's Blue Label hack of it, made with its patcher from your Black Label set), Ketsui (and its IKD 2007 Special, Tsuneki Ikeda's version for the 2007 Cave Matsuri), Espgaluda; DoDonPachi II: Bee Storm, which IGS made under licence from Cave |
 | Toaplan's second board | Battle Garegga, Armed Police Batrider, Battle Bakraid, Sorcer Striker and Kingdom Grandprix (Raizing / Eighting); Toaplan's own Truxton II, FixEight, Dogyuun, Batsugun (and its Special Version) and V-Five; the first of the Raizing and Toaplan games to come (issue #240) |
 | Psikyo's 68EC020 boards | Samurai Aces, Gunbird, Strikers 1945 and Tengai ([docs/PSIKYO.md](docs/PSIKYO.md)) |
-| Psikyo's SH-2 board | Strikers 1945 II, Sol Divide, Gunbird 2, Strikers 1945 III and Dragon Blaze ([docs/PSIKYOSH.md](docs/PSIKYOSH.md)) |
+| Psikyo's SH-2 board | Strikers 1945 II, Sol Divide, Space Bomber, Gunbird 2, Strikers 1945 III and Dragon Blaze ([docs/PSIKYOSH.md](docs/PSIKYOSH.md)) |
+| Seibu's SPI board | Raiden Fighters ([docs/SEIBUSPI.md](docs/SEIBUSPI.md)) |
 | Kaneko Super Nova | Cyvern: The Dragon Weapons and Sengeki Striker ([docs/SKNS.md](docs/SKNS.md)) |
 
 <p align="center"><img src="docs/screenshots/bosses.jpg" width="100%" alt="Eight boss fights from the collection, as the port draws them, the screen full of bullets"></p>

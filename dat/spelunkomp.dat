@@ -738,6 +738,25 @@
 		<rom name="3-u58.bin" size="131072" crc="310f5c76" sha1="dbfd1c5a7a514bccd89fc4f7191744cf76bb745d"/>
 		<rom name="u11.bin" size="262144" crc="11a04d91" sha1="5d146a9a39a70f2ee212ceab9a5469598432449e"/>
 	</game>
+	<game name="sbomber">
+		<description>Space Bomber (ver. B)</description>
+		<year>1998</year>
+		<manufacturer>Psikyo</manufacturer>
+		<rom name="1-b_pr_h.u17" size="524288" crc="1bbd0345" sha1="c6ccb7c97cc9e9ea298c1883d1dd5563907a7255"/>
+		<rom name="1-b_pr_l.u18" size="524288" crc="52d12225" sha1="0a31a5d557414e7bf51dc6f7fbdd417a20b78df1"/>
+		<rom name="sound.u32" size="4194304" crc="85cbff69" sha1="34c7f4d337111de2064f84214294b6bdc37bf16c"/>
+		<rom name="0l.u4" size="4194304" crc="b7e4ac51" sha1="70e802b6235932116496a77ee0c78a256e85aff3"/>
+		<rom name="0h.u13" size="4194304" crc="235e6c27" sha1="c597d7b5bef4edac1474ad0024cfb33eb1257106"/>
+		<rom name="1l.u3" size="4194304" crc="3c88c48c" sha1="d1ce4ab60ba18449bbd96e29c310e060a0bb6de6"/>
+		<rom name="1h.u12" size="4194304" crc="15626a6e" sha1="5493e92c9724982938591d758bee7d86cf96fd19"/>
+		<rom name="2l.u2" size="4194304" crc="41e92f64" sha1="ea121c7cb35266ed0c21af4bb958fe5d73d84977"/>
+		<rom name="2h.u20" size="4194304" crc="4ae62e84" sha1="adc1dab2f09aa4f5665d7bb7603a9b75c978031e"/>
+		<rom name="3l.u1" size="4194304" crc="43ba5f0f" sha1="b8f93ed055441fd06b68103c9fd62b6aa3f3da7d"/>
+		<rom name="3h.u19" size="4194304" crc="ff01bb12" sha1="df6fab898356c02f34ee7a45fdcc265218f2f20e"/>
+		<rom name="4l.u10" size="4194304" crc="e491d593" sha1="12a7f6c282969be342b70443b8c802a399571245"/>
+		<rom name="4h.u31" size="4194304" crc="7bdd377a" sha1="e357c98f82b8ea3ae4fd8eae6c1ad2dfb500db9c"/>
+		<rom name="eeprom-sbomber.bin" size="256" crc="7ac38846" sha1="c5f4b05a94211f3c96b8c472adbe634f2e77d753"/>
+	</game>
 	<game name="sengekis" romof="skns">
 		<description>Sengeki Striker (Asia)</description>
 		<year>1997</year>
