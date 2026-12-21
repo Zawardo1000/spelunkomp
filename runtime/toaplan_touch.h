@@ -22,6 +22,7 @@ struct Ship {
     int alongEdges[2], acrossEdges[2];
     bool (*steered)(const Board &board);
     int (*alongLeast)(const Board &board); // (where the least along is not fixed: 0 for alongEdges[0])
+    int alongOrigin = 0, acrossOrigin = 0; // (the picture's first pixel each way, where it is not at 0)
 };
 
 inline int Word(const Board &board, const Ship &ship, int offset) {
@@ -32,8 +33,8 @@ inline bool ShipAt(const Board &board, const Ship &ship, float &x, float &y) {
     if (!ship.steered(board)) {
         return false;
     }
-    x = static_cast<float>(Word(board, ship, ship.along)) / 128.0f;
-    y = static_cast<float>(Word(board, ship, ship.across)) / 128.0f;
+    x = static_cast<float>(Word(board, ship, ship.along) - ship.alongOrigin) / 128.0f;
+    y = static_cast<float>(Word(board, ship, ship.across) - ship.acrossOrigin) / 128.0f;
     return true;
 }
 inline bool MoveShip(Board &board, const Ship &ship, float &x, float &y, bool put) {
@@ -41,10 +42,10 @@ inline bool MoveShip(Board &board, const Ship &ship, float &x, float &y, bool pu
         return false;
     }
     const int least = ship.alongLeast ? ship.alongLeast(board) : 0;
-    const int along = std::clamp(static_cast<int>(std::lround(x * 128.0f)), least ? least : ship.alongEdges[0], ship.alongEdges[1]);
-    const int across = std::clamp(static_cast<int>(std::lround(y * 128.0f)), ship.acrossEdges[0], ship.acrossEdges[1]);
-    x = static_cast<float>(along) / 128.0f;
-    y = static_cast<float>(across) / 128.0f;
+    const int along = std::clamp(static_cast<int>(std::lround(x * 128.0f)) + ship.alongOrigin, least ? least : ship.alongEdges[0], ship.alongEdges[1]);
+    const int across = std::clamp(static_cast<int>(std::lround(y * 128.0f)) + ship.acrossOrigin, ship.acrossEdges[0], ship.acrossEdges[1]);
+    x = static_cast<float>(along - ship.alongOrigin) / 128.0f;
+    y = static_cast<float>(across - ship.acrossOrigin) / 128.0f;
     if (put) {
         for (const auto &[offset, word] : {std::pair{ship.along, along}, std::pair{ship.across, across}}) {
             const uint32_t at = (ship.record + static_cast<uint32_t>(offset)) & ship.ramMask;

@@ -4,6 +4,7 @@
 #include "../../../runtime/native68k.h"
 #include "../../../runtime/raizing_boxes.h"
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/toaplan_touch.h"
 #include "sstriker.h"
 
 namespace spelunk {
@@ -12,6 +13,18 @@ namespace {
     const raizing::Places kPlaces = raizing::Places{sstriker::kSideBoxes, false, sstriker::kSideCount, sstriker::kPlayer1, sstriker::kPlayer2,
                                     sstriker::kObjects, sstriker::kObjectsEnd, sstriker::kBoxTables, sstriker::kShotTestBoxes};
     const Board *g_board = nullptr;
+
+    // Touch movement 1:1 (runtime/toaplan_touch.h)
+    bool Steered(const Board &board) {
+        using namespace sstriker;
+        const uint32_t first = raizing::Word(board, kPlayer1);
+        return (first & 0x8000) && !(first & 0x0080) && raizing::Word(board, kPlayer1 + kShipControl) == kShipPlayers &&
+               !(board.ram[kDemonstration & 0xFFFF] & 0x80);
+    }
+    const toaplan_touch::Ship kTouchShip{sstriker::kPlayer1, 0xFFFF, sstriker::kShipAlong, sstriker::kShipAcross,
+                                         {sstriker::kShipAlongEdges[0], sstriker::kShipAlongEdges[1]},
+                                         {sstriker::kShipAcrossEdges[0], sstriker::kShipAcrossEdges[1]}, Steered, nullptr,
+                                         sstriker::kPictureAlong, sstriker::kPictureAcross};
 } // namespace
 
 const Game &ThisGame() {
@@ -33,6 +46,8 @@ const Game &ThisGame() {
                 return false; // (the routine itself runs)
             });
         };
+        g.moveShip = [](Board &board, float &x, float &y, bool put) { return toaplan_touch::MoveShip(board, kTouchShip, x, y, put); };
+        g.shipAt = [](const Board &board, float &x, float &y) { return toaplan_touch::ShipAt(board, kTouchShip, x, y); };
         return g;
     }();
     return game;

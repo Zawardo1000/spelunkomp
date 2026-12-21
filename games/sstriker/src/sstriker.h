@@ -14,6 +14,16 @@ constexpr uint32_t kCredits = 0x100393;
 // ---- Hit boxes (runtime/raizing_boxes.h; found 2026-12-16 in the game's tests) ----
 // The players' side's list (FDFC empties it, FE10 adds an object's boxes): its entries, and their count less one
 constexpr uint32_t kSideBoxes = 0x103066, kSideCount = 0x1034E6;
+// Touch movement 1:1 (runtime/toaplan_touch.h): the ship's place is the words at +8 (along) and +0xA (across) of
+// player 1's record, its velocity added each frame and kept within 0x3800 to 0xC800 along and 0x4800 to 0xB800 across
+// (the picture's first pixel at 0x3000 and 0x4400: runtime/raizing_boxes.h). It is steered while it is in play and not
+// hit (bit 7 of its first and second bytes), and the player has it: the word at +0x16 is 2 then, 0 as a ship comes
+// back and flies in by itself. Not in the attract show's demonstration: the byte at 100028 has bit 7 set through it
+// (found comparing the RAM of the demonstration and of a game)
+constexpr uint32_t kDemonstration = 0x100028;
+constexpr int kShipAlong = 0x08, kShipAcross = 0x0A, kShipControl = 0x16, kShipPlayers = 2;
+constexpr int kShipAlongEdges[2] = {0x3800, 0xC800}, kShipAcrossEdges[2] = {0x4800, 0xB800};
+constexpr int kPictureAlong = 0x3000, kPictureAcross = 0x4400;
 constexpr uint32_t kPlayer1 = 0x101710, kPlayer2 = 0x1017D0;
 // The enemies' and bullets' records of 0x20 bytes (the larger ones before them: 100710, 100790, 101230...)
 constexpr uint32_t kObjects = 0x101310, kObjectsEnd = 0x101710;
