@@ -422,6 +422,11 @@ unsigned Z80::TakeInterrupt() {
         pc = Read16(static_cast<uint16_t>((i << 8) | vector));
         return 19;
     }
+    if (mode == 0 && acknowledge) {
+        // (mode 0 with a device that puts an RST instruction on the bus: Seibu's SPI board's RST 10h)
+        pc = acknowledge(acknowledgeContext) & 0x38;
+        return 13;
+    }
     pc = 0x0038; // (modes 0 and 1: nothing drives the bus, which reads as RST 38h)
     return 13;
 }

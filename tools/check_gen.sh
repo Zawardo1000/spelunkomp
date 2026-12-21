@@ -19,6 +19,8 @@ WORK=${WORK:-$ROOT/work}
 ROMS=${ROMS:-path/to}
 missing=""
 for game in $GAMES; do
+    # (Seibu's SPI games have none to make: their 386 is interpreted, docs/SEIBUSPI.md)
+    grep -q '^hardware *= *seibuspi' "$ROOT/games/$game/game.cfg" && continue
     ls "$WORK/$game/gen/"*.cpp > /dev/null 2>&1 || missing="$missing $game"
 done
 if [ "$missing_only" = 1 ]; then

@@ -132,6 +132,12 @@ if(HARDWARE STREQUAL psikyosh)
   target_sources(spelunk_machine PRIVATE machine/sh2_onchip.cpp machine/sh2_timing.cpp machine/psikyosh.cpp machine/psikyosh_video.cpp
                  runtime/romset_psikyosh.cpp)
 endif()
+# (Seibu's SPI board: a 386 interpreter (there is no translated code for it), a Z80 and the YMF271)
+if(HARDWARE STREQUAL seibuspi)
+  add_compile_definitions(SPELUNK_SEIBUSPI)
+  target_sources(spelunk_machine PRIVATE machine/i386.cpp machine/i386_ops.cpp machine/i386_0f.cpp machine/seibuspi.cpp
+                 machine/seibuspi_video.cpp machine/seibuspi_sound.cpp machine/ymf271.cpp runtime/romset_seibuspi.cpp)
+endif()
 # (Kaneko Super Nova SH-2 board: SH-2 + YMZ280B + VIEWIII-A + SPCII-A/B)
 if(HARDWARE STREQUAL skns)
   add_compile_definitions(SPELUNK_SH2 SPELUNK_SKNS)
@@ -181,7 +187,9 @@ file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/generated/all_games.inc CONTENT "${ALL
 add_library(spelunk_game_config STATIC runtime/game_config.cpp)
 target_include_directories(spelunk_game_config PRIVATE ${CMAKE_BINARY_DIR}/generated)
 
-if(HARDWARE STREQUAL psikyosh)
+if(HARDWARE STREQUAL seibuspi)
+  add_executable(spelunk-headless port/headless_seibuspi.cpp)
+elseif(HARDWARE STREQUAL psikyosh)
   add_executable(spelunk-headless port/headless_psikyosh.cpp)
 elseif(HARDWARE STREQUAL skns)
   add_executable(spelunk-headless port/headless_skns.cpp)
@@ -234,8 +242,9 @@ target_link_libraries(romset-test spelunk_machine spelunk_gen spelunk_game_confi
 # The game's own sources (its features and what they do)
 file(GLOB GAME_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/games/${GAME}/src/*.cpp)
 # (runtime/shmup.cpp: the training features of a shooting game, from its facts)
-add_library(spelunk_game STATIC ${GAME_SOURCES} runtime/features.cpp runtime/board_settings.cpp runtime/shmup.cpp runtime/dodge.cpp
+add_library(spelunk_game STATIC ${GAME_SOURCES} runtime/features.cpp runtime/board_settings.cpp runtime/dodge.cpp
             runtime/dodge_custom.cpp recomp-common/settings.cpp recomp-common/menu.cpp)
+target_sources(spelunk_game PRIVATE runtime/shmup.cpp)
 # (Dodge training: built when its recorded patterns are there (data recorded from the game, kept in WORK_DIR like the
 # translations), or with -DDODGE=ON for the players' own patterns alone; games/ddonpach/src/dodge.cpp)
 # (its example patterns, put in a player's dodge folder when it is first made: runtime/dodge_custom.cpp)
@@ -274,7 +283,7 @@ if(SDL3_FOUND)
 add_executable(rapid-shot-test EXCLUDE_FROM_ALL tests/rapid_shot_test.cpp)
 target_link_libraries(rapid-shot-test spelunk_game spelunk_machine spelunk_gen spelunk_game_config SDL3::SDL3)
 
-if(HARDWARE STREQUAL psikyosh OR HARDWARE STREQUAL skns OR HARDWARE STREQUAL psikyo)
+if(HARDWARE STREQUAL psikyosh OR HARDWARE STREQUAL skns OR HARDWARE STREQUAL psikyo OR HARDWARE STREQUAL seibuspi)
   set(GAME_GPU port/gpu_toaplan2.cpp)
 elseif(HARDWARE STREQUAL pgm)
   set(GAME_GPU port/gpu_pgm.cpp)

@@ -7,6 +7,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Seibu's SPI board, with Raiden Fighters.** A 386 of its own (tested against SingleStepTests' recordings of a real
+  chip), the YMF271 sound chip, and the board's decryption of its graphics. The samples the game takes
+  minutes to copy into the board's flash at its first start are put there as it loads. Free play, straight to the
+  title, and the training features: Start at stage (both loops), Straight to the boss, Out of harm, Bombs and Ships
+  never run out, and Hit boxes ([docs/SEIBUSPI.md](docs/SEIBUSPI.md)).
 - **Psikyo's first boards, with Samurai Aces, Gunbird, Strikers 1945 and Tengai.** The 68000 core runs as their 68EC020
   (its own instructions, operands, stack frames and times, from its manual), interpreted and translated; the two tile
   layers and zooming sprites, and the YM2610 and YMF278B sound sides, are new. Free play, straight to the title, the

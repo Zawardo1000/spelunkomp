@@ -653,6 +653,28 @@
 		<rom name="u23" merge="u23" size="4194304" crc="4b82d250" sha1="ee98dbc3f791efb6d58f3945bcb2044667ae7978"/>
 		<rom name="u24" merge="u24" size="4194304" crc="e93f0627" sha1="6f5ec0ade87f7fc42a58a8f125557a4d1f3f187d"/>
 	</game>
+	<game name="rdft">
+		<description>Raiden Fighters (Germany)</description>
+		<year>1996</year>
+		<manufacturer>Seibu Kaihatsu (Tuning license)</manufacturer>
+		<rom name="raiden-fi_prg0_121196.u0211" size="524288" crc="adcb5dbc" sha1="3831becd1e052d81dd00ee098ee630fe35164df8"/>
+		<rom name="raiden-fi_prg1_121196.u0212" size="524288" crc="60c5b92e" sha1="ca67f97f9e7d8a21667dc59e7d390dff91179b08"/>
+		<rom name="raiden-fi_prg2_121196.u0210" size="524288" crc="44b86db5" sha1="bb05c6d27af86084cd3e17a189826c836f229c8b"/>
+		<rom name="raiden-fi_prg3_121196.u029" size="524288" crc="e70727ce" sha1="2e4e896d50cf086e682054cb2e9c223af04cd0cb"/>
+		<rom name="gun_dogs_pcm.u0217" size="2097152" crc="31253ad7" sha1="c81c8d50f8f287f5cbfaec77b30d969b01ce11a9"/>
+		<rom name="seibu_8.u0216" size="524288" crc="f88cb6e4" sha1="fb35b41307b490d5d08e4b8a70f8ff4ce2ca8105"/>
+		<rom name="gun_dogs_obj-1.u0322" size="4194304" crc="59d86c99" sha1="d3c9241e7b51fe21f8351051b063f91dc69bf905"/>
+		<rom name="gun_dogs_obj-2.u0324" size="4194304" crc="1ceb0b6f" sha1="97225a9b3e7be18080aa52f6570af2cce8f25c06"/>
+		<rom name="gun_dogs_obj-3.u0323" size="4194304" crc="36e93234" sha1="51917a80b7da5c32a9434a1076fc2916d62e6a3e"/>
+		<rom name="gun_dogs_bg1-d.u0415" size="2097152" crc="6a68054c" sha1="5cbfc4ac90045f1401c2dda7a51936558c9de07e"/>
+		<rom name="gun_dogs_bg1-p.u0410" size="1048576" crc="3400794a" sha1="719808f7442bac612cefd7b7fffcd665e6337ad0"/>
+		<rom name="gun_dogs_bg2-d.u0424" size="2097152" crc="61cd2991" sha1="bb608e3948bf9ea35b5e1615d2ba6858d029dcbe"/>
+		<rom name="gun_dogs_bg2-p.u049" size="1048576" crc="502d5799" sha1="c3a0e1a4f5a7b35572ae1ff31315da4ed08aa2fe"/>
+		<rom name="seibu_5.u0423" size="65536" crc="8f8d4e14" sha1="06c803975767ae98f40ba7ac5764a5bc8baa3a30"/>
+		<rom name="seibu_6.u0424" size="65536" crc="6ac64968" sha1="ec395205c24c4f864a1f805bb0d4641562d4faa9"/>
+		<rom name="seibu_7.u048" size="65536" crc="4d87e1ea" sha1="3230e9b643fad773e61ab8ce09c0cd7d4d0558e3"/>
+		<rom name="flash0_blank_region80.u1053" size="1048576" crc="e2adaff5" sha1="9297afaf78209724515d8f78de8cee7bc7cb796b"/>
+	</game>
 	<game name="s1945">
 		<description>Strikers 1945 (World)</description>
 		<year>1995</year>

@@ -30,14 +30,29 @@ namespace {
     constexpr uint32_t kBeginGivesUp = 20000;
 
     uint8_t &Byte(Board &board, uint32_t address) {
-#ifdef SPELUNK_CAVE68K
+#if defined(SPELUNK_CAVE68K) || defined(SPELUNK_SEIBUSPI)
         return board.ram[address & (board.ram.size() - 1)];
 #else
         board.cpu.NoteRamWrite(address); // (a write, or maybe one: the reference is kept)
         return board.ram[address & (SH3::kRamSize - 1)];
 #endif
     }
-    // (both boards keep RAM big-endian)
+#ifdef SPELUNK_SEIBUSPI
+    // (the 386 keeps its words low byte first)
+    uint32_t Read(Board &board, uint32_t address, int bytes) {
+        uint32_t value = 0;
+        for (int i = 0; i < bytes; i++) {
+            value |= static_cast<uint32_t>(Byte(board, address + i)) << (i * 8);
+        }
+        return value;
+    }
+    void Write(Board &board, uint32_t address, uint32_t value, int bytes) {
+        for (int i = 0; i < bytes; i++) {
+            Byte(board, address + i) = static_cast<uint8_t>(value >> (i * 8));
+        }
+    }
+#else
+    // (the other boards keep RAM big-endian)
     uint32_t Read(Board &board, uint32_t address, int bytes) {
         uint32_t value = 0;
         for (int i = 0; i < bytes; i++) {
@@ -50,6 +65,7 @@ namespace {
             Byte(board, address + i) = static_cast<uint8_t>(value >> ((bytes - 1 - i) * 8));
         }
     }
+#endif
 
 #ifdef SPELUNK_CAVE68K
     // What the hooks need (one game a program) and the trip to the boss, kept with the board's state (run-ahead and
@@ -76,12 +92,14 @@ namespace {
     // (a CV1000's: kept here)
     bool g_toBoss = false, g_toBossPending = false;
     uint32_t g_toBossFrames = 0;
+#ifndef SPELUNK_SEIBUSPI
     struct Hook {
         int reg;
         uint32_t caller;
         bool last;
     };
     Hook g_hooks[8];
+#endif
     // A real game (not the show's demonstration) is being begun: its routines' stage arguments are ours to set
     bool g_beginning = false;
     // (Facts::scriptStage's hook: one game a program)
@@ -92,6 +110,11 @@ namespace {
     }
 #endif
 
+    // Whether the ship is flown now, by the game's own cue
+    bool ShipFlown(Board &board, const Facts &facts) {
+        return facts.shipFlown ? facts.shipFlown(board) : facts.shipState && Read(board, facts.shipState, 4) == facts.shipStateFlown;
+    }
+
     bool HasStageStart(const Facts &facts) {
         return !facts.stageArguments.empty() || (facts.scriptStage && facts.toStage) ||
                (facts.newGame && facts.stageWord && facts.beginStage && (facts.newGameStage || (facts.readyWord && facts.nextStage)));
@@ -99,6 +122,8 @@ namespace {
     bool HasBossCue(const Facts &facts) {
 #ifdef SPELUNK_CAVE68K
         return facts.bossWord != 0 || facts.bossOn;
+#elif defined(SPELUNK_SEIBUSPI)
+        return facts.bossOn && (facts.shipState || facts.shipFlown);
 #else
 #ifdef SPELUNK_SH2
         return facts.shipState && (facts.bossWord || facts.bossOn || (facts.tuneByte && !facts.bossTunes.empty()));
@@ -230,6 +255,35 @@ void Install(Board &board, const Facts &facts) {
     }
 }
 
+#elif defined(SPELUNK_SEIBUSPI)
+
+void Install(Board &board, const Facts &facts) {
+    g_toBoss = g_toBossPending = g_beginning = false;
+    board.cpu.ClearHooks();
+    if (facts.scriptStage && facts.toStage) {
+        g_scriptFacts = &facts;
+        g_scriptBoard = &board;
+        board.cpu.SetHook(facts.scriptStage, [](I386 &, void *) {
+            // (with the stage start off and no trip to the boss wanted, the game is not touched)
+            if ((g_stage > 0 || g_toBossWanted || g_begin) && g_scriptFacts->toStage(*g_scriptBoard, g_stage)) {
+                g_toBossPending = g_toBossWanted; // (it begins when the ship is first flown)
+                StageBegun();
+            }
+        }, nullptr);
+    }
+    if (facts.hitTest && facts.hitBoxes) {
+        g_hitFacts = &facts;
+        g_hitBoard = &board;
+        board.cpu.SetHook(facts.hitTest, [](I386 &, void *) {
+            // (once a frame: the boxes as the game's collision tests are about to see them; what the tests take away
+            // (a bullet that hit) is not gone from them)
+            g_caught.clear();
+            g_caughtFrame = g_hitBoard->frame;
+            g_hitFacts->hitBoxes(*g_hitBoard, g_caught);
+        }, nullptr);
+    }
+}
+
 #else
 
 void Install(Board &board, const Facts &facts) {
@@ -298,7 +352,12 @@ void BeforeFrame(Board &board, const Facts &facts, const int *values) {
         gaugesFull.push_back(values[at++] != 0);
     }
     g_stage = startStage;
-    if (board.frame < 1200) {
+#ifdef SPELUNK_SEIBUSPI
+    constexpr uint64_t kStartUp = 60; // (the 386's program clears RAM and has the game's records by the frame after 20)
+#else
+    constexpr uint64_t kStartUp = 1200;
+#endif
+    if (board.frame < kStartUp) {
         return; // (the board's start-up owns RAM)
     }
 #ifdef SPELUNK_CAVE68K
@@ -335,7 +394,9 @@ void BeforeFrame(Board &board, const Facts &facts, const int *values) {
     } else if (outOfHarm) {
         Write(board, facts.safeFrames, facts.safeFramesHeld, facts.safeFramesBytes);
     }
-    if (endlessBombs) {
+    // (a game that says when its ship is flown (Facts::shipFlown) is touched only then: not in the attract show's records)
+    const bool inPlay = !facts.shipFlown || ShipFlown(board, facts);
+    if (endlessBombs && inPlay) {
         const bool tally = facts.bombsTally && (Byte(board, facts.bombsTally) & facts.bombsTallyBits);
         if (facts.bombs && !tally) {
             uint8_t &bombs = Byte(board, facts.bombs);
@@ -354,7 +415,7 @@ void BeforeFrame(Board &board, const Facts &facts, const int *values) {
             Write(board, g.address, g.fullNow ? g.fullNow(board) : g.full, g.bytes);
         }
     }
-    if (endlessShips) {
+    if (endlessShips && inPlay) {
         const uint32_t count = Read(board, facts.ships, facts.shipsBytes), mask = facts.shipsMask ? facts.shipsMask : ~0u;
         const uint32_t ships = count & mask;
         if (ships < static_cast<uint32_t>(facts.shipsKept)) {
@@ -386,9 +447,8 @@ namespace {
         // (a game whose stage is set before its ship is chosen, or that goes on to a map of stages (Deathsmiles): the shot
         // pressed on until its ship is flown, by the game's word for that; a word that may still say so from the attract
         // show's game as the stage is set, so it must be seen not flown first)
-        const bool word = facts.flownWord || (facts.beginWaitsFlown && facts.shipState);
-        const bool flown = facts.flownWord ? (Read(board, facts.flownWord, 2) & 0x8000) != 0
-                                           : facts.shipState && Read(board, facts.shipState, 4) == facts.shipStateFlown;
+        const bool word = facts.flownWord || (facts.beginWaitsFlown && (facts.shipState || facts.shipFlown));
+        const bool flown = facts.flownWord ? (Read(board, facts.flownWord, 2) & 0x8000) != 0 : ShipFlown(board, facts);
         g_sawNotFlown = g_sawNotFlown || (g_stageBegun && !flown);
         const bool there = g_stageBegun && (!word || (flown && g_sawNotFlown));
         if (there || ++g_beginFrames > kBeginGivesUp) {
@@ -399,7 +459,11 @@ namespace {
             g_begin = false;
             return -1;
         }
+#ifdef SPELUNK_SEIBUSPI
+        if (board.frame < 60) {
+#else
         if (board.frame < 1200) {
+#endif
             return 0; // (the board's start-up)
         }
         const uint64_t phase = board.frame % 90;
@@ -431,7 +495,7 @@ int Unseen(Board &board, const Facts &facts, const int *values) {
     }
 #else
     // (a game begun by its script, Facts::scriptStage, is past its ship's arrival as its first stage begins)
-    if (g_toBossPending && (!facts.shipState || Read(board, facts.shipState, 4) == facts.shipStateFlown)) {
+    if (g_toBossPending && (!(facts.shipState || facts.shipFlown) || ShipFlown(board, facts))) {
         g_toBossPending = false;
         g_toBoss = true;
         g_toBossFrames = 0;
@@ -440,7 +504,7 @@ int Unseen(Board &board, const Facts &facts, const int *values) {
         return -1;
     }
     // (there, or it has taken longer than any stage is: something is not as expected, and the game is the player's)
-#ifdef SPELUNK_SH2
+#if defined(SPELUNK_SH2) || defined(SPELUNK_SEIBUSPI)
     const int tune = facts.tuneByte ? Byte(board, facts.tuneByte) : -1;
 #else
     const int tune = board.sound.SequencePlaying(0);
@@ -449,7 +513,7 @@ int Unseen(Board &board, const Facts &facts, const int *values) {
     for (int boss : facts.bossTunes) {
         there = there || tune == boss;
     }
-#ifdef SPELUNK_SH2
+#if defined(SPELUNK_SH2) || defined(SPELUNK_SEIBUSPI)
     there = there || (facts.bossWord && (Read(board, facts.bossWord, 2) & facts.bossBits) != 0);
     there = there || (facts.bossOn && facts.bossOn(board));
 #endif
@@ -461,7 +525,7 @@ int Unseen(Board &board, const Facts &facts, const int *values) {
         return -1;
     }
 #endif
-#ifdef SPELUNK_SH2
+#if defined(SPELUNK_SH2) || defined(SPELUNK_SEIBUSPI)
     return board.frame % 10 < 5 ? static_cast<int>(kInButton1) : 0; // (tapped: held, the shot is charged and few are fired)
 #else
     return kInButton1; // (the shot, held)
@@ -505,7 +569,9 @@ Game MakeGame(uint32_t creditsAddress, const Facts &facts) {
             arcade::CreditAtStart(board, credits, values[0] != 0, kept.startAgain);
         }
 #else
-        arcade::KeepCredit(board, credits, values[0] != 0);
+        if (credits) { // (none: the game has its own free play setting, kept by its facts' own code)
+            arcade::KeepCredit(board, credits, values[0] != 0);
+        }
 #endif
         // (as the code would have set them; not through the board's start-up, whose memory check owns RAM)
         if (first == 2 && values[1] && board.frame >= 1200) {
@@ -524,8 +590,8 @@ Game MakeGame(uint32_t creditsAddress, const Facts &facts) {
     };
     g.hitBoxes = kept.hitTest ? CaughtHitBoxes : kept.hitBoxes;
     // (in play: the ship flown (a CV1000's word), or the game's mode one of play's (a 68000 board's))
-    if (kept.shipState) {
-        g.playing = [](Board &board) { return Read(board, kept.shipState, 4) == kept.shipStateFlown; };
+    if (kept.shipState || kept.shipFlown) {
+        g.playing = [](Board &board) { return ShipFlown(board, kept); };
     } else if (kept.modeWord && !kept.playModes.empty()) {
         g.playing = [](Board &board) { return Read(board, kept.modeWord, 2) == kept.playModes[0]; };
     }
