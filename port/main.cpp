@@ -1442,6 +1442,9 @@ int main(int argc, char **argv) {
     // The gadgets (port/gadgets.h): in the window layer's place while the touch controls show nothing.
     // gadgetsStale: their picture to be handed on at the next present; layerIsGadgets: what the layer shows now
     port::Gadgets gadgets;
+    // (its score by stage as the practice point and the save states made in this run had it, put back with them)
+    port::StageScores pointScores, homeScores, netScores; // (the last two: the player's own game's, while a replay or a match plays)
+    std::map<int, port::StageScores> stateScores;
     bool gadgetsStale = false, layerIsGadgets = false;
     // Side art (port/side_art.h): in the same place, the gadgets drawn over it where both are on. Its pictures are in the
     // game's folder; made, where there are none for game.cfg's moments yet, by this program run again unseen
@@ -2247,6 +2250,7 @@ int main(int argc, char **argv) {
         if (!wrote || !ReplaceFileWith(temp, path)) {
             return false;
         }
+        stateScores[slot] = gadgets.Scores();
         // (beside it, what the menu says of the slot: the stage and score, and the picture as the player sees it)
         std::string where;
         const Game &game = ThisGame();
@@ -2303,6 +2307,11 @@ int main(int argc, char **argv) {
 #endif
         hw.AfterLoad();
         hw.ToolsLost();
+        if (const auto kept = stateScores.find(slot); kept != stateScores.end()) {
+            gadgets.PutScores(kept->second);
+        } else {
+            gadgets.ScoresLost();
+        }
         replayRun.lost = true;
         return true;
     };
@@ -3524,6 +3533,7 @@ int main(int argc, char **argv) {
         }
         hw.AfterLoad();
         hw.ToolsLost();
+        gadgets.ScoresLost();
         booting = false;
     }
     auto resetBoard = [&]() {
@@ -3715,6 +3725,8 @@ int main(int argc, char **argv) {
         aheadForget();
         hw.AfterLoad();
         hw.ToolsLost();
+        homeScores = gadgets.Scores();
+        gadgets.ScoresLost();
         booting = false;
         replaying = false;
         run.start = board->frame;
@@ -3777,6 +3789,7 @@ int main(int argc, char **argv) {
                 }
                 hw.AfterLoad();
                 hw.ToolsLost();
+                gadgets.PutScores(homeScores);
                 fprintf(stderr, "replay: the player's board back at frame %llu (%016llx)\n", static_cast<unsigned long long>(board->frame),
                         static_cast<unsigned long long>(board->StateHash()));
             } else if ((home || replayRun.lost) && scores.Any()) {
@@ -3854,6 +3867,7 @@ int main(int argc, char **argv) {
         Archive ar(out, true);
         hw.BeforeSave();
         board->Serialize(ar);
+        netScores = gadgets.Scores();
     };
     netGame.putBack = [&](const std::vector<uint8_t> &in) {
         std::vector<uint8_t> data(in);
@@ -3864,6 +3878,7 @@ int main(int argc, char **argv) {
         }
         hw.AfterLoad();
         hw.ToolsLost();
+        gadgets.PutScores(netScores);
         return true;
     };
     // (someone has come to a match hosted from the menu: it begins from the board's reset, as one hosted from the
@@ -5322,6 +5337,7 @@ int main(int argc, char **argv) {
             unseenFrames = 0;
             if (pointOn) {
                 hw.PointSet();
+                pointScores = gadgets.Scores();
                 attempt.clear();
                 say("PRACTICE POINT SET HERE");
             }
@@ -5351,6 +5367,7 @@ int main(int argc, char **argv) {
         }
         if (toolsPressed & port::kPointSetBit) {
             timed("point set", [&] { hw.PointSet(); });
+            pointScores = gadgets.Scores();
             attempt.clear();
             replaying = false;
             say("PRACTICE POINT SET");
@@ -5361,6 +5378,7 @@ int main(int argc, char **argv) {
                 replay.swap(attempt);
             }
             hw.PointBack();
+            gadgets.PutScores(pointScores);
             attempt.clear();
             replayAt = 0;
             replaying = !replay.empty();
@@ -5371,6 +5389,7 @@ int main(int argc, char **argv) {
         if (toolsPressed & port::kPointBackBit) {
             if (point.IsSet()) {
                 timed("point back", [&] { hw.PointBack(); });
+                gadgets.PutScores(pointScores);
                 if (audio) {
                     SDL_ClearAudioStream(audio);
                 }

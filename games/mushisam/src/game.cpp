@@ -205,9 +205,10 @@ const Game &ThisGame() {
              }},
         };
         g.score = [](const Board &board) -> long long {
-            return Playing(board) ? static_cast<long long>(Long(board, mushisam::kScore)) << 32 | Long(board, mushisam::kScore + 4) : -1;
+            return Playing(board) ? static_cast<long long>(Long(board, mushisam::kScore)) : -1;
         };
         g.stage = [](const Board &board) { return Playing(board) ? static_cast<int>(Long(board, mushisam::kStage)) : -1; };
+        g.stagePaying = [](const Board &board) { return (Long(board, mushisam::kResults) >> 16) == 1; };
         g.stageNames = f.stages;
         return g;
     }();

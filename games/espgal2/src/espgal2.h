@@ -74,6 +74,9 @@ constexpr uint32_t kGameOn = 0x0C37D4E4u;
 // from 0: written by the routine that begins a stage, kBeginStage, from its r5, 0x0C066A08; a game begun at stage 3
 // and 5 held 2 and 4. A stage's end played through to the next was not seen)
 constexpr uint32_t kStage = 0x0C37D428u;
+// The stage's results are on (the high half: 1 from just after kStage has moved on until they are over, 0C066026): the
+// gems and the gold are paid then, so what the score gains is still the stage's before
+constexpr uint32_t kResults = 0x0C37D444u;
 // Kakusei on (a byte, the record + 0x0A: 1 from the press of button 2 to its end; found in the log, the gems going down
 // only while it is 1). With no gems left in it, Kakusei Overmode
 constexpr uint32_t kKakusei = 0x0C37D706u;

@@ -165,6 +165,7 @@ const Game &ThisGame() {
         };
         g.score = [](const Board &board) -> long long { return Playing(board) ? static_cast<long long>(Long(board, espgal2::kScore)) : -1; };
         g.stage = [](const Board &board) { return Playing(board) ? static_cast<int>(std::min<uint32_t>(Long(board, espgal2::kStage), 5)) : -1; };
+        g.stagePaying = [](const Board &board) { return (Long(board, espgal2::kResults) >> 16) == 1; };
         g.stageNames = f.stages;
         return g;
     }();

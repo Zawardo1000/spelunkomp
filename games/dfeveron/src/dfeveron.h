@@ -105,5 +105,9 @@ constexpr int kCyborgsExtend = 2000;
 // Player 1's score (a long in BCD, tens: the high score 150,000 is 15000 at 103DF0 beside it; 0067E4 clears both
 // players' as a game begins)
 constexpr uint32_t kScore1 = 0x103DE8;
+// That is the stage's own (the picture's "STAGE HIGH" is beside it): each stage begins at 0 again. The stages already
+// finished added up (a long in BCD, tens; the stages' own follow it, one long each). Found: 8528 after stages of 2309
+// and 6219
+constexpr uint32_t kScoreStagesBefore = 0x103FAA;
 
 } // namespace spelunk::dfeveron

@@ -11,6 +11,7 @@
 
 #include "../recomp-common/text.h"
 #include "hud.h"
+#include "stage_scores.h"
 #include "../runtime/game.h"
 
 #include <SDL3/SDL.h>
@@ -19,6 +20,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -79,7 +81,17 @@ public:
         auto ownOn = [&](size_t i) { return i < m_featureAt.size() && m_featureAt[i] < features.size() && features[m_featureAt[i]] != 0; };
         m_frame++;
         // (the layer's size: a whole fraction of the window, about 360 lines)
-        const int s = std::max(1, (oh + 180) / 360);
+        // A wide picture filling the screen leaves less than a panel's width at that size (Deathsmiles on a 16:9 screen):
+        // smaller dots then, as many as make a panel fit, on the sides' own room
+        int s = std::max(1, (oh + 180) / 360);
+        const float side = std::max(picture.x, ow - picture.x - picture.w); // (the window's pixels beside the picture)
+        if (side / s - 2 * kMargin < kLeastWidth) {
+            int smaller = s;
+            while (smaller > 1 && side / smaller - 2 * kMargin < kGoodWidth) {
+                smaller--;
+            }
+            s = side / smaller - 2 * kMargin >= kLeastWidth ? smaller : s;
+        }
         const int lw = (ow + s - 1) / s, lh = (oh + s - 1) / s;
         const int px0 = static_cast<int>(std::floor(picture.x / s)), px1 = static_cast<int>(std::ceil((picture.x + picture.w) / s));
         const int leftRoom = px0 - 2 * kMargin, rightRoom = lw - px1 - 2 * kMargin;
@@ -249,6 +261,17 @@ public:
         FadePixels(pixels, opacity, true);
         return true;
     }
+    // The score by stage, kept with a moment of the game's that can be gone back to (the practice point, a save state
+    // made in this run) and put back with it; ScoresLost: the board put to a moment of another run's
+    StageScores Scores() const {
+        return m_scores;
+    }
+    void PutScores(const StageScores &scores) {
+        m_scores = scores;
+    }
+    void ScoresLost() {
+        m_scores.Lost();
+    }
     // The feature off: nothing shown (true if something was)
     bool Off() {
         m_wordsBefore.clear();
@@ -258,7 +281,7 @@ public:
         m_fpsDrops.clear();
         m_hostCount = 0;
         m_hostWorst = 0;
-        m_entries.clear();
+        m_scores.Clear();
         m_scoreLines.clear();
         const bool had = !pixels.empty();
         pixels.clear();
@@ -269,6 +292,7 @@ public:
 
 private:
     static constexpr int kMargin = 6, kGap = 5, kMostWidth = 156, kLeastWidth = 84;
+    static constexpr int kGoodWidth = 94; // (what smaller dots are to give: a stage's name and nine digits on a line)
     static constexpr int kHeader = 11, kPad = 4;
     static constexpr size_t kGraphSamples = 240; // (one every kGraphEvery frames shown: the last 32 seconds)
     static constexpr uint64_t kGraphEvery = 8;
@@ -293,14 +317,12 @@ private:
     std::string m_words, m_wordsBefore;
     uint64_t m_frame = 0;
 
-    // The score by stage: the score as each stage was entered (in order of entry), and the lines made of them
-    struct Entry {
-        int stage;
-        long long score;
-    };
-    std::vector<Entry> m_entries;
-    long long m_lastScore = -1;
+    // The score by stage (port/stage_scores.h), and the lines made of it
+    StageScores m_scores;
     std::string m_scoreLines;
+    long long m_loggedScore = -1;
+    int m_loggedStage = -1;
+    bool m_loggedHeld = false;
 
     static std::string Grouped(long long n) {
         std::string digits = std::to_string(n < 0 ? 0 : n), out;
@@ -318,31 +340,35 @@ private:
         }
         const long long score = game.score(board);
         const int stage = game.stage(board);
-        if (score < 0 || stage < 0) {
-            return; // (the lines kept as they were: the last game's, until the next begins)
+        const bool held = game.stagePaying && game.stagePaying(board);
+        m_scores.Take(board.frame, score, stage, held);
+        // (SPELUNK_SCORE_LOG: each change, to see what a stage's end does: docs/TRAINING.md)
+        static const bool log = getenv("SPELUNK_SCORE_LOG") != nullptr;
+        if (log && (score != m_loggedScore || stage != m_loggedStage || held != m_loggedHeld)) {
+            fprintf(stderr, "score: frame %llu score %lld stage %d%s\n", static_cast<unsigned long long>(board.frame), score, stage, held ? " paying" : "");
+            m_loggedScore = score;
+            m_loggedStage = stage;
+            m_loggedHeld = held;
         }
-        // (a new game: the score gone down)
-        if (score < m_lastScore) {
-            m_entries.clear();
-        }
-        m_lastScore = score;
-        if (m_entries.empty() || m_entries.back().stage != stage) {
-            m_entries.push_back({stage, m_entries.empty() ? 0 : score});
+        const std::vector<StageScores::Entry> entries = m_scores.Lines();
+        if (entries.empty()) {
+            m_scoreLines.clear();
+            return;
         }
         std::string lines;
-        const size_t first = m_entries.size() > 14 ? m_entries.size() - 14 : 0; // (the last 14 shown)
-        for (size_t i = first; i < m_entries.size(); i++) {
-            const long long made = (i + 1 < m_entries.size() ? m_entries[i + 1].score : score) - m_entries[i].score;
-            const int st = m_entries[i].stage;
+        const size_t first = entries.size() > 14 ? entries.size() - 14 : 0; // (the last 14 shown)
+        for (size_t i = first; i < entries.size(); i++) {
+            const long long made = (i + 1 < entries.size() ? entries[i + 1].score : m_scores.Score()) - entries[i].score;
+            const int st = entries[i].stage;
             std::string name = st < static_cast<int>(game.stageNames.size()) ? game.stageNames[st] : std::to_string(st + 1);
             // ("Stage 3" shown as 3, as the games' own names give them)
             if (name.rfind("Stage ", 0) == 0) {
                 name = name.substr(6);
             }
             name.resize(std::max<size_t>(name.size() + 1, 4), ' ');
-            lines += (lines.empty() ? "" : "\n") + std::string(i + 1 == m_entries.size() ? ">" : " ") + name + Grouped(made);
+            lines += (lines.empty() ? "" : "\n") + std::string(i + 1 == entries.size() ? ">" : " ") + name + Grouped(std::max(made, 0LL));
         }
-        lines += "\n TOTAL " + Grouped(score);
+        lines += "\n TOTAL " + Grouped(m_scores.Score());
         m_scoreLines = lines;
     }
 
