@@ -232,6 +232,22 @@ driver), so the board is as MAME's vfive.cpp describes it, read as documentation
   bit 13: the shots hurt them) and the shots, as the game tests them (1F532).
 - **Checked**: the translated program against the interpreter over 7,000 frames of the recipe's play; each stage's
   start and its boss reached, on pictures; free play from the attract show and from the title.
+- **Respawn in place** (games/vfive/src/respawn.cpp, by Japhei, from their port of Grind Stormer; the Game page, off
+  unless chosen): a ship lost, or a game continued, goes on where it is instead of from the last checkpoint. Japhei's
+  places in Grind Stormer's program, found again in V-Five's (the same code, moved; its RAM 6 bytes lower from 1005DC
+  on). At a death's end (2C74), with ships left (10063A), the player's task is set up again (21E2) instead of the
+  restart, the ship blinks out of harm for 128 frames (10060F) and "player down" (102122) is cleared; with none, the
+  game over as ever. A continue (0DA2) takes GAME OVER, CONTINUE?, the count and CREDIT off (5898 at 1056 and 1182),
+  sets the state to playing (1005DC: 4), lets the stage's task (100012 bit 6) go on and starts the player's (6038,
+  task 2) and sets the ship up the same way. The music plays on: the sounds a death (2B48), the game over (0FBC) and the
+  countdown (0CCA, 0CF6) stop are kept. A routine a step needs is called with its return at the instruction after the
+  hook, hooked too (2C7C, 0DA6, 0DAA, 0DAE, 0DB4): reached only that way while the feature is on, and each asks what
+  its first hook asked. The attract show's demonstration (state 5) is left alone. Two players take turns on this board
+  (1005DE bit 6): with it on, each plays on until a game over not continued, and then the other's turn begins from
+  their own last place, as on the board. Checked: off, the same work RAM as the board alone over a play with deaths
+  and a continue; on, that play translated and interpreted alike, and block by block; the attract show alike on and
+  off; from each stage's start 40,000 frames of dying and continuing (43 to 77 ships lost, 14 to 25 continues) with no
+  trip back to a checkpoint (off: 20 to 27); two players; online, two copies alike through rollbacks.
 
 ## Truxton II
 

@@ -31,6 +31,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Truxton II: Respawn in place**, by Japhei (the Game page, off as ever unless chosen): a ship lost is replaced where
   it was lost and the stage goes on, bosses and all, as in Batsugun, instead of from the last checkpoint; a continue
   goes on from there too.
+- **V-Five: Respawn in place**, by Japhei, from their Grind Stormer (the Game page, off unless chosen): a ship lost is
+  replaced where it was lost and the stage goes on, instead of from the last checkpoint; a continue goes on from there
+  too, and the music plays on.
 
 ### Changed
 
