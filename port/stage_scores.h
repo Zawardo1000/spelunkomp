@@ -19,6 +19,7 @@ public:
         long long score; // (as it was entered: 0 for a game's first)
         bool first;      // (a game's first)
         bool paid = false; // (begun as the stage before is paid: its score goes up with the bonus until that is over)
+        bool counts = true; // (a game's first: the game counts towards the player's bests, port/stage_bests.h)
     };
     // After a frame: the score and the stage, below 0 while no game is played (the lines stay the last game's until the
     // next begins). `held`: the stage before is still being paid (its bonus), though the game's stage has moved on: what
@@ -37,7 +38,7 @@ public:
         m_score = score;
         if (begins) {
             // (lines lost with a state from elsewhere: what was made before it is not this stage's)
-            m_entries.push_back({frame, stage, m_unknown ? score : 0, true});
+            m_entries.push_back({frame, stage, m_unknown ? score : 0, true, false, !m_unknown});
             m_unknown = false;
         } else if (m_entries.back().stage != stage) {
             m_entries.push_back({frame, stage, score, false, held});
@@ -59,6 +60,15 @@ public:
         m_unknown = true;
         m_score = -1;
         m_frame = 0;
+    }
+    // The game now was helped (rewound, slowed, out of harm...): it does not count towards the bests
+    void Spoil() {
+        for (size_t i = m_entries.size(); i-- > 0;) {
+            if (m_entries[i].first) {
+                m_entries[i].counts = false;
+                return;
+            }
+        }
     }
     void Clear() {
         *this = StageScores();

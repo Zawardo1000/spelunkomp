@@ -122,6 +122,11 @@ struct Game {
     // already (it may turn true a few frames before `stage` moves on or after): for that gadget; none: the game moves its
     // stage on after the bonus
     bool (*stagePaying)(const Board &board) = nullptr;
+    // The features that make the game easier (their names), besides every game's own: a game with one on does not count
+    // towards that gadget's bests (shmup::MakeGame's: the gauges kept full)
+    std::vector<std::string> easier;
+    // The mode played (Original, Maniac...), for that gadget's bests, whose scores do not compare; none: one mode
+    int (*mode)(const Board &board) = nullptr;
     // (the stages' names for that gadget, in order; none: their numbers)
     std::vector<std::string> stageNames;
     // (the picture Side art's Follow the stage shows, "Stage N" N-1, where it is not `stage`'s: a game whose stages are

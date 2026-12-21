@@ -151,6 +151,7 @@ const Game &ThisGame() {
         };
         g.score = [](const Board &board) -> long long { return Playing(board) ? Score(board) : -1; };
         g.stage = [](const Board &board) { return Playing(board) ? std::min(Word(board, guwange::kStage), 6) : -1; };
+        g.stageNames = f.stages;
         return g;
     }();
     return game;

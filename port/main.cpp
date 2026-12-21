@@ -1126,6 +1126,26 @@ int main(int argc, char **argv) {
             }
         }
     };
+    // The player's bests for the gadget Score by stage (port/stage_bests.h), beside the saves
+    port::Gadgets gadgets; // (the gadgets, port/gadgets.h: drawn below)
+    const std::string bestsPath = savesFolder.empty() ? std::string() : savesFolder + "/stage-bests.txt";
+    if (std::vector<uint8_t> data; !bestsPath.empty() && ReadWholeFile(bestsPath, data) &&
+                                   !gadgets.Bests().Read(std::string(data.begin(), data.end()))) {
+        fprintf(stderr, "%s cannot be used: kept as stage-bests.txt.bad\n", bestsPath.c_str());
+        std::rename(bestsPath.c_str(), (bestsPath + ".bad").c_str());
+    }
+    auto saveBests = [&]() {
+        if (!gadgets.BestsChanged() || bestsPath.empty()) {
+            return;
+        }
+        const std::string text = gadgets.Bests().Write(), temp = bestsPath + ".new";
+        if (FILE *f = fopen(temp.c_str(), "wb")) {
+            const bool wrote = fwrite(text.data(), 1, text.size(), f) == text.size();
+            if (fclose(f) == 0 && wrote) {
+                std::rename(temp.c_str(), bestsPath.c_str());
+            }
+        }
+    };
     // The Board page's settings (runtime/board_settings.h): put in over the board's own as the board is made, and the
     // board's own kept in the saves folder. A store the game has never written (a CV1000's EEPROM before the game's first
     // power on) has the game's first power on run unseen first, on a board of its own, so that the game's own settings
@@ -1441,7 +1461,6 @@ int main(int argc, char **argv) {
     SDL_Texture *touchTexture = nullptr; // (with SDL's renderer: the window layer, the touch controls' or the gadgets')
     // The gadgets (port/gadgets.h): in the window layer's place while the touch controls show nothing.
     // gadgetsStale: their picture to be handed on at the next present; layerIsGadgets: what the layer shows now
-    port::Gadgets gadgets;
     // (its score by stage as the practice point and the save states made in this run had it, put back with them)
     port::StageScores pointScores, homeScores, netScores; // (the last two: the player's own game's, while a replay or a match plays)
     std::map<int, port::StageScores> stateScores;
@@ -2308,7 +2327,7 @@ int main(int argc, char **argv) {
         hw.AfterLoad();
         hw.ToolsLost();
         if (const auto kept = stateScores.find(slot); kept != stateScores.end()) {
-            gadgets.PutScores(kept->second);
+            gadgets.PutScores(kept->second, true);
         } else {
             gadgets.ScoresLost();
         }
@@ -2418,6 +2437,11 @@ int main(int argc, char **argv) {
     const recomp::MenuCommand picturesFolderRow{kScenePage, "Show pictures folder",
                                                 "Opens exports/pictures beside your saves, where Export pictures writes, in your file "
                                                 "manager."};
+    // (on a page of its own: a page's commands come first, under the cursor. port/stage_bests.h)
+    static constexpr const char *kBestsPage = "Best scores";
+    const recomp::MenuCommand bestsRow{kBestsPage, "Clear my best scores",
+                                       "Forgets this game's bests, which Score by stage shows: each stage's and the best total. Choose it "
+                                       "twice."};
     // (the Arcade monitor page's: recomp-common's crt_picture.h, where Switchres made the mode; not on a phone)
     const recomp::MenuCommand crtRow{"Arcade monitor", "CRT picture",
                                      "The picture's size and place on the CRT, set on the CRT itself: a test grid in place of the "
@@ -2439,7 +2463,8 @@ int main(int argc, char **argv) {
     bool hostWanted = false, attractWanted = false;
     int firstGameCommand = 0, attractCommand = -1, replayCommand = -1, sceneCommand = -1, picturesCommand = -1, crtCommand = -1;
     bool crtPictureAsked = false; // (the Arcade monitor page's CRT picture, opened at the loop's next turn)
-    int buttonSetupCommand = -1;
+    int buttonSetupCommand = -1, bestsCommand = -1;
+    uint64_t clearBestsAsked = 0; // (when Clear my best scores was chosen: chosen again soon after, it does)
     bool buttonSetupAsked = false; // (the Controls page's Set up buttons, opened at the loop's next turn)
     auto setHostRow = [&](bool hosting) {
         menuConfig.commands = {hosting ? stopRow : hostRow};
@@ -2477,6 +2502,11 @@ int main(int argc, char **argv) {
 #endif
         buttonSetupCommand = static_cast<int>(menuConfig.commands.size());
         menuConfig.commands.push_back(buttonSetupRow);
+        bestsCommand = -1;
+        if (ThisGame().score && ThisGame().stage) {
+            bestsCommand = static_cast<int>(menuConfig.commands.size());
+            menuConfig.commands.push_back(bestsRow);
+        }
         menu.Configure(menuConfig);
     };
     // The Display page's Your own preset, under the Shader (recomp-common/own_shaders.h): the presets in the shaders
@@ -2669,6 +2699,9 @@ int main(int argc, char **argv) {
         // (the Shader settings page under Display: the preset drawing now's own settings, recomp-common/shader_params.h;
         // with no shader it has no rows, and is not there)
         mc.pages.push_back({recomp::shaders::kParametersPage, recomp::layout::kDisplay, recomp::shaders::kParametersPageDescription, false});
+        if (ThisGame().score && ThisGame().stage) {
+            mc.pages.push_back({kBestsPage, kGadgetsPage, "Your bests in this game, which Score by stage shows: clear them here.", false});
+        }
         mc.pages.push_back({kGadgetsPage, recomp::layout::kDisplay,
                             "Panels beside the picture, in the space a wide window leaves at its sides, each on or off: the game's "
                             "hidden counters, the score each stage made, the game's speed, this machine's frame rate, the controls held."});
@@ -3444,6 +3477,18 @@ int main(int argc, char **argv) {
             if (buttonSetupCommand >= 0 && chosen.id == buttonSetupCommand) {
                 buttonSetupAsked = true; // (over the menu, which stays open: back to it after)
                 return;
+            } else if (bestsCommand >= 0 && chosen.id == bestsCommand) {
+                const uint64_t now = SDL_GetTicks();
+                if (clearBestsAsked && now - clearBestsAsked < 5000) {
+                    gadgets.ClearBests();
+                    saveBests();
+                    clearBestsAsked = 0;
+                    menu.Note("This game's best scores are cleared.");
+                } else {
+                    clearBestsAsked = now;
+                    menu.Note("Choose it again to clear this game's best scores.");
+                }
+                return; // (the menu stays open)
             } else if (chosen.id == sceneCommand) {
                 saveScene();
             } else if (chosen.id == sceneCommand + 1) {
@@ -3538,6 +3583,7 @@ int main(int argc, char **argv) {
     }
     auto resetBoard = [&]() {
         aheadForget(); // (frames run ahead are not the new board's)
+        gadgets.Over();
         std::string why;
         auto fresh = std::make_unique<Board>();
         if (LoadSet(romFolder, config, *fresh, why)) {
@@ -5378,7 +5424,7 @@ int main(int argc, char **argv) {
                 replay.swap(attempt);
             }
             hw.PointBack();
-            gadgets.PutScores(pointScores);
+            gadgets.PutScores(pointScores, true);
             attempt.clear();
             replayAt = 0;
             replaying = !replay.empty();
@@ -5389,7 +5435,7 @@ int main(int argc, char **argv) {
         if (toolsPressed & port::kPointBackBit) {
             if (point.IsSet()) {
                 timed("point back", [&] { hw.PointBack(); });
-                gadgets.PutScores(pointScores);
+                gadgets.PutScores(pointScores, true);
                 if (audio) {
                     SDL_ClearAudioStream(audio);
                 }
@@ -5936,10 +5982,20 @@ int main(int argc, char **argv) {
             if (AnyGadget(features)) {
                 int ow = 0, oh = 0;
                 SDL_GetWindowSizeInPixels(window, &ow, &oh);
+                // (a game that does not count towards the player's bests: not theirs alone, gone back in, slowed or gone on
+                // by a frame at a time, an alternative mode's, or with a training feature that makes it easier)
+                auto on = [&](const char *name) { return FeatureIndex(name) < features.size() && features[FeatureIndex(name)] != 0; };
+                // (SPELUNK_COUNT_HELPED: a check's, whose played stages are out of harm)
+                static const bool countHelped = getenv("SPELUNK_COUNT_HELPED") != nullptr;
+                const bool helped = !countHelped && (netOn || replaying || replayRun.playing || rewinding || paused || speed < recomp::layout::kFull ||
+                                    (ThisGame().readout && !ThisGame().readout(*board).empty()) || on("out_of_harm") || on("endless_ships") ||
+                                    on("endless_bombs") || on("to_boss") || on("start_stage") ||
+                                    std::any_of(ThisGame().easier.begin(), ThisGame().easier.end(), [&](const std::string &name) { return on(name.c_str()); }));
                 if (gadgets.Frame(ThisGame(), *board, board->inputs[0], static_cast<int>((60 - lateFrames) * 100 / 60), place(), ow, oh, features,
-                                  overlayOpacity())) {
+                                  overlayOpacity(), helped)) {
                     gadgetsStale = true;
                 }
+                saveBests();
             } else if (gadgets.Off()) {
                 gadgetsStale = true;
             }
@@ -6534,6 +6590,8 @@ int main(int argc, char **argv) {
     saveKept();
     saveFlash(true);
     saveScores();
+    gadgets.Over();
+    saveBests();
     if (inputs) {
         fclose(inputs);
     }

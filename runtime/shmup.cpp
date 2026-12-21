@@ -549,6 +549,9 @@ Game MakeGame(uint32_t creditsAddress, const Facts &facts) {
     credits = creditsAddress;
     Game g;
     g.features = {arcade::FreePlayFeature()};
+    for (const Facts::FullGauge &gauge : kept.fullGauges) {
+        g.easier.push_back(gauge.name);
+    }
     // (the hidden content, beside free play on the Game page: online, the host's choice is the match's)
     static size_t first;
     first = 1;

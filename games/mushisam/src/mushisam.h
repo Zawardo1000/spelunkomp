@@ -85,6 +85,10 @@ constexpr uint32_t kLaserHeaders = 0x0C2D32A0u, kLaserHeaderCount = 0x0C2D3290u;
 // The mode played: 0 Original, 1 Maniac (2 is taken to be Ultra: the code tests for 0, 1 and 2; Ultra was not played).
 // Found by diffing a dump of each mode's play; it is set as play begins, so 0 before a mode is chosen
 constexpr uint32_t kMode = 0x0C1ED040u;
+// 1 while the game flies the ship itself: all through the attract show's demonstrations, and for a second or so of a
+// player's game (seen as a boss comes and as the next stage begins; the score is back after). Set by 0x0C058F78, put to 0
+// by 0x0C058F8E (watched 2026-12-21 through demonstrations, play and continues)
+constexpr uint32_t kSelfFlown = 0x0C058C7Cu;
 // The counter Maniac and Ultra show under the ships as "+N" (the number was read off the picture at three moments
 // and the word matched each: +30, +18, +6). It is set to a hit's value when that is higher (the write at 0x0C05EB80)
 // and, once the timer below has run out, counts down in steps that grow with it: 2 up to 199, 8 up to 499, 24 up to

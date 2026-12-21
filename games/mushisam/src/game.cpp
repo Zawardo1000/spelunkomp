@@ -80,6 +80,10 @@ namespace {
     bool Playing(const Board &board) {
         return Long(board, mushisam::kShipRecord) != 0 && Long(board, mushisam::kShipX) != 0;
     }
+    // (and not the attract show's demonstration)
+    bool Scoring(const Board &board) {
+        return Playing(board) && !Long(board, mushisam::kSelfFlown);
+    }
     // Touch movement 1:1 (Game::moveShip): the ship's place written where the game keeps it (kShipAt), as the hit
     // boxes read it back (the board's across is the game's up, its down the game's across); while the player has the
     // ship (never as it falls after a hit: held up, the loss would never end, and a falling ship is never hit), and
@@ -205,10 +209,11 @@ const Game &ThisGame() {
              }},
         };
         g.score = [](const Board &board) -> long long {
-            return Playing(board) ? static_cast<long long>(Long(board, mushisam::kScore)) : -1;
+            return Scoring(board) ? static_cast<long long>(Long(board, mushisam::kScore)) : -1;
         };
-        g.stage = [](const Board &board) { return Playing(board) ? static_cast<int>(Long(board, mushisam::kStage)) : -1; };
+        g.stage = [](const Board &board) { return Scoring(board) ? static_cast<int>(Long(board, mushisam::kStage)) : -1; };
         g.stagePaying = [](const Board &board) { return (Long(board, mushisam::kResults) >> 16) == 1; };
+        g.mode = [](const Board &board) { return static_cast<int>(Long(board, mushisam::kMode)); };
         g.stageNames = f.stages;
         return g;
     }();

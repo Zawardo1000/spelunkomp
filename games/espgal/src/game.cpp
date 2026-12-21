@@ -18,6 +18,10 @@ namespace {
     bool Playing(const Board &board) {
         return (Word(board, espgal::kShips - 1) & 0xFF) != 0xFF && !Word(board, espgal::kDemo);
     }
+    // (and not the logos after the demonstration, its score still there)
+    bool Scoring(const Board &board) {
+        return Playing(board) && Word(board, espgal::kTasks) == espgal::kStageTask;
+    }
     long long Score(const Board &board) {
         return ((static_cast<long long>(Word(board, espgal::kScore1)) << 16) | Word(board, espgal::kScore1 + 2)) * 10;
     }
@@ -245,8 +249,9 @@ const Game &ThisGame() {
              },
              0xFF40D0FFu},
         };
-        g.score = [](const Board &board) -> long long { return Playing(board) ? Score(board) : -1; };
-        g.stage = [](const Board &board) { return Playing(board) ? std::min(Word(board, espgal::kStage), espgal::kStagesInAll - 1) : -1; };
+        g.score = [](const Board &board) -> long long { return Scoring(board) ? Score(board) : -1; };
+        g.stage = [](const Board &board) { return Scoring(board) ? std::min(Word(board, espgal::kStage), espgal::kStagesInAll - 1) : -1; };
+        g.stageNames = f.stages;
         return g;
     }();
     return game;

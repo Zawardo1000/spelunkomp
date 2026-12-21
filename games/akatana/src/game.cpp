@@ -203,6 +203,7 @@ const Game &ThisGame() {
         };
         g.score = [](const Board &board) -> long long { return Playing(board) ? Score(board) : -1; };
         g.stage = [](const Board &board) { return Playing(board) ? static_cast<int>(std::min<uint32_t>(Long(board, akatana::kStage), 5)) : -1; };
+        g.stageNames = f.stages;
         return g;
     }();
     return game;
