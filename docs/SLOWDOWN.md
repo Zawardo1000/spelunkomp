@@ -1136,4 +1136,4 @@ games: translated code equal to the interpreter block by block (some 74 million 
 translated runs and the interpreter alike frame by frame. With the feature off, `tools/check68k.sh rom 7000` passes on
 all nine 68000 and PGM games, and each one's per-frame hashes over that play are the same as origin/main's build's.
 
-Not checked: a board. The PGM's core running: Dai-Ou-Jou only ([above](#the-pgm-against-its-core-running)); the other PGM games are next.
+Not checked: a board. The PGM core running: Dai-Ou-Jou, Ketsui, Espgaluda, Black Label and DoDonPachi II (the last to frame 762, where the core fails its IGS027A check); see the tables above. The remaining PGM boards/games not listed there are next.
