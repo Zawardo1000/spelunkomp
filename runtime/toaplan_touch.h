@@ -46,7 +46,7 @@ inline bool MoveShip(Board &board, const Ship &ship, float &x, float &y, bool pu
     x = static_cast<float>(along) / 128.0f;
     y = static_cast<float>(across) / 128.0f;
     if (put) {
-        for (const auto [offset, word] : {std::pair{ship.along, along}, std::pair{ship.across, across}}) {
+        for (const auto &[offset, word] : {std::pair{ship.along, along}, std::pair{ship.across, across}}) {
             const uint32_t at = (ship.record + static_cast<uint32_t>(offset)) & ship.ramMask;
             board.ram[at] = static_cast<uint8_t>(word >> 8);
             board.ram[(at + 1) & ship.ramMask] = static_cast<uint8_t>(word);
