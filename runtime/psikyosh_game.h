@@ -54,12 +54,14 @@ inline bool ToStage(Board &board, int stage) {
 // place its boxes are placed by, ReadHitLists below). The player steers it, in a real game's stage played, while the
 // word at `steered` is `steeredValue` (not as it flies in, nor once it is hit). The game's steering keeps the place's
 // whole pixels within the edges of the ship's own table in the program ROM (each character has one): the long at
-// `table` points to it, and its four words from `edges` on are the least and most across, then up
+// `table` points to it, and its four words from `edges` on are the least and most across, then up. (Strikers 1945 II,
+// the oldest, has one set of edges in its code: `table` 0, and the edges given)
 struct ShipPlaces {
     uint32_t at;
     uint32_t steered;
     uint16_t steeredValue;
     uint32_t table, edges;
+    int16_t fixedEdges[4] = {0, 0, 0, 0};
 };
 inline const ShipPlaces *g_ship = nullptr;
 inline uint32_t RamLong(const Board &board, uint32_t address) {
@@ -72,6 +74,10 @@ inline float Fixed(const Board &board, uint32_t address) {
 // The ship's edges from its table (none while the pointer is not into the program ROM)
 inline bool ShipEdges(const Board &board, float across[2], float up[2]) {
     const ShipPlaces &s = *g_ship;
+    if (!s.table) {
+        across[0] = s.fixedEdges[0], across[1] = s.fixedEdges[1], up[0] = s.fixedEdges[2], up[1] = s.fixedEdges[3];
+        return true;
+    }
     const uint32_t table = RamLong(board, s.table) + s.edges;
     if (table + 8 > board.program.size()) {
         return false;

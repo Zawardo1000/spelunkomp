@@ -27,6 +27,12 @@ constexpr int kStagesPerLoop = 8;
 constexpr uint32_t kShips = 0x060103C0u;      // the ships left, the one flown with them (a word)
 constexpr uint32_t kBombs = 0x060103C2u;      // the bombs left (a word)
 constexpr uint32_t kSafeFrames = 0x060103FAu; // the frames the ship is still out of harm for (a word, 0x120 as it comes back)
+// Touch movement 1:1 (found 2026-12-21): the ship's place (16.16, across then up: the record's first words, 0x060103A4,
+// where its boxes are placed), the word that is 9 while the player steers it (record + 0x3C: 33 as a ship flies in, 5
+// at the continue, as Gunbird 2's; by RAM dumps across a game with its ships lost), and its edges, the same for every
+// plane (the steering's code: the whole pixels kept within 10 to 213 across, 0x0608CF82 and 0x0608D154, and 24 to 278
+// up, 0x0608D166 and 0x0608D176)
+constexpr psikyosh::ShipPlaces kShip = {0x060103A4u, 0x060103E0u, 9, 0, 0, {10, 213, 24, 278}};
 
 // The tune the sound driver plays (a byte; found as the byte that is one value through each stage and another through
 // its boss, in RAM dumps of the first three stages)
