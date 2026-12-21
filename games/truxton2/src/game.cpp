@@ -3,6 +3,7 @@
 // Truxton II: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/native68k.h"
 #include "../../../runtime/shmup.h"
+#include "respawn.h"
 #include "truxton2.h"
 
 #include <algorithm>
@@ -109,9 +110,17 @@ const Game &ThisGame() {
         f.bombsHeld = 3;
         f.safeSwitch = [](Board &, bool on) { g_outOfHarm = on; };
         Game g = shmup::MakeGame(kCredits, f);
+        static const size_t respawnAt = g.features.size();
+        g.features.push_back(RespawnFeature());
+        static void (*const shared)(Board &, const std::vector<int> &) = g.beforeFrame;
+        g.beforeFrame = [](Board &board, const std::vector<int> &values) {
+            SetRespawn(respawnAt < values.size() && values[respawnAt] != 0);
+            shared(board, values);
+        };
         static void (*const install)(Board &) = g.start;
         g.start = [](Board &board) {
             install(board);
+            InstallRespawn();
             AddHook(shmup::HookAt(kShipHit), "truxton2: invulnerability", [](M68K &cpu) {
                 if (g_outOfHarm && !(cpu.ram[kGameState & 0xFFFF] & 0x80)) {
                     cpu.ram[(cpu.a[6] - cpu.ramBase) & 0xFFFF] &= ~0x40;

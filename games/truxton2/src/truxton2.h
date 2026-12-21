@@ -56,4 +56,27 @@ constexpr uint32_t kEnemiesRec = 0x1018E2, kEnemyCount = 0x20, kEnemySize = 0x40
 constexpr uint32_t kBulletsRec = 0x1020E2, kBulletCount = 0x18, kBulletSize = 0x28;
 constexpr uint32_t kItemsRec = 0x1024A2, kItemCount = 4, kItemSize = 0x30;
 
+// Respawn in place (respawn.cpp; the places found by Japhei). kGameState's bits: 7 the attract show, 4 player 1 out,
+// 3 player 2 out, 2 the countdown to continue is on
+constexpr uint8_t kStateAttract = 0x80, kStatePlayer1Out = 0x10, kStateBothOut = 0x18, kStateCountdown = 0x04;
+// A ship lost, ships left: whether the other player is out (then the restart), and the way taken when not (a new ship,
+// its bombs and ships drawn); player 2's falls into the routine's end
+constexpr uint32_t kPlayer1Alone = 0x023212, kPlayer1Back = 0x023238;
+constexpr uint32_t kPlayer2Alone = 0x02328E, kPlayer2Back = 0x0232B2;
+// Start taken in the countdown (02336E), the credit spent: the restart set going, the sounds stopped, tune 20 asked for
+constexpr uint32_t kContinueTaken = 0x02343E, kStopSounds = 0x02790C, kContinueTune = 0x023448, kPlayContinueTune = 0x02344C;
+// Back from the countdown's routine: with no countdown left, the objects and the text cleared
+constexpr uint32_t kCountdownDone = 0x0232F6;
+// The tunes by scroll (its top bits, >> 10): pairs of where the next begins and this one's number
+constexpr uint32_t kTunes = 0x000C46;
+// The text layer: CONTINUE?, its digit, CREDIT and its digit; a blank
+constexpr uint32_t kContinueText = 0x400430, kDigitText = 0x400724, kCreditText = 0x400580;
+constexpr uint16_t kBlankText = 0x0020;
+// Blocks of text waiting to be drawn (01F07C: what to do, rows and columns, the tile, where), four of them; lines of
+// text waiting (01FC38: each one's place in the table at 026472), ten; a player's score and the credits' digit wanted
+constexpr uint32_t kBlockQueue = 0x1004DE, kBlockQueueCount = 4, kBlockQueueSize = 12;
+constexpr uint16_t kBlockDraw = 1, kBlockFill = 2;
+constexpr uint32_t kLineQueue = 0x1004B6, kLineQueueCount = 10, kCreditLine = 0x0265BA;
+constexpr uint32_t kScore1Wanted = 0x100454, kScore2Wanted = 0x100456, kCreditDigitWanted = 0x100452;
+
 } // namespace spelunk::truxton2
