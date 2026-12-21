@@ -28,6 +28,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
   VIEWIII-A ROZ/line-scroll tilemaps, SPCII-A/B RLE-compressed scaling sprites, HIT chip, MSM6242 RTC and NVRAM. Both
   games include free play, straight to the title, board slowdown, and full training features: Start at stage, Straight
   to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes ([docs/SKNS.md](docs/SKNS.md)).
+- **Truxton II: Respawn in place**, by Japhei (the Game page, off as ever unless chosen): a ship lost is replaced where
+  it was lost and the stage goes on, bosses and all, as in Batsugun, instead of from the last checkpoint; a continue
+  goes on from there too.
 
 ### Changed
 

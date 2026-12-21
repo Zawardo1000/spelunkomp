@@ -252,6 +252,15 @@ documentation.
   at 000C46), Out of harm (clearing the ship's hit bit at 0017D4 so SW2 bit 6's pause and infinite bombs side effects
   stay off), Bombs never run out (10042D: 3) and Ships never run out (100429: kept at 2), and Hit boxes: read at the
   game's own hit test (025792) for ships, enemy bullets, enemies (body vs ground), player shots, and bombs.
+- **Respawn in place** (games/truxton2/src/respawn.cpp, by Japhei; the Game page, off unless chosen): a ship lost, or a
+  game continued, goes on where it is instead of from the last checkpoint. The game has the way for it already, for
+  two players: while the other flies, a ship lost is given back at once. Hooks send a player alone that way too
+  (023212, 02328E), and a continue (02343E) by the same way in place of the restart (state 0C), with the countdown's
+  text and what of it still waits to be drawn (1004DE, 1004B6, 100452) taken off, the score drawn again and the stage's
+  tune asked for by the scroll (000C46). The attract show is left alone. Checked: off, the same work RAM as the board
+  alone on every frame of a play with deaths and continues; on, that play translated and interpreted alike, and from
+  each stage's start 30,000 to 45,000 frames of dying again and again with no trip back to a checkpoint (the scroll
+  goes back only where the game's bosses loop it).
 - **Checked**: the translated program against the interpreter over 7,000 frames of the recipe's play; attract show
   against MAME; all six stage starts and boss trips on pictures; free play from the title and attract show; hits
   explained by the boxes read at 025792.
