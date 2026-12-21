@@ -80,7 +80,7 @@ taken (`TimeBranch`: the interpreter after the branch and its slot have run, tra
 each way out of a block a branch takes), and an interrupt taken. Translated code and the interpreter call it at the
 same points with the same counts, so the two stay equal (`--timing` on the headless runner; `TIMING=1
 tools/check.sh`). With the feature off nothing is asked and the games run exactly as before. The model's state is
-plain data, part of save states (now "spelunkomp state 5"), run-ahead and the training tools' moments. The paths it
+plain data, part of save states (now "spelunkomp state 6"), run-ahead and the training tools' moments. The paths it
 has found between two events (`Sh3Paths`: a loop takes the same one every turn, and finding it is most of the
 model's work) are kept apart from the state, 32,768 of them, each made ready to run when it is found (the lines it is
 fetched from, and the pipeline's steps that depend on the time with the cycles between them added up): a path

@@ -45,7 +45,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **SH-3: unknown on-chip registers** are kept by their full address instead of a six-bit hash, so two registers that
   hashed to the same slot (such as 0xFFFFFF00 and 0xFFFFFF40) no longer overwrite each other.
 - **CV1000 sound: the YMZ770 sample clock** keeps the exact fraction of a CPU cycle when a phrase changes its sample
-  rate, instead of dropping it at each change; the phase is saved with the state.
+  rate, instead of dropping it at each change; the phase is saved with the state. CV1000 save states and replays made
+  by earlier versions are refused, as their layout is another.
 
 ## 0.13.0-beta.1
 

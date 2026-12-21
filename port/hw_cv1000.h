@@ -42,7 +42,7 @@ struct Hw {
     // Online play: the most frames run on guessed controls before the game waits for the other side (port/netplay.h;
     // a frame run again is dear: about 3 ms on an Apple silicon Mac, perhaps twice that on a Steam Deck)
     static constexpr int kNetMostAhead = 6;
-    static constexpr const char *kStateHeader = "spelunkomp state 5 ";
+    static constexpr const char *kStateHeader = "spelunkomp state 6 ";
 
     std::unique_ptr<Cv1000> &board; // (the program's: made anew at a reset)
     Gpu gpu;
