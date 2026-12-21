@@ -49,6 +49,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Score by stage** no longer shows the score of the attract show's demonstration in Mushihimesama and Espgaluda.
 - **Score by stage** keeps the stages before when you rewind, go back to the practice point or load a state made in the
   same run: a score that went down was always taken as a new game.
+- **Windows: scores, settings, save states and replays are kept every time.** Only the first save of each file was: a
+  later one could not take its place. Saves in a folder with an accent in its name work too.
 - **Razer Panthera (PS4) on Linux, the Steam Deck and Steam Machine**: a game closes at once, and reads the stick from its
   first frame. SDL sent the stick a rumble packet it never takes, and waited 5 seconds on it.
 - **68000: CHK's N flag** is now set when its value is negative and cleared otherwise, as the manual says, whether or
