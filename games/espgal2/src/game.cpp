@@ -135,6 +135,7 @@ const Game &ThisGame() {
         f.stages = {"Stage 1", "Stage 2", "Stage 3", "Stage 4", "Stage 5", "Stage 6"};
         f.stageArguments = {{espgal2::kNewGame, 4, espgal2::kNewGameCaller}, {espgal2::kBeginStage, 5}};
         f.ships = espgal2::kShips;
+        f.shipsKept = 2; // (the count has the ship flown in it: the game ends as a ship lost takes it to 0)
         f.gauges = {{espgal2::kBarrier, espgal2::kBarrierFull}, {espgal2::kBarrier + 4, espgal2::kBarrierFull}};
         f.bombsTitle = "Barrier never runs out";
         f.bombsWords = "The guard barrier's gauge is kept full.";

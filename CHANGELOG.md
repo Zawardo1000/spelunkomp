@@ -93,6 +93,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **CV1000 sound: the YMZ770 sample clock** keeps the exact fraction of a CPU cycle when a phrase changes its sample
   rate, instead of dropping it at each change; the phase is saved with the state. CV1000 save states and replays made
   by earlier versions are refused, as their layout is another.
+- **Espgaluda II's Ships never run out** kept one ship, but the game's count has the ship flown in it: the third ship
+  lost still ended the game, and the game stood still at the continue with the count put back. It now keeps two.
 - **The touch controls' START label** (Android) was still half the size of MENU's and COIN's where a phone's
   navigation bar leaves a little less room under the picture: the bottom row is now a little larger there.
 
