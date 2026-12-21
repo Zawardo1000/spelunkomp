@@ -5,6 +5,9 @@
 #include "../../../runtime/shmup.h"
 #include "mazinger.h"
 
+#include <algorithm>
+#include <cmath>
+
 namespace spelunk {
 
 namespace {
@@ -14,6 +17,9 @@ namespace {
     }
     int Signed(const Board &board, uint32_t address) {
         return static_cast<int16_t>(Word(board, address));
+    }
+    int32_t Long(const Board &board, uint32_t address) {
+        return static_cast<int32_t>(static_cast<uint32_t>(Word(board, address)) << 16 | static_cast<uint32_t>(Word(board, address + 2)));
     }
     uint8_t Byte(const Board &board, uint32_t address) {
         return board.ram[address & 0xFFFF];
@@ -95,6 +101,43 @@ namespace {
         const uint32_t script = (static_cast<uint32_t>(Word(board, mazinger::kScript)) << 16) | static_cast<uint32_t>(Word(board, mazinger::kScript + 2));
         return stage < mazinger::kStages && script >= kBoss[stage].from && script < kBoss[stage].end;
     }
+
+    // Touch movement 1:1 (Game::moveShip, Game::shipAt): player 1's robot's place, the middle of its box (as HitBoxes
+    // gives it: the box is as far each way about the whole pixels), while the player steers it. The board's x is along
+    bool Steered(const Board &board) {
+        using namespace mazinger;
+        const int state = Word(board, kPlayer1);
+        const uint8_t flags = board.ram[kFlags & 0xFFFF];
+        return (state == kStateFlown || state == kStateSpecial) && (flags & (kPlayer1In | kDemonstration)) == kPlayer1In;
+    }
+    bool ShipAt(const Board &board, float &x, float &y) {
+        using namespace mazinger;
+        if (!Steered(board)) {
+            return false;
+        }
+        x = Long(board, kPlayer1 + kY) / 65536.0f;
+        y = Long(board, kPlayer1 + kX) / 65536.0f;
+        return true;
+    }
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        using namespace mazinger;
+        if (!Steered(board)) {
+            return false;
+        }
+        x = std::clamp(x, static_cast<float>(kEdgesAlong[0]), static_cast<float>(kEdgesAlong[1]));
+        y = std::clamp(y, static_cast<float>(kEdgesAcross[0]), static_cast<float>(kEdgesAcross[1]));
+        if (put) {
+            const auto write = [&board](uint32_t at, float value) {
+                const uint32_t fixed = static_cast<uint32_t>(static_cast<int32_t>(std::lround(value * 65536.0f)));
+                for (int i = 0; i < 4; i++) {
+                    board.ram[(at + i) & 0xFFFF] = static_cast<uint8_t>(fixed >> (24 - i * 8));
+                }
+            };
+            write(kPlayer1 + kY, x);
+            write(kPlayer1 + kX, y);
+        }
+        return true;
+    }
 } // namespace
 
 const Game &ThisGame() {
@@ -139,6 +182,8 @@ const Game &ThisGame() {
                 return false; // (the routine itself runs)
             });
         };
+        g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
         return g;
     }();
     return game;
