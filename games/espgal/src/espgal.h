@@ -31,7 +31,8 @@ constexpr uint32_t kShipComing = 0x812930;
 // word), and a task of kind 6 made with the next stage in its word at +4 (and 0 at +6): it shows the stage's tally and
 // begins the next. Tasks are made by 117ABC: records of 0x54 bytes put at 808AF8 + the word at 809188 (up to 0x690),
 // their first word the kind with bit 15, +0x40 1, +0x4A a word from the kinds' table (117810 + 8 x kind + 4), +0x4C a
-// number counted at 809F02
+// number counted at 809F02. 812936 is set too as a game begins, from the ship waiting below until it has come in
+// and the stick is read (found 2026-12-21)
 constexpr uint32_t kStageEnding = 0x812936;
 constexpr uint32_t kNewTasks = 0x808AF8, kNewTasksUsed = 0x809188, kNewTasksRoom = 0x690, kTaskNumber = 0x809F02;
 constexpr uint32_t kTaskSize = 0x54;
@@ -65,6 +66,9 @@ constexpr uint32_t kSafeFrames = kShip1 + 0x39;
 // the position (words at +2 across, +4 down) and the box about it: from the position less the word at +0x12 to the
 // position plus +0x10 across, less +0x16 to plus +0x14 down (both ends in it)
 constexpr int kX = 2, kY = 4, kBoxRight = 0x10, kBoxLeft = 0x12, kBoxDown = 0x14, kBoxUp = 0x16;
+// Where the game's steering takes player 1's ship (the middle of its box, in the board's pixels: across its 448, down
+// its 224): measured with the finger followed to each corner, 2026-12-21
+constexpr float kShipAcross[2] = {28.5f, 404.5f}, kShipDown[2] = {12.0f, 212.0f};
 // The bullets (11C216): records of 0x40 bytes from here, each a point (+2, +4) that hits when it is inside the ship's
 // box and its first byte has none of the bits 0x51. 70 are tested, then ten more for each the word at 81B55A holds past
 // six. (While the ship is out of harm a bullet in its box is turned into something else rather than hitting)
