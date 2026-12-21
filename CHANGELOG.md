@@ -64,6 +64,12 @@ Versions follow [Semantic Versioning](https://semver.org/).
   in the order played. Batrider and Battle Bakraid's side art now follows the stage played.
 - **Dai-Fukkatsu's touch BOMB button reads BOOST in the Power style** (Ver 1.0, 1.5 and Black Label, Android), where
   the bomb button switches the shot between Normal and Boost and there are no bombs to drop (`Game::touchLabel`).
+- **Auto shot in Psikyo's games** (Android): the shot held there charges an attack rather than firing a laser, so the
+  top button is no longer FOCUS, which held the shot for good and, in most of them, stopped the ship firing. It is the
+  game's own instead (`touch_auto_shot_top` in game.cfg): MAGIC in Dragon Blaze and CHARGE in the others, which hold
+  the shot from a tap long enough for the attack and then let go (Gunbird 2's CHARGE is its third button, which does
+  it at once). In Sol Divide it switches what is fired by turns between the shot and the sword, and a big MAGIC presses
+  the two together to cast the magic chosen (`touch_auto_shot_both`).
 
 ### Fixed
 

@@ -113,9 +113,9 @@ The games' names are their owners' trademarks.
   buttons, and the ship moving as your finger moves anywhere else on the screen, from where the ship is (so it stays
   in sight), as some of Cave's own phone ports played. An on-screen stick instead is a setting away.
   In games with Shot and Bomb first, **Controls → Touch profile → Auto shot** fires for you. Tap Focus for held
-  Shot and Rapid to switch back, with Bomb under it on the left (**Auto shot buttons**: Right for the left hand). In
-  the Mushihimesama and DonPachi games (all but DoDonPachi II), **Controls → Touch movement 1:1** moves the ship
-  exactly as your finger moves.
+  Shot and Rapid to switch back, with Bomb under it on the left (**Auto shot buttons**: Right for the left hand); in
+  Psikyo's games, where held Shot charges an attack, that button is Magic or Charge instead. In the Mushihimesama and
+  DonPachi games (all but DoDonPachi II), **Controls → Touch movement 1:1** moves the ship exactly as your finger moves.
 
 ## Playing
 

@@ -4,6 +4,7 @@
 #include "../port/touch.h"
 #include "../port/bindings.h"
 #include <cassert>
+#include <memory>
 
 int main() {
     using namespace port;
@@ -188,6 +189,80 @@ int main() {
         assert(press(hyperAt) == 1u << (kFirstButton + 3));
         assert(press(bombAt) == bomb);
         assert(press(bombAt + big * 1.2f) == bomb); // (BOMB the larger)
+    }
+    // Auto shot's top button where the game's shot held is no laser (touch_auto_shot_top): the column as ever, FOCUS's
+    // place another button in play
+    {
+        // (a pad in play, sideways, its controls shown; what the column's top and big buttons press, held a frame)
+        const float column = 72, topY = 296;
+        const auto make = [](const char *buttons, const char *top, const char *both) {
+            auto pad = std::make_unique<TouchControls>(buttons, "", top, both);
+            pad->SetShip({[](float &x, float &y) { x = y = 100; return true; }, [](float dx, float dy, float &x, float &y) { x = dx; y = dy; },
+                          [] { return true; }});
+            pad->AutoShot(true);
+            pad->Follow(true);
+            pad->Layout(1000, 500, {300, 0, 400, 500});
+            pad->Scripted(SDL_EVENT_FINGER_DOWN, 500, 250);
+            pad->Scripted(SDL_EVENT_FINGER_UP, 500, 250);
+            for (int i = 0; i < 5; ++i) pad->Read(false);
+            return pad;
+        };
+        const auto tap = [](TouchControls &pad, float x, float y) {
+            pad.Scripted(SDL_EVENT_FINGER_DOWN, x, y);
+            pad.Scripted(SDL_EVENT_FINGER_UP, x, y);
+        };
+        constexpr unsigned third = shot << 2;
+        // (with one more of the game's in the column, as Dai-Fukkatsu's HYPER: the column raised, the big one lowest)
+        const float apart = 45 * 2.7f, big = 45 * 1.5f, bigAt = 500 - big * 1.4f, moreAt = bigAt - (big - 45) - apart, raised = moreAt - apart;
+        // One of the game's buttons (Gunbird 2's Charge): pressed as it is, the shot fired by turns all the while, and not
+        // shown again beside the column
+        {
+            auto pad = make("Shot|Bomb|Charge", "Charge", "");
+            assert(pad->TopLabel() == "CHARGE");
+            assert(pad->Read(false) == kRapidBit);
+            tap(*pad, column, topY);
+            for (int i = 0; i < 4; ++i) assert(pad->Read(false) == (kRapidBit | third));
+            assert(pad->Read(false) == kRapidBit);
+            assert(pad->TopLabel() == "CHARGE");
+        }
+        // The shot held alone for a while from a tap (Dragon Blaze's magic, the Strikers' charge), and as long as the
+        // finger stays; then fired by turns again
+        {
+            auto pad = make("Shot|Bomb|Dragon", "Hold Magic 40", "");
+            assert(pad->TopLabel() == "MAGIC");
+            tap(*pad, column, raised);
+            for (int i = 0; i < 40; ++i) assert(pad->Read(false) == shot);
+            assert(pad->Read(false) == kRapidBit);
+            pad->Scripted(SDL_EVENT_FINGER_DOWN, column, raised);
+            for (int i = 0; i < 100; ++i) assert(pad->Read(false) == shot);
+            pad->Scripted(SDL_EVENT_FINGER_UP, column, raised);
+            assert(pad->Read(false) == kRapidBit);
+            assert(pad->TopLabel() == "MAGIC");
+        }
+        // The second button fired by turns in place of the shot (Sol Divide's sword), the top button saying which it
+        // goes to; the big button the first two together, let go a moment first
+        {
+            auto pad = make("Shot|Sword|Choose magic", "Switch Sword", "Magic");
+            assert(pad->TopLabel() == "SWORD");
+            assert(pad->Read(false) == kRapidBit);
+            tap(*pad, column, raised);
+            assert(pad->TopLabel() == "SHOT");
+            assert(pad->Read(false) == kRapid2Bit);
+            // (CHOOSE under it, MAGIC the big one under that)
+            tap(*pad, column, moreAt);
+            for (int i = 0; i < 4; ++i) assert(pad->Read(false) == (kRapid2Bit | third));
+            assert(pad->Read(false) == kRapid2Bit);
+            tap(*pad, column, bigAt);
+            for (int i = 0; i < 2; ++i) assert(pad->Read(false) == 0);
+            for (int i = 0; i < 8; ++i) assert(pad->Read(false) == (shot | bomb));
+            assert(pad->Read(false) == kRapid2Bit);
+            tap(*pad, column, raised);
+            assert(pad->Read(false) == kRapidBit);
+            assert(pad->TopLabel() == "SWORD");
+        }
+        // Not a game's button, or not its second: FOCUS as ever
+        assert(make("Shot|Bomb", "Charge", "")->TopLabel() == "FOCUS");
+        assert(make("Shot|Bomb|Charge", "Switch Charge", "")->TopLabel() == "FOCUS");
     }
     // A button named another way for now (Game::touchLabel: Dai-Fukkatsu's Power style, its bomb button BOOST): drawn
     // anew, and as before at its own name again; pressing what it pressed

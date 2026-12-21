@@ -37,8 +37,14 @@ class TouchControls {
 public:
     // `buttons`: the game's names for its buttons ("Shot|Bomb|...")
     // (autoShotHides: the game's buttons, by their names in buttons, not shown with Auto shot: game.cfg's
-    // touch_auto_shot_hides)
-    explicit TouchControls(const std::string &buttons, const std::string &autoShotHides = "");
+    // touch_auto_shot_hides. autoShotTop: Auto shot's top button where the game's shot held is no laser, game.cfg's
+    // touch_auto_shot_top: "NAME", one of the game's buttons (Gunbird 2's Charge); "Hold NAME FRAMES", the shot held
+    // alone that long from a tap, and as long as the button is (Dragon Blaze's Magic, the Strikers' Charge); "Switch
+    // NAME", the second of the game's buttons fired by turns in place of the shot until it is pressed again (Sol
+    // Divide's Sword). autoShotBoth: the big button in place of BOMB pressing the first two together, game.cfg's
+    // touch_auto_shot_both (Sol Divide's Magic))
+    explicit TouchControls(const std::string &buttons, const std::string &autoShotHides = "", const std::string &autoShotTop = "",
+                           const std::string &autoShotBoth = "");
     // The window's size in its pixels, and where the picture is in it
     void Layout(int width, int height, const SDL_FRect &picture);
     // An event of the window's: a finger's is the controls' (true); a gamepad's or a key's hides them
@@ -90,7 +96,7 @@ public:
     // One of the game's buttons named another way for now (Game::touchLabel: Dai-Fukkatsu's bomb button BOOST in its
     // Power style), by its place in `buttons` (0 the first); nullptr or "" its own name again
     void Relabel(int button, const char *label);
-    // (checks: what the top button says now: SHOT, FOCUS or RAPID with Auto shot)
+    // (checks: what the top button says now: SHOT, FOCUS or RAPID with Auto shot, or the game's own: touch_auto_shot_top)
     std::string TopLabel() const;
     // (checks: the last frame's steering, for a log)
     std::string Steering() const;
@@ -124,6 +130,11 @@ private:
         bool menu = false;
     };
     int Hit(float x, float y) const;
+    // (what a control presses now: Auto shot's top button the game's own there, touch_auto_shot_top)
+    uint32_t Presses(int control) const;
+    // (Auto shot's top button pressed in play: FOCUS/RAPID or SWORD/SHOT, chosen, not held)
+    bool TopChooses() const;
+    std::string AutoTop() const;
     bool InStick(float x, float y) const;
     uint32_t Steer(bool menuOpen);
     void Changed() {
@@ -158,6 +169,18 @@ private:
     // (Auto shot: on, FOCUS chosen (Shot held), a ship in play, FOCUS and BOMB at the right; the game's Full auto)
     bool m_autoShot = false, m_focused = false, m_playing = false, m_buttonsRight = false;
     uint32_t m_fullAuto = 0, m_autoShotHidden = 0;
+    // (Auto shot's top button in play, game.cfg's touch_auto_shot_top: FOCUS/RAPID; one of the game's buttons; the shot
+    // held alone for m_holdFrames from a tap (m_holdLeft still to go); or which of the shot and the game's second button
+    // is fired by turns (m_switched: the second))
+    enum class Top { kFocus, kButton, kHold, kSwitch };
+    Top m_top = Top::kFocus;
+    int m_topButton = 0, m_holdFrames = 0, m_holdLeft = 0;
+    std::string m_topName;
+    bool m_switched = false;
+    // (touch_auto_shot_both: the big button pressing the first two together, which control it is, and the frames still
+    // to go of its press from a tap: both let go a moment first, then pressed together)
+    std::string m_bothName;
+    int m_bothControl = -1, m_castLeft = 0;
     int m_playingFor = 0; // (frames the ship has been in play, or not, against m_playing)
     // (in play with the shot held, frames without the ship's shots: a second of them is a screen where it cannot fire,
     // m_quiet, the top button the shot until its shots are out again; then FOCUS, from the shot, as a game begins)
