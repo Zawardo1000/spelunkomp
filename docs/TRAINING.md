@@ -248,12 +248,19 @@ same frames with them on, online too (they are each player's own).
 Every game has the toolkit's: CONTROLS (the stick and buttons held), SPEED (the game's speed as a graph: the Speed
 readout's number, the share of the last 60 refreshes the board gave a new picture in, so where it slows down shows as
 a dip; docs/plans/GADGETS-RESEARCH.md says why it is that and not the CPU's load) and, where its facts give player 1's
-score and the stage (Game::score, Game::stage), SCORE BY STAGE (what each stage made, the stage now marked, and the
-total; begun again with a new game. port/stage_scores.h: a rewind, the practice point and a save state made in the same
+score and the stage (Game::score, Game::stage), SCORE BY STAGE (the stage and the score now, the best total ever (PB),
+and the loop's stages: what each made, how a finished one stands against the best there before this game, and those to
+come in grey; begun again with a new game. port/stage_scores.h: a rewind, the practice point and a save state made in the same
 run put the lines back as they were then. A stage's bonus counts in that stage: most games pay it before their stage
 number moves on, and `Game::stagePaying` says while the results are up in those that pay it after (Mushihimesama,
 Espgaluda II). `SPELUNK_SCORE_LOG=1` prints each change of the score and the stage: play a new game through a stage's
-end with it, and look at the picture, before giving it the gadget). A game with scoring readouts and no gadgets of its own shows
+end with it, look at the picture, and leave the attract show running for a few minutes (its demonstration must give -1),
+before giving it the gadget. The bests are port/stage_bests.h's: `stage-bests.txt` in the saves folder, for each
+`Game::mode`. A game counts when it was begun at the first stage and nothing helped it: a continue begins the score at 0
+again in a later stage, so what follows does not count, nor does a game with `Game::easier`'s features or the toolkit's
+(Out of harm, Bombs and Ships never run out, Start at stage, Straight to the boss) on, one rewound, put back to the
+practice point or a state, slowed or gone on frame by frame, a replay or an online match. What was made before the help
+does. `SPELUNK_COUNT_HELPED=1` counts them all, for a check). A game with scoring readouts and no gadgets of its own shows
 them as one panel, COUNTERS. A game's own are Words (lines), a Meter (a bar, with words over it) or a Graph (the value
 kept every 8 frames over the last half minute, the rank graph). A side too narrow for a panel (84 of its dots) gives
 its gadgets to the other; where neither side has that much (a wide picture filling a 16:9 screen) the dots are made

@@ -114,6 +114,10 @@ constexpr int kLaserLength = 6, kLaserBack = 8, kLaserDown = 8, kLaserUp = 0xA, 
 // 1 while the attract show's demonstration plays (13F39A sets it as the demonstration's game task is made; a real
 // game's start clears it, 13F7B4)
 constexpr uint32_t kDemo = 0x801186;
+// The first of the task list, as Ketsui's (ket.h's kTasks): 0x800A while a game is flown, the demonstration too, 0x8008
+// at the title and the logos. After the demonstration kDemo is 0 at once, its score and ships still there: seen in dumps
+constexpr uint32_t kTasks = 0x809870;
+constexpr int kStageTask = 0x800A;
 // Player 1's score (a long, tens: the last digit shown is always 0. Found: 3,978 and 5,419 in the log as the picture
 // showed 39,780 and 54,190; 178F32 reads it)
 constexpr uint32_t kScore1 = 0x81B57E;

@@ -176,6 +176,7 @@ const Game &ThisGame() {
         g.score = [](const Board &board) -> long long { return Playing(board) ? Score(board) : -1; };
         // (the stages played so far: which map each is depends on the first stage chosen)
         g.stage = [](const Board &board) { return Playing(board) ? std::min(Word(board, esprade::kStage), 5) : -1; };
+        g.stageNames = f.stages;
         return g;
     }();
     return game;

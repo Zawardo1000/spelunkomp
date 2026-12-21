@@ -35,6 +35,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - Frame advance is no longer a row in the menu: P stops the game and O goes on a frame at a time, as before.
+- **Your best scores in the gadget Score by stage**: the best total you have made (PB), every stage of the loop with
+  the ones still to come, and under each stage finished how it stands against your best there: yellow for more, red for
+  less. Kept for each game, and for each mode of Mushihimesama and Futari. A game counts when it begins at the first
+  stage and is played without a continue, the training features that make it easier, rewind, the practice point, a
+  loaded state or slow motion; not in replays or online. Display > Gadgets > Best scores clears them.
 
 ### Fixed
 
@@ -44,6 +49,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
   Espgaluda II, whose results are paid after the game has moved on to the next stage. In Dangun Feveron, whose score
   begins at 0 again each stage, it keeps every stage's and the total, and in Mushihimesama the score no longer jumps by
   4,294,967,296 for part of a stage.
+- **Score by stage** no longer shows the score of the attract show's demonstration in Mushihimesama and Espgaluda.
 - **Score by stage** keeps the stages before when you rewind, go back to the practice point or load a state made in the
   same run: a score that went down was always taken as a new game.
 - **Windows: scores, settings, save states and replays are kept every time.** Only the first save of each file was: a

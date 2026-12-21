@@ -317,6 +317,7 @@ const Game &ThisGame() {
         g.stage = [](const Board &board) {
             return Playing(board) ? static_cast<int>(std::min<uint32_t>(Long(board, NS::kStage), 4)) : -1;
         };
+        g.mode = Mode;
         g.stageNames = f.stages;
         return g;
     }();

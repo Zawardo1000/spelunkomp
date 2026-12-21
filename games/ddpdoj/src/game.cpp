@@ -306,6 +306,7 @@ const Game &ThisGame() {
             return n * 10;
         };
         g.stage = [](const Board &board) { return Playing(board) ? Word(board, kStage) : -1; };
+        g.stageNames = f.stages;
         g.readoutsWhat = "the most hits in a chain this game; the hyper gauge as a number (or, while a hyper is on, its "
                          "level and the time it has left) and the hyper items held; the ranks (the bullets' speed, the "
                          "game rank and the hyper rank); the bees taken in this stage; and the second loop's terms (ships "
