@@ -5,6 +5,7 @@
 #include "esprade.h"
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 
 namespace spelunk {
@@ -92,6 +93,49 @@ namespace {
             }
         }
     }
+    // Touch movement 1:1. Player 1's character steered by the player: in a game played, its record's first word
+    // negative (not as a lost one's pieces fly, nor as a beaten stage's end flies it on by itself: 0x2000 in that word)
+    // and not while the characters are brought in (kShipWaits)
+    bool Steered(const Board &board) {
+        using namespace esprade;
+        return Playing(board) && (Word(board, kShip1) & 0xA000) == 0x8000 && Word(board, kShipWaits) == 0;
+    }
+    // Player 1's character's place exactly (Game::shipAt): the middle of the pixel its position is at, while it is
+    // steered (also while it is not tested for hits). Not the middle of its box, as HitBoxes gives it: the box's sides
+    // change as the character leans (+0x14 or +0x16 from 3 pixels to 1 as it goes across), which would have the place
+    // jump a pixel as a move begins and ends, and the finger tied to it again a pixel off
+    bool ShipAt(const Board &board, float &x, float &y) {
+        using namespace esprade;
+        if (!Steered(board)) {
+            return false;
+        }
+        x = Word(board, kShip1 + kX) / 64.0f + 0.5f;
+        y = Word(board, kShip1 + kY) / 64.0f + 0.5f;
+        return true;
+    }
+    // Touch movement 1:1 (Game::moveShip): player 1's character moved by its record's position (words at +2 across and
+    // +4 down, in 64ths of the board's pixels), put where it is told (as ShipAt has it), within where the game's own
+    // steering takes it; the place put given back as the 64ths written have it, so that the port learns the game's own
+    // step from where it was put exactly. As Espgaluda's
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        using namespace esprade;
+        if (!Steered(board)) {
+            return false;
+        }
+        x = std::clamp(x, kShipAcross[0] + 0.5f, kShipAcross[1] + 0.5f);
+        y = std::clamp(y, kShipDown[0] + 0.5f, kShipDown[1] + 0.5f);
+        if (put) {
+            const auto move = [&board](uint32_t at, float &to) {
+                const int word = static_cast<int>(std::lround((to - 0.5f) * 64.0f)) & 0xFFFF;
+                board.ram[at & 0xFFFF] = static_cast<uint8_t>(word >> 8);
+                board.ram[(at + 1) & 0xFFFF] = static_cast<uint8_t>(word);
+                to = Word(board, at) / 64.0f + 0.5f;
+            };
+            move(kShip1 + kX, x);
+            move(kShip1 + kY, y);
+        }
+        return true;
+    }
 } // namespace
 
 const Game &ThisGame() {
@@ -174,6 +218,8 @@ const Game &ThisGame() {
              0xFF40FFFFu},
         };
         g.score = [](const Board &board) -> long long { return Playing(board) ? Score(board) : -1; };
+        g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
         // (the stages played so far: which map each is depends on the first stage chosen)
         g.stage = [](const Board &board) { return Playing(board) ? std::min(Word(board, esprade::kStage), 5) : -1; };
         g.stageNames = f.stages;
