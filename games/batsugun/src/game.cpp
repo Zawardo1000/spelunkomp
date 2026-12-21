@@ -5,6 +5,10 @@
 #include "../../../runtime/shmup.h"
 #include "batsugun.h"
 
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
 namespace spelunk {
 
 namespace {
@@ -38,6 +42,45 @@ namespace {
             out.push_back({x0 / 128.0f, y0 / 128.0f, x1 / 128.0f, y1 / 128.0f, kind});
         }
     }
+    // Touch movement 1:1 (Game::moveShip, Game::shipAt): player 1's ship's place, its box's middle along (from its
+    // reaches on and back along, as Box takes them) and its position across (its reaches across change as it leans)
+    bool Steered(const Board &board) {
+        using namespace batsugun;
+        const unsigned first = Word(board, kShip1);
+        return (first & 0x8000) && !(first & 0x3000) && Word(board, kMode) == kModePlay && board.ram[(kShip1 + kShipOut) & 0xFFFF] != 0;
+    }
+    float MiddleAlong(const Board &board) {
+        using namespace batsugun;
+        return static_cast<float>(static_cast<int16_t>(Word(board, kShip1 + 0x10)) - static_cast<int16_t>(Word(board, kShip1 + 0x12)) + 1) / 2.0f;
+    }
+    bool ShipAt(const Board &board, float &x, float &y) {
+        using namespace batsugun;
+        if (!Steered(board)) {
+            return false;
+        }
+        x = (static_cast<float>(Word(board, kShip1 + 6)) + MiddleAlong(board)) / 128.0f;
+        y = (static_cast<float>(Word(board, kShip1 + 8)) + 0.5f) / 128.0f;
+        return true;
+    }
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        using namespace batsugun;
+        if (!Steered(board)) {
+            return false;
+        }
+        const float middle = MiddleAlong(board);
+        const int along = std::clamp(static_cast<int>(std::lround(x * 128.0f - middle)), kShipAlongEdges[0], kShipAlongEdges[1]);
+        const int across = std::clamp(static_cast<int>(std::lround(y * 128.0f - 0.5f)), kShipAcrossEdges[0], kShipAcrossEdges[1]);
+        x = (static_cast<float>(along) + middle) / 128.0f;
+        y = (static_cast<float>(across) + 0.5f) / 128.0f;
+        if (put) {
+            for (auto [at, word] : {std::pair{kShip1 + 6, along}, std::pair{kShip1 + 8, across}}) {
+                board.ram[at & 0xFFFF] = static_cast<uint8_t>(word >> 8);
+                board.ram[(at + 1) & 0xFFFF] = static_cast<uint8_t>(word);
+            }
+        }
+        return true;
+    }
+
     void HitBoxes(const Board &board, std::vector<HitBox> &out) {
         using namespace batsugun;
         for (uint32_t ship : {kShip1, kShip2}) {
@@ -138,6 +181,8 @@ const Game &ThisGame() {
                 return false;
             });
         };
+        g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
         return g;
     }();
     return game;

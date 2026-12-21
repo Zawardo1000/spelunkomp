@@ -65,6 +65,16 @@ constexpr uint32_t kBossTable = 0x008B12;
 // word's top bit is set.
 // The ships (player 1's, player 2's); a ship hit has bit 4 of its first byte set
 constexpr uint32_t kShip1 = 0x1013F2, kShip2 = 0x101432;
+
+// --- Touch movement 1:1 ---
+// The stick steps the ship's position (the words at +6, +8) and keeps it within 0x1000 to 0x8C00 along and 0x600 to
+// 0x7200 across (found by the stick held to each side). The ship is steered while it is in use, not hit (bit 12 of its
+// first word) and the stage not ending (bit 13: set as a boss is destroyed, 021FEC, the game flying the ship from
+// there), in a game played (kMode 7: not the attract show's demonstrations), once it has left stage 1's hangar: until
+// then the byte at +0x1A is 0 (it sits there as the stick is pushed, then flies out by itself; a ship back after one
+// lost is steered at once)
+constexpr int kShipAlongEdges[2] = {0x1000, 0x8C00}, kShipAcrossEdges[2] = {0x600, 0x7200};
+constexpr uint32_t kShipOut = 0x1A;
 // The enemy bullets: 40 records of 0x40 bytes, a bullet while bit 0 of its first word is set (and bit 4 not: it has
 // hit), its box a point
 constexpr uint32_t kBullets = 0x102F76, kBulletCount = 40, kBulletSize = 0x40;
