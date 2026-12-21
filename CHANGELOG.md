@@ -24,6 +24,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Razer Panthera (PS4) on Linux, the Steam Deck and Steam Machine**: a game closes at once, and reads the stick from its
+  first frame. SDL sent the stick a rumble packet it never takes, and waited 5 seconds on it.
 - **68000: CHK's N flag** is now set when its value is negative and cleared otherwise, as the manual says, whether or
   not the instruction traps: it had been left as it was when CHK was in bounds.
 - **Z80: R's top bit** keeps its value while the low seven bits count on each M1 cycle (only `LD R,A` writes bit 7):

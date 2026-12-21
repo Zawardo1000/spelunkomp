@@ -224,7 +224,7 @@ settings, the launcher), kept by tools/sync-common.sh. Its own notices apply and
   and `embedded.h` are that project's nearly unchanged; `layout.h`, `main.cpp`, `game_process.cpp` and
   `embed_fonts.cmake` carry parts of it, as each file says.
 - Downloaded when the launcher is built and inside the built launcher: **SDL 3.4.16** (zlib License, Copyright (C)
-  1997-2026 Sam Lantinga), **Dear ImGui 1.92.9b** (MIT License, Copyright (c) 2014-2026 Omar Cornut), **Inter 4.1**
+  1997-2026 Sam Lantinga; altered in the macOS, Linux and Android releases: `tools/release/patch_sdl.py`), **Dear ImGui 1.92.9b** (MIT License, Copyright (c) 2014-2026 Omar Cornut), **Inter 4.1**
   (SIL Open Font License 1.1, Copyright (c) 2016 The Inter Project Authors), **stb_image 2.34**, its JPEG reader alone
   (public domain or MIT License, Copyright (c) 2017 Sean Barrett).
 - `recomp-common/launcher/flags.png`: the flags of **flag-icons 7.2.3** (MIT License, Copyright (c) 2013 Panayiotis
