@@ -105,6 +105,30 @@ uint32_t Way(float dx, float dy) {
     return kWays[way];
 }
 
+// The controls are drawn at half the window's size (stretched to it), their lines and letters in dots of about a
+// 260th of the window's shorter side
+constexpr float kDrawnAt = 0.5f;
+float Dot(float width, float height) {
+    return std::max(1.0f, std::round(std::min(width, height) * kDrawnAt / 260.0f));
+}
+// A label's letters' size, in the picture's pixels, in a button of this radius (the window's): as large as goes across
+// the ring's inside, its dots whole (measured on its letters, not their cells' gap after the last), and no larger than
+// one and a half dots; a long label smaller, to fit
+float LabelSize(float radius, size_t letters, float dot) {
+    const float inside = std::max(0.0f, radius * kDrawnAt - 1.5f * dot) * 2 * 0.9f;
+    const float size = std::floor(inside / static_cast<float>(std::max<size_t>(letters, 3) * recomp::text::kCharWidth - 1));
+    return std::min(std::max(1.0f, size), dot * 1.5f);
+}
+// The radius of Menu, Coin and Start, from the size the layout gives them: larger by as little as keeps START's five
+// letters from half the size of the others' four (one dot to their two, on a phone where a few pixels less room, as
+// the picture filling the window or a navigation bar leaves, would have them so)
+float RowButton(float radius, float dot) {
+    for (int i = 0; i < 64 && LabelSize(radius, 5, dot) * 2 <= LabelSize(radius, 4, dot); ++i) {
+        radius += 1;
+    }
+    return radius;
+}
+
 } // namespace
 
 TouchControls::TouchControls(const std::string &buttons, const std::string &autoShotHides) {
@@ -319,7 +343,7 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
         // Menu, Coin and Start in a row along the bottom; over the picture's foot where there is little room
         const float room = std::max(h - (picture.y + picture.h), h * 0.3f);
         const float top = h - room;
-        const float small = std::min(w * 0.06f, room * 0.08f), row = h - small * 1.8f;
+        const float small = RowButton(std::min(w * 0.06f, room * 0.08f), Dot(w, h)), row = h - small * 1.8f;
         const float middle = top + (row - small * 1.5f - top) * 0.5f;
         m_stickRadius = std::min(w * 0.2f, (row - top) * 0.36f);
         m_stickX = w * 0.25f;
@@ -342,7 +366,7 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
         m_stickRadius = std::min(side * 0.4f, h * 0.2f);
         m_stickX = side * 0.5f;
         m_stickY = h * 0.66f;
-        const float small = std::min(side * 0.12f, h * 0.06f), top = small * 1.6f;
+        const float small = RowButton(std::min(side * 0.12f, h * 0.06f), Dot(w, h)), top = small * 1.6f;
         m_stickArea = {0, top + small * 1.4f, side * 1.15f, h};
         addButtons(w - side * 0.5f, h * 0.62f, std::min(side * 0.16f, h * 0.09f));
         menu.x = side * 0.3f;
@@ -790,12 +814,12 @@ bool TouchControls::TakePicture(std::vector<uint32_t> &pixels, int &width, int &
 
 void TouchControls::Draw() {
     // At half the window's size (stretched to it)
-    const float by = 0.5f;
+    const float by = kDrawnAt;
     m_pictureWidth = std::max(1, m_width / 2);
     m_pictureHeight = std::max(1, m_height / 2);
     m_pixels.assign(static_cast<size_t>(m_pictureWidth) * m_pictureHeight, 0);
     Picture p{m_pixels, m_pictureWidth, m_pictureHeight};
-    const float dot = std::max(1.0f, std::round(std::min(m_width, m_height) * by / 260.0f));
+    const float dot = Dot(static_cast<float>(m_width), static_cast<float>(m_height));
     std::vector<bool> down(m_controls.size(), false);
     for (const auto &[finger, held] : m_fingers) {
         if (held.control >= 0) {
@@ -830,11 +854,7 @@ void TouchControls::Draw() {
         if (m_playing && !m_quiet && i == 0) {
             label = m_focused ? "RAPID" : "FOCUS";
         }
-        // (a long label smaller, to fit: as large as goes across the ring's inside, its dots whole. Measured on its
-        // letters, not their cells' gap after the last, so that a button a few pixels smaller does not halve START's)
-        const float inside = std::max(0.0f, c.radius * by - 1.5f * dot) * 2 * 0.9f;
-        const float size = std::max(1.0f, std::floor(inside / (std::max<size_t>(label.size(), 3) * recomp::text::kCharWidth - 1)));
-        p.Text(c.x * by, c.y * by, std::min(size, dot * 1.5f), label, 0.85f);
+        p.Text(c.x * by, c.y * by, LabelSize(c.radius, label.size(), dot), label, 0.85f);
     }
 }
 

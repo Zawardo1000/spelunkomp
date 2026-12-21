@@ -93,6 +93,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **CV1000 sound: the YMZ770 sample clock** keeps the exact fraction of a CPU cycle when a phrase changes its sample
   rate, instead of dropping it at each change; the phase is saved with the state. CV1000 save states and replays made
   by earlier versions are refused, as their layout is another.
+- **The touch controls' START label** (Android) was still half the size of MENU's and COIN's where a phone's
+  navigation bar leaves a little less room under the picture: the bottom row is now a little larger there.
 
 ## 0.13.0-beta.1
 
