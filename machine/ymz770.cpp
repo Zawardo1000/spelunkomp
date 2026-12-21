@@ -29,28 +29,39 @@ void Ymz770::Reset() {
         s = Sequence{};
     }
     m_mute = m_volume = m_boost = m_clip = 0;
-    m_made = m_madeFrom = 0;
+    m_made = m_madeFrom = m_madeFromPhase = 0;
     sampleRate = 16000;
     out.clear();
 }
 
 void Ymz770::RunTo(uint64_t cycles, uint64_t cpuHz) {
-    if (!rom || held || cycles <= m_madeFrom) {
+    if (!rom || held) {
         return;
     }
-    const uint64_t due = (cycles - m_madeFrom) * sampleRate / cpuHz;
-    while (m_made < due) {
-        const uint32_t rate = sampleRate;
-        out.push_back(Sample());
-        m_made++;
-        if (sampleRate != rate) {
-            // (a phrase at another rate has begun: time is counted afresh from here at the new rate)
-            m_madeFrom += m_made * cpuHz / rate;
-            m_made = 0;
-            rateChanged = true;
-            RunTo(cycles, cpuHz);
+    while (cycles > m_madeFrom) {
+        // (the phase is exact: elapsed time and a sample's interval are both in 1/kPhaseScale of a CPU cycle)
+        const uint64_t interval = cpuHz * (kPhaseScale / sampleRate);
+        const unsigned __int128 elapsed =
+            static_cast<unsigned __int128>(cycles - m_madeFrom) * kPhaseScale - m_madeFromPhase;
+        const unsigned __int128 due = elapsed / interval;
+        if (m_made >= due) {
             return;
         }
+        const uint32_t rate = sampleRate;
+        do {
+            out.push_back(Sample());
+            m_made++;
+        } while (m_made < due && sampleRate == rate);
+        if (sampleRate == rate) {
+            return;
+        }
+        // (a phrase at another rate has begun: the sample just made ends the old rate's time exactly)
+        const unsigned __int128 base = static_cast<unsigned __int128>(m_madeFrom) * kPhaseScale + m_madeFromPhase +
+                                       static_cast<unsigned __int128>(m_made) * interval;
+        m_madeFrom = static_cast<uint64_t>(base / kPhaseScale);
+        m_madeFromPhase = static_cast<uint32_t>(base % kPhaseScale);
+        m_made = 0;
+        rateChanged = true;
     }
 }
 
@@ -249,6 +260,7 @@ void Ymz770::Serialize(Archive &ar) {
     ar.Pod(sampleRate);
     ar.Pod(m_made);
     ar.Pod(m_madeFrom);
+    ar.Pod(m_madeFromPhase);
     for (auto &block : m_block) {
         ar.Bytes(block.data(), block.size() * sizeof(int16_t));
     }

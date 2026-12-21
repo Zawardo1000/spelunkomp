@@ -20,7 +20,7 @@ inline constexpr const char *kReplayMagicV2 = "spelunkomp replay 2 "; // (0.9.0-
 
 struct ReplayFileHead {
     int version = 0;         // (4, or 2: 0.9.0-beta.1's)
-    std::string stateHeader; // (the board state's: "spelunkomp state 5 mushisam" and the like)
+    std::string stateHeader; // (the board state's: "spelunkomp state 6 mushisam" and the like)
     int64_t when = 0;        // (time_t it was written; 0 in format 2, where only the file's own time says)
     uint64_t frames = 0;     // (the board's frames it plays)
     double seconds = 0;      // (as long, at its board's rate)

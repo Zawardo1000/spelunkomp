@@ -106,8 +106,12 @@ private:
     std::vector<int16_t> m_block[16];
     Sequence m_sequences[8];
     uint8_t m_mute = 0, m_volume = 0, m_boost = 0, m_clip = 0;
-    uint64_t m_made = 0;     // samples made since m_madeFrom
-    uint64_t m_madeFrom = 0; // the CPU cycle the count began at (moved when the rate changes)
+    // (the six standard rates' LCM, so any sample's CPU time is a whole number of 1/kPhaseScale cycles:
+    // 16000*882, 22050*640, 24000*588, 32000*441, 44100*320, 48000*294)
+    static constexpr uint64_t kPhaseScale = 14112000;
+    uint64_t m_made = 0;          // samples made since m_madeFrom
+    uint64_t m_madeFrom = 0;      // the CPU cycle the count began at (moved when the rate changes)
+    uint32_t m_madeFromPhase = 0; // and its fraction of a cycle, in 1/kPhaseScale
 
     uint8_t Rom(uint32_t offset) const {
         return rom[offset % romSize];
