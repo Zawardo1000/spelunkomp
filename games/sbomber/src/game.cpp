@@ -85,7 +85,12 @@ const Game &ThisGame() {
         f.hitBoxes = HitBoxes;
         f.hitTest = kHitTest;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
-        return shmup::MakeGame(kCredits, f);
+        Game g = shmup::MakeGame(kCredits, f);
+        // (1:1's test of a stage played, a real game's: the state and the mode, as the other games' TrainingFacts has them)
+        static const psikyosh::Places places = {kCredits, kState, kBeginStage, kMode, kWorld, kPartsPerWorld, kShips, 0, kSafeFrames, 0, {}};
+        psikyosh::g_places = &places;
+        psikyosh::TouchDirect(g, kShip);
+        return g;
     }();
     return game;
 }
