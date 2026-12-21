@@ -31,7 +31,9 @@ constexpr int kBossTunes[] = {4, 5, 16, 17}; // (16 and 17: the last stage's)
 // --- Player 1's record (found by RAM dumps of the same moment with and without a bomb used) ---
 constexpr uint32_t kShips = 0x0C1ED35Bu;      // the ships left (a byte)
 constexpr uint32_t kBombs = 0x0C1ED35Fu;      // the bombs left (a byte)
-constexpr uint32_t kScore = 0x0C1ED370u;      // the score (64 bits); the words from here on are 32 bits
+constexpr uint32_t kScore = 0x0C1ED374u;      // the score; the words from here on are 32 bits. (The word before it is
+                                              // not its upper half: the game sets it to 1 part of the way through a
+                                              // stage, 0C05F034, and to 0 again, 0C05E53C, the score going on as it was)
 constexpr uint32_t kShipState = 0x0C1ED380u;  // 1 while the ship is flown, 2 as it is lost and comes back
 constexpr uint32_t kShipX = 0x0C1ED388u;      // where the ship is (16.16; the screen's own axes, sideways as the board has it)
 constexpr uint32_t kShipY = 0x0C1ED38Cu;
@@ -130,6 +132,9 @@ constexpr uint32_t kRankPart1 = 0x0C1EDA20u, kRankPart2 = 0x0C1EDA24u;
 // read: Original 24, 44, 64, 53, 48 by stage; Maniac 128, 136, 144, 240, 240; Ultra 208, 224, 240, 255, 255). Only the
 // default Difficulty (2) was played: whether the board's Difficulty changes any of it was not checked
 constexpr uint32_t kRankFrames = 0x0C1ED054u, kRankBase = 0x0C1ED058u;
+// The stage's results are on (the high half: 1 from kStage moving on until they are over): the items are paid then, so
+// what the score gains is still the stage's before. Found by dumps of the results against play
+constexpr uint32_t kResults = 0x0C1ED064u;
 constexpr uint32_t kRankStage = 0x0C1ED044u; // (the stage the routine tests, from 0: a copy of kBeginStage's argument)
 constexpr int kRankMost[] = {208, 232, 248};
 constexpr int kUltra = 2, kUltraLateStage = 3, kUltraLateMost = 255;

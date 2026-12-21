@@ -35,6 +35,14 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Gadgets beside a wide picture**: Deathsmiles, MegaBlack Label and Akai Katana filling a 16:9 screen left less than a
+  panel's width at the sides and showed none. The panels are drawn smaller there, so they fit; the picture is as it was.
+- **Score by stage** counts the bonus of a stage's end in the stage it was made in, also in Mushihimesama and
+  Espgaluda II, whose results are paid after the game has moved on to the next stage. In Dangun Feveron, whose score
+  begins at 0 again each stage, it keeps every stage's and the total, and in Mushihimesama the score no longer jumps by
+  4,294,967,296 for part of a stage.
+- **Score by stage** keeps the stages before when you rewind, go back to the practice point or load a state made in the
+  same run: a score that went down was always taken as a new game.
 - **Razer Panthera (PS4) on Linux, the Steam Deck and Steam Machine**: a game closes at once, and reads the stick from its
   first frame. SDL sent the stick a rumble packet it never takes, and waited 5 seconds on it.
 - **68000: CHK's N flag** is now set when its value is negative and cleared otherwise, as the manual says, whether or

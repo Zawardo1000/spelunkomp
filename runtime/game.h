@@ -118,6 +118,10 @@ struct Game {
     // a player's game is played; -1 otherwise (the attract show's, the title): the "Score by stage" gadget
     long long (*score)(const Board &board) = nullptr;
     int (*stage)(const Board &board) = nullptr;
+    // True while a stage's results are up and what the score gains is that stage's, though `stage` is the next one
+    // already (it may turn true a few frames before `stage` moves on or after): for that gadget; none: the game moves its
+    // stage on after the bonus
+    bool (*stagePaying)(const Board &board) = nullptr;
     // (the stages' names for that gadget, in order; none: their numbers)
     std::vector<std::string> stageNames;
     // (the picture Side art's Follow the stage shows, "Stage N" N-1, where it is not `stage`'s: a game whose stages are

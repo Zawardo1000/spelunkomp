@@ -249,10 +249,15 @@ Every game has the toolkit's: CONTROLS (the stick and buttons held), SPEED (the 
 readout's number, the share of the last 60 refreshes the board gave a new picture in, so where it slows down shows as
 a dip; docs/plans/GADGETS-RESEARCH.md says why it is that and not the CPU's load) and, where its facts give player 1's
 score and the stage (Game::score, Game::stage), SCORE BY STAGE (what each stage made, the stage now marked, and the
-total; begun again when the score goes down, a new game). A game with scoring readouts and no gadgets of its own shows
+total; begun again with a new game. port/stage_scores.h: a rewind, the practice point and a save state made in the same
+run put the lines back as they were then. A stage's bonus counts in that stage: most games pay it before their stage
+number moves on, and `Game::stagePaying` says while the results are up in those that pay it after (Mushihimesama,
+Espgaluda II). `SPELUNK_SCORE_LOG=1` prints each change of the score and the stage: play a new game through a stage's
+end with it, and look at the picture, before giving it the gadget). A game with scoring readouts and no gadgets of its own shows
 them as one panel, COUNTERS. A game's own are Words (lines), a Meter (a bar, with words over it) or a Graph (the value
 kept every 8 frames over the last half minute, the rank graph). A side too narrow for a panel (84 of its dots) gives
-its gadgets to the other; none are drawn when neither has room (the picture across the window: As the cabinet, or a
+its gadgets to the other; where neither side has that much (a wide picture filling a 16:9 screen) the dots are made
+smaller until a panel fits; none are drawn when neither has room (the picture across the window: As the cabinet, or a
 tall window).
 
 | Game | Its own gadgets |
@@ -271,10 +276,10 @@ tall window).
 | Mushihimesama Futari (every set) | RANK (a graph, to the mode's most), RANK FROM (what it is made of: the mode's base, the ship's part from the bombs held, the time played); in Original and Ultra, COUNTER (the stage counter under the lives, what each gem scores, a graph to the mode's most: 9,999, Ultra 99,999, the graph cut off at 10,000) and TOTAL COUNTER (to 99,999; Ultra and Black Label's Original 999,999); in Maniac and God, MULTIPLIER (the counter the game draws as "x N", a graph; God's to 30,000) and METER (the bar under it, to 48); score by stage. The rank's and the counters' routines read from the game's code in each set |
 | Dangun Feveron | RANK (0 to 63, the byte the bullets' speed reads, a graph; 63 through the second round), CYBORGS TO 1UP (the cyborgs taken this game, the extend at 2,000); score by stage, 1-1 to 2-5 |
 | DonPachi (both sets) | RANK (0 to 63, the byte the enemies' fire reads, made again as each part of a stage begins, a graph); score by stage, 1-1 to 2-5 |
-| Deathsmiles, MegaBlack Label | LEVELS (each stage so far, its place and the level chosen for it on the map, and how many were played at level 3 or above); COUNTER (the item counter against its 1,000, POWER-UP while Power-up runs, the counter then its time left; in MegaBlack Label HALF when begun from 500 to 999); OVERALL (the overall counter the items add to while the counter is full or in Power-up: to 10,000, put to 0 as Power-up ends; MegaBlack Label's to 100,000, kept); DEATH MODE (on from the 5th stage chosen at level 3, or 999 in MegaBlack Label, for the rest of the game, and until then the count; its rank is not kept); score by stage. Its picture is wide: the panels need a window wider than 16:9 |
+| Deathsmiles, MegaBlack Label | LEVELS (each stage so far, its place and the level chosen for it on the map, and how many were played at level 3 or above); COUNTER (the item counter against its 1,000, POWER-UP while Power-up runs, the counter then its time left; in MegaBlack Label HALF when begun from 500 to 999); OVERALL (the overall counter the items add to while the counter is full or in Power-up: to 10,000, put to 0 as Power-up ends; MegaBlack Label's to 100,000, kept); DEATH MODE (on from the 5th stage chosen at level 3, or 999 in MegaBlack Label, for the rest of the game, and until then the count; its rank is not kept); score by stage |
 | Guwange, Blue Label | RANK (0 to 63, the byte the enemies' fire reads, a graph); score by stage |
 | Mushihimesama | RANK (a graph to the mode's most: 208 Original, 232 Maniac, 248 Ultra, 255 from its 4th stage: 0x0C26FF28, made each frame by 0x0C05F890), RANK FROM (the stage's base, the ship's part: 4 a bomb held and the power items, the time played over 512 frames), COUNTER (Maniac and Ultra: the counter's value, a graph, its bar cut off at 500), SCORE ITEMS (the 100, 200 and 500 items taken), NEXT EXTEND; score by stage. No power level was found |
-| Akai Katana | ENERGY (Phantom form's energy as a number, against the most it can be now: the bar's 8,000 less the life's ceiling), COINS (the gold coins Phantom form's kills leave, and what they score if Phantom form is left now, 100 to 10,000 each as they grow: the item list at 0x0CA46890; the katana parts are Akai Katana Shin's, not the arcade game's); score by stage. Its picture is wide: the panels need a window wider than 16:9 |
+| Akai Katana | ENERGY (Phantom form's energy as a number, against the most it can be now: the bar's 8,000 less the life's ceiling), COINS (the gold coins Phantom form's kills leave, and what they score if Phantom form is left now, 100 to 10,000 each as they grow: the item list at 0x0CA46890; the katana parts are Akai Katana Shin's, not the arcade game's); score by stage |
 | Battle Garegga | RANK (a graph and a share: the rank's long, 10C9D2, from the easiest a game starts at, 0xF00000, down to its floor, 0x200000 on a new board; a game after another starts nearer the floor, as the board has it), NEXT ITEM (the item the next drop leaves, the kills of the five to it, and the three after it: the game's cycle of 25, 02C4B0) |
 
 ## Not yet

@@ -24,13 +24,16 @@ namespace {
     uint32_t Long(const Board &board, uint32_t address) {
         return static_cast<uint32_t>(Word(board, address)) << 16 | static_cast<uint32_t>(Word(board, address + 2));
     }
-    // Player 1's score in points (BCD tens)
+    // Player 1's score in points (BCD tens): the stage's own, which begins at 0 again each stage, on top of the finished stages'
     long long Score(const Board &board) {
-        long long n = 0, scale = 1;
-        for (uint32_t b = Long(board, dfeveron::kScore1); b; b >>= 4, scale *= 10) {
-            n += (b & 15) * scale;
+        long long n = 0;
+        for (const uint32_t at : {dfeveron::kScoreStagesBefore, dfeveron::kScore1}) {
+            long long scale = 10;
+            for (uint32_t b = Long(board, at); b; b >>= 4, scale *= 10) {
+                n += (b & 15) * scale;
+            }
         }
-        return n * 10;
+        return n;
     }
     // The boxes the game's hit tests (009FB6, 009F36) use, read as they read them
     void HitBoxes(const Board &board, std::vector<HitBox> &out) {
@@ -154,7 +157,11 @@ const Game &ThisGame() {
              },
              0xFF40D0FFu},
         };
-        g.score = [](const Board &board) -> long long { return Playing(board) ? Score(board) : -1; };
+        g.score = [](const Board &board) -> long long {
+            // (while a stage's tally counts its score into the total both hold it: none then, the lines stay as they are)
+            const bool tally = Word(board, dfeveron::kFlags) >> 8 & 0x02;
+            return Playing(board) && !tally ? Score(board) : -1;
+        };
         // (the first round's five stages, then the second's)
         g.stage = [](const Board &board) {
             return Playing(board) ? (Word(board, dfeveron::kLoop) ? 5 : 0) + std::min(Word(board, dfeveron::kStage), 4) : -1;

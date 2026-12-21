@@ -275,6 +275,9 @@ target_link_libraries(spelunk_game_config PUBLIC spelunk_machine)
 # Preferred side (tests/side_preference_test.cpp): built only when asked for
 add_executable(side-preference-test EXCLUDE_FROM_ALL tests/side_preference_test.cpp)
 
+# The score each stage made (tests/stage_scores_test.cpp, port/stage_scores.h): built only when asked for
+add_executable(stage-scores-test EXCLUDE_FROM_ALL tests/stage_scores_test.cpp)
+
 # The game program and the launcher need SDL3; without it only the board, the headless runner and the checks are built
 find_package(SDL3 CONFIG)
 if(SDL3_FOUND)
