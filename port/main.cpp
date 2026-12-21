@@ -173,7 +173,7 @@ int MenuRank(const std::string &name) {
     static const char *const kOrder[] = {
         "free_play", "slowdown", "run_ahead", "early_frame", "one_frame_less",                      // Game
         "autofire_1", "autofire_2", "autofire_3", "autofire_4", "autofire_5", "autofire_6",
-        "shader", "aspect", "scaling", "black_frame_insertion", "overlay_opacity", "fps_counter", "input_lag", // Display
+        "shader", "aspect", "scaling", "display_vsync", "black_frame_insertion", "overlay_opacity", "fps_counter", "input_lag", // Display
         "sound_filter",                                                                              // Sound
         "start_stage", "to_boss", "out_of_harm", "endless_ships", "endless_bombs", "practice_point", "rewind", "rewind_countdown", "fast_forward",
         "input_display", "speed_readout", "readouts", "hit_boxes",                                   // Training
@@ -4225,6 +4225,7 @@ int main(int argc, char **argv) {
     next = std::chrono::steady_clock::now();
     // The FPS counter (Display): frames handed to the screen, counted over the last half second (as Soulcalibur II's)
     const size_t fpsAt = FeatureIndex("fps_counter");
+    const size_t vsyncAt = FeatureIndex("display_vsync");
     uint64_t fpsFrom = SDL_GetTicksNS();
     unsigned fpsFrames = 0;
     double fpsRate = 0;
@@ -5992,7 +5993,8 @@ int main(int argc, char **argv) {
 #endif
         const bool bfiActive = !paced && bfiBackendOk && bfi.Cadence().active() && net == nullptr && !fast &&
                                speed == recomp::layout::kFull && !(stopAfter && !realTime) && !unseen && !booting;
-        setVsync(paced || bfiActive);
+        // (or the Display page's VSync, chosen: every picture waits for the screen's refresh, so it never tears)
+        setVsync(paced || bfiActive || (vsyncAt < features.size() && features[vsyncAt]));
         arcade.WorkDone();
         const bool frameCounted = !paused && !menu.IsOpen();
         uint64_t frameWorkNs = 0;
