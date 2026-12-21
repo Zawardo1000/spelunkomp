@@ -1060,7 +1060,7 @@ int main(int argc, char **argv) {
     if (!flashPath.empty() && ReadWholeFile(flashPath, flashOnDisk) && !flashOnDisk.empty() && !hw.PutFlash(flashOnDisk)) {
         // (not whole, or not this board's: put aside, never written over, and the game begins with its flash as new)
         fprintf(stderr, "%s cannot be used: kept as %s.bad\n", flashPath.c_str(), Hw::kFlashFile);
-        std::rename(flashPath.c_str(), (flashPath + ".bad").c_str());
+        ReplaceFileWith(flashPath, flashPath + ".bad");
         flashOnDisk.clear();
     }
     // ... and the score table of a game whose board forgets it (scores.bin: runtime/score_table.h)
@@ -1074,7 +1074,7 @@ int main(int argc, char **argv) {
         std::vector<uint8_t> data;
         if (scores.Any() && ReadWholeFile(scoresPath, data) && !scores.Read(data)) {
             fprintf(stderr, "%s cannot be used: kept as scores.bin.bad\n", scoresPath.c_str());
-            std::rename(scoresPath.c_str(), (scoresPath + ".bad").c_str());
+            ReplaceFileWith(scoresPath, scoresPath + ".bad");
         }
     }
     bool scoresOff = false; // (in an online match)
@@ -1119,10 +1119,10 @@ int main(int argc, char **argv) {
         }
         const std::vector<uint8_t> data = scores.File();
         const std::string temp = scoresPath + ".new";
-        if (FILE *f = fopen(temp.c_str(), "wb")) {
+        if (FILE *f = OpenFile(temp, "wb")) {
             const bool wrote = fwrite(data.data(), 1, data.size(), f) == data.size();
             if (fclose(f) == 0 && wrote) {
-                std::rename(temp.c_str(), scoresPath.c_str());
+                ReplaceFileWith(temp, scoresPath);
             }
         }
     };
@@ -1193,9 +1193,9 @@ int main(int argc, char **argv) {
             return;
         }
         const std::string temp = flashPath + ".new";
-        if (FILE *f = fopen(temp.c_str(), "wb")) {
+        if (FILE *f = OpenFile(temp, "wb")) {
             const bool wrote = fwrite(now.data(), 1, now.size(), f) == now.size();
-            if (fclose(f) == 0 && wrote && std::rename(temp.c_str(), flashPath.c_str()) == 0) {
+            if (fclose(f) == 0 && wrote && ReplaceFileWith(temp, flashPath)) {
                 flashOnDisk = std::move(now);
             }
         }
@@ -1208,14 +1208,14 @@ int main(int argc, char **argv) {
             return; // (the game's first boot not yet past its making of the EEPROM)
         }
         const std::string temp = eepromPath + ".new";
-        if (FILE *f = fopen(temp.c_str(), "wb")) {
+        if (FILE *f = OpenFile(temp, "wb")) {
             size_t size = 0;
             hw.Saved(size);
             // (the board's own settings where the Board page's were put in)
             const std::vector<uint8_t> kept = boardSettings.Kept(hw.Store());
             const bool wrote = kept.size() == size && fwrite(kept.data(), 1, size, f) == size;
             fclose(f);
-            if (wrote && std::rename(temp.c_str(), eepromPath.c_str()) == 0) {
+            if (wrote && ReplaceFileWith(temp, eepromPath)) {
                 hw.SavedChanged() = false;
                 eepromKept = true;
             }
@@ -2191,7 +2191,7 @@ int main(int argc, char **argv) {
     // (the Replay slot's choices: what each slot holds, read again each time the menu opens)
     auto replaySlotLabel = [&](int slot) {
         std::vector<uint8_t> head(1024);
-        FILE *f = fopen(replayPath(slot).c_str(), "rb");
+        FILE *f = OpenFile(replayPath(slot), "rb");
         if (!f) {
             return std::to_string(slot) + "  (empty)";
         }
@@ -2238,13 +2238,13 @@ int main(int argc, char **argv) {
             return false;
         }
         const std::string path = statePath(slot), temp = path + ".new";
-        FILE *f = fopen(temp.c_str(), "wb");
+        FILE *f = OpenFile(temp, "wb");
         if (!f) {
             return false;
         }
         const bool wrote = fwrite(packed.data(), 1, packed.size(), f) == packed.size();
         fclose(f);
-        if (!wrote || std::rename(temp.c_str(), path.c_str()) != 0) {
+        if (!wrote || !ReplaceFileWith(temp, path)) {
             return false;
         }
         // (beside it, what the menu says of the slot: the stage and score, and the picture as the player sees it)
@@ -3213,7 +3213,7 @@ int main(int argc, char **argv) {
         const size_t slotAt = FeatureIndex("replay_slot");
         const std::string from = replayPath(1 + (slotAt < features.size() ? features[slotAt] : 0));
         std::vector<uint8_t> head(1024);
-        FILE *f = fopen(from.c_str(), "rb");
+        FILE *f = OpenFile(from, "rb");
         if (!f) {
             say("NO REPLAY IN THAT SLOT");
             return;
@@ -3628,13 +3628,13 @@ int main(int argc, char **argv) {
                 std::filesystem::create_directories(folder, error);
             }
         }
-        FILE *f = fopen(temp.c_str(), "wb");
+        FILE *f = OpenFile(temp, "wb");
         if (!f) {
             return false;
         }
         const bool wrote = fwrite(data.data(), 1, data.size(), f) == data.size();
         fclose(f);
-        return wrote && std::rename(temp.c_str(), replayRun.path.c_str()) == 0;
+        return wrote && ReplaceFileWith(temp, replayRun.path);
     };
     // (the Slowdown feature as it is now: before each frame, and again where a replay sets the features or gives them back)
     auto setTiming = [&]() {
