@@ -32,10 +32,12 @@ tables are MAME's data, copied.
 
 The board's samples are in two flash memories that the game writes itself, through the sound chip, when JP1 is set to
 "update" ("NOW UPDATING. PLEASE WAIT A MOMENT.", then "UPDATE COMPLETED"); a board that was never updated has no samples.
-That takes some 17,000 frames of the board's time. `SeibuSpi::EnsureFlash` runs it unseen and unheard when a board has no
-flash image (a process does it once), and then starts the board again as normal. The program keeps the result as
-`flash.bin` in the saves folder (2 MB, `Hw::kFlashFile`), so it is a first-start cost only (about 45 s on a MacBook Air:
-the program's window opens after it). The headless runner does the same unless `--jumper N` or `--flash-in FILE` is given.
+That takes some 17,000 frames of the board's time, and what it writes depends on the ROM set alone: the program's last four
+bytes, the PCM ROM up to its unused end, then the small ROM. So `runtime/romset_seibuspi.cpp` makes the same 2 MB as the set
+is loaded, and nothing waits. It is used only when it has the checksum in game.cfg (`flash_filled`), taken from a flash the
+game's own update wrote. For a set without one, `SeibuSpi::EnsureFlash` runs the update unseen (about 45 s); to get the
+checksum of a new game, leave `flash_filled` out and run the headless runner with `--flash-out FILE`. The program keeps the
+flash as `flash.bin` in the saves folder (`Hw::kFlashFile`).
 
 ## Free play, straight to the title and the training features
 

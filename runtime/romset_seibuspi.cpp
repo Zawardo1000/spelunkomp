@@ -10,6 +10,10 @@
 #include "romset.h"
 #include "romset_source.h"
 
+#include <zlib.h>
+
+#include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <sstream>
 #include <utility>
@@ -17,6 +21,29 @@
 namespace spelunk {
 
 using namespace romset;
+
+// The sound flash as the game's own first start leaves it, made straight from the set: the program's last four bytes
+// (the region and the game's mark), then the PCM ROM up to its unused end, then the small ROM. The game takes 17,000
+// frames to write the same bytes. Empty unless it has the checksum in game.cfg, of the flash the game's update wrote.
+static std::vector<uint8_t> FilledFlash(const std::vector<uint8_t> &program, const std::vector<uint8_t> &pcm,
+                                        const std::vector<uint8_t> &small, const std::string &crc) {
+    constexpr size_t kSize = 0x200000;
+    if (crc.empty() || program.size() < kSize || pcm.size() < 4) {
+        return {};
+    }
+    size_t end = pcm.size();
+    while (end > 0 && pcm[end - 1] == 0xFF) {
+        end--;
+    }
+    std::vector<uint8_t> image(pcm.begin(), pcm.begin() + static_cast<std::ptrdiff_t>(end));
+    image.insert(image.end(), small.begin(), small.end());
+    image.resize(kSize, 0xFF);
+    std::copy_n(program.begin() + kSize - 4, 4, image.begin());
+    if (crc32(0, image.data(), static_cast<uInt>(image.size())) != std::strtoul(crc.c_str(), nullptr, 16)) {
+        return {};
+    }
+    return image;
+}
 
 bool LoadSet(const std::string &where, const GameConfig &config, SeibuSpi &board, std::string &error) {
     auto value = [&](const char *key) {
@@ -108,6 +135,10 @@ bool LoadSet(const std::string &where, const GameConfig &config, SeibuSpi &board
             }
         }
         board.sound.LoadFlash0(flash[0]);
+        // (with no image, SeibuSpi::EnsureFlash runs the game's own update)
+        if (const auto image = FilledFlash(board.program, pcm[0], pcm2[0], value("flash_filled")); !image.empty()) {
+            board.PutFlashImage(image);
+        }
         board.Decode();
         board.Reset();
         return true;
