@@ -213,6 +213,9 @@ add_executable(list-pace-test EXCLUDE_FROM_ALL tests/list_pace_test.cpp)
 # The CV1000 sound chip's decoders kept and put back in every slot (tests/ymz770_keep_test.cpp): built only when asked
 # for
 add_executable(ymz770-keep-test EXCLUDE_FROM_ALL tests/ymz770_keep_test.cpp machine/ymz770.cpp machine/amm_decoder.cpp)
+# The CV1000 sound chip's exact sample clock across phrase rate changes (tests/ymz770_clock_test.cpp): built only when
+# asked for
+add_executable(ymz770-clock-test EXCLUDE_FROM_ALL tests/ymz770_clock_test.cpp machine/ymz770.cpp machine/amm_decoder.cpp)
 # A set checked as the launcher checks it (tests/romset_test.cpp; tools/check_split_sets.sh runs it): built only when
 # asked for
 add_executable(romset-test EXCLUDE_FROM_ALL tests/romset_test.cpp)
