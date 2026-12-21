@@ -603,6 +603,9 @@ unsigned I386::Step() {
         Clk(1);
         return 1;
     }
+    if ((m_hookBits >> (m_s.eip & 63)) & 1) {
+        RunHooks();
+    }
     memcpy(m_savedR, m_s.r, sizeof(m_savedR));
     m_savedFlags = m_s.eflags;
     m_startEip = m_s.eip;
@@ -620,6 +623,25 @@ unsigned I386::Step() {
         m_s.shadow--;
     }
     return static_cast<unsigned>(cycles - before);
+}
+
+void I386::SetHook(uint32_t eip, Hook fn, void *context) {
+    m_hooks.push_back({eip, fn, context});
+    m_hookBits |= 1ull << (eip & 63);
+}
+
+void I386::ClearHooks() {
+    m_hooks.clear();
+    m_hookBits = 0;
+}
+
+void I386::RunHooks() {
+    const uint32_t eip = m_s.eip;
+    for (size_t i = 0; i < m_hooks.size(); i++) { // (a hook may not add or remove hooks)
+        if (m_hooks[i].eip == eip) {
+            m_hooks[i].fn(*this, m_hooks[i].context);
+        }
+    }
 }
 
 void I386::RunTo(uint64_t until) {

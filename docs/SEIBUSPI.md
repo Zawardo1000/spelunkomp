@@ -37,10 +37,40 @@ flash image (a process does it once), and then starts the board again as normal.
 `flash.bin` in the saves folder (2 MB, `Hw::kFlashFile`), so it is a first-start cost only (about 45 s on a MacBook Air:
 the program's window opens after it). The headless runner does the same unless `--jumper N` or `--flash-in FILE` is given.
 
+## Free play, straight to the title and the training features
+
+`games/rdft/src/game.cpp` gives Raiden Fighters what the other shooting games have, from the facts in `games/rdft/src/rdft.h`
+(each address there says how it was found), through `runtime/shmup.cpp`:
+
+- **Free play** (the Game page): the game's own FREE PLAY setting, bit 4 of the settings byte at 0x29C92 (the test menu's
+  FREE PLAY), put on in RAM from the 10th frame; Start alone begins a game and the screens say FREE PLAY. Off: the byte
+  is the battery RAM's again.
+- **Straight to the title:** `title_frame = 480` in game.cfg: the boot, logos and the first part of the opening run unseen to
+  the title card.
+- **Start at stage** (14: the 7 stages of each of the game's two loops) and **Straight to the boss**: a hook in the 386
+  at 0x205004, where a real game's first stage is chosen (not an attract demonstration or a continue), puts the stage's
+  place (0x29B91), the loop (0x298AC) and the stage's number (0x29B90, from the game's own order table at 0x204040 for the
+  ship's choice) as the game itself would have them. The boss is the game's boss music (0x29BBB: 0x0D or 0x0E); the ship
+  is run unseen, firing, and out of harm, until it plays.
+- **Out of harm:** the ship's object put in the game's group 1 (the safe one, as a ship just born) while it flies: only
+  pick-ups touch it; put back in group 2 when the feature is off.
+- **Bombs and ships never run out:** the player record's bombs (0x29A84, kept at 2) and ships (0x29A81, kept at 2: the game
+  counts the ship flown, and ends at 0), only while the record says a game is played.
+- **Hit boxes:** read in a hook at the start of the frame's collision tests (0x20C48C), from the game's nine lists of what
+  is tested (the player's ship, the ship's shots and the bomb, bullets, bodies in the air, targets on the ground; not the
+  pick-ups): the boxes the game tests against, with what a test takes away (a bullet that hit) still there. Drawn as
+  the board's raw 320 x 240 picture, which shows its sprites a frame behind the game's objects, so a fast shot's box leads
+  its picture.
+
+The 386 interpreter has hooks (`I386::SetHook(eip, fn, context)`: called before the instruction at that address, with the
+registers to read and change; none set, none run), as the other boards' translated code has `HookAt` and `SetNativeCall`.
+The headless runner takes `--features NAME[=VALUE],...`, `--boxes` and `--peek ADDR:BYTES,...` as the Psikyo ones do.
+
 ## What the board does not do yet
 
-- Free play, the straight-to-title start, training features, hit boxes and the other options: none (the game has an
-  empty `Game`). Coins and Start go in as the board's: coins to the Z80 by its coin lines, Start as the SYSTEM port's bits.
+- The board's own settings (the test menu's difficulty, ships and the rest) are not offered as options on the Board
+  page: the game keeps them in the DS2404 with a checksum (two bytes after the 30), and one changed without it is thrown
+  away for the factory's. The board has no DIP switches (MAME: only the JP1 jumper, service, test and the coins).
 - Sound is the chip's stereo mixed to mono (the program's audio path is mono). The YMF271 is checked against its data
   sheet, not against a recording of a board.
 - The flash is not in save states or rewind (2 MB); a state made before the first start's update cannot be loaded after.

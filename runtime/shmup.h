@@ -154,6 +154,8 @@ struct Facts {
     // A 32-bit word that is 1 while the ship is flown (CV1000; 0: not known; not needed with scriptStage, whose
     // stages begin with the ship flown)
     uint32_t shipState = 0;
+    // Or what says so from the board as it is (Seibu's SPI board: the ship's record)
+    bool (*shipFlown)(const Board &board) = nullptr;
     // (Psikyo's SH-2 boards: the word that says what the program is doing, and its value while a stage is played)
     uint32_t shipStateFlown = 1;
     // A word that is negative while the ship is flown (PGM games whose stage is set before the ship is chosen): Begin at

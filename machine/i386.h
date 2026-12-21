@@ -25,6 +25,7 @@
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
 namespace spelunk {
 
@@ -96,6 +97,14 @@ public:
     void SetIrq(int line, bool on);
 
     void Serialize(Archive &ar);
+
+    // Hooks (for a game's training features): `fn` is called just before the instruction at the linear address
+    // `eip` (the code of a game here is flat: segment bases 0) runs, with the CPU as it is then (registers can be read
+    // and changed). Not part of the saved state: whoever makes the board puts them again. Not for a REP string
+    // instruction (it would be called at each iteration). With none set, a step costs nothing more.
+    using Hook = void (*)(I386 &cpu, void *context);
+    void SetHook(uint32_t eip, Hook fn, void *context);
+    void ClearHooks();
 
     bool Halted() const {
         return m_s.halted != 0;
@@ -172,6 +181,15 @@ public:
     }
 
 private:
+    struct HookEntry {
+        uint32_t eip;
+        Hook fn;
+        void *context;
+    };
+    std::vector<HookEntry> m_hooks;
+    uint64_t m_hookBits = 0; // (bit n: some hook's address has n in its low six bits: a quick test before the list)
+    void RunHooks();
+
     // A descriptor's cached form (the 386 keeps one for each segment register)
     struct SegCache {
         uint32_t base;

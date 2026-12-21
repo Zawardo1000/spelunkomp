@@ -10,8 +10,13 @@
 //   --jumper N   the board's JP1 as the Z80 reads it (3 update, 0 normal)
 //   --flash-in FILE / --flash-out FILE   the sound chip's flash memory kept between runs (2 MB)
 //   --nvram-in FILE / --nvram-out FILE   the DS2404's RAM kept between runs (512 bytes)
+//   --features NAME[=VALUE],...   the game's features on (runtime/game.h)   --boxes   its hit boxes drawn on the shots and printed
+//   --peek ADDR:BYTES,...   those values of RAM (low byte first) after each frame, with --boxes the frame's boxes
 //   --trace-pc N   the 386's program counter each N frames
+//   --dump-program FILE   the 2 MB program as the 386 sees it at 0x200000 (for a disassembler)
+//   environment SPELUNK_WATCH=LO-HI (hex, RAM addresses)   prints each write there with the frame, the 386's eip and the value
 #include "../machine/seibuspi.h"
+#include "../runtime/game.h"
 #include "../runtime/romset.h"
 #include "png_write.h"
 
@@ -20,6 +25,7 @@
 #include "../runtime/state.h"
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <map>
 #include <memory>
 #include <string>
@@ -28,6 +34,30 @@
 using namespace spelunk;
 
 namespace {
+// A board whose RAM writes in a range are printed (SPELUNK_WATCH): for finding which code writes a game's variable
+class WatchedBoard : public SeibuSpi {
+public:
+    uint32_t lo = 1, hi = 0;
+    void Note(uint32_t address, uint32_t value, int bytes) {
+        if (address <= hi && address + static_cast<uint32_t>(bytes) > lo) {
+            fprintf(stderr, "write frame %llu eip %08X [%05X] = %0*X\n", static_cast<unsigned long long>(frame), cpu.Eip(), address,
+                    bytes * 2, value);
+        }
+    }
+    void Write8(uint32_t a, uint8_t v) override {
+        Note(a, v, 1);
+        SeibuSpi::Write8(a, v);
+    }
+    void Write16(uint32_t a, uint16_t v) override {
+        Note(a, v, 2);
+        SeibuSpi::Write16(a, v);
+    }
+    void Write32(uint32_t a, uint32_t v) override {
+        Note(a, v, 4);
+        SeibuSpi::Write32(a, v);
+    }
+};
+
 struct Held {
     uint64_t from, count;
     uint32_t bits;
@@ -103,7 +133,7 @@ int main(int argc, char **argv) {
     uint64_t frames = 600, tracePc = 0;
     int jumper = -1;
     uint32_t layersOff = 0;
-    std::string sheetPath, stateOut;
+    std::string sheetPath, stateOut, programOut;
     int runFirst = 0;
     bool rawShots = false;
     std::map<uint64_t, std::string> shots, dumps;
@@ -113,6 +143,9 @@ int main(int argc, char **argv) {
         uint32_t address, value, bytes;
     };
     std::vector<Poke> pokes;
+    std::string featureList;
+    bool boxesShown = false;
+    std::vector<std::pair<uint32_t, uint32_t>> peeks;
     for (int i = 1; i < argc; i++) {
         const std::string a = argv[i];
         auto next = [&]() { return i + 1 < argc ? std::string(argv[++i]) : std::string(); };
@@ -141,6 +174,8 @@ int main(int argc, char **argv) {
             layersOff = static_cast<uint32_t>(strtoul(next().c_str(), nullptr, 16));
         } else if (a == "--sprite-sheet") {
             sheetPath = next(); // FILE:FIRST:ROWS
+        } else if (a == "--dump-program") {
+            programOut = next();
         } else if (a == "--state-out") {
             stateOut = next();
         } else if (a == "--run-first") {
@@ -155,6 +190,18 @@ int main(int argc, char **argv) {
             nvramIn = next();
         } else if (a == "--nvram-out") {
             nvramOut = next();
+        } else if (a == "--features") {
+            featureList = next();
+        } else if (a == "--boxes") {
+            boxesShown = true;
+        } else if (a == "--peek") {
+            for (std::string v = next(); !v.empty();) {
+                unsigned address = 0, bytes = 1;
+                sscanf(v.c_str(), "%x:%u", &address, &bytes);
+                peeks.push_back({address, bytes});
+                const size_t comma = v.find(',');
+                v = comma == std::string::npos ? std::string() : v.substr(comma + 1);
+            }
         } else if (a == "--trace-pc") {
             tracePc = strtoull(next().c_str(), nullptr, 0);
         } else if (a == "--poke") {
@@ -192,10 +239,19 @@ int main(int argc, char **argv) {
         fprintf(stderr, "%s\n", error.c_str());
         return 1;
     }
-    auto board = std::make_unique<SeibuSpi>();
+    auto watched = std::make_unique<WatchedBoard>();
+    if (const char *watch = getenv("SPELUNK_WATCH")) {
+        watched->lo = static_cast<uint32_t>(strtoul(watch, nullptr, 16));
+        const char *dash = strchr(watch, '-');
+        watched->hi = dash ? static_cast<uint32_t>(strtoul(dash + 1, nullptr, 16)) : watched->lo;
+    }
+    std::unique_ptr<SeibuSpi> board = std::move(watched);
     if (!LoadSet(romFolder, config, *board, error)) {
         fprintf(stderr, "%s\n", error.c_str());
         return 1;
+    }
+    if (!programOut.empty()) {
+        WriteFileBytes(programOut, board->program.data(), board->program.size());
     }
     board->layersOff = layersOff;
     if (jumper >= 0) {
@@ -233,6 +289,30 @@ int main(int argc, char **argv) {
         WritePng(sheetPath.substr(0, c1).c_str(), sheet.data(), 512, static_cast<int>(rows * 16));
         return 0;
     }
+    const bool withGame = !featureList.empty() || boxesShown;
+    std::vector<int> features;
+    if (withGame) {
+        features.assign(AllFeatures().size(), 0);
+        for (size_t from = 0; from < featureList.size();) {
+            const size_t comma = std::min(featureList.find(',', from), featureList.size());
+            std::string name = featureList.substr(from, comma - from);
+            int value = 1;
+            if (const size_t equals = name.find('='); equals != std::string::npos) {
+                value = atoi(name.c_str() + equals + 1);
+                name.resize(equals);
+            }
+            if (const size_t at = FeatureIndex(name); at < features.size()) {
+                features[at] = value;
+            } else {
+                fprintf(stderr, "no feature %s\n", name.c_str());
+                return 2;
+            }
+            from = comma + 1;
+        }
+        if (ThisGame().start) {
+            ThisGame().start(*board);
+        }
+    }
     const int rotate = atoi(config["rotate"].c_str());
     FILE *hashes = hashLog.empty() ? nullptr : fopen(hashLog.c_str(), "w");
     std::vector<int16_t> wav;
@@ -251,7 +331,39 @@ int main(int argc, char **argv) {
                 }
             }
         }
+        if (withGame) {
+            const int bits = ThisGame().unseen ? ThisGame().unseen(*board, features) : -1;
+            if (bits >= 0) {
+                board->inputs[0] = static_cast<uint32_t>(bits) & 0xFFFFu;
+                board->inputs[1] = 0;
+                board->system = (bits & kUnseenStart ? kSysStart1 : 0u) | (bits & kUnseenCoin ? kSysCoin1 : 0u);
+            }
+            if (ThisGame().beforeFrame) {
+                ThisGame().beforeFrame(*board, features);
+            }
+        }
         board->RunFrame();
+        if (withGame && ThisGame().afterFrame) {
+            ThisGame().afterFrame(*board, features);
+        }
+        if (!peeks.empty()) {
+            printf("peek %llu", static_cast<unsigned long long>(f));
+            for (const auto &[address, bytes] : peeks) {
+                uint32_t value = 0;
+                for (uint32_t b = 0; b < bytes; b++) {
+                    value |= static_cast<uint32_t>(board->ram[(address + b) & (board->ram.size() - 1)]) << (8 * b);
+                }
+                printf(" %X", value);
+            }
+            printf("\n");
+            if (boxesShown && ThisGame().hitBoxes) {
+                std::vector<HitBox> boxes;
+                ThisGame().hitBoxes(*board, boxes);
+                for (const HitBox &b : boxes) {
+                    printf("at %d %g %g %g %g\n", b.kind, b.x0, b.y0, b.x1, b.y1);
+                }
+            }
+        }
         if (tracePc && f % tracePc == 0) {
             fprintf(stderr, "frame %llu eip %08X cycles %llu z80 pc %04X toZ80 %llu fromZ80 %llu chipWrites %llu flashWrites %llu\n",
                     static_cast<unsigned long long>(f), board->cpu.Eip(), static_cast<unsigned long long>(board->cpu.cycles),
@@ -272,6 +384,22 @@ int main(int argc, char **argv) {
         if (auto it = shots.find(f); it != shots.end()) {
             std::vector<uint32_t> pixels(SeibuSpi::kWidth * SeibuSpi::kHeight);
             board->Picture(pixels.data());
+            if (boxesShown && ThisGame().hitBoxes) {
+                std::vector<HitBox> boxes;
+                ThisGame().hitBoxes(*board, boxes);
+                for (const HitBox &b : boxes) {
+                    static const uint32_t kColours[HitBox::kKinds] = {0xFF00FF00u, 0xFF0000FFu, 0xFFFF00FFu, 0xFFFFFF00u, 0xFF00FFFFu, 0xFFFFFFFFu};
+                    const int x0 = static_cast<int>(b.x0), y0 = static_cast<int>(b.y0);
+                    const int x1 = std::max(x0 + 1, static_cast<int>(b.x1)), y1 = std::max(y0 + 1, static_cast<int>(b.y1));
+                    for (int y = std::max(y0, 0); y < std::min(y1, static_cast<int>(SeibuSpi::kHeight)); y++) {
+                        for (int x = std::max(x0, 0); x < std::min(x1, static_cast<int>(SeibuSpi::kWidth)); x++) {
+                            if (y == y0 || y == y1 - 1 || x == x0 || x == x1 - 1) {
+                                pixels[y * SeibuSpi::kWidth + x] = kColours[b.kind];
+                            }
+                        }
+                    }
+                }
+            }
             int w = SeibuSpi::kWidth, h = SeibuSpi::kHeight;
             if (!rawShots && rotate) {
                 pixels = Turned(pixels.data(), SeibuSpi::kWidth, SeibuSpi::kHeight, rotate, w, h);

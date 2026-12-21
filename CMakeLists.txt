@@ -244,10 +244,7 @@ file(GLOB GAME_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/games/${GAME}/src/*
 # (runtime/shmup.cpp: the training features of a shooting game, from its facts)
 add_library(spelunk_game STATIC ${GAME_SOURCES} runtime/features.cpp runtime/board_settings.cpp runtime/dodge.cpp
             runtime/dodge_custom.cpp recomp-common/settings.cpp recomp-common/menu.cpp)
-# (the training features of a shooting game, from its facts: none for the 386 board yet)
-if(NOT HARDWARE STREQUAL seibuspi)
-  target_sources(spelunk_game PRIVATE runtime/shmup.cpp)
-endif()
+target_sources(spelunk_game PRIVATE runtime/shmup.cpp)
 # (Dodge training: built when its recorded patterns are there (data recorded from the game, kept in WORK_DIR like the
 # translations), or with -DDODGE=ON for the players' own patterns alone; games/ddonpach/src/dodge.cpp)
 # (its example patterns, put in a player's dodge folder when it is first made: runtime/dodge_custom.cpp)
