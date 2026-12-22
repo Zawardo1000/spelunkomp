@@ -49,6 +49,14 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Dogyuun: Respawn in place**, by Japhei, from their Dogyuun port (the Game page, off unless chosen): a ship lost
   is replaced where it was lost and the stage goes on, as the game already does with two players, instead of from the
   last checkpoint; a continue goes on from there too.
+- **Touch movement 1:1 in more games** (Android, Controls): the rest of the CV1000 games (Espgaluda II, Ibara and
+  Ibara Kuro, Pink Sweets and Pink Sweets Suicide Club, Muchi Muchi Pork!, Deathsmiles and its MegaBlack Label, Akai
+  Katana), Ketsui and its IKD 2007 Special, Espgaluda, ESP Ra.De. and Dangun Feveron; Psikyo's games (Strikers 1945 II
+  and III, Gunbird 2, Dragon Blaze, Sol Divide and Space Bomber, each character within its own edges, and Samurai
+  Aces, Gunbird, Strikers 1945 and Tengai); Air Gallet and Mazinger Z; Battle Garegga, Armed Police Batrider, Battle
+  Bakraid and Sorcer Striker; and Batsugun and its Special Version, Dogyuun and V-Five. Where the field is wider than
+  the screen (Ibara, Pink Sweets, Muchi Muchi Pork!, Battle Garegga, Batrider, Bakraid), the view follows the ship
+  sideways as the game's own steering moves it.
 
 ### Changed
 
