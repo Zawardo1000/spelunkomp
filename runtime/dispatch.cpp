@@ -311,6 +311,18 @@ void SH3::BlitterWaitAhead(const Translation &t) {
     waitStatusTurns += skip;
 }
 
+void SH3::KeepQuick(Quick &quick, const Translation &t) {
+    const uint32 pc = t.block->address;
+    if (!IsRam(pc)) {
+        return;
+    }
+    const uint32 first = (pc & (kRamSize - 1)) >> 12, last = ((pc & (kRamSize - 1)) + t.block->length - 1) >> 12;
+    if (last >= kPages || (!m_nativePages.empty() && m_nativePages[first])) {
+        return;
+    }
+    quick = {pc, t.epoch, t.epoch2, static_cast<uint16>(first), static_cast<uint16>(last), t.block->run};
+}
+
 void SH3::RunBlocks(uint64 stop) {
     blockStop = stop;
     if (mode == Mode::Native) {
@@ -323,10 +335,19 @@ void SH3::RunBlocks(uint64 stop) {
                     }
                 }
             }
+            // (the block run from here last, its pages not written since: its translation again, with no C++ at its page)
+            const uint32 pc = PC;
+            Quick &quick = m_quick[pc >> 1 & (kQuick - 1)];
+            if (quick.pc == pc && quick.epoch == pageEpoch[quick.page] && quick.epoch2 == pageEpoch[quick.page2] && timing) [[likely]] {
+                quick.run(*this);
+                nativeBlocks++;
+                continue;
+            }
             if (RunNativeCall()) [[unlikely]] {
                 continue;
             }
             if (Translation *t = Lookup(PC)) [[likely]] {
+                KeepQuick(quick, *t);
                 if (!timing && t->wait != 0) [[unlikely]] {
                     WaitAhead(*t);
                 }
@@ -372,9 +393,41 @@ void SH3::RunOneBlock(bool native) {
     interpretedBlocks++;
 }
 
+#ifndef SPELUNK_SH2
+// The timing events of the translated blocks made ready (machine/bus_timing.h, TimingSite): once, as the translations
+// are the program's. Each reads its code from its block's own bytes; one that would read outside them is left to the
+// paths' memo
+static bool ReadySites(const NativeBlock *blocks, size_t count) {
+    for (size_t i = 0; i < count; i++) {
+        const NativeBlock &b = blocks[i];
+        for (uint32 k = 0; k < b.siteCount; k++) {
+            TimingSite &site = b.sites[k];
+            bool outside = false;
+            Sh3Timing::Ready(site, b.address, [&](uint32 p) -> uint16 {
+                const uint32 d = p - b.address;
+                if (d >= b.length) {
+                    outside = true;
+                    return 0;
+                }
+                return static_cast<uint16>(b.bytes[d] << 8 | b.bytes[d + 1]);
+            });
+            if (outside) {
+                site.from = TimingSite::kNever;
+            }
+        }
+    }
+    return true;
+}
+#endif
+
 void SH3::InstallTranslations() {
     size_t count = 0;
     const NativeBlock *blocks = NativeBlocks(count);
+#ifndef SPELUNK_SH2
+    static const bool ready = ReadySites(blocks, count);
+    (void)ready;
+#endif
+    m_quick.assign(kQuick, Quick{});
     m_translations.assign(count, Translation{});
     m_flash.clear();
     for (size_t i = 0; i < count; i++) {

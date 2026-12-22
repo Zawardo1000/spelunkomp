@@ -43,6 +43,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **The board's exact slowdown costs far less on the CV1000 games**: a busy frame takes a bit over half the time it did
+  (Akai Katana's first stage on a Steam Machine: 5.7 to 2.9 ms), with every cycle, and so every frame, the same as
+  before. Run-ahead and slower devices gain the most ([docs/SLOWDOWN.md](docs/SLOWDOWN.md)).
 - Frame advance is no longer a row in the menu: P stops the game and O goes on a frame at a time, as before.
 - **Your best scores in the gadget Score by stage**: the best total you have made (PB), every stage of the loop with
   the ones still to come, and under each stage finished how it stands against your best there: yellow for more, red for

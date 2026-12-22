@@ -31,9 +31,13 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <map>
+#include <mutex>
 #include <vector>
 
 #define SPELUNK_TIMING_HOT __attribute__((always_inline)) inline
@@ -42,6 +46,26 @@
 namespace spelunk {
 
 struct Sh3Paths;
+
+// A timing event of the translated code (a data access, or its last branch taken) whose path is known when the
+// translations are installed: the block's event before it, or the block entered by a branch, says where the path starts.
+// tools/translate.py writes `from`, `insn` and `kind`; Sh3Timing::Ready works out the rest from the block's bytes, with
+// the model's own path finding. A block runs only while RAM holds its bytes, so what is worked out from them holds
+struct TimingSite {
+    enum : uint8_t { kAccess, kSlotAccess, kBranch, kSlotDone }; // (kSlotDone: a branch whose slot made an access)
+    static constexpr uint32_t kNever = 0xFFFFFFFEu; // (`from`: a site that is not ready, so never the model's)
+    uint32_t from;
+    uint32_t insn;
+    uint8_t kind;
+    uint8_t lines = 0;  // (the code lines after the first)
+    uint16_t steps = 0; // (its place in Sh3Timing::s_steps)
+    // (the model's fields of these names as an access leaves them, in the model's order: written in one go)
+    int8_t load = -1;   // (lastLoad)
+    int8_t load2 = -1;  // (nextLoad)
+    uint8_t slot = 0;   // (inSlot: the access is made, in the plain count, before its branch's cycle)
+    uint8_t own = 0;    // (kSlotDone: the branch's cycles, from its slot's end to its target's decode)
+};
+static_assert(sizeof(TimingSite) == 16);
 
 struct Sh3Timing {
     // --- the bus state controller's and the cache's registers, as the game sets them (the values at power-on). The
@@ -182,7 +206,7 @@ struct Sh3Timing {
     // --- the cache's own bookkeeping ---
     // (the way moved to the front, the ones before it each one place back: done on the four bytes at once, as the
     // model asks it at every access)
-    void Touch(uint32_t set, uint32_t way) {
+    SPELUNK_TIMING_HOT void Touch(uint32_t set, uint32_t way) {
         if (order[set][0] == way) {
             return; // (already the most recent: most lookups, a loop's lines)
         }
@@ -195,7 +219,7 @@ struct Sh3Timing {
         std::memcpy(order[set], &o, 4);
     }
     // The way that holds `line`, or -1
-    int Find(uint32_t line) const {
+    SPELUNK_TIMING_HOT int Find(uint32_t line) const {
         const Way *set = ways[line % kSets];
         const uint32_t hits = (set[0].line == line) | (set[1].line == line) << 1 | (set[2].line == line) << 2 |
                               (set[3].line == line) << 3;
@@ -311,6 +335,14 @@ struct Sh3Timing {
         portBase += shift;
     }
 
+    uint64_t PortTurn(uint64_t decode) { // (a data access's turn at it)
+        if (PortBusy(decode)) {
+            decode++;
+        }
+        PortTake(decode);
+        return decode;
+    }
+
     // One instruction of the code between two events (a data access, a taken branch)
     struct Step {
         uint32_t address;
@@ -351,7 +383,7 @@ struct Sh3Timing {
     static constexpr uint32_t kMmShort = 3, kMmLong = 4; // (the multiplier's cycles: MULS.W, MULU.W; the others)
     static constexpr uint32_t kPathMax = 2 * 64 + 8;
     struct PathInfo {
-        uint16_t count;
+        uint16_t count;         // (a kept path's: its pipeline's place in s_steps, once asked for, or kNoSteps...)
         uint8_t known;
         int8_t lastLoad, load;  // (the register the last access loaded; the one this access loads)
         uint8_t useStall;       // (the path's first instruction uses that register: the cycles it waits)
@@ -368,7 +400,7 @@ struct Sh3Timing {
     // not taken, to `insn`. Not reached so (the first event, or code the board ran for the CPU): the straight run
     // before `insn`, back to the last branch, up to a few instructions.
     template <typename Code>
-    void FindPath(uint32_t start, uint32_t insn, bool branch, Code code, Step *path, uint32_t &count, bool &known) {
+    static void FindPath(uint32_t start, uint32_t insn, bool branch, Code code, Step *path, uint32_t &count, bool &known) {
         count = 0;
         known = false;
         bool jumped = (start & 1) != 0;
@@ -413,7 +445,7 @@ struct Sh3Timing {
         (void)branch;
     }
     template <typename Code>
-    void FallBack(uint32_t insn, Code code, Step *path, uint32_t &count) {
+    static void FallBack(uint32_t insn, Code code, Step *path, uint32_t &count) {
         {
             uint32_t first = insn;
             for (uint32_t n = 0; n < kBackWalk && first >= 2; n++) {
@@ -478,6 +510,90 @@ struct Sh3Timing {
         uint32_t tail = 0; // (the cycles after the last of them, to the decode of the path's last step or its target's)
         uint32_t span = 0; // (the cycles from the first step's decode to the last's, for a path not known)
     };
+    template <typename Code>
+    static void PlanPath(uint32_t from, uint32_t insn, bool branch, int8_t lastLoad, Code code, PathInfo &info, Plan &plan);
+    // The translated code's events (TimingSite): their paths worked out for each state of the port (MakeSteps), shared
+    // by the sites whose paths go alike (a few hundred in a game)
+    struct alignas(64) Steps {
+        uint64_t to[8];
+    };
+    static constexpr uint32_t kStepsMax = 4096;
+    static constexpr uint16_t kStepsUnasked = 0xFFFF;
+    // A site whose path asks the multiplier, or is too long for the steps: its plan, kept, and walked at each event (its
+    // `steps` is kStepsMax plus the plan's place here)
+    struct SitePlan {
+        std::vector<Plan::Op> op;
+        uint32_t tail;
+        PathInfo info;
+    };
+    static inline std::vector<SitePlan> s_sitePlans;
+    static constexpr uint32_t kSitePlansMax = 0xF000 - kStepsMax;
+    // The event at such a site, up to the access itself (Stream's answer, by the plan)
+    uint32_t SiteStream(const TimingSite &site, bool branch, uint64_t now) {
+        const SitePlan &plan = s_sitePlans[site.steps - kStepsMax];
+        uint32_t extra = SiteFetch(site, now);
+        const uint64_t decode = Walk(nullptr, 0, plan.op.data(), static_cast<uint32_t>(plan.op.size()), plan.tail, 0, true, now, extra);
+        return branch ? (decode > now + extra ? static_cast<uint32_t>(decode - now) : extra)
+                      : AfterPath(plan.info, PortTurn(decode), true, now, extra);
+    }
+    static inline Steps s_steps[kStepsMax];
+    static inline uint32_t s_stepsKept = 0;
+    static bool MakeSteps(const Plan::Op *op, uint32_t ops, uint32_t tail, bool branch, Steps &steps);
+    // (made and kept: their place in s_steps, or kStepsMax where they are not to be had)
+    static uint32_t KeepSteps(const Plan::Op *op, uint32_t ops, uint32_t tail, bool branch);
+    template <typename Code>
+    static void Ready(TimingSite &site, uint32_t block, Code code);
+    // Which case of a site's steps the port is in, or 8 and more: the port is taken past the next decode (the
+    // multiplier's work), the model is not on the site's path, or the site has no steps
+    SPELUNK_TIMING_HOT uint64_t SiteCase(const TimingSite &site) const {
+        return from != site.from || site.steps >= kStepsMax ? 8 : PortCase();
+    }
+    SPELUNK_TIMING_HOT uint64_t PortCase() const {
+        const uint64_t d = nextDecode - 3 - portBase;
+        return d < 64 ? portMask >> d : 0;
+    }
+    // A site's code lines looked up, and filled where they are not held: the cycles
+    SPELUNK_TIMING_HOT uint32_t SiteFetch(const TimingSite &site, uint64_t now) {
+        uint32_t extra = 0;
+        uint32_t line = Physical(site.from) / kLineBytes;
+        if (line != lastFetchLine) [[unlikely]] {
+            extra = FetchLine(line * kLineBytes, now);
+        }
+        for (uint32_t i = site.lines; i != 0; i--) {
+            line++;
+            extra += FetchLine(line * kLineBytes, now + extra);
+        }
+        return extra;
+    }
+    // The pipeline moved on over a path by its steps, as Walk and an access's PortTurn move it: where it ends
+    SPELUNK_TIMING_HOT uint64_t Pipeline(uint32_t steps, uint64_t port) {
+        const uint64_t to = s_steps[steps].to[port], start = nextDecode - 3, took = to >> 6;
+        if (took != 0) [[likely]] {
+            // (PortTake, for all of them: the last 64 cycles up to the latest taken are kept)
+            const uint64_t last = start + 63 - static_cast<uint64_t>(__builtin_clzll(took));
+            const uint64_t shift = last > portBase + 63 ? last - 63 - portBase : 0;
+            portMask = shift < 64 ? portMask >> shift : 0;
+            portBase += shift;
+            portMask |= took << (start - portBase);
+        }
+        return nextDecode + (to & 63);
+    }
+    // The model as an access at a site leaves it, done at cycle `t`
+    SPELUNK_TIMING_HOT void SiteAfter(const TimingSite &site, uint64_t t) {
+        static_assert(offsetof(Sh3Timing, nextLoad) == offsetof(Sh3Timing, lastLoad) + 1 &&
+                      offsetof(Sh3Timing, inSlot) == offsetof(Sh3Timing, lastLoad) + 2 &&
+                      offsetof(Sh3Timing, own) == offsetof(Sh3Timing, lastLoad) + 3 &&
+                      offsetof(TimingSite, own) == offsetof(TimingSite, load) + 3);
+        std::memcpy(reinterpret_cast<uint8_t *>(this) + offsetof(Sh3Timing, lastLoad),
+                    reinterpret_cast<const uint8_t *>(&site) + offsetof(TimingSite, load), 4);
+        lastInsn = site.insn;
+        lastTime = t;
+        from = site.insn + 2;
+        nextDecode = t + site.slot + site.own;
+    }
+    static bool Links(uint16_t op) { // (bsr, jsr, bsrf)
+        return (op & 0xF000) == 0xB000 || (op & 0xF0FF) == 0x400B || (op & 0xF0FF) == 0x0003;
+    }
     static void MakePlan(const Step *path, const PathInfo &info, bool target, Plan &plan) {
         const uint32_t count = info.count;
         plan.fetches = plan.ops = plan.span = 0;
@@ -525,9 +641,9 @@ struct Sh3Timing {
     SPELUNK_TIMING_HOT uint32_t Run(const uint32_t *fetch, uint32_t fetches, const Plan::Op *op, uint32_t ops,
                                     uint32_t tail, uint32_t span, const PathInfo &info, bool branch, bool cpuSlot,
                                     uint64_t now);
-    SPELUNK_TIMING_HOT uint64_t Walk(const uint32_t *fetch, uint32_t fetches, const Plan::Op *op, uint32_t ops,
-                                     uint32_t tail, uint32_t span, bool known, uint64_t now, uint32_t &extra) {
-        // (the code's lines, or past the cache its pairs)
+    SPELUNK_TIMING_HOT uint32_t AfterPath(const PathInfo &info, uint64_t decode, bool cpuSlot, uint64_t now, uint32_t extra);
+    // (a path's code: its lines, or past the cache its pairs)
+    SPELUNK_TIMING_HOT void FetchCode(const uint32_t *fetch, uint32_t fetches, uint64_t now, uint32_t &extra) {
         for (uint32_t i = 0; i < fetches; i++) {
             const uint32_t a = fetch[i];
             if (!(a & 1)) {
@@ -536,6 +652,10 @@ struct Sh3Timing {
                 extra += Single(a & ~1u, 4, false, now + extra) + kUncachedFetch;
             }
         }
+    }
+    SPELUNK_TIMING_HOT uint64_t Walk(const uint32_t *fetch, uint32_t fetches, const Plan::Op *op, uint32_t ops,
+                                     uint32_t tail, uint32_t span, bool known, uint64_t now, uint32_t &extra) {
+        FetchCode(fetch, fetches, now, extra);
         // (the pipeline, stepped: where it is not known, the path is taken to end at the plain count)
         uint64_t decode = nextDecode;
         if (!known) {
@@ -679,6 +799,29 @@ struct Sh3Timing {
         }
     }
 
+    // The access itself, at cycle `t`: the cache looked up, a line filled, or the bus asked
+    SPELUNK_TIMING_HOT uint32_t Data(uint32_t address, uint32_t bytes, bool write, uint64_t t) {
+        if (!Cached(address)) {
+            return Single(address, bytes, write, t);
+        }
+        const uint32_t line = Physical(address) / kLineBytes;
+        const int w = Find(line);
+        if (w >= 0) {
+            Touch(line % kSets, static_cast<uint32_t>(w));
+            if (write) {
+                if (WriteThrough(address)) {
+                    return PostedWrite(t);
+                }
+                ways[line % kSets][w].dirty = 1;
+            }
+            return 0;
+        }
+        if (write && WriteThrough(address)) {
+            return Area(address) == 3 ? PostedWrite(t) : Single(address, bytes, true, t); // (no line kept)
+        }
+        return Fill(address, t, write);
+    }
+
     // --- what the CPU calls ---
     // A data access of `bytes` at `address` by the instruction at `insn`, at cycle `now`: the cycles it costs beyond
     // the instruction's own. `code(address)` reads an instruction from main RAM; `cpuSlot`: the instruction is run as
@@ -690,6 +833,45 @@ struct Sh3Timing {
     // beyond the plain count. The next event's path starts at `target`
     template <typename Code>
     SPELUNK_TIMING_HOT uint32_t Taken(Sh3Paths &paths, uint32_t branch, uint32_t target, uint64_t now, Code code);
+    // The same for the translated code's events, where the model is on the site's path (SiteOn)
+    bool SiteOn(const TimingSite &site) const {
+        return from == site.from && (site.steps >= kStepsMax || PortCase() < 8);
+    }
+    SPELUNK_TIMING_HOT uint32_t SiteAccess(Sh3Paths &paths, const TimingSite &site, uint32_t address, uint32_t bytes, bool write, uint64_t now);
+    SPELUNK_TIMING_HOT uint32_t SiteTaken(const TimingSite &site, uint32_t target, uint64_t now);
+    // The site's events that ask nothing of the bus, which most are: the code's lines and the data's held by the cache.
+    // False: this one is not so, and nothing but the use order of lines it looked up has changed (they are looked up
+    // again, in the same order, by what is run instead). `extra` is what SiteAccess and SiteTaken would give
+    SPELUNK_TIMING_HOT bool SiteAccessHeld(Sh3Paths &paths, const TimingSite &site, uint32_t address, uint32_t bytes, bool write, uint64_t now, uint32_t &extra);
+    SPELUNK_TIMING_HOT bool SiteTakenHeld(const TimingSite &site, uint32_t target, uint64_t now, uint32_t &extra);
+    // A line held, now its set's most recent: its way; or null
+    SPELUNK_TIMING_HOT Way *Held(uint32_t line) {
+        const uint32_t set = line % kSets;
+        Way *const recent = &ways[set][order[set][0]];
+        if (recent->line == line) {
+            return recent;
+        }
+        const int w = Find(line);
+        if (w < 0) {
+            return nullptr;
+        }
+        Touch(set, static_cast<uint32_t>(w));
+        return &ways[set][w];
+    }
+    SPELUNK_TIMING_HOT bool SiteLinesHeld(const TimingSite &site) {
+        uint32_t line = Physical(site.from) / kLineBytes;
+        if (line != lastFetchLine && !Held(line)) {
+            return false;
+        }
+        for (uint32_t i = site.lines; i != 0; i--) {
+            line++;
+            if (line != lastFetchLine && !Held(line)) {
+                return false;
+            }
+        }
+        lastFetchLine = line;
+        return true;
+    }
     // An interrupt taken: the pipeline starts again at `target`
     void Redirect(uint32_t target, uint64_t now) {
         from = target | 1;
@@ -1028,7 +1210,7 @@ struct Sh3Paths {
     bool Holds(const Memo &m, uint32_t from, uint32_t to, int8_t lastLoad) const {
         return m.generation == generation && m.from == from && m.to == to && m.info.lastLoad == lastLoad;
     }
-    const Memo *Find(uint32_t from, uint32_t to, int8_t lastLoad) { // (from's bit 0: jumped to; to's: a branch)
+    Memo *Find(uint32_t from, uint32_t to, int8_t lastLoad) { // (from's bit 0: jumped to; to's: a branch)
         // (a path is kept only in its own set, and in one place of it: where it is held, the guess and the set agree)
         uint32_t at = last != kNoPlace ? next[last] : 0;
         if (last == kNoPlace || !Holds(memos[at], from, to, lastLoad)) {
@@ -1045,7 +1227,7 @@ struct Sh3Paths {
         if (first.recent != (at & 1)) {
             first.recent = static_cast<uint8_t>(at & 1);
         }
-        const Memo *m = &memos[at];
+        Memo *m = &memos[at];
         for (uint32_t i = 0; i < m->blocks; i++) {
             if (written[m->block[i]] > m->stamp) {
                 last = kNoPlace;
@@ -1102,6 +1284,7 @@ struct Sh3Paths {
         m.to = to;
         m.stamp = clock;
         m.info = info;
+        m.info.count = Sh3Timing::kStepsUnasked;
         m.blocks = static_cast<uint8_t>(watching.blocks);
         std::memcpy(m.block, watching.block, sizeof m.block);
         m.fetches = static_cast<uint8_t>(plan.fetches);
@@ -1122,7 +1305,19 @@ struct Sh3Paths {
 template <typename Code>
 inline uint32_t Sh3Timing::Stream(Sh3Paths &paths, uint32_t insn, bool branch, bool cpuSlot, uint64_t now, Code code) {
     // (the path depends on the code alone: a path found before, its code not written since, is the same)
-    if (const Sh3Paths::Memo *memo = paths.Find(from, insn | (branch ? 1u : 0u), lastLoad)) {
+    if (Sh3Paths::Memo *memo = paths.Find(from, insn | (branch ? 1u : 0u), lastLoad)) {
+        if (memo->info.count == kStepsUnasked) [[unlikely]] {
+            memo->info.count = static_cast<uint16_t>(
+                memo->info.known ? KeepSteps(paths.Ops(memo), memo->ops, memo->tail, branch) : kStepsMax);
+        }
+        if (const uint64_t port = PortCase(); memo->info.count < kStepsMax && port < 8) [[likely]] {
+            // (the path's pipeline worked out whole, as a site's)
+            uint32_t extra = 0;
+            FetchCode(paths.Fetches(memo), memo->fetches, now, extra);
+            const uint64_t decode = Pipeline(memo->info.count, port);
+            return branch ? (decode > now + extra ? static_cast<uint32_t>(decode - now) : extra)
+                          : AfterPath(memo->info, decode, cpuSlot, now, extra);
+        }
         return Run(paths.Fetches(memo), memo->fetches, paths.Ops(memo), memo->ops, memo->tail, memo->span, memo->info, branch, cpuSlot, now);
     }
     return StreamNew(paths, insn, branch, cpuSlot, now, code);
@@ -1130,15 +1325,22 @@ inline uint32_t Sh3Timing::Stream(Sh3Paths &paths, uint32_t insn, bool branch, b
 // (a path not kept: found)
 template <typename Code>
 uint32_t Sh3Timing::StreamNew(Sh3Paths &paths, uint32_t insn, bool branch, bool cpuSlot, uint64_t now, Code code) {
-    Step path[kPathMax];
-    PathInfo info{};
-    uint32_t count = 0;
-    bool known = false;
     Sh3Paths::Watching watching;
-    auto watched = [&](uint32_t a) -> uint16_t {
+    PathInfo info{};
+    Plan plan;
+    PlanPath(from, insn, branch, lastLoad, [&](uint32_t a) -> uint16_t {
         watching.Read(a);
         return code(a);
-    };
+    }, info, plan);
+    paths.Keep(from, insn | (branch ? 1u : 0u), info, plan, watching);
+    return Run(plan.fetch, plan.fetches, plan.op, plan.ops, plan.tail, plan.span, info, branch, cpuSlot, now);
+}
+// (the path from `from` to `insn`, and its plan: from the code alone, which `watched` reads)
+template <typename Code>
+void Sh3Timing::PlanPath(uint32_t from, uint32_t insn, bool branch, int8_t lastLoad, Code watched, PathInfo &info, Plan &plan) {
+    Step path[kPathMax];
+    uint32_t count = 0;
+    bool known = false;
     FindPath(from, insn, branch, watched, path, count, known);
     if (branch) {
         // (the branch's own cycles and its bubble, after its slot where it has one)
@@ -1164,10 +1366,113 @@ uint32_t Sh3Timing::StreamNew(Sh3Paths &paths, uint32_t insn, bool branch, bool 
         info.load = static_cast<int8_t>(LoadTarget(watched(insn)));
         info.own = Cycles(watched(insn));
     }
-    Plan plan;
     MakePlan(path, info, branch, plan);
-    paths.Keep(from, insn | (branch ? 1u : 0u), info, plan, watching);
-    return Run(plan.fetch, plan.fetches, plan.op, plan.ops, plan.tail, plan.span, info, branch, cpuSlot, now);
+}
+
+// --- the translated code's own events (TimingSite) ---
+// The pipeline over a path, worked out whole. What it does depends on the time in one way: which of the three cycles
+// before the first decode have the cache's port taken (a fetch asks for the port from three cycles before its decode,
+// and nothing before a decode takes a cycle after it, but for the multiplier's work). So for each of those eight
+// cases, Walk and Run themselves are run once, and what they do is kept: bits 0-5 the cycles from the first decode to
+// the path's end (an access's turn at the port included), bits 6 up the cycles whose port they took, from three before
+// the first decode. False: not to be had so (the multiplier is asked, or the path is too long), and the site is left
+// to the paths' memo
+inline bool Sh3Timing::MakeSteps(const Plan::Op *op, uint32_t ops, uint32_t tail, bool branch, Steps &steps) {
+    static thread_local Sh3Timing scratch;
+    for (uint32_t i = 0; i < ops; i++) {
+        if (op[i].kind != 0) {
+            return false;
+        }
+    }
+    for (uint32_t taken = 0; taken < 8; taken++) {
+        constexpr uint64_t kStart = 4096;
+        scratch.nextDecode = kStart;
+        scratch.portBase = kStart - 3;
+        scratch.portMask = taken;
+        uint32_t extra = 0;
+        uint64_t decode = scratch.Walk(nullptr, 0, op, ops, tail, 0, true, kStart, extra);
+        if (!branch) {
+            decode = scratch.PortTurn(decode);
+        }
+        const uint64_t took = scratch.portMask & ~static_cast<uint64_t>(taken);
+        if (decode - kStart > 60 || scratch.portBase != kStart - 3 || took >> 58) {
+            return false;
+        }
+        steps.to[taken] = took << 6 | (decode - kStart);
+    }
+    return true;
+}
+inline uint32_t Sh3Timing::KeepSteps(const Plan::Op *op, uint32_t ops, uint32_t tail, bool branch) {
+    static std::mutex lock;
+    static std::map<std::array<uint64_t, 8>, uint32_t> places;
+    Steps steps;
+    if (!MakeSteps(op, ops, tail, branch, steps)) {
+        return kStepsMax;
+    }
+    std::array<uint64_t, 8> key;
+    std::memcpy(key.data(), steps.to, sizeof steps.to);
+    std::lock_guard<std::mutex> hold(lock);
+    const auto it = places.find(key);
+    if (it != places.end()) {
+        return it->second;
+    }
+    if (s_stepsKept == kStepsMax) {
+        return kStepsMax;
+    }
+    s_steps[s_stepsKept] = steps;
+    places[key] = s_stepsKept;
+    return s_stepsKept++;
+}
+template <typename Code>
+void Sh3Timing::Ready(TimingSite &site, uint32_t block, Code code) {
+    const uint32_t start = site.from;
+    site.from = TimingSite::kNever;
+    const uint16_t op = code(site.insn);
+    const bool branch = site.kind >= TimingSite::kBranch;
+    if (branch) {
+        site.load = Links(op) ? kPrLinked : -1;
+    } else {
+        site.load = site.load2 = static_cast<int8_t>(LoadTarget(op));
+        site.own = Cycles(op);
+    }
+    if (site.kind == TimingSite::kSlotDone) {
+        const uint32_t slotCycles = Cycles(code(site.insn + 2));
+        site.own = static_cast<uint8_t>(TakenAdvance(op, slotCycles) - slotCycles);
+        site.from = start;
+        return;
+    }
+    // (the register the access before loaded; a block entered: none, or PR by a call, which matters to what reads it)
+    int8_t loaded = -1;
+    if (!(start & 1)) {
+        loaded = static_cast<int8_t>(LoadTarget(code(start - 2)));
+    } else if (Reads(code(block), kPrLinked)) {
+        return;
+    }
+    PathInfo info{};
+    static Plan plan;
+    PlanPath(start, site.insn, branch, loaded, code, info, plan);
+    const uint32_t first = Physical(start) / kLineBytes;
+    if (!info.known || plan.fetches == 0) {
+        return;
+    }
+    for (uint32_t i = 0; i < plan.fetches; i++) {
+        if ((plan.fetch[i] & 1) || Physical(plan.fetch[i]) / kLineBytes != first + i) {
+            return;
+        }
+    }
+    const uint32_t at = KeepSteps(plan.op, plan.ops, plan.tail, branch);
+    if (at == kStepsMax) {
+        if (s_sitePlans.size() == kSitePlansMax) {
+            return;
+        }
+        site.steps = static_cast<uint16_t>(kStepsMax + s_sitePlans.size());
+        s_sitePlans.push_back({std::vector<Plan::Op>(plan.op, plan.op + plan.ops), plan.tail, info});
+    } else {
+        site.steps = static_cast<uint16_t>(at);
+    }
+    site.lines = static_cast<uint8_t>(plan.fetches - 1);
+    site.slot = info.slot == 1 || (info.slot == 2 && site.kind == TimingSite::kSlotAccess) ? 1 : 0;
+    site.from = start;
 }
 
 // (what Sh3Timing::Access, Taken, Stream and Walk do is said where they are declared)
@@ -1182,10 +1487,9 @@ SPELUNK_TIMING_HOT uint32_t Sh3Timing::Run(const uint32_t *fetch, uint32_t fetch
         }
         return extra;
     }
-    if (PortBusy(decode)) {
-        decode++; // (this access's turn at the port)
-    }
-    PortTake(decode);
+    return AfterPath(info, PortTurn(decode), cpuSlot, now, extra);
+}
+SPELUNK_TIMING_HOT uint32_t Sh3Timing::AfterPath(const PathInfo &info, uint64_t decode, bool cpuSlot, uint64_t now, uint32_t extra) {
     // (an access in a delay slot is made, in the plain count, before its branch's own cycle)
     const uint32_t slot = info.slot == 1 || (info.slot == 2 && cpuSlot) ? 1 : 0;
     if (decode > now + slot + extra) {
@@ -1204,27 +1508,7 @@ inline uint32_t Sh3Timing::Access(Sh3Paths &paths, uint32_t insn, uint32_t addre
     if (streamed) {
         extra += Stream(paths, insn, false, cpuSlot, now, code);
     }
-    const uint64_t t = now + extra;
-    if (!Cached(address)) {
-        extra += Single(address, bytes, write, t);
-    } else {
-        const uint32_t line = Physical(address) / kLineBytes;
-        const int w = Find(line);
-        if (w >= 0) {
-            Touch(line % kSets, static_cast<uint32_t>(w));
-            if (write) {
-                if (WriteThrough(address)) {
-                    extra += PostedWrite(now + extra);
-                } else {
-                    ways[line % kSets][w].dirty = 1;
-                }
-            }
-        } else if (write && WriteThrough(address)) {
-            extra += Area(address) == 3 ? PostedWrite(t) : Single(address, bytes, true, t); // (no line kept)
-        } else {
-            extra += Fill(address, t, write);
-        }
-    }
+    extra += Data(address, bytes, write, now + extra);
     if (write) {
         paths.Written(address, bytes);
     }
@@ -1255,8 +1539,92 @@ inline uint32_t Sh3Timing::Taken(Sh3Paths &paths, uint32_t branch, uint32_t targ
     lastTime = now + extra;
     nextDecode = now + extra;
     const uint16_t op = code(branch);
-    lastLoad = (op & 0xF000) == 0xB000 || (op & 0xF0FF) == 0x400B || (op & 0xF0FF) == 0x0003 ? kPrLinked : -1;
+    lastLoad = Links(op) ? kPrLinked : -1;
     return extra;
+}
+
+inline uint32_t Sh3Timing::SiteAccess(Sh3Paths &paths, const TimingSite &site, uint32_t address, uint32_t bytes, bool write, uint64_t now) {
+    uint32_t extra;
+    const uint64_t port = PortCase();
+    if (site.steps < kStepsMax && port < 8) {
+        extra = SiteFetch(site, now);
+        const uint64_t decode = Pipeline(site.steps, port);
+        if (decode > now + site.slot + extra) {
+            extra = static_cast<uint32_t>(decode - now - site.slot);
+        }
+    } else {
+        extra = SiteStream(site, false, now);
+    }
+    extra += Data(address, bytes, write, now + extra);
+    if (write) {
+        paths.Written(address, bytes);
+    }
+    SiteAfter(site, now + extra);
+    return extra;
+}
+inline uint32_t Sh3Timing::SiteTaken(const TimingSite &site, uint32_t target, uint64_t now) {
+    uint32_t extra;
+    const uint64_t port = PortCase();
+    if (site.steps < kStepsMax && port < 8) {
+        extra = SiteFetch(site, now);
+        const uint64_t decode = Pipeline(site.steps, port);
+        if (decode > now + extra) {
+            extra = static_cast<uint32_t>(decode - now);
+        }
+    } else {
+        extra = SiteStream(site, true, now);
+    }
+    from = target | 1;
+    lastInsn = 0;
+    lastTime = nextDecode = now + extra;
+    lastLoad = site.load;
+    return extra;
+}
+inline bool Sh3Timing::SiteAccessHeld(Sh3Paths &paths, const TimingSite &site, uint32_t address, uint32_t bytes, bool write, uint64_t now, uint32_t &extra) {
+    const uint64_t port = SiteCase(site);
+    // (main RAM through P0 or P1, the cached regions; anything else is run whole)
+    if (port >= 8 || (address & 0x7C000000u) != 0x0C000000u || (write && WriteThrough(address))) {
+        return false;
+    }
+    // (the data's line looked up after the code's, whose use order it may share)
+    const uint32_t fetched = lastFetchLine;
+    if (!SiteLinesHeld(site)) {
+        return false;
+    }
+    Way *const w = Held(Physical(address) / kLineBytes);
+    if (!w) {
+        lastFetchLine = fetched;
+        return false;
+    }
+    if (write) {
+        w->dirty = 1;
+        paths.Written(address, bytes);
+    }
+    const uint64_t decode = Pipeline(site.steps, port), plain = now + site.slot;
+    extra = decode > plain ? static_cast<uint32_t>(decode - plain) : 0;
+    SiteAfter(site, now + extra);
+    return true;
+}
+inline bool Sh3Timing::SiteTakenHeld(const TimingSite &site, uint32_t target, uint64_t now, uint32_t &extra) {
+    uint64_t decode;
+    if (site.kind == TimingSite::kSlotDone) {
+        if (from != site.from) [[unlikely]] {
+            return false;
+        }
+        decode = nextDecode + site.own;
+    } else {
+        const uint64_t port = SiteCase(site);
+        if (port >= 8 || !SiteLinesHeld(site)) [[unlikely]] {
+            return false;
+        }
+        decode = Pipeline(site.steps, port);
+    }
+    extra = decode > now ? static_cast<uint32_t>(decode - now) : 0;
+    from = target | 1;
+    lastInsn = 0;
+    lastTime = nextDecode = now + extra;
+    lastLoad = site.load;
+    return true;
 }
 
 } // namespace spelunk

@@ -182,7 +182,9 @@ sdl_static() {
 # hooks (games/<id>/src) into the code it writes, and a program whose code was translated before a hook was added
 # stops as it starts ("the hook ... was added after the game's code was translated"). From the program and the
 # entries kept in work/<id>/ (program.bin, entries.txt: tools/translate68k.sh), with no ROM set and no run; a CV1000
-# game's translation (tools/translate.py) holds no hooks and is taken as it is. all.sh does this once, before the
+# game's translation (tools/translate.py) holds no hooks, but is made again too, from its recordings
+# (work/<id>/blocks-*.txt) where they are kept: code translated before the timing sites (docs/SLOWDOWN.md) runs as it
+# did, exactly but with the slowdown's cost of then. all.sh does this once, before the
 # systems' builds, and passes TRANSLATED=1 on. A work/<id>/gen that is a link to another tree is never written
 # through: translate it there.
 translate_games() {
@@ -190,8 +192,20 @@ translate_games() {
         return 0
     fi
     for game in $GAMES; do
-        grep -qE '^hardware = (cave68k|pgm|toaplan2|psikyo) *$' "$ROOT/games/$game/game.cfg" || continue
         w="$ROOT/work/$game"
+        if ! grep -q '^hardware *=' "$ROOT/games/$game/game.cfg"; then
+            if [ -L "$w/gen" ] || ! ls "$w"/blocks-*.txt > /dev/null 2>&1; then
+                echo "$game: translated code taken as it is (no recordings here to translate again)"
+                continue
+            fi
+            echo "translating $game"
+            (cd "$ROOT" && python3 tools/translate.py --found "$w/gen" "$w"/blocks-*.txt) > /dev/null || {
+                echo "error: translating $game failed" >&2
+                exit 1
+            }
+            continue
+        fi
+        grep -qE '^hardware = (cave68k|pgm|toaplan2|psikyo) *$' "$ROOT/games/$game/game.cfg" || continue
         if [ ! -f "$w/program.bin" ] || [ ! -f "$w/entries.txt" ]; then
             echo "error: no work/$game/program.bin and entries.txt to translate $game from: tools/translate68k.sh first" >&2
             exit 1
