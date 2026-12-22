@@ -865,7 +865,9 @@ struct Sh3Timing {
         }
         for (uint32_t i = site.lines; i != 0; i--) {
             line++;
-            if (line != lastFetchLine && !Held(line)) {
+            // (not asked against lastFetchLine: the line before it is the last fetched by now. A loop that goes over a
+            // line's end and back comes to the same second line every turn, and uses it anew)
+            if (!Held(line)) {
                 return false;
             }
         }

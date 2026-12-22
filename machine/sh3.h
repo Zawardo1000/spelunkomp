@@ -460,6 +460,7 @@ public:
         shadowLog[shadowEvents & 63] = {kind, insn, address, bytes, got, want, cycles};
         shadowEvents++;
         if (got != want || !TimingScalarsEqual(memoryTiming, refTiming) ||
+            !TimingSetsEqual(memoryTiming, refTiming, insn, address) ||
             ((shadowEvents & 255) == 0 && !TimingCacheEqual(memoryTiming, refTiming))) [[unlikely]] {
             ShadowFail("event");
         }
