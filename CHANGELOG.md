@@ -3,11 +3,15 @@
 All notable changes are written here, in the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.14.0-beta.1
 
-- **Saves and settings from before are back**: a launcher update in December kept each game's things in a new folder and
-  began with an empty one, leaving the old folder unused. The old folder is now moved in, and where the game has been
-  played since, the two are joined: nothing is written over, and a file both have is kept in `earlier/`.
+Eleven more games on five more boards: Gun Frontier (Taito F2), Storm Blade and Twin Eagle II (Seta SSV), Raiden
+Fighters (Seibu SPI), Cyvern and Sengeki Striker (Kaneko Super Nova), and Samurai Aces, Gunbird, Strikers 1945, Tengai
+and Space Bomber (Psikyo), all with training features. The CV1000 games' exact slowdown costs about half of what it
+did, saving a state no longer holds the game, and Score by stage keeps your best scores in nearly every game. The port
+speaks Korean, touch movement 1:1 comes to 34 more games on Android, and saves and settings left behind by a December
+launcher update are back.
+
 ### Added
 
 - **Korean**: the features' names and descriptions, the boards' options, the launcher's pages and the notices over the
@@ -110,6 +114,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Saves and settings from before are back**: a launcher update in December kept each game's things in a new folder and
+  began with an empty one, leaving the old folder unused. The old folder is now moved in, and where the game has been
+  played since, the two are joined: nothing is written over, and a file both have is kept in `earlier/`.
 - **Sound with run-ahead on, on the Seibu SPI, Psikyo SH-2, Kaneko Super Nova and SSV boards**: in play, the input
   lag readout's frames were heard as well as the game's own, so the sound ran about twice as long, and at a change of
   run-ahead's frames a sample was lost. Only the game's own frames are heard now.
