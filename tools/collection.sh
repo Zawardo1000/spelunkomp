@@ -21,7 +21,7 @@ if [ -n "$interpreted" ]; then
     echo "warning: INTERPRETED=1: built with no translated code, on the interpreters: $interpreted" >&2
 fi
 mkdir -p "$B"
-cmake -S . -B build/games -G Ninja -DGAMES="$GAMES" -DGAMES_OUT="$PWD/build" -DCMAKE_BUILD_TYPE=Release > /dev/null
+cmake -S . -B build/games -G Ninja -DGAMES="$GAMES" -DGAMES_OUT="$PWD/build" -DCMAKE_BUILD_TYPE=Release ${CCACHE_ARGS:-} > /dev/null
 ninja -C build/games $GAMES > /dev/null
 for id in $GAMES; do
     cp -p "build/$id/$id" "$B/"
@@ -31,7 +31,7 @@ for id in $GAMES; do
     esac
 done
 cmake -S . -B "$B/build" -G Ninja -DGAME="$(basename "$(dirname "$(ls games/*/game.cfg | head -1)")")" -DCOLLECTION=ON \
-    -DCMAKE_BUILD_TYPE=Release > /dev/null
+    -DCMAKE_BUILD_TYPE=Release ${CCACHE_ARGS:-} > /dev/null
 ninja -C "$B/build" spelunkomp-launcher > /dev/null
 cp -p "$B/build/spelunkomp-launcher" "$B/"
 # (the launcher's Tools: the scene diorama beside the programs, tools/diorama)

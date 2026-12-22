@@ -151,11 +151,13 @@ sdl_source() {
     fi
     python3 "$ROOT/tools/release/patch_sdl.py" "$DEPS/SDL3-$SDL_VERSION"
 }
-# ccache across releases, per target (CCACHE_BASE defaults to $ROOT/build/ccache)
+# ccache across releases, per target, shared by every tree of this repository (CCACHE_BASE, by default
+# ~/.cache/spelunkomp/ccache, where `make`'s is too, as dev: a release built in a new worktree finds what the last one
+# compiled; cps2recomp's layout)
 setup_ccache() {
     CCACHE_ARGS=""
     if command -v ccache >/dev/null 2>&1 && [ "${NO_CCACHE:-}" != 1 ]; then
-        export CCACHE_DIR="${CCACHE_BASE:-$ROOT/build/ccache}/$1"
+        export CCACHE_DIR="${CCACHE_BASE:-$HOME/.cache/spelunkomp/ccache}/$1"
         export CCACHE_BASEDIR="${CCACHE_BASEDIR:-$ROOT}"
         export CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-4G}"
         mkdir -p "$CCACHE_DIR"

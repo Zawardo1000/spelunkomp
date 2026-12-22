@@ -22,6 +22,18 @@
 GAME ?= mushisam
 BUILD_TYPE ?= Release
 CMAKE_FLAGS ?=
+# ccache, where there is one (NO_CCACHE=1: not): one cache for every tree of this repository, on this machine and on
+# the fleet worker alike (~/.cache/spelunkomp/ccache/dev; the releases' are beside it, one a system: tools/release/lib.sh),
+# so a build after a change compiles only what the change touched, even in a new worktree. (cps2recomp's layout)
+CCACHE_ARGS := $(if $(NO_CCACHE),,$(if $(shell command -v ccache 2>/dev/null),-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache))
+ifneq ($(CCACHE_ARGS),)
+export CCACHE_DIR ?= $(HOME)/.cache/spelunkomp/ccache/dev
+export CCACHE_BASEDIR ?= $(CURDIR)
+export CCACHE_MAXSIZE ?= 4G
+else
+CCACHE_ARGS := -UCMAKE_C_COMPILER_LAUNCHER -UCMAKE_CXX_COMPILER_LAUNCHER
+endif
+export CCACHE_ARGS
 GAMES := $(notdir $(patsubst %/game.cfg,%,$(wildcard games/*/game.cfg)))
 
 .PHONY: all game games launcher audit check-common check-catalog smoke check collection app android
@@ -29,15 +41,15 @@ GAMES := $(notdir $(patsubst %/game.cfg,%,$(wildcard games/*/game.cfg)))
 all: game
 
 game:
-	cmake -S . -B build/$(GAME) -G Ninja -DGAME=$(GAME) -DCMAKE_BUILD_TYPE=$(BUILD_TYPE) $(CMAKE_FLAGS)
+	cmake -S . -B build/$(GAME) -G Ninja -DGAME=$(GAME) -DCMAKE_BUILD_TYPE=$(BUILD_TYPE) $(CCACHE_ARGS) $(CMAKE_FLAGS)
 	ninja -C build/$(GAME) game
 
 games:
-	cmake -S . -B build/games -G Ninja -DGAME=$(GAME) -DGAMES="$(GAMES)" -DGAMES_OUT=$(CURDIR)/build -DCMAKE_BUILD_TYPE=$(BUILD_TYPE) $(CMAKE_FLAGS)
+	cmake -S . -B build/games -G Ninja -DGAME=$(GAME) -DGAMES="$(GAMES)" -DGAMES_OUT=$(CURDIR)/build -DCMAKE_BUILD_TYPE=$(BUILD_TYPE) $(CCACHE_ARGS) $(CMAKE_FLAGS)
 	ninja -C build/games $(GAMES)
 
 launcher:
-	cmake -S . -B build/collection/build -G Ninja -DGAME=$(GAME) -DCOLLECTION=ON -DCMAKE_BUILD_TYPE=$(BUILD_TYPE) $(CMAKE_FLAGS)
+	cmake -S . -B build/collection/build -G Ninja -DGAME=$(GAME) -DCOLLECTION=ON -DCMAKE_BUILD_TYPE=$(BUILD_TYPE) $(CCACHE_ARGS) $(CMAKE_FLAGS)
 	ninja -C build/collection/build launcher
 
 audit:

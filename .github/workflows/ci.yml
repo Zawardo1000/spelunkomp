@@ -38,6 +38,10 @@ jobs:
       - run: tools/romdat.py --check # (dat/spelunkomp.dat, for ROM managers, is as the games' game.cfg list their sets)
 
   build-unix:
+    # (the compiler's cache in the workspace, as on Windows: make's own is ~/.cache/spelunkomp, a developer's)
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 5G
     strategy:
       fail-fast: false
       matrix:
@@ -78,7 +82,7 @@ jobs:
       # (the compiler's objects, kept between runs: every game's build compiles the same boards)
       - uses: actions/cache@v4
         with:
-          path: ${{ runner.os == 'macOS' && '~/Library/Caches/ccache' || '~/.cache/ccache' }}
+          path: .ccache
           key: ccache-${{ matrix.os }}-${{ github.run_id }}
           restore-keys: ccache-${{ matrix.os }}-
       # (a pull request: the games it touches, tools/affected_games.sh; a push to main: every game)
