@@ -129,7 +129,6 @@ private:
     static constexpr uint32 kNowhere = 0xFFFFFFFFu;
     uint32 Ps3ToPs5(uint32 a) const;
     std::vector<uint8_t> m_kept[kKept];
-    size_t m_keptSound[kKept] = {};
     struct Sound;
     std::unique_ptr<Sound> m_sound;
     bool m_vblankIrq = false;

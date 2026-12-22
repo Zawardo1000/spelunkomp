@@ -691,15 +691,11 @@ void Skns::KeepNow(bool, int which) {
     m_kept[which].clear();
     Archive ar(m_kept[which], true);
     Serialize(ar);
-    m_keptSound[which] = ymz.out.size();
 }
 
 void Skns::PutBack(int which, bool) {
     Archive ar(m_kept[which], false);
     Serialize(ar);
-    if (ymz.out.size() > m_keptSound[which]) {
-        ymz.out.resize(m_keptSound[which]);
-    }
 }
 
 void Skns::SetAside(Aside &to) {
