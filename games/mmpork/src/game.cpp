@@ -206,10 +206,13 @@ const Game &ThisGame() {
         f.unlocks = {{mmpork::kManpukuUnlocked}, {mmpork::kHaraharaUnlocked}};
         f.unlockWords = "Manpuku mode (hold up as Start is pressed) and Harahara mode (hold down)";
         Game g = shmup::MakeGame(mmpork::kCredits, f);
-        // (the score by stage: a real game's stages begun, which the attract show's demonstrations leave 0)
+        // (the score by stage: where a real game's script is, past the "begin stage" of the stage played; the attract
+        // show's demonstrations, and the time between games, leave it 0)
         static constexpr auto stagePlayed = [](const Board &board) {
-            const int begun = board.ram[mmpork::kStagesBegun & (SH3::kRamSize - 1)];
-            return begun >= 1 && begun <= mmpork::kStages ? begun - 1 : -1;
+            const uint32_t at = Long(board, mmpork::kScriptPlace) - (mmpork::kFirstStage + 2);
+            return at % mmpork::kBeginStageSize == 0 && at / mmpork::kBeginStageSize < static_cast<uint32_t>(mmpork::kStages)
+                       ? static_cast<int>(at / mmpork::kBeginStageSize)
+                       : -1;
         };
         g.score = [](const Board &board) -> long long { return stagePlayed(board) >= 0 ? static_cast<long long>(Long(board, mmpork::kScore1)) : -1; };
         g.stage = [](const Board &board) { return stagePlayed(board); };

@@ -57,9 +57,10 @@ constexpr uint32_t kBeginStage = 0x0C0769E0u;
 constexpr uint32_t kScript = 0x0C515338u;
 constexpr uint32_t kFirstStage = 0x0C110BF6u;
 constexpr int kBeginStageSize = 6;
-// The stages a real game has begun (a byte: 0 through the ship's arrival and the attract show, 1 in the first stage;
-// back to 0 at a game's end; found 2026-12-22 by RAM dumps), and how many stages there are
-constexpr uint32_t kStagesBegun = 0x0C513518u;
+// Where a real game's script is while a stage plays (a long: just past that stage's "begin stage", its argument at
+// kFirstStage + 6 * the stage; 0 through the attract show and between games; found 2026-12-22 by RAM dumps of a long
+// game: 0x0C110BF8 in the first stage, 0x0C110BFE in the second), and how many stages there are
+constexpr uint32_t kScriptPlace = 0x0C53EE30u;
 constexpr int kStages = 5;
 // The sound chip's sequences a boss comes on to: 2 as it arrives and 3 its theme in stages 1 to 4, 23 and 24 the last stage's (found by listing the sequences
 // started through a game played with the ship out of harm; 19/20 and 21/22 are the stages' middle bosses, left out)
