@@ -54,4 +54,38 @@ constexpr uint32_t kEnemies = 0x100ACC, kEnemyCount = 100;
 constexpr uint32_t kShots = 0x10070C, kShotCount = 30;
 constexpr uint32_t kRecordSize = 0x20;
 
+// Respawn in place (respawn.cpp), by Japhei, from their port of Grind Stormer: its places there, found again here (the
+// same code, moved, and its RAM 6 bytes lower from 1005DC on)
+// A ship lost: its sounds stopped (2B48, the bsr), then at the death's end (2C74, a routine: the ships already taken)
+// the game over flagged (1005DB bit 5) and the player's task ended, or, with ships left, the stage restarted from
+// the checkpoint
+constexpr uint32_t kDeathSounds = 0x002B48, kDeathSoundsDone = 0x002B4C;
+constexpr uint32_t kDeathEnd = 0x002C74, kDeathEndNext = 0x002C7C;
+constexpr uint32_t kGameOverFlags = 0x1005DB;
+constexpr uint32_t kShipsWord = 0x10063A;
+// The game over's sounds stopped and its tune (0FBC to 0FC8), the continue screen's stop and its own tune (0CCA, 0CF6)
+constexpr uint32_t kGameOverSounds = 0x000FBC, kGameOverSoundsDone = 0x000FC8;
+constexpr uint32_t kCountdownStop = 0x000CCA, kCountdownStopDone = 0x000CCE;
+constexpr uint32_t kCountdownTune = 0x000CF6, kCountdownTuneDone = 0x000CFE;
+// A continue taken (0DA2, in the countdown's task, A5 its slot): the sounds stopped, a tune, the credit's line cleared
+// (1003B6), the task ended, then the restart from the checkpoint. The instructions after it, each reached only from
+// here, are where the steps of the continue come back to
+constexpr uint32_t kContinued = 0x000DA2;
+constexpr uint32_t kContinueStep1 = 0x000DA6, kContinueStep2 = 0x000DAA, kContinueStep3 = 0x000DAE;
+constexpr uint32_t kContinueStep4 = 0x000DB4;
+constexpr uint32_t kCreditShown = 0x1003B6;
+// The game's routines: tiles filled (D0 the tile, D1 the place, D2 columns - 1, D3 rows - 1), a task started (D0 its
+// number), the ship set up as at a stage's start (A5 the player's task's slot, its byte 3 bit 0: set up already)
+constexpr uint32_t kFillTiles = 0x005898, kStartTask = 0x006038, kSetUpShip = 0x0021E2;
+// What the countdown drew: GAME OVER, CONTINUE? and the count (13 by 3 tiles), CREDIT n (6 by 1)
+constexpr uint32_t kCountdownText = 0x1056, kCreditText = 0x1182;
+// The game's state (a word: 4, playing; 5, the attract show's demonstration; 7, the countdown, and play after it), the
+// stage's task's flags (task 1: bit 6, held) and the player's task's slot (task 2)
+constexpr uint32_t kGameState = 0x1005DC, kStatePlaying = 4, kStateDemo = 5;
+constexpr uint32_t kStageTaskFlags = 0x100012, kPlayerTask = 0x100022, kPlayerTaskNumber = 2;
+// The ship's blinking after a shield is lost (a byte: frames), and "player down" (a word: the HUD's bar hidden,
+// enemies and bosses waiting), cleared on the board by the restart's RAM wipe
+constexpr uint32_t kShipBlink = 0x10060F;
+constexpr uint32_t kPlayerDown = 0x102122;
+
 } // namespace spelunk::vfive
