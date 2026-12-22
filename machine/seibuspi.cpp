@@ -669,7 +669,6 @@ void SeibuSpi::Serialize(Archive &ar) {
 }
 
 void SeibuSpi::KeepNow(bool, int which) {
-    m_keptSound[which] = soundOut.size();
     m_kept[which].clear();
     Archive ar(m_kept[which], true);
     Serialize(ar);
@@ -681,9 +680,6 @@ void SeibuSpi::PutBack(int which, bool) {
     }
     Archive ar(m_kept[which], false);
     Serialize(ar);
-    if (soundOut.size() > m_keptSound[which]) {
-        soundOut.resize(m_keptSound[which]);
-    }
 }
 
 void SeibuSpi::SetAside(Aside &to) {

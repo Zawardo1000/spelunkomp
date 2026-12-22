@@ -10,6 +10,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
   played since, the two are joined: nothing is written over, and a file both have is kept in `earlier/`.
 ### Added
 
+- **Seta's SSV board, with Storm Blade**, from Japhei's Storm Blade PC port: its V60, ES5506 and ST010 cores and its
+  picture. Free play, straight to the title, the board's settings, and the training features: Start at stage, Straight
+  to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes; and Japhei's Continue in the final stage
+  ([docs/SSV.md](docs/SSV.md)).
 - **Seibu's SPI board, with Raiden Fighters.** A 386 of its own (tested against SingleStepTests' recordings of a real
   chip), the YMF271 sound chip, and the board's decryption of its graphics. The samples the game takes
   minutes to copy into the board's flash at its first start are put there as it loads. Free play, straight to the
@@ -52,6 +56,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Sound with run-ahead on, on the Seibu SPI, Psikyo SH-2, Kaneko Super Nova and SSV boards**: in play, the input
+  lag readout's frames were heard as well as the game's own, so the sound ran about twice as long, and at a change of
+  run-ahead's frames a sample was lost. Only the game's own frames are heard now.
 - **Gadgets beside a wide picture**: Deathsmiles, MegaBlack Label and Akai Katana filling a 16:9 screen left less than a
   panel's width at the sides and showed none. The panels are drawn smaller there, so they fit; the picture is as it was.
 - **Score by stage** counts the bonus of a stage's end in the stage it was made in, also in Mushihimesama and
