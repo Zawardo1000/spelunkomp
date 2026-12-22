@@ -117,6 +117,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **CV1000 sound: the YMZ770 sample clock** keeps the exact fraction of a CPU cycle when a phrase changes its sample
   rate, instead of dropping it at each change; the phase is saved with the state. CV1000 save states and replays made
   by earlier versions are refused, as their layout is another.
+- **CV1000 sound: the AMM decoder's 16-bit samples** are rounded to the nearest step (halves away from zero) instead
+  of adding 0.5 and truncating toward zero, which left negative samples up to half a step out; the decoder now
+  meets ISO/IEC 13818-4's full accuracy limits on the Layer II conformance streams it takes (tests 24-31, 34, 35).
 
 ## 0.13.0-beta.1
 
