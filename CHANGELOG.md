@@ -10,6 +10,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
   played since, the two are joined: nothing is written over, and a file both have is kept in `earlier/`.
 ### Added
 
+- **Korean**: the features' names and descriptions, the boards' options, the launcher's pages and the notices over the
+  picture, beside Spanish and Brazilian Portuguese; and the shared menu's and launcher's Korean corrected. The games'
+  own words are as they were.
 - **Seibu's SPI board, with Raiden Fighters.** A 386 of its own (tested against SingleStepTests' recordings of a real
   chip), the YMF271 sound chip, and the board's decryption of its graphics. The samples the game takes
   minutes to copy into the board's flash at its first start are put there as it loads. Free play, straight to the

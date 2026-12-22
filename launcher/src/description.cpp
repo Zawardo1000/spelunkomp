@@ -94,14 +94,15 @@ launcher::Description describe_game(const char *config) {
         std::istringstream names(parents);
         std::string one, list;
         while (names >> one) {
-            list += (list.empty() ? "" : " and ") + one + ".zip or .7z";
+            const std::string either = port::Compose("{}.zip or .7z", {one});
+            list = list.empty() ? either : port::Compose("{} and {}", {list, either});
         }
         if (!list.empty()) {
-            beside = ", with " + list + " beside it if it is a split set";
+            beside = port::Compose(", with {} beside it if it is a split set", {list});
         }
     }
     // (a set the player makes, as a hack's from its patcher: how, game.cfg's rom_how)
-    const std::string how = get("rom_how").empty() ? std::string() : " " + get("rom_how");
+    const std::string how = get("rom_how").empty() ? std::string() : port::Compose(" {}", {get("rom_how")});
     launcher::Description d;
     d.original = "in the arcade";
     d.icon_png = kIconPng; // (assets/icon: the window's, and beside the name in the top bar)
@@ -118,15 +119,16 @@ launcher::Description describe_game(const char *config) {
     d.file_heading = "ROM SET";
 #ifdef __ANDROID__
     // (Android: the set is copied into the app's folder; the screen's controls have a Menu button, and Back opens it)
-    d.file_intro = keep("Choose your own copy of the game: the arcade ROM set " + set + ".zip or .7z (" + name + ")" + beside +
-                        ". Only this version works." + how + " It is copied into the app's folder.\n\nWhile playing, Back or the screen's "
-                        "Menu button, or Guide (or Start and Select together) on a gamepad, opens the in-game menu.");
-    d.file_empty = keep("None chosen. Choose " + set + ".zip or " + set + ".7z.");
+    d.file_intro = keep(port::Compose("Choose your own copy of the game: the arcade ROM set {}.zip or .7z ({}){}. Only this version works.{} It "
+                                      "is copied into the app's folder.\n\nWhile playing, Back or the screen's Menu button, or Guide (or "
+                                      "Start and Select together) on a gamepad, opens the in-game menu.",
+                                      {set, name, beside, how}));
+    d.file_empty = keep(port::Compose("None chosen. Choose {}.zip or {}.7z.", {set, set}));
 #else
-    d.file_intro = keep("Choose your own copy of the game: the arcade ROM set " + set + ".zip or .7z (" + name +
-                        ")" + beside + ". Only this version works." + how +
-                        " The files stay where they are: the launcher only reads them.");
-    d.file_empty = keep("None chosen. Drop " + set + ".zip or .7z here, or choose it.");
+    d.file_intro = keep(port::Compose("Choose your own copy of the game: the arcade ROM set {}.zip or .7z ({}){}. Only this version works.{} "
+                                      "The files stay where they are: the launcher only reads them.",
+                                      {set, name, beside, how}));
+    d.file_empty = keep(port::Compose("None chosen. Drop {}.zip or .7z here, or choose it.", {set}));
 #endif
     d.file_not_set_up = "The game isn't set up yet. Open the launcher (without --play) once to choose your ROM set.";
     d.file_filter = {"ROM set (zip, 7z)", "zip;7z"};
@@ -144,8 +146,8 @@ launcher::Description describe_game(const char *config) {
             check.result = launcher::FileCheck::Result::Good;
             check.message = name;
         } else {
-            check.message = "Not usable: " + message + ". This port needs the set " + set + " (" + name +
-                            ")" + beside + ". Other versions of the game will not work.";
+            check.message = port::Compose("Not usable: {}. This port needs the set {} ({}){}. Other versions of the game will not work.",
+                                          {message, set, name, beside});
         }
         return check;
     };

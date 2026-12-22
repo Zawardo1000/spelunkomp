@@ -2136,7 +2136,7 @@ int main(int argc, char **argv) {
     int noteFrames = 0;
     std::string replayCorner; // (a replay's or recording's time this frame, in the top left corner: Replay time's or Recording time's Corner)
     auto say = [&](const std::string &words) {
-        note = words;
+        note = recomp::i18n::Tr(words); // (in the player's language, where its table has it)
         noteFrames = 90;
     };
     int rendererNoted = rendererAtStart; // (the Renderer setting as last seen: a change in the menu is said once)
@@ -2215,7 +2215,7 @@ int main(int argc, char **argv) {
         std::vector<uint8_t> head(1024);
         FILE *f = OpenFile(replayPath(slot), "rb");
         if (!f) {
-            return std::to_string(slot) + "  (empty)";
+            return recomp::i18n::TrFormat("{}  (empty)", {std::to_string(slot)});
         }
         head.resize(fread(head.data(), 1, head.size(), f));
         fclose(f);
@@ -2225,7 +2225,7 @@ int main(int argc, char **argv) {
             // (0.9.0-beta.1's, format 2, still played: its length read past its state, its time the file's own)
             port::ReplayFileHead old;
             if (!port::ReadReplayFileHead(replayPath(slot), old) || old.version != 2 || old.stateHeader != stateHeader) {
-                return std::to_string(slot) + "  (another version)";
+                return recomp::i18n::TrFormat("{}  (another version)", {std::to_string(slot)});
             }
             info.frames = old.frames;
             std::error_code error;
@@ -3103,7 +3103,7 @@ int main(int argc, char **argv) {
         const std::string path = folder + name + ".png";
         if (WritePng(path.c_str(), out.data(), static_cast<uint32_t>(w), static_cast<uint32_t>(h))) {
             fprintf(stderr, "screenshot: %s\n", path.c_str());
-            say("SCREENSHOT SAVED  screenshots/" + name + ".png");
+            say(recomp::i18n::TrFormat("SCREENSHOT SAVED  {}", {"screenshots/" + name + ".png"}));
         } else {
             fprintf(stderr, "screenshot: could not write %s\n", path.c_str());
             say("SCREENSHOT NOT SAVED");
@@ -3275,7 +3275,7 @@ int main(int argc, char **argv) {
         std::filesystem::create_directories(u8(folder), error);
         std::filesystem::copy_file(u8(from), u8(folder + name), std::filesystem::copy_options::overwrite_existing, error);
         fprintf(stderr, "replay: %s kept as %s%s%s\n", from.c_str(), folder.c_str(), name.c_str(), error ? " (NOT copied)" : "");
-        say(error ? "REPLAY NOT KEPT" : "REPLAY KEPT  " + name);
+        say(error ? "REPLAY NOT KEPT" : recomp::i18n::TrFormat("REPLAY KEPT  {}", {name}));
     };
     // (Side art's pictures are made only by the launcher's Tools > Make side art, never by the game as it plays:
     // port/side_art.h. sideArtMaking and exportWanted stay for a run started elsewhere)
@@ -3283,7 +3283,7 @@ int main(int argc, char **argv) {
     auto picturesFolder = [&]() { return (savesFolder.empty() ? std::string(".") : savesFolder) + "/exports/pictures/"; };
     auto exportPictures = [&]() {
         const int n = port::ExportSideArt(sideArtFolder, sideArtPlan, picturesFolder(), config.count("name") ? config["name"] : gameId);
-        say(n > 0 ? std::to_string(n) + (n == 1 ? " PICTURE" : " PICTURES") + " EXPORTED TO EXPORTS/PICTURES"
+        say(n > 0 ? recomp::i18n::TrFormat(n == 1 ? "{} PICTURE EXPORTED TO EXPORTS/PICTURES" : "{} PICTURES EXPORTED TO EXPORTS/PICTURES", {std::to_string(n)})
                   : "THE PICTURES COULD NOT BE EXPORTED");
     };
     // (the Capture tab's Export pictures: at once when made, else once they are)
@@ -4078,7 +4078,7 @@ int main(int argc, char **argv) {
         if (!waitingHost->Begin(netGame, why)) {
             waitingHost.reset();
             fprintf(stderr, "online: %s\n", why.c_str());
-            hostNote = "COULDN'T HOST: " + why;
+            hostNote = recomp::i18n::TrFormat("COULDN'T HOST: {}", {recomp::i18n::Tr(why)});
             hostNoteUntil = tick + 300;
             setHostRow(false);
             return;
@@ -4684,9 +4684,9 @@ int main(int argc, char **argv) {
         if (press & recomp::kStateSave) {
             const bool saved = saveState(slot);
             menu.ForgetSlots();
-            say(saved ? "STATE SAVED  SLOT " + std::to_string(slot) : "STATE NOT SAVED");
+            say(saved ? recomp::i18n::TrFormat("STATE SAVED  SLOT {}", {std::to_string(slot)}) : "STATE NOT SAVED");
         } else if (press & recomp::kStateLoad) {
-            say(loadState(slot) ? "STATE LOADED  SLOT " + std::to_string(slot) : "NO STATE IN SLOT " + std::to_string(slot));
+            say(recomp::i18n::TrFormat(loadState(slot) ? "STATE LOADED  SLOT {}" : "NO STATE IN SLOT {}", {std::to_string(slot)}));
         } else if (press & (recomp::kStateSlotPrev | recomp::kStateSlotNext)) {
             menu.SetSlot(slot + (press & recomp::kStateSlotNext ? 1 : -1));
             say(upper(menu.SlotLine(menu.Slot())));
@@ -4703,7 +4703,7 @@ int main(int argc, char **argv) {
         canvasSize(w, h);
         hud.Begin(w, h, menuTurnNow(), compactMenu());
         hud.Opacity(overlayOpacity());
-        hud.Text(0.5f, 0.45f, 0, "RESUMING IN " + std::to_string(left), 0xFFB469FFu); // (pink: red in the low byte)
+        hud.Text(0.5f, 0.45f, 0, recomp::i18n::TrFormat("RESUMING IN {}", {std::to_string(left)}), 0xFFB469FFu); // (pink: red in the low byte)
         hud.Changed();
         hw.SetOverlay(hud);
         if (shading) {
@@ -5060,7 +5060,7 @@ int main(int argc, char **argv) {
             port::Netplay *host = waitingHost.get();
             if (host->Waiting(netGame, why) < 0 && waitingHost.get() == host) {
                 fprintf(stderr, "online: stopped hosting: %s\n", why.c_str());
-                hostNote = "STOPPED HOSTING: " + why;
+                hostNote = recomp::i18n::TrFormat("STOPPED HOSTING: {}", {recomp::i18n::Tr(why)});
                 hostNoteUntil = tick + 300;
                 stopHosting();
             }
@@ -5100,7 +5100,7 @@ int main(int argc, char **argv) {
             }
             if (state < 0 && hostedFromMenu) {
                 fprintf(stderr, "online: %s\n", why.c_str());
-                hostNote = "STOPPED HOSTING: " + why;
+                hostNote = recomp::i18n::TrFormat("STOPPED HOSTING: {}", {recomp::i18n::Tr(why)});
                 hostNoteUntil = tick + 300;
                 backToSolo(false);
                 continue;
@@ -5301,7 +5301,7 @@ int main(int argc, char **argv) {
                 canvasSize(w, h);
                 hud.Begin(w, h, menuTurnNow(), compactMenu());
                 hud.Opacity(overlayOpacity());
-                hud.Note(("STOPPED  FRAME " + std::to_string(frameCount)).c_str());
+                hud.Note(recomp::i18n::TrFormat("STOPPED  FRAME {}", {std::to_string(frameCount)}).c_str());
                 hud.Changed();
                 hw.SetOverlay(hud);
                 if (shading) {
@@ -5376,7 +5376,7 @@ int main(int argc, char **argv) {
             if (unseenFrames++ == 0 && audio) {
                 SDL_ClearAudioStream(audio);
             }
-            note = "ON THE WAY THERE...";
+            note = recomp::i18n::Tr("ON THE WAY THERE...");
             noteFrames = 2;
         } else if (unseenFrames) {
             // (there: this is where practice begins)
@@ -5400,7 +5400,7 @@ int main(int argc, char **argv) {
         }
         const bool fast = (tools & port::kFastBit) != 0;
         if (fast && !unseen) {
-            note = "FAST FORWARD";
+            note = recomp::i18n::Tr("FAST FORWARD");
             noteFrames = 2;
         }
         const uint32_t toolsPressed = tools & ~toolsBefore;
@@ -5670,7 +5670,7 @@ int main(int argc, char **argv) {
             if (noteFrames <= 2) {
                 if (replayRun.hintFrames < 240) {
                     replayRun.hintFrames++; // (its first seconds: the keys it has)
-                    note = "REPLAY  LEFT, RIGHT: 10 S   START: TAKE OVER";
+                    note = recomp::i18n::Tr("REPLAY  LEFT, RIGHT: 10 S   START: TAKE OVER");
                     noteFrames = 2;
                 } else if (where == 0) {
                     note = words;
@@ -5793,7 +5793,7 @@ int main(int argc, char **argv) {
                     replayRun.differs = true;
                     const int at = static_cast<int>(b * kReplayBlock * std::chrono::duration<double>(Hw::kFrameTime).count());
                     fprintf(stderr, "replay: not as recorded from frame %llu\n", static_cast<unsigned long long>(replayRun.start + b * kReplayBlock));
-                    say("NOT AS RECORDED FROM " + std::to_string(at / 60) + ":" + (at % 60 < 10 ? "0" : "") + std::to_string(at % 60));
+                    say(recomp::i18n::TrFormat("NOT AS RECORDED FROM {}", {std::to_string(at / 60) + ":" + (at % 60 < 10 ? "0" : "") + std::to_string(at % 60)}));
                 }
             }
         }
@@ -5847,7 +5847,7 @@ int main(int argc, char **argv) {
                 canvasSize(w, h);
                 hud.Begin(w, h, menuTurnNow(), compactMenu());
                 hud.Opacity(overlayOpacity());
-                hud.Text(0.5f, 0.5f, 0, "STRAIGHT TO THE TITLE...", 0xFFB0B0B0u);
+                hud.Text(0.5f, 0.5f, 0, recomp::i18n::Tr("STRAIGHT TO THE TITLE..."), 0xFFB0B0B0u);
                 hud.Changed();
                 shown.assign(static_cast<size_t>(w) * h, 0xFF000000u);
                 hud.Over(shown.data());
@@ -5910,7 +5910,7 @@ int main(int argc, char **argv) {
             hud.Begin(canvasW, canvasH, menuTurnNow(), compactMenu());
             hud.Opacity(overlayOpacity());
             if (paused) {
-                hud.Note(("STOPPED  FRAME " + std::to_string(frameCount)).c_str()); // (a frame on: which it is)
+                hud.Note(recomp::i18n::TrFormat("STOPPED  FRAME {}", {std::to_string(frameCount)}).c_str()); // (a frame on: which it is)
             } else if (noteFrames > 0) {
                 noteFrames--;
                 hud.Note(note.c_str());
@@ -5968,8 +5968,8 @@ int main(int argc, char **argv) {
             if (waitingHost) {
                 const std::string &code = waitingHost->code;
                 hud.Text(0.5f, 0.955f, 0,
-                         code.empty() ? "HOSTING  UDP PORT " + std::to_string(hostSettings.port)
-                                      : "HOSTING  CODE " + code + (waitingHost->Listed() ? "  IN THE LOBBY" : ""),
+                         code.empty() ? recomp::i18n::TrFormat("HOSTING  UDP PORT {}", {std::to_string(hostSettings.port)})
+                                      : recomp::i18n::TrFormat(waitingHost->Listed() ? "HOSTING  CODE {}  IN THE LOBBY" : "HOSTING  CODE {}", {code}),
                          0xFF78E660u);
             } else if (!netOn && tick < hostNoteUntil) {
                 hud.Text(0.5f, 0.955f, 0, hostNote, 0xFF40FFFFu);
