@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Its catalog entry: recomp-common/launcher/catalog/README.md
+schema = 1
+id = "kingdmgp"
+title = "Kingdom Grandprix"
+series = ["Mahou Daisakusen"]
+released = "1994"
+developer = ["Raizing", "Eighting"]
+board = "toaplan2"
+genre = "shmup"
+subgenre = ["vertical"]
+players = { max = 2, simultaneous = true, coop = true, versus = false }
+orientation = "vertical"
+controls = { stick = "8-way", buttons = 2 }
+status = "beta"

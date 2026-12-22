@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Its catalog entry: recomp-common/launcher/catalog/README.md
+schema = 1
+id = "cyvern"
+title = "Cyvern"
+released = "1998"
+developer = ["Kaneko"]
+board = "skns"
+genre = "shmup"
+subgenre = ["vertical"]
+players = { max = 2, simultaneous = true, coop = true, versus = false }
+orientation = "vertical"
+controls = { stick = "8-way", buttons = 3 }
+status = "beta"

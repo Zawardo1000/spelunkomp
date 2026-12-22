@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Its catalog entry: recomp-common/launcher/catalog/README.md
+schema = 1
+id = "ddonpach"
+title = "DoDonPachi"
+series = ["DoDonPachi"]
+released = "1997-02-05"
+developer = ["Cave"]
+publisher = ["Atlus"]
+board = "cave68k"
+genre = "shmup"
+subgenre = ["vertical", "bullet-hell"]
+players = { max = 2, simultaneous = true, coop = true, versus = false }
+orientation = "vertical"
+controls = { stick = "8-way", buttons = 3 }
+status = "beta"

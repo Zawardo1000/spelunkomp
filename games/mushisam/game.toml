@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Its catalog entry: recomp-common/launcher/catalog/README.md
+schema = 1
+id = "mushisam"
+title = "Mushihimesama"
+series = ["Mushihimesama"]
+released = "2004-10-12"
+developer = ["Cave"]
+publisher = ["AMI"]
+board = "cv1000"
+genre = "shmup"
+subgenre = ["vertical", "bullet-hell"]
+players = { max = 2, simultaneous = true, coop = true, versus = false }
+orientation = "vertical"
+controls = { stick = "8-way", buttons = 3 }
+status = "beta"
