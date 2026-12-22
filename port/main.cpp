@@ -62,6 +62,7 @@
 #include "shading.h"
 #include "sound_filter.h"
 #include "state_file.h"
+#include "state_saver.h"
 #if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
 #include "soundtrack.h"
 #endif
@@ -2248,8 +2249,13 @@ int main(int argc, char **argv) {
         snprintf(words, sizeof words, "%d  %d:%02d  %s", slot, seconds / 60, seconds % 60, stamp);
         return std::string(words);
     };
+    // (the board copied here; compressed and written by the saver's thread, so the game does not stand still for it:
+    // port/state_saver.h. One that could not be written is said when it is known: stateResults)
+    port::StateSaver stateSaver;
+    size_t stateSize = 0; // (the last one's: its room made at once)
     auto saveState = [&](int slot) {
         std::vector<uint8_t> data;
+        data.reserve(stateSize + stateSize / 16);
         Archive ar(data, true);
         uint64_t length = stateHeader.size();
         ar.Pod(length);
@@ -2257,20 +2263,7 @@ int main(int argc, char **argv) {
         ar.Bytes(header.data(), header.size());
         hw.BeforeSave();
         board->Serialize(ar);
-        std::vector<uint8_t> packed;
-        if (!PackState(data, packed)) {
-            return false;
-        }
-        const std::string path = statePath(slot), temp = path + ".new";
-        FILE *f = OpenFile(temp, "wb");
-        if (!f) {
-            return false;
-        }
-        const bool wrote = fwrite(packed.data(), 1, packed.size(), f) == packed.size();
-        fclose(f);
-        if (!wrote || !ReplaceFileWith(temp, path)) {
-            return false;
-        }
+        stateSize = data.size();
         stateScores[slot] = gadgets.Scores();
         // (beside it, what the menu says of the slot: the stage and score, and the picture as the player sees it)
         std::string where;
@@ -2291,13 +2284,22 @@ int main(int argc, char **argv) {
         int w = 0, h = 0;
         canvasSize(w, h);
         TurnTo(screen.data(), turnNow(), w, h, turned);
-        recomp::slots::Write(path, where, turned.data(), w, h, w, recomp::slots::Pixels::Abgr);
-        return true;
+        port::StateSaver::Job job;
+        job.slot = slot;
+        job.path = statePath(slot);
+        job.state = std::make_shared<const std::vector<uint8_t>>(std::move(data));
+        job.where = std::move(where);
+        job.screen = std::move(turned);
+        job.width = w;
+        job.height = h;
+        stateSaver.Save(std::move(job));
     };
     auto loadState = [&](int slot) {
         aheadForget(); // (frames run ahead are not the state's)
         std::vector<uint8_t> data;
-        if (!ReadWholeFile(statePath(slot), data) || !UnpackState(data)) {
+        if (const port::StateSaver::Bytes waiting = stateSaver.Waiting(statePath(slot))) {
+            data = *waiting; // (saved a moment ago, its file not written yet)
+        } else if (!ReadWholeFile(statePath(slot), data) || !UnpackState(data)) {
             return false;
         }
         Archive ar(data, false);
@@ -3461,11 +3463,8 @@ int main(int argc, char **argv) {
     auto handleChosen = [&](const recomp::Menu::Chosen &chosen) {
         switch (chosen.kind) {
         case recomp::Menu::Chosen::Save:
-            if (saveState(menu.Slot())) {
-                menu.Close();
-            } else {
-                menu.Note("The state could not be saved.");
-            }
+            saveState(menu.Slot());
+            menu.Close();
             break;
         case recomp::Menu::Chosen::Load:
             if (loadState(menu.Slot())) {
@@ -4689,14 +4688,28 @@ int main(int argc, char **argv) {
         };
         const int slot = menu.Slot();
         if (press & recomp::kStateSave) {
-            const bool saved = saveState(slot);
+            saveState(slot);
             menu.ForgetSlots();
-            say(saved ? "STATE SAVED  SLOT " + std::to_string(slot) : "STATE NOT SAVED");
+            say("STATE SAVED  SLOT " + std::to_string(slot));
         } else if (press & recomp::kStateLoad) {
             say(loadState(slot) ? "STATE LOADED  SLOT " + std::to_string(slot) : "NO STATE IN SLOT " + std::to_string(slot));
         } else if (press & (recomp::kStateSlotPrev | recomp::kStateSlotNext)) {
             menu.SetSlot(slot + (press & recomp::kStateSlotNext ? 1 : -1));
             say(upper(menu.SlotLine(menu.Slot())));
+        }
+    };
+    // (the states written since the last look: what the menu says of their slots read again, and one that could not be
+    // written, a full disk's, said)
+    auto stateResults = [&]() {
+        for (const port::StateSaver::Result &result : stateSaver.Results()) {
+            menu.ForgetSlots();
+            if (!result.saved) {
+                stateScores.erase(result.slot);
+                say("STATE NOT SAVED");
+                if (menu.IsOpen()) {
+                    menu.Note("The state could not be saved.");
+                }
+            }
         }
     };
     // The mouse pointer hidden while it is still (recomp-common's idle_cursor.h), kept while something takes the mouse
@@ -4939,6 +4952,7 @@ int main(int argc, char **argv) {
             if (statePress && !net && !menu.IsOpen()) {
                 stateKey(statePress);
             }
+            stateResults();
         }
         // (what the game's buttons are before the menu's are asked: a press that closes it is not among the last frame's)
         const uint32_t heldBefore[2] = {menu.IsOpen() ? controls.HostBits(0) : 0u, menu.IsOpen() ? controls.HostBits(1) : 0u};
@@ -6607,6 +6621,7 @@ int main(int argc, char **argv) {
     saveKept();
     saveFlash(true);
     saveScores();
+    stateSaver.Flush();
     gadgets.Over();
     saveBests();
     if (inputs) {

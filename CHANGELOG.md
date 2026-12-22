@@ -52,6 +52,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Saving a state no longer holds the game for half a second**: a CV1000 game's state is 75 MB, and compressing it
+  took that long. It is compressed and written in the background now, while the game goes on; one loaded straight
+  after it was saved is that one. The files are the same as before, and older ones, compressed or not, still load.
 - Frame advance is no longer a row in the menu: P stops the game and O goes on a frame at a time, as before.
 - **Your best scores in the gadget Score by stage**: the best total you have made (PB), every stage of the loop with
   the ones still to come, and under each stage finished how it stands against your best there: yellow for more, red for
