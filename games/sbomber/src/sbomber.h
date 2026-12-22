@@ -27,6 +27,7 @@ constexpr int kWorlds = 6, kPartsPerWorld = 4;
 
 // --- Player 1's record (0x06014354) ---
 constexpr uint32_t kShips = 0x06014380u;      // the ships left, the one flown with them (a word)
+constexpr uint32_t kScore1 = 0x06014384u;     // the score (a long, in points; found 2026-12-22 by RAM dumps of a game)
 constexpr uint32_t kSafeFrames = 0x060143C4u; // the frames the ship is still out of harm for (a word that counts down to -50)
 // (the word after it is 0xB in the frame the ship is hit in, 1 else)
 
