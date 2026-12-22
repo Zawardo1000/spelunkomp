@@ -14,7 +14,8 @@
 #   tools/shadow/full.sh ROMS [OUT]   (ROMS: the folder of the ROM sets, <id>.zip; OUT: build/shadow)
 #   env: JOBS=8 (runs at once), TIER=full or quick (quick: the check's recipe with and without the slowdown, and the
 #        boss; full adds every stage begun, made-up play, the training tools and online rollback),
-#        SETS="mmpork ddpsdoj" (default: every CV1000 set), WORK_DIR=work (each set's translated code, <id>/gen),
+#        SETS="mmpork ddpsdoj" (default: every CV1000 set), WORK_DIR=work (each set's recordings, <id>/blocks-*.txt, which
+#        are translated here for each build by its own tree's tools/translate.py, or its translated code, <id>/gen),
 #        REF=origin/main, AUTO_FRAMES=200000, STAGE_FRAMES=12000, BOSS_FRAMES (quick 3000, full 10000),
 #        NICE=10, KEEP_BUILDS=1 (keep each build folder: about 150 MB each), REBUILD=1 (build the programs again)
 #        or 0 (run those in OUT/bin as they are). OUT/bin/STAMP says what they were built from (the tree's commit and
@@ -84,17 +85,29 @@ if ls "$OUT/bin/"*-shadow "$OUT/bin/"*-ref > /dev/null 2>&1; then
     fi
 fi
 [ "${REBUILD:-}" = 0 ] || printf '%s\n' "$STAMP" > "$OUT/bin/STAMP"
+# (a set's translated code for a build of SOURCE: made by that tree's own translator from the set's recordings, as each
+# tree's translations are for its own source; or, where the recordings are not kept, WORK_DIR's as they are. Sets `work`)
+translations() { # SOURCE SET NAME
+    work=$WORK_DIR
+    if ls "$WORK_DIR/$2/blocks-"*.txt > /dev/null 2>&1; then
+        work=$OUT/work-$3
+        rm -rf "$work/$2"
+        mkdir -p "$work/$2/gen"
+        nice -n "$NICE" python3 "$1/tools/translate.py" --found "$work/$2/gen" "$WORK_DIR/$2/blocks-"*.txt > "$OUT/build/$2-$3.translate.log" 2>&1
+    fi
+}
 build() { # SOURCE DIR TARGETS... (the rest: CMake's arguments after --)
     src=$1 dir=$2
     shift 2
     targets=""
     while [ $# -gt 0 ] && [ "$1" != -- ]; do targets="$targets $1"; shift; done
     [ $# -gt 0 ] && shift
-    nice -n "$NICE" cmake -S "$src" -B "$dir" -G Ninja -DCMAKE_BUILD_TYPE=Release -DWORK_DIR="$WORK_DIR" "$@" > "$dir.cmake.log" 2>&1 &&
+    nice -n "$NICE" cmake -S "$src" -B "$dir" -G Ninja -DCMAKE_BUILD_TYPE=Release -DWORK_DIR="$work" "$@" > "$dir.cmake.log" 2>&1 &&
         nice -n "$NICE" cmake --build "$dir" --target $targets > "$dir.build.log" 2>&1
 }
 for set in $SETS; do
-    if [ -f "$ROMS/$set.zip" ] && ! ls "$WORK_DIR/$set/gen/"*.cpp > /dev/null 2>&1; then
+    if [ -f "$ROMS/$set.zip" ] && ! ls "$WORK_DIR/$set/gen/"*.cpp > /dev/null 2>&1 &&
+        ! ls "$WORK_DIR/$set/blocks-"*.txt > /dev/null 2>&1; then
         # (without its translations a set's program runs the board's interpreters only: the native runs would check
         # nothing of the translated code)
         echo "error: no translations for $set in $WORK_DIR/$set/gen (tools/translate.sh, or WORK_DIR= a folder that has them)"
@@ -107,7 +120,9 @@ for set in $SETS; do
         mkdir -p "$OUT/build"
         targets=spelunk-headless
         [ "$TIER" = full ] && targets="spelunk-headless game"
+        translations "$ROOT" "$set" shadow || { echo "error: translating $set (build/$set-shadow.translate.log)"; exit 2; }
         build "$ROOT" "$OUT/build/$set-shadow" $targets -- -DGAME="$set" -DSHADOW_TIMING=ON || { echo "error: the shadow build of $set (build/$set-shadow.build.log)"; exit 2; }
+        translations "$REFSRC" "$set" ref || { echo "error: translating $set for the reference (build/$set-ref.translate.log)"; exit 2; }
         build "$REFSRC" "$OUT/build/$set-ref" spelunk-headless -- -DGAME="$set" || { echo "error: the reference build of $set"; exit 2; }
         cp "$OUT/build/$set-shadow/spelunk-headless" "$OUT/bin/$set-shadow"
         cp "$OUT/build/$set-ref/spelunk-headless" "$OUT/bin/$set-ref"
@@ -116,7 +131,7 @@ for set in $SETS; do
             cp "$OUT/build/$set-shadow/$set" "$OUT/games/$set/$set"
             cp "$OUT/build/$set-shadow/$set" "$OUT/bin/$set-game"
         fi
-        [ "${KEEP_BUILDS:-}" = 1 ] || rm -rf "$OUT/build/$set-shadow" "$OUT/build/$set-ref"
+        [ "${KEEP_BUILDS:-}" = 1 ] || rm -rf "$OUT/build/$set-shadow" "$OUT/build/$set-ref" "$OUT/work-shadow/$set" "$OUT/work-ref/$set"
     fi
 done
 

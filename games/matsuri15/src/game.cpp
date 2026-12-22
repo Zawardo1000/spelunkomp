@@ -123,10 +123,25 @@ const Game &ThisGame() {
         f.hitBoxes = HitBoxes;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(matsuri15::kCredits, f);
-        // (the stage played, for Side art's Follow the stage: while a ship is set up, as Mushihimesama's)
-        g.stage = [](const Board &board) {
+        // (the stage shown, for Side art's Follow the stage: while a ship is set up, as Mushihimesama's, the attract
+        // show's demonstrations too)
+        g.stagePicture = [](const Board &board) {
             const bool playing = Long(board, matsuri15::kShipRecord) != 0 && Long(board, matsuri15::kShipX) != 0;
             return playing ? static_cast<int>(std::min<uint32_t>(Long(board, matsuri15::kStage), 4)) : -1;
+        };
+        // (the score by stage: a real game's, from the ship's choice through the continue offer)
+        g.stage = [](const Board &board) {
+            return board.ram[matsuri15::kInGame & (SH3::kRamSize - 1)] == 1 ? static_cast<int>(std::min<uint32_t>(Long(board, matsuri15::kStage), 4)) : -1;
+        };
+        g.score = [](const Board &board) -> long long {
+            if (board.ram[matsuri15::kInGame & (SH3::kRamSize - 1)] != 1) {
+                return -1;
+            }
+            long long n = 0;
+            for (int i = matsuri15::kScoreDigits - 1; i >= 0; i--) {
+                n = n * 10 + board.ram[(matsuri15::kScore1 + static_cast<uint32_t>(i)) & (SH3::kRamSize - 1)] % 10;
+            }
+            return n;
         };
         g.stageNames = f.stages;
         g.moveShip = MoveShip;

@@ -669,6 +669,58 @@ the model's every field. The first difference stops the run; the run goes on fro
 boss state, 600 frames: 14,878 skips of 99 million turns, every one the same, and the per-frame hash log identical to
 origin/main's.
 
+### The translated code's own events (TimingSite, machine/bus_timing.h)
+
+The model used to work every event out as it came: find the path from the last event in a table (its key, its place,
+the generation, whether the code was written since), look its code lines up, and step the pipeline over it. Two things
+about the translated code make most of that known before the game starts:
+
+- **Which path.** The translator knows, for nearly every access and every branch taken, which event of its block came
+  before it, or that the block was entered by a branch. Each such event is given a small record, its site. When the
+  translations are installed the model's own path finding (FindPath, MakePlan) is run on the block's own bytes, and what
+  it finds is kept in the site: the code lines, and the state the event leaves. As the event comes, one comparison
+  (is the model where the site's path starts?) says whether the site is the event's.
+- **What the pipeline does.** Over a path that asks nothing of the multiplier, the pipeline depends on the time in one
+  way only: which of the three cycles before the next decode have the cache's port taken. That is eight cases. For each,
+  the model's own Walk is run once, when the path is first met, and the answer is kept: how far the decode moves, and
+  the cycles whose port it takes (Sh3Timing::MakeSteps). Paths that go alike share one answer.
+
+An event whose code lines and data are all in the cache, as most are, is then a few comparisons and additions in a
+function that calls nothing. Any other (a line to fill, a device, a write past the cache) is run whole, from its start,
+by the same functions as ever.
+
+**Why it is exact.** Nothing is approximated, and no cost is written down anywhere twice: the kept answers are what the
+model itself gives. An event that is not on its site's path (a block run on into from the one before it, code that ran
+on the interpreter, a port taken further on by the multiplier) goes to the model as before, so a site that does not fit
+costs time and not cycles. A site's path is read from its block's bytes, and a block runs only while RAM holds those
+bytes (SH3::Lookup). A block that writes over its own code *ahead of itself, as it runs* goes on with the old code
+until its end, as translated code always has here; its events are now timed by the old code too, where the model used to
+read the new.
+
+The model's state is what it was, field for field, so save states, rollback and online play are not touched. The light
+models (Light and Lighter) do not use the sites. `SPELUNK_NO_SITES=1` leaves them all to the paths' table, for
+comparison.
+
+**Translations made before this** still build and run, exactly, at the speed they had: `tools/translate.sh ROMS 0`
+translates a game again from its recordings, and the release scripts do it for every CV1000 game that has them.
+
+The dispatcher also keeps the last block run from each address (SH3::Quick), good while neither page the block is on
+has been written.
+
+**What it gives** (2026-12-22, against main ed9f1d7: the headless runner, `--timing --no-raster`, 900 frames from the
+first stage's boss, Akai Katana's from frame 12,000, the shot held; the least of three runs by turns, no profile;
+every frame's hash the same). Steam Machine, clang 18, milliseconds a frame:
+
+| | before | now | time | cycles | instructions |
+|---|---|---|---|---|---|
+| Akai Katana | 5.68 | 2.93 | -48% | -45% | -49% |
+| SaiDaiOuJou | 3.66 | 2.07 | -43% | -39% | -44% |
+| Muchi Muchi Pork! | 2.26 | 1.28 | -43% | -36% | -43% |
+
+Built with a profile, as the releases are (SaiDaiOuJou on an Apple M4, both sides trained on the same scene): 37% fewer
+cycles. A release's profile has to be trained again on this code: counts from before it do not fit the model's
+functions. It has not been timed on a Steam Deck or a phone yet.
+
 ### The shadow check (tools/shadow/)
 
 The model is made faster only where the result stays the same: every cycle it gives and every field of its state, at
@@ -676,12 +728,13 @@ every event. A build with `-DSHADOW_TIMING=ON` runs the model in use beside its 
 That is the model as it was before its hot path was first worked on (4d3100e), kept unchanged, which tools/audit.sh
 checks by its hash.
 - At every data access and branch taken, the shadow build compares the cycles each model gives and the state's fields.
-- The cache's 1,024 ways are compared every 256 events and at each frame's end.
+- The cache sets an event may have used (its data's, its code's last lines) are compared at every event; all 1,024 ways
+  every 256 events and at each frame's end.
 - The first difference stops the run with both states and the last 64 events. A difference planted in the model
   (an on-chip register a cycle dearer) is caught at the third event of the run.
 - The shadow build is about half as fast as a plain one.
 
-`tools/shadow/full.sh ROMS` builds each CV1000 set's shadow build and a build of origin/main. It plays every set with
+`tools/shadow/full.sh ROMS` builds each CV1000 set's shadow build and a build of origin/main. Each is given translations made by its own tree's translator from the set's recordings (work/<id>/blocks-*.txt). It plays every set with
 both and compares their per-frame hash logs too, and prints a table of the runs. Each set gets:
 - the check's recipe with the slowdown, translated and interpreted, and without the slowdown;
 - 10,000 frames at the first stage's boss (the state made by the run itself: `--save-on-arrival`, to_boss and out of

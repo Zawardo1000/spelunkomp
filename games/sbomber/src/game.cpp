@@ -90,6 +90,19 @@ const Game &ThisGame() {
         static const psikyosh::Places places = {kCredits, kState, kBeginStage, kMode, kWorld, kPartsPerWorld, kShips, 0, kSafeFrames, 0, {}};
         psikyosh::g_places = &places;
         psikyosh::TouchDirect(g, kShip);
+        // (the score by stage, as the other Psikyo SH-2 games': the state 0 all through the attract show, its
+        // demonstrations too, and 2 from a game's end; the score is 4 bytes after the ships)
+        static constexpr auto playing = [](const Board &board) {
+            const uint32_t state = psikyosh::Ram{board}.L(kState);
+            return state != 0 && state != 2;
+        };
+        g.score = [](const Board &board) -> long long { return playing(board) ? static_cast<long long>(psikyosh::Ram{board}.L(kScore1)) : -1; };
+        g.stage = [](const Board &board) {
+            const uint8_t world = board.ram[kWorld & (SH3::kRamSize - 1)], part = board.ram[(kWorld + 1) & (SH3::kRamSize - 1)];
+            return playing(board) && world < kWorlds && part < kPartsPerWorld ? world * kPartsPerWorld + part : -1;
+        };
+        g.stageNames = f.stages;
+        g.stageFollowed = false; // (the worlds come in an order the player picks: the number is not which world is there)
         return g;
     }();
     return game;

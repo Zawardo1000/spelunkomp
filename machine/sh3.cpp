@@ -175,6 +175,10 @@ SH3::SH3() {
     if (const char *scale = getenv("SPELUNK_TIMING_SCALE")) {
         timingScale = static_cast<uint32>(strtod(scale, nullptr) * 65536.0 + 0.5);
     }
+#ifndef SPELUNK_SH2
+    sitesNever = getenv("SPELUNK_NO_SITES") != nullptr || liteStats || timingScale;
+    SetLite(lite);
+#endif
     if (const char *fit = getenv("SPELUNK_LITE_FIT")) { // (a0,b0,a1,b1,...: Sh3Timing::liteA, liteB in 256ths; fast's)
         int32_t *a = Sh3Timing::liteFast ? Sh3Timing::liteFastA : Sh3Timing::liteA;
         int32_t *b = Sh3Timing::liteFast ? Sh3Timing::liteFastB : Sh3Timing::liteB;
@@ -424,6 +428,13 @@ namespace {
         default: return m.mmEnd;
         }
     }
+    // `to` made the same as `from`, whose cache (most of its bytes) it holds already
+    void PollCopy(const Sh3Timing &from, Sh3Timing &to) {
+        constexpr size_t kCache = offsetof(Sh3Timing, ways), kAfter = offsetof(Sh3Timing, order) + sizeof from.order;
+        static_assert(kAfter - kCache == sizeof from.ways + sizeof from.order);
+        std::memcpy(reinterpret_cast<char *>(&to), reinterpret_cast<const char *>(&from), kCache);
+        std::memcpy(reinterpret_cast<char *>(&to) + kAfter, reinterpret_cast<const char *>(&from) + kAfter, sizeof from - kAfter);
+    }
     bool PollSame(const Sh3Timing &a, const Sh3Timing &b) {
         return a.bcr2 == b.bcr2 && a.wcr1 == b.wcr1 && a.wcr2 == b.wcr2 && a.mcr == b.mcr && a.ccr == b.ccr && a.lastInsn == b.lastInsn &&
                a.from == b.from && a.lastFetchLine == b.lastFetchLine && a.lastLoad == b.lastLoad && a.nextLoad == b.nextLoad &&
@@ -447,6 +458,122 @@ bool SH3::PollReadable(uint32 a) {
     }
     return poll.status && a < 0xE0000000u && (a & 0x1C000000u) != 0x04000000u && bus->ReadSteady(a & 0x1FFFFFFFu, cycles);
 }
+
+#ifndef SPELUNK_SH2
+// (the events the cache holds, whole, in a function that calls nothing; the others out of line, from their start)
+template <bool kWrite>
+SPELUNK_TIMING_COLD static void AccessAtSlow(SH3 &c, uint32 a, uint32 bytes, const TimingSite &site) {
+    if (c.sitesOff || !c.memoryTiming.SiteOn(site)) {
+        SHADOW_TIMING_ALSO(c.siteMissed++);
+        c.at = site.insn;
+        c.TimeAccess(a, bytes, kWrite);
+        return;
+    }
+    c.cycles += c.memoryTiming.SiteAccess(c.timingPaths, site, a, bytes, kWrite, c.cycles);
+    if (site.insn == c.poll.reader) [[unlikely]] {
+        c.poll.read = c.cycles;
+    }
+}
+#ifndef SPELUNK_SHADOW_TIMING
+// (the light model's, and SPELUNK_NO_SITES': apart, so that neither pays for the other's registers)
+template <bool kWrite>
+__attribute__((noinline)) static void AccessAtOff(SH3 &c, uint32 a, uint32 bytes, const TimingSite &site) {
+    c.at = site.insn;
+    c.TimeAccess(a, bytes, kWrite);
+}
+__attribute__((noinline)) static void BranchAtOff(SH3 &c, uint32 target, const TimingSite &site) {
+    c.TimeBranch(site.insn, target);
+}
+#endif
+template <bool kWrite>
+__attribute__((noinline)) static void AccessAt(SH3 &c, uint32 a, uint32 bytes, const TimingSite &site) {
+#ifdef SPELUNK_SHADOW_TIMING
+    if (!c.sitesOff && c.memoryTiming.SiteOn(site)) {
+        c.siteEvents++;
+        const uint32 want = c.refTiming.Access(c.refPaths, site.insn, a, bytes, kWrite, c.inSlot, c.cycles, [&](uint32 p) -> uint16 { return c.TimingCode(p); });
+        uint32 got = 0;
+        if (!c.memoryTiming.SiteAccessHeld(c.timingPaths, site, a, bytes, kWrite, c.cycles, got)) {
+            got = c.memoryTiming.SiteAccess(c.timingPaths, site, a, bytes, kWrite, c.cycles);
+        }
+        c.ShadowEvent(kWrite ? 'W' : 'R', site.insn, a, bytes, got, want);
+        c.cycles += got;
+        if (site.insn == c.poll.reader) {
+            c.poll.read = c.cycles;
+        }
+        return;
+    }
+#else
+    uint32 extra;
+    if (c.memoryTiming.SiteAccessHeld(c.timingPaths, site, a, bytes, kWrite, c.cycles, extra)) [[likely]] {
+        c.cycles += extra;
+        if (site.insn == c.poll.reader) [[unlikely]] {
+            c.poll.read = c.cycles;
+        }
+        return;
+    }
+#endif
+    AccessAtSlow<kWrite>(c, a, bytes, site);
+}
+void SH3::TimeAccessAt(uint32 a, uint32 bytes, const TimingSite &site) {
+#ifndef SPELUNK_SHADOW_TIMING
+    if (sitesOff) {
+        return AccessAtOff<false>(*this, a, bytes, site);
+    }
+#endif
+    AccessAt<false>(*this, a, bytes, site);
+}
+void SH3::TimeWriteAt(uint32 a, uint32 bytes, const TimingSite &site) {
+#ifndef SPELUNK_SHADOW_TIMING
+    if (sitesOff) {
+        return AccessAtOff<true>(*this, a, bytes, site);
+    }
+#endif
+    AccessAt<true>(*this, a, bytes, site);
+}
+SPELUNK_TIMING_COLD void SH3::TimeBranchAtSlow(uint32 target, const TimingSite &site) {
+    // (a branch whose slot made the last access asks nothing: here, the model is not on its path)
+    if (sitesOff || site.kind == TimingSite::kSlotDone || !memoryTiming.SiteOn(site)) {
+        SHADOW_TIMING_ALSO(siteMissed++);
+        TimeBranch(site.insn, target);
+        return;
+    }
+    cycles += memoryTiming.SiteTaken(site, target, cycles);
+    if (site.insn == target + 4) [[unlikely]] {
+        PollTurn(target);
+    }
+}
+void SH3::TimeBranchAt(uint32 target, const TimingSite &site) {
+#ifdef SPELUNK_SHADOW_TIMING
+    if (!sitesOff && (site.kind == TimingSite::kSlotDone ? memoryTiming.from == site.from : memoryTiming.SiteOn(site))) {
+        siteEvents++;
+        const uint32 want = refTiming.Taken(refPaths, site.insn, target, cycles, [this](uint32 p) -> uint16 { return TimingCode(p); });
+        uint32 got = 0;
+        if (!memoryTiming.SiteTakenHeld(site, target, cycles, got)) {
+            got = memoryTiming.SiteTaken(site, target, cycles);
+        }
+        ShadowEvent('B', site.insn, target, 0, got, want);
+        cycles += got;
+        if (site.insn == target + 4) {
+            PollTurn(target);
+        }
+        return;
+    }
+#else
+    if (sitesOff) {
+        return BranchAtOff(*this, target, site);
+    }
+    uint32 extra;
+    if (memoryTiming.SiteTakenHeld(site, target, cycles, extra)) [[likely]] {
+        cycles += extra;
+        if (site.insn == target + 4) [[unlikely]] {
+            PollTurn(target);
+        }
+        return;
+    }
+#endif
+    TimeBranchAtSlow(target, site);
+}
+#endif
 
 void SH3::PollTurn(uint32 target) {
     if (mode != Mode::Native || !pollSkip || pollInside || !timing) {
@@ -501,7 +628,8 @@ void SH3::PollTurn(uint32 target) {
     }
     const uint64 cost = now - poll.end, readAt = poll.read - poll.end;
     uint32 moved = 0;
-    bool steady = PollSame(memoryTiming, poll.before) && (memoryTiming.portBase == poll.before.portBase + cost ||
+    const bool alike = PollSame(memoryTiming, poll.before);
+    bool steady = alike && (memoryTiming.portBase == poll.before.portBase + cost ||
                                                           (memoryTiming.portBase == poll.before.portBase && memoryTiming.portBase + 64 <= poll.end));
     for (int i = 0; i < kPollTimes && steady; i++) {
         const uint64 was = PollTime(poll.before, i), is = PollTime(memoryTiming, i);
@@ -520,7 +648,11 @@ void SH3::PollTurn(uint32 target) {
     poll.readAt = readAt;
     poll.moved = moved;
     poll.end = now;
-    poll.before = memoryTiming;
+    if (alike) {
+        PollCopy(memoryTiming, poll.before);
+    } else {
+        poll.before = memoryTiming;
+    }
     if (!same) {
         return;
     }

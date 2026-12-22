@@ -20,12 +20,16 @@
 namespace spelunk {
 
 class SH3;
+struct TimingSite;
 
 struct NativeBlock {
     uint32_t address; // (physical: the low 29 bits)
     uint16_t length;  // in bytes
     const uint8_t *bytes;
     void (*run)(SH3 &);
+    // (its timing events, machine/bus_timing.h: worked out when the translations are installed)
+    TimingSite *sites = nullptr;
+    uint16_t siteCount = 0;
 };
 
 // The translations linked in (work/<game>/gen; none in a build without them)

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // Pink Sweets: Ibara Sorekara: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/shmup.h"
+#include "japhei.h"
 #include "pinkswts.h"
 
 #include <algorithm>
@@ -312,7 +313,29 @@ const Game &ThisGame() {
                                                                       : std::string();
              }},
         };
-        g.score = [](const Board &board) -> long long { return Playing(board) ? static_cast<long long>(Long(board, pinkswts::kScore1)) : -1; };
+        // (the score by stage: where a real game's script is, past the "begin stage" of the stage played; the attract
+        // show's demonstrations, and the time between games, leave it 0)
+        g.stage = [](const Board &board) {
+            const uint32_t at = Long(board, NS::kScriptPlace) - (NS::kFirstStage + 2);
+            return at % NS::kBeginStageSize == 0 && at / NS::kBeginStageSize < 7 ? static_cast<int>(at / NS::kBeginStageSize) : -1;
+        };
+        g.stageNames = f.stages;
+        g.score = [](const Board &board) -> long long { return Playing(board) && ThisGame().stage(board) >= 0 ? static_cast<long long>(Long(board, NS::kScore1)) : -1; };
+        // (the Japhei Label: japhei.cpp)
+        static const size_t japheiAt = g.features.size();
+        g.features.push_back(pinkswts::JapheiFeature());
+        g.easier.push_back("japhei_label");
+        static void (*const shared)(Board &, const std::vector<int> &) = g.beforeFrame;
+        g.beforeFrame = [](Board &board, const std::vector<int> &values) {
+            pinkswts::JapheiFrame(board, japheiAt < values.size() && values[japheiAt] != 0);
+            shared(board, values);
+        };
+        static void (*const install)(Board &) = g.start;
+        g.start = [](Board &board) {
+            install(board);
+            pinkswts::InstallJaphei(board);
+        };
+        g.drawOver = pinkswts::DrawJaphei;
         return g;
     }();
     return game;

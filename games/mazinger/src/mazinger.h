@@ -36,6 +36,9 @@ constexpr int kStages = 8;
 // 4 from a stage's boss beaten to the next stage (no bomb then, 00A4DA; no hit, 0108AE), bit 6 through the attract
 // show's demonstration
 constexpr uint32_t kFlags = 0x100A22;
+constexpr int kFlagPlayer1 = 0x02, kFlagDemo = 0x40;
+// Player 1's score (a BCD long; found 2026-12-22 by RAM dumps of a game, as the picture showed it)
+constexpr uint32_t kScore1 = 0x100ABC;
 // The frames of the stage so far (a word, one more each frame the game runs: 00476E). Its low bit says whose turn the
 // hit test is
 constexpr uint32_t kStageFrames = 0x100A26;

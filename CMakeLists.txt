@@ -36,7 +36,12 @@ find_package(ZLIB REQUIRED)
 # (the ROM sets' .zip and .7z: recomp-common/archive.h)
 include(recomp-common/archive.cmake)
 
-add_library(spelunk_machine STATIC
+# The boards' code. Each game's program is built from the board it runs on (game.cfg's hardware =), and the board is
+# chosen as the code is compiled (SPELUNK_CAVE68K and the rest: machine/board.h), so the boards' code is compiled once
+# for each board (and screen width) a build has games of, not once for each game: a build of every game (GAMES, below)
+# compiles it nine times, not sixty. A game's own libraries are made of those objects, as each game's were before, so
+# each program is linked from the same objects in the same order as when it was built on its own.
+set(SPELUNK_MACHINE_SOURCES
   machine/sh3.cpp
   machine/blitter.cpp
   machine/cv1000.cpp
@@ -84,6 +89,11 @@ add_library(spelunk_machine STATIC
   machine/psikyo_video.cpp
   machine/psikyo_sound.cpp
   runtime/romset_psikyo.cpp
+  # Taito's F2 board (a 68000, and a Z80 for sound with a YM2610)
+  machine/taitof2.cpp
+  machine/taitof2_video.cpp
+  machine/taitof2_sound.cpp
+  runtime/romset_taitof2.cpp
   third_party/ymfm_opl.cpp
   third_party/ymfm_pcm.cpp
 )
@@ -98,91 +108,25 @@ option(CHECK68K "translated 68000 code run a block at a time against the interpr
 if(CHECK68K)
   add_compile_definitions(SPELUNK_CHECK68K)
 endif()
-target_include_directories(spelunk_machine PUBLIC machine)
-target_link_libraries(spelunk_machine PUBLIC ZLIB::ZLIB recomp_archive)
 
-# The game's game.cfg, built into the programs; and every game's (the collection's launcher)
+# The game (GAME), or several games built in this one folder (GAMES, a list: make games, tools/collection.sh, the
+# release scripts), each board's code compiled once for all of them. With GAMES, GAME is still the one the headless
+# runner, the self-tests and the launcher are built for (its libraries are made too when it is not one of them), and
+# each game's program is made as <id>, in GAMES_OUT/<id>/ when that is given (make games: build/<id>/<id>, where the
+# checks look).
 set(GAME mushisam CACHE STRING "the game whose translations are linked in")
+set(GAMES "" CACHE STRING "several game ids (spaces or semicolons between them), built together in this folder (in place of GAME)")
+string(REPLACE " " ";" GAMES "${GAMES}")
+list(REMOVE_ITEM GAMES "")
+set(GAMES_OUT "" CACHE PATH "with GAMES: each game's program put in GAMES_OUT/<id>/ (empty: this folder)")
 file(READ ${CMAKE_SOURCE_DIR}/games/${GAME}/game.cfg GAME_CFG_TEXT)
-# The game's hardware: a CV1000 (an SH-3; game.cfg names none), one of Cave's 68000 boards (hardware = cave68k),
-# IGS's PGM (hardware = pgm: a 68000 too, so SPELUNK_CAVE68K as well), Toaplan's second board (hardware = toaplan2:
-# the same) or Psikyo's first ones (hardware = psikyo: the same, and the 68000 a 68EC020: SPELUNK_M68020)
-string(REGEX MATCH "\nhardware = ([^\n]*)" _ "\n${GAME_CFG_TEXT}")
-set(HARDWARE "${CMAKE_MATCH_1}")
-if(NOT HARDWARE)
-  set(HARDWARE cv1000)
-endif()
-set(M68K_BOARD OFF)
-if(HARDWARE STREQUAL cave68k OR HARDWARE STREQUAL pgm OR HARDWARE STREQUAL toaplan2 OR HARDWARE STREQUAL psikyo)
-  set(M68K_BOARD ON)
-  add_compile_definitions(SPELUNK_CAVE68K)
-endif()
-if(HARDWARE STREQUAL pgm)
-  add_compile_definitions(SPELUNK_PGM)
-endif()
-if(HARDWARE STREQUAL toaplan2)
-  add_compile_definitions(SPELUNK_TOAPLAN2)
-endif()
-if(HARDWARE STREQUAL psikyo)
-  add_compile_definitions(SPELUNK_PSIKYO SPELUNK_M68020)
-endif()
-# (Psikyo's SH-2 boards: the CPU core built as an SH-2, and the board's own sources)
-if(HARDWARE STREQUAL psikyosh)
-  add_compile_definitions(SPELUNK_SH2 SPELUNK_PSIKYOSH)
-  target_sources(spelunk_machine PRIVATE machine/sh2_onchip.cpp machine/sh2_timing.cpp machine/psikyosh.cpp machine/psikyosh_video.cpp
-                 runtime/romset_psikyosh.cpp)
-endif()
-# (Seibu's SPI board: a 386 interpreter (there is no translated code for it), a Z80 and the YMF271)
-if(HARDWARE STREQUAL seibuspi)
-  add_compile_definitions(SPELUNK_SEIBUSPI)
-  target_sources(spelunk_machine PRIVATE machine/i386.cpp machine/i386_ops.cpp machine/i386_0f.cpp machine/seibuspi.cpp
-                 machine/seibuspi_video.cpp machine/seibuspi_sound.cpp machine/ymf271.cpp runtime/romset_seibuspi.cpp)
-endif()
-# (Seta's SSV board: a V60 interpreter (there is no translated code for it yet), the ES5506 and the ST010; the three
-# cores are Japhei's standalone ports of MAME's, third_party/)
-if(HARDWARE STREQUAL ssv)
-  add_compile_definitions(SPELUNK_SSV)
-  target_sources(spelunk_machine PRIVATE machine/ssv.cpp machine/ssv_video.cpp third_party/v60/v60_core.cpp third_party/es5506.cpp
-                 third_party/upd96050.cpp runtime/romset_ssv.cpp)
-  set_source_files_properties(third_party/v60/v60_core.cpp third_party/es5506.cpp third_party/upd96050.cpp PROPERTIES COMPILE_OPTIONS "-w")
-endif()
-# (Kaneko Super Nova SH-2 board: SH-2 + YMZ280B + VIEWIII-A + SPCII-A/B)
-if(HARDWARE STREQUAL skns)
-  add_compile_definitions(SPELUNK_SH2 SPELUNK_SKNS)
-  target_sources(spelunk_machine PRIVATE machine/sh2_onchip.cpp machine/sh2_timing.cpp machine/skns.cpp machine/skns_video.cpp
-                 machine/ymz280b.cpp runtime/romset_skns.cpp)
-endif()
-# (a Cave 68000 board that shows more than 320 across: Mazinger Z's 384)
-string(REGEX MATCH "\nscreen_width = ([0-9]+)" _ "\n${GAME_CFG_TEXT}")
-if(CMAKE_MATCH_1)
-  add_compile_definitions(SPELUNK_SCREEN_WIDTH=${CMAKE_MATCH_1})
-endif()
 
 # The game's translations (work/<game>/gen, made by tools/translate.sh or tools/translate68k.sh from the player's
 # files; never committed). The other hardware's has none. (WORK_DIR: another folder of them; one with none, for the
 # collection's launcher and for builds with no translated code: tools/release/lib.sh)
 set(WORK_DIR ${CMAKE_SOURCE_DIR}/work CACHE PATH "the folder of each game's translations (<game>/gen)")
-file(GLOB GEN_SOURCES CONFIGURE_DEPENDS ${WORK_DIR}/${GAME}/gen/*.cpp)
-# (a PGM game's sound driver translated: tools/translatez80.sh, z80_*.cpp beside the 68000's code)
-file(GLOB Z80_TABLE CONFIGURE_DEPENDS ${WORK_DIR}/${GAME}/gen/z80_table.cpp)
-if(GEN_SOURCES AND NOT Z80_TABLE)
-  list(APPEND GEN_SOURCES runtime/no_z80_blocks.cpp)
-endif()
-if(GEN_SOURCES)
-  add_library(spelunk_gen STATIC ${GEN_SOURCES} $<IF:$<BOOL:${M68K_BOARD}>,runtime/no_blocks.cpp,runtime/no_blocks68k.cpp>)
-  target_include_directories(spelunk_gen PRIVATE machine runtime)
-  target_compile_options(spelunk_gen PRIVATE -O2 -Wno-unused-variable -Wno-unused-label -Wno-unused-but-set-variable)
-else()
-  add_library(spelunk_gen STATIC runtime/no_blocks.cpp runtime/no_blocks68k.cpp runtime/no_z80_blocks.cpp)
-endif()
-# (the board's runtime needs the translations' tables (kZ80Code and the rest) and the translations call the board:
-# each needs the other, so CMake links them again after each other. GNU ld, unlike Apple's, takes a symbol only from
-# a library that comes after the one asking for it.)
-target_link_libraries(spelunk_machine PUBLIC spelunk_gen)
-target_link_libraries(spelunk_gen PUBLIC spelunk_machine)
 
-file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/generated/game_cfg.inc CONTENT "R\"cfg(${GAME_CFG_TEXT})cfg\"\n" @ONLY)
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/games/${GAME}/game.cfg)
+# Every game's game.cfg, built into the programs (the collection's launcher's list, runtime/game_config.cpp)
 file(GLOB ALL_GAME_CFGS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/games/*/game.cfg)
 set(ALL_GAMES_INC "")
 foreach(cfg ${ALL_GAME_CFGS})
@@ -192,8 +136,272 @@ foreach(cfg ${ALL_GAME_CFGS})
   string(APPEND ALL_GAMES_INC "{\"${id}\", R\"cfg(${text})cfg\"},\n")
 endforeach()
 file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/generated/all_games.inc CONTENT "${ALL_GAMES_INC}" @ONLY)
-add_library(spelunk_game_config STATIC runtime/game_config.cpp)
-target_include_directories(spelunk_game_config PRIVATE ${CMAKE_BINARY_DIR}/generated)
+
+# (Dodge training's example patterns, put in a player's dodge folder when it is first made: runtime/dodge_custom.cpp)
+file(GLOB DODGE_EXAMPLES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tools/dodge/examples/*.json)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${DODGE_EXAMPLES}) # (made again when one changes)
+set(DODGE_EXAMPLES_INC "static const std::pair<const char *, const char *> kExamples[] = {\n")
+foreach(example ${DODGE_EXAMPLES})
+  get_filename_component(example_name ${example} NAME)
+  file(READ ${example} example_text)
+  string(APPEND DODGE_EXAMPLES_INC "    {\"${example_name}\", R\"json(${example_text})json\"},\n")
+endforeach()
+string(APPEND DODGE_EXAMPLES_INC "};\n")
+file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/generated/dodge_examples.inc CONTENT "${DODGE_EXAMPLES_INC}" @ONLY)
+option(DODGE "Dodge training, with the players' own patterns, even without the recorded ones" OFF)
+
+# The game program and the launcher need SDL3; without it only the board, the headless runner and the checks are built
+find_package(SDL3 CONFIG)
+# (the version both players of an online match must have: VERSION)
+file(STRINGS ${CMAKE_SOURCE_DIR}/VERSION RECOMP_VERSION LIMIT_COUNT 1)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/VERSION)
+# (the gamepad's buttons that open the in-game menu until the player chooses, on the launcher's Controllers page: Guide,
+# or Start and Select together. Not the left stick's click, which a player of a shooting game presses by accident.
+# The game's, for a game started on its own, and the launcher's: recomp-common/menu_buttons.h)
+set(LAUNCHER_MENU_BUTTON guide)
+include(recomp-common/switchres.cmake)
+
+# A game's board, from its game.cfg's text: BOARD_<out> the board's name (the hardware, and the screen width when it
+# has its own), with its targets made the first time it is asked for:
+#   spelunk_board_<board>    the board's definitions (an interface: every file of a game on it is compiled with them)
+#   spelunk_machine_<board>  the board's code (objects)
+#   spelunk_common_<board>   the features every game has, the settings and the menu (objects)
+#   spelunk_port_<board>, spelunk_port_<board>_interpreted   the program's own code (objects; with SDL3), with
+#                            translated code and without (SPELUNK_INTERPRETED_BUILD: port/build_note.h)
+function(spelunk_board cfg_text out)
+  # The game's hardware: a CV1000 (an SH-3; game.cfg names none), one of Cave's 68000 boards (hardware = cave68k),
+  # IGS's PGM (hardware = pgm: a 68000 too, so SPELUNK_CAVE68K as well), Toaplan's second board (hardware = toaplan2:
+  # the same) or Psikyo's first ones (hardware = psikyo: the same, and the 68000 a 68EC020: SPELUNK_M68020),
+  # or Taito's F2 (hardware = taitof2: as Toaplan's)
+  string(REGEX MATCH "\nhardware = ([^\n]*)" _ "\n${cfg_text}")
+  set(hardware "${CMAKE_MATCH_1}")
+  if(NOT hardware)
+    set(hardware cv1000)
+  endif()
+  set(board ${hardware})
+  set(defs "")
+  set(extra "")
+  if(hardware STREQUAL cave68k OR hardware STREQUAL pgm OR hardware STREQUAL toaplan2 OR hardware STREQUAL psikyo OR
+     hardware STREQUAL taitof2)
+    list(APPEND defs SPELUNK_CAVE68K)
+  endif()
+  if(hardware STREQUAL pgm)
+    list(APPEND defs SPELUNK_PGM)
+  endif()
+  if(hardware STREQUAL toaplan2)
+    list(APPEND defs SPELUNK_TOAPLAN2)
+  endif()
+  if(hardware STREQUAL psikyo)
+    list(APPEND defs SPELUNK_PSIKYO SPELUNK_M68020)
+  endif()
+  if(hardware STREQUAL taitof2)
+    list(APPEND defs SPELUNK_TAITOF2)
+  endif()
+  # (Psikyo's SH-2 boards: the CPU core built as an SH-2, and the board's own sources)
+  if(hardware STREQUAL psikyosh)
+    list(APPEND defs SPELUNK_SH2 SPELUNK_PSIKYOSH)
+    list(APPEND extra machine/sh2_onchip.cpp machine/sh2_timing.cpp machine/psikyosh.cpp machine/psikyosh_video.cpp
+         runtime/romset_psikyosh.cpp)
+  endif()
+  # (Seibu's SPI board: a 386 interpreter (there is no translated code for it), a Z80 and the YMF271)
+  if(hardware STREQUAL seibuspi)
+    list(APPEND defs SPELUNK_SEIBUSPI)
+    list(APPEND extra machine/i386.cpp machine/i386_ops.cpp machine/i386_0f.cpp machine/seibuspi.cpp
+         machine/seibuspi_video.cpp machine/seibuspi_sound.cpp machine/ymf271.cpp runtime/romset_seibuspi.cpp)
+  endif()
+  # (Seta's SSV board: a V60 interpreter (there is no translated code for it yet), the ES5506 and the ST010; the three
+  # cores are Japhei's standalone ports of MAME's, third_party/)
+  if(hardware STREQUAL ssv)
+    list(APPEND defs SPELUNK_SSV)
+    list(APPEND extra machine/ssv.cpp machine/ssv_video.cpp third_party/v60/v60_core.cpp third_party/es5506.cpp
+         third_party/upd96050.cpp runtime/romset_ssv.cpp)
+    set_source_files_properties(third_party/v60/v60_core.cpp third_party/es5506.cpp third_party/upd96050.cpp
+                                PROPERTIES COMPILE_OPTIONS "-w")
+  endif()
+  # (Kaneko Super Nova SH-2 board: SH-2 + YMZ280B + VIEWIII-A + SPCII-A/B)
+  if(hardware STREQUAL skns)
+    list(APPEND defs SPELUNK_SH2 SPELUNK_SKNS)
+    list(APPEND extra machine/sh2_onchip.cpp machine/sh2_timing.cpp machine/skns.cpp machine/skns_video.cpp
+         machine/ymz280b.cpp runtime/romset_skns.cpp)
+  endif()
+  # (a Cave 68000 board that shows more than 320 across: Mazinger Z's 384)
+  string(REGEX MATCH "\nscreen_width = ([0-9]+)" _ "\n${cfg_text}")
+  if(CMAKE_MATCH_1)
+    list(APPEND defs SPELUNK_SCREEN_WIDTH=${CMAKE_MATCH_1})
+    set(board ${board}_w${CMAKE_MATCH_1})
+  endif()
+  set(BOARD_${out} ${board} PARENT_SCOPE)
+  set(HARDWARE_${out} ${hardware} PARENT_SCOPE)
+  set(BOARD_DEFS_${out} ${defs} PARENT_SCOPE)
+  if(TARGET spelunk_board_${board})
+    return()
+  endif()
+
+  add_library(spelunk_board_${board} INTERFACE)
+  target_compile_definitions(spelunk_board_${board} INTERFACE ${defs})
+
+  add_library(spelunk_machine_${board} OBJECT ${SPELUNK_MACHINE_SOURCES} ${extra})
+  target_include_directories(spelunk_machine_${board} PUBLIC machine)
+  target_link_libraries(spelunk_machine_${board} PUBLIC ZLIB::ZLIB recomp_archive spelunk_board_${board})
+
+  # (runtime/shmup.cpp: the training features of a shooting game, from its facts)
+  add_library(spelunk_common_${board} OBJECT runtime/features.cpp runtime/board_settings.cpp runtime/dodge.cpp
+              runtime/dodge_custom.cpp recomp-common/settings.cpp recomp-common/menu.cpp runtime/shmup.cpp)
+  target_include_directories(spelunk_common_${board} PRIVATE ${CMAKE_BINARY_DIR}/generated)
+  target_link_libraries(spelunk_common_${board} PRIVATE spelunk_machine_${board})
+
+  if(SDL3_FOUND)
+    if(hardware STREQUAL psikyosh OR hardware STREQUAL skns OR hardware STREQUAL psikyo OR hardware STREQUAL seibuspi OR hardware STREQUAL ssv OR
+       hardware STREQUAL taitof2)
+      set(gpu port/gpu_toaplan2.cpp)
+    elseif(hardware STREQUAL pgm)
+      set(gpu port/gpu_pgm.cpp)
+    elseif(hardware STREQUAL toaplan2)
+      set(gpu port/gpu_toaplan2.cpp)
+    elseif(hardware STREQUAL cave68k)
+      set(gpu port/gpu68k.cpp)
+    else()
+      set(gpu port/gpu.cpp)
+    endif()
+    # (online play: port/netplay.cpp, with the launcher's own way of finding this machine's addresses and starting
+    # curl; a touch screen's controls: port/touch.cpp; a crash's log: port/crash_log.cpp;
+    # an arcade monitor's modes, synced to the screen: recomp-common/arcade_screen.cpp, with Switchres on Windows,
+    # downloaded: recomp-common/switchres.cmake)
+    set(sources port/main.cpp port/scene.cpp port/crash_log.cpp port/gpu_base.cpp port/shading.cpp ${gpu} port/netplay.cpp
+        port/touch.cpp recomp-common/launcher/src/online.cpp recomp-common/launcher/src/run_program.cpp
+        recomp-common/arcade_screen.cpp)
+    if(hardware STREQUAL cv1000)
+      list(APPEND sources port/soundtrack.cpp)
+    endif()
+    # (Android: a library, lib<id>.so, which the game's activity loads and calls the main of: android/,
+    # port/android.cpp, tools/release/android.sh)
+    if(ANDROID)
+      list(APPEND sources port/android.cpp)
+    endif()
+    foreach(port spelunk_port_${board} spelunk_port_${board}_interpreted)
+      add_library(${port} OBJECT ${sources})
+      target_link_libraries(${port} PRIVATE spelunk_machine_${board} SDL3::SDL3)
+      target_compile_definitions(${port} PRIVATE RECOMP_VERSION="${RECOMP_VERSION}"
+                                 RECOMP_MENU_BUTTON_DEFAULT="${LAUNCHER_MENU_BUTTON}")
+      recomp_switchres(${port})
+    endforeach()
+    # (no translations: the program runs the game on the interpreters, and says so as it starts and to the launcher,
+    # port/build_note.h. CI's builds are these; the app's and the releases' never are, unless asked: tools/check_gen.sh)
+    target_compile_definitions(spelunk_port_${board}_interpreted PRIVATE SPELUNK_INTERPRETED_BUILD=1)
+  endif()
+endfunction()
+
+# A game's libraries and program: <prefix>machine, <prefix>gen, <prefix>game_config, <prefix>game (static libraries;
+# the board's are made of its board's objects) and the program, the target <program> (named <id>)
+function(spelunk_game id prefix program)
+  file(READ ${CMAKE_SOURCE_DIR}/games/${id}/game.cfg cfg_text)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/games/${id}/game.cfg)
+  spelunk_board("${cfg_text}" game)
+  set(board ${BOARD_game})
+  set(M68K_BOARD OFF)
+  if(HARDWARE_game STREQUAL cave68k OR HARDWARE_game STREQUAL pgm OR HARDWARE_game STREQUAL toaplan2 OR
+     HARDWARE_game STREQUAL psikyo OR HARDWARE_game STREQUAL taitof2)
+    set(M68K_BOARD ON)
+  endif()
+
+  add_library(${prefix}machine STATIC $<TARGET_OBJECTS:spelunk_machine_${board}>)
+  target_include_directories(${prefix}machine PUBLIC machine)
+  target_link_libraries(${prefix}machine PUBLIC ZLIB::ZLIB recomp_archive spelunk_board_${board})
+
+  file(GLOB gen_sources CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/*.cpp)
+  # (a PGM game's sound driver translated: tools/translatez80.sh, z80_*.cpp beside the 68000's code)
+  file(GLOB z80_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/z80_table.cpp)
+  if(gen_sources AND NOT z80_table)
+    list(APPEND gen_sources runtime/no_z80_blocks.cpp)
+  endif()
+  if(gen_sources)
+    add_library(${prefix}gen STATIC ${gen_sources} $<IF:$<BOOL:${M68K_BOARD}>,runtime/no_blocks.cpp,runtime/no_blocks68k.cpp>)
+    target_include_directories(${prefix}gen PRIVATE machine runtime)
+    target_compile_options(${prefix}gen PRIVATE -O2 -Wno-unused-variable -Wno-unused-label -Wno-unused-but-set-variable)
+  else()
+    add_library(${prefix}gen STATIC runtime/no_blocks.cpp runtime/no_blocks68k.cpp runtime/no_z80_blocks.cpp)
+  endif()
+  # (the board's runtime needs the translations' tables (kZ80Code and the rest) and the translations call the board:
+  # each needs the other, so CMake links them again after each other. GNU ld, unlike Apple's, takes a symbol only from
+  # a library that comes after the one asking for it.)
+  target_link_libraries(${prefix}machine PUBLIC ${prefix}gen)
+  target_link_libraries(${prefix}gen PUBLIC ${prefix}machine)
+
+  # The game's game.cfg, built into the programs
+  file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/generated/${id}/game_cfg.inc CONTENT "R\"cfg(${cfg_text})cfg\"\n" @ONLY)
+  add_library(${prefix}game_config STATIC runtime/game_config.cpp)
+  target_include_directories(${prefix}game_config PRIVATE ${CMAKE_BINARY_DIR}/generated/${id} ${CMAKE_BINARY_DIR}/generated)
+  target_link_libraries(${prefix}game_config PUBLIC ${prefix}machine)
+
+  # The game's own sources (its features and what they do), with the features every game has
+  file(GLOB game_sources CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/games/${id}/src/*.cpp)
+  # (an object library of its own too, so that its objects come first in the library, as they did: CMake puts a
+  # target's own sources after the objects it is given; the order decides the program's layout)
+  add_library(${prefix}game_own OBJECT ${game_sources})
+  target_include_directories(${prefix}game_own PRIVATE ${CMAKE_BINARY_DIR}/generated)
+  # (Dodge training: built when its recorded patterns are there (data recorded from the game, kept in WORK_DIR like the
+  # translations), or with -DDODGE=ON for the players' own patterns alone; games/ddonpach/src/dodge.cpp)
+  if(EXISTS ${WORK_DIR}/${id}/dodge_patterns.inc)
+    target_compile_definitions(${prefix}game_own PRIVATE SPELUNK_DODGE=1 SPELUNK_DODGE_RECORDED=1)
+    target_include_directories(${prefix}game_own PRIVATE ${WORK_DIR}/${id})
+  elseif(DODGE)
+    target_compile_definitions(${prefix}game_own PRIVATE SPELUNK_DODGE=1)
+  endif()
+  target_link_libraries(${prefix}game_own PRIVATE ${prefix}machine ${prefix}game_config)
+  add_library(${prefix}game STATIC $<TARGET_OBJECTS:${prefix}game_own> $<TARGET_OBJECTS:spelunk_common_${board}>)
+  set_target_properties(${prefix}game PROPERTIES LINKER_LANGUAGE CXX)
+  target_link_libraries(${prefix}game PUBLIC ${prefix}machine ${prefix}game_config) # (runtime/board_settings.cpp: game.cfg)
+
+  if(NOT SDL3_FOUND)
+    return()
+  endif()
+  if(gen_sources)
+    set(port spelunk_port_${board})
+  else()
+    set(port spelunk_port_${board}_interpreted)
+    message(STATUS "${id}: interpreted build: no translated code in ${WORK_DIR}/${id}/gen")
+  endif()
+  if(ANDROID)
+    add_library(${program} SHARED $<TARGET_OBJECTS:${port}>)
+  else()
+    add_executable(${program} $<TARGET_OBJECTS:${port}>)
+  endif()
+  set_target_properties(${program} PROPERTIES OUTPUT_NAME ${id})
+  if(GAMES AND GAMES_OUT)
+    set_target_properties(${program} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${GAMES_OUT}/${id} LIBRARY_OUTPUT_DIRECTORY ${GAMES_OUT}/${id})
+  endif()
+  recomp_icon(${program})
+  target_link_libraries(${program} PRIVATE ${prefix}game ${prefix}machine ${prefix}gen ${prefix}game_config SDL3::SDL3)
+  if(ANDROID)
+    # (the system's log; and the library's calls of its own functions kept inside it, not through the PLT: as
+    # Soulcalibur II's Android build found, that is several per cent of a frame)
+    target_link_libraries(${program} PRIVATE log android)
+    target_link_options(${program} PRIVATE -Wl,-Bsymbolic)
+  endif()
+  if(WIN32)
+    target_link_libraries(${program} PRIVATE ws2_32 iphlpapi)
+  endif()
+  recomp_switchres(${program})
+endfunction()
+
+# The games: GAME's libraries keep their names (spelunk_machine, spelunk_gen, spelunk_game_config, spelunk_game) and its
+# program is the target `game`; with GAMES, every game's are spelunk_<id>_machine and the rest, and its program the
+# target <id>
+if(GAMES)
+  set(_ids ${GAMES})
+  if(NOT GAME IN_LIST _ids)
+    list(APPEND _ids ${GAME})
+  endif()
+  foreach(id ${_ids})
+    spelunk_game(${id} spelunk_${id}_ ${id})
+  endforeach()
+  set(P spelunk_${GAME}_)
+else()
+  spelunk_game(${GAME} spelunk_ game)
+  set(P spelunk_)
+endif()
+spelunk_board("${GAME_CFG_TEXT}" primary)
+set(HARDWARE ${HARDWARE_primary})
 
 if(HARDWARE STREQUAL seibuspi)
   add_executable(spelunk-headless port/headless_seibuspi.cpp)
@@ -209,16 +417,18 @@ elseif(HARDWARE STREQUAL toaplan2)
   add_executable(spelunk-headless port/headless_toaplan2.cpp)
 elseif(HARDWARE STREQUAL psikyo)
   add_executable(spelunk-headless port/headless_psikyo.cpp)
+elseif(HARDWARE STREQUAL taitof2)
+  add_executable(spelunk-headless port/headless_taitof2.cpp)
 elseif(HARDWARE STREQUAL cave68k)
   add_executable(spelunk-headless port/headless68k.cpp)
 else()
   add_executable(spelunk-headless port/headless.cpp)
 endif()
-target_link_libraries(spelunk-headless spelunk_machine spelunk_gen spelunk_game_config)
+target_link_libraries(spelunk-headless ${P}machine ${P}gen ${P}game_config)
 if(NOT HARDWARE STREQUAL cave68k)
   # (the PGM, Toaplan 2, Psikyo and CV1000 runners can run the game's features too: --features, and --boxes on all but the
   # CV1000's)
-  target_link_libraries(spelunk-headless spelunk_game)
+  target_link_libraries(spelunk-headless ${P}game)
 endif()
 
 # The ARM7 interpreter's self-test (tests/arm7_test.cpp; tools/check_arm.sh runs it): built only when asked for
@@ -233,11 +443,15 @@ add_executable(m68k-test EXCLUDE_FROM_ALL tests/m68k_test.cpp machine/m68k.cpp m
 add_executable(z80-test EXCLUDE_FROM_ALL tests/z80_test.cpp machine/z80.cpp)
 # The SH-3's unknown on-chip registers kept by address (tests/sh3_test.cpp): built only when asked for
 add_executable(sh3-test EXCLUDE_FROM_ALL tests/sh3_test.cpp)
-target_link_libraries(sh3-test PRIVATE spelunk_machine)
+target_link_libraries(sh3-test PRIVATE ${P}machine)
 # Run-ahead's Auto on made-up frame times (tests/auto_ahead_test.cpp, port/auto_ahead.h): built only when asked for
 add_executable(auto-ahead-test EXCLUDE_FROM_ALL tests/auto_ahead_test.cpp)
 # A save written over the one before (tests/save_file_test.cpp, machine/read_file.h): built only when asked for
 add_executable(save-file-test EXCLUDE_FROM_ALL tests/save_file_test.cpp)
+# Save states written off the game's thread (tests/state_saver_test.cpp, port/state_saver.h): built only when asked for
+find_package(Threads REQUIRED)
+add_executable(state-saver-test EXCLUDE_FROM_ALL tests/state_saver_test.cpp)
+target_link_libraries(state-saver-test ZLIB::ZLIB Threads::Threads)
 # Early frame's chord and pacing rules (tests/early_frame_test.cpp, port/early_frame.h): built only when asked for
 add_executable(early-frame-test EXCLUDE_FROM_ALL tests/early_frame_test.cpp)
 # Which frames a game on Cave's 68000 boards was late with (tests/list_pace_test.cpp, machine/list_pace.h): built only
@@ -252,113 +466,31 @@ add_executable(ymz770-clock-test EXCLUDE_FROM_ALL tests/ymz770_clock_test.cpp ma
 # A set checked as the launcher checks it (tests/romset_test.cpp; tools/check_split_sets.sh runs it): built only when
 # asked for
 add_executable(romset-test EXCLUDE_FROM_ALL tests/romset_test.cpp)
-target_link_libraries(romset-test spelunk_machine spelunk_gen spelunk_game_config)
-
-# The game's own sources (its features and what they do)
-file(GLOB GAME_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/games/${GAME}/src/*.cpp)
-# (runtime/shmup.cpp: the training features of a shooting game, from its facts)
-add_library(spelunk_game STATIC ${GAME_SOURCES} runtime/features.cpp runtime/board_settings.cpp runtime/dodge.cpp
-            runtime/dodge_custom.cpp recomp-common/settings.cpp recomp-common/menu.cpp)
-target_sources(spelunk_game PRIVATE runtime/shmup.cpp)
-# (Dodge training: built when its recorded patterns are there (data recorded from the game, kept in WORK_DIR like the
-# translations), or with -DDODGE=ON for the players' own patterns alone; games/ddonpach/src/dodge.cpp)
-# (its example patterns, put in a player's dodge folder when it is first made: runtime/dodge_custom.cpp)
-file(GLOB DODGE_EXAMPLES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tools/dodge/examples/*.json)
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${DODGE_EXAMPLES}) # (made again when one changes)
-set(DODGE_EXAMPLES_INC "static const std::pair<const char *, const char *> kExamples[] = {\n")
-foreach(example ${DODGE_EXAMPLES})
-  get_filename_component(example_name ${example} NAME)
-  file(READ ${example} example_text)
-  string(APPEND DODGE_EXAMPLES_INC "    {\"${example_name}\", R\"json(${example_text})json\"},\n")
-endforeach()
-string(APPEND DODGE_EXAMPLES_INC "};\n")
-file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/generated/dodge_examples.inc CONTENT "${DODGE_EXAMPLES_INC}" @ONLY)
-target_include_directories(spelunk_game PRIVATE ${CMAKE_BINARY_DIR}/generated)
-option(DODGE "Dodge training, with the players' own patterns, even without the recorded ones" OFF)
-if(EXISTS ${WORK_DIR}/${GAME}/dodge_patterns.inc)
-  target_compile_definitions(spelunk_game PRIVATE SPELUNK_DODGE=1 SPELUNK_DODGE_RECORDED=1)
-  target_include_directories(spelunk_game PRIVATE ${WORK_DIR}/${GAME})
-elseif(DODGE)
-  target_compile_definitions(spelunk_game PRIVATE SPELUNK_DODGE=1)
-endif()
-target_link_libraries(spelunk_game PUBLIC spelunk_machine spelunk_game_config) # (runtime/board_settings.cpp: game.cfg)
+target_link_libraries(romset-test ${P}machine ${P}gen ${P}game_config)
 # The Run-ahead row's settings kept by name (tests/run_ahead_settings_test.cpp): built only when asked for
 add_executable(run-ahead-settings-test EXCLUDE_FROM_ALL tests/run_ahead_settings_test.cpp)
-target_link_libraries(run-ahead-settings-test spelunk_game spelunk_machine spelunk_gen spelunk_game_config)
-target_link_libraries(spelunk_game_config PUBLIC spelunk_machine)
-
+target_link_libraries(run-ahead-settings-test ${P}game ${P}machine ${P}gen ${P}game_config)
 # Preferred side (tests/side_preference_test.cpp): built only when asked for
 add_executable(side-preference-test EXCLUDE_FROM_ALL tests/side_preference_test.cpp)
-
 # The score each stage made (tests/stage_scores_test.cpp, port/stage_scores.h): built only when asked for
 add_executable(stage-scores-test EXCLUDE_FROM_ALL tests/stage_scores_test.cpp)
 # The player's bests kept from them (tests/stage_bests_test.cpp, port/stage_bests.h): built only when asked for
 add_executable(stage-bests-test EXCLUDE_FROM_ALL tests/stage_bests_test.cpp)
-
-# The game program and the launcher need SDL3; without it only the board, the headless runner and the checks are built
-find_package(SDL3 CONFIG)
+set(SPELUNK_TESTS spelunk-headless arm7-test bfi-test m68k-test z80-test sh3-test auto-ahead-test save-file-test
+    early-frame-test list-pace-test ymz770-keep-test ymz770-clock-test romset-test run-ahead-settings-test
+    side-preference-test stage-scores-test stage-bests-test)
 if(SDL3_FOUND)
+  # Rapid shot controls and Autofire (tests/rapid_shot_test.cpp): built only when asked for
+  add_executable(rapid-shot-test EXCLUDE_FROM_ALL tests/rapid_shot_test.cpp)
+  target_link_libraries(rapid-shot-test ${P}game ${P}machine ${P}gen ${P}game_config SDL3::SDL3)
+  list(APPEND SPELUNK_TESTS rapid-shot-test)
+endif()
+# (the runner and the self-tests compiled for GAME's board, as everything was when a folder had one game)
+foreach(test ${SPELUNK_TESTS})
+  target_compile_definitions(${test} PRIVATE ${BOARD_DEFS_primary})
+endforeach()
 
-# Rapid shot controls and Autofire (tests/rapid_shot_test.cpp): built only when asked for
-add_executable(rapid-shot-test EXCLUDE_FROM_ALL tests/rapid_shot_test.cpp)
-target_link_libraries(rapid-shot-test spelunk_game spelunk_machine spelunk_gen spelunk_game_config SDL3::SDL3)
-
-if(HARDWARE STREQUAL psikyosh OR HARDWARE STREQUAL skns OR HARDWARE STREQUAL psikyo OR HARDWARE STREQUAL seibuspi OR HARDWARE STREQUAL ssv)
-  set(GAME_GPU port/gpu_toaplan2.cpp)
-elseif(HARDWARE STREQUAL pgm)
-  set(GAME_GPU port/gpu_pgm.cpp)
-elseif(HARDWARE STREQUAL toaplan2)
-  set(GAME_GPU port/gpu_toaplan2.cpp)
-elseif(HARDWARE STREQUAL cave68k)
-  set(GAME_GPU port/gpu68k.cpp)
-else()
-  set(GAME_GPU port/gpu.cpp)
-endif()
-# (online play: port/netplay.cpp, with the launcher's own way of finding this machine's addresses and starting curl;
-# a touch screen's controls: port/touch.cpp; a crash's log: port/crash_log.cpp;
-# an arcade monitor's modes, synced to the screen: recomp-common/arcade_screen.cpp, with Switchres on Windows,
-# downloaded: recomp-common/switchres.cmake)
-set(GAME_PORT_SOURCES port/main.cpp port/scene.cpp port/crash_log.cpp port/gpu_base.cpp port/shading.cpp ${GAME_GPU} port/netplay.cpp port/touch.cpp
-    recomp-common/launcher/src/online.cpp recomp-common/launcher/src/run_program.cpp recomp-common/arcade_screen.cpp)
-if(HARDWARE STREQUAL cv1000)
-  list(APPEND GAME_PORT_SOURCES port/soundtrack.cpp)
-endif()
-# (Android: a library, lib<id>.so, which the game's activity loads and calls the main of: android/, port/android.cpp,
-# tools/release/android.sh)
-if(ANDROID)
-  add_library(game SHARED ${GAME_PORT_SOURCES} port/android.cpp)
-else()
-  add_executable(game ${GAME_PORT_SOURCES})
-endif()
-set_target_properties(game PROPERTIES OUTPUT_NAME ${GAME})
-recomp_icon(game)
-target_link_libraries(game PRIVATE spelunk_game spelunk_machine spelunk_gen spelunk_game_config SDL3::SDL3)
-# (no translations: the program runs the game on the interpreters, and says so as it starts and to the launcher,
-# port/build_note.h. CI's builds are these; the app's and the releases' never are, unless asked: tools/check_gen.sh)
-if(NOT GEN_SOURCES)
-  target_compile_definitions(game PRIVATE SPELUNK_INTERPRETED_BUILD=1)
-  message(STATUS "${GAME}: interpreted build: no translated code in ${WORK_DIR}/${GAME}/gen")
-endif()
-if(ANDROID)
-  # (the system's log; and the library's calls of its own functions kept inside it, not through the PLT: as
-  # Soulcalibur II's Android build found, that is several per cent of a frame)
-  target_link_libraries(game PRIVATE log android)
-  target_link_options(game PRIVATE -Wl,-Bsymbolic)
-endif()
-# (the version both players of an online match must have: VERSION)
-file(STRINGS ${CMAKE_SOURCE_DIR}/VERSION RECOMP_VERSION LIMIT_COUNT 1)
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/VERSION)
-target_compile_definitions(game PRIVATE RECOMP_VERSION="${RECOMP_VERSION}")
-# (the gamepad's buttons that open the in-game menu until the player chooses, on the launcher's Controllers page: Guide,
-# or Start and Select together. Not the left stick's click, which a player of a shooting game presses by accident.
-# The game's, for a game started on its own, and the launcher's: recomp-common/menu_buttons.h)
-set(LAUNCHER_MENU_BUTTON guide)
-target_compile_definitions(game PRIVATE RECOMP_MENU_BUTTON_DEFAULT="${LAUNCHER_MENU_BUTTON}")
-if(WIN32)
-  target_link_libraries(game PRIVATE ws2_32 iphlpapi)
-endif()
-include(recomp-common/switchres.cmake)
-recomp_switchres(game)
+if(SDL3_FOUND)
 
 # The launcher the recomp ports share (recomp-common/launcher), described by launcher/src/description.cpp. Built for
 # the collection, or for one game when asked (-DLAUNCHER=ON): a game's own build folder does not need it, and its
@@ -399,7 +531,7 @@ else()
 endif()
 set(LAUNCHER_PORT_SOURCES ${CMAKE_SOURCE_DIR}/launcher/src/description.cpp)
 include(recomp-common/launcher/launcher.cmake)
-target_link_libraries(launcher PRIVATE spelunk_game_config spelunk_machine spelunk_gen)
+target_link_libraries(launcher PRIVATE ${P}game_config ${P}machine ${P}gen)
 set_target_properties(launcher PROPERTIES CXX_STANDARD 17)
 recomp_icon(launcher)
 endif()

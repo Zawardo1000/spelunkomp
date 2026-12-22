@@ -312,7 +312,14 @@ const Game &ThisGame() {
                                                                       : std::string();
              }},
         };
-        g.score = [](const Board &board) -> long long { return Playing(board) ? static_cast<long long>(Long(board, pinkswtssc::kScore1)) : -1; };
+        // (the score by stage: where a real game's script is, past the "begin stage" of the stage played; the attract
+        // show's demonstrations, and the time between games, leave it 0)
+        g.stage = [](const Board &board) {
+            const uint32_t at = Long(board, NS::kScriptPlace) - (NS::kFirstStage + 2);
+            return at % NS::kBeginStageSize == 0 && at / NS::kBeginStageSize < 7 ? static_cast<int>(at / NS::kBeginStageSize) : -1;
+        };
+        g.stageNames = f.stages;
+        g.score = [](const Board &board) -> long long { return Playing(board) && ThisGame().stage(board) >= 0 ? static_cast<long long>(Long(board, NS::kScore1)) : -1; };
         return g;
     }();
     return game;

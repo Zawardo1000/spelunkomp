@@ -39,6 +39,10 @@ constexpr uint32_t kBeginStage = 0x0C0798B0u;
 constexpr uint32_t kScript = 0x0C4ABEDCu;
 constexpr uint32_t kFirstStage = 0x0C13102Au;
 constexpr int kBeginStageSize = 6;
+// Where a real game's script is while a stage plays (a long: just past that stage's "begin stage", its argument at
+// kFirstStage + 6 * the stage; 0 through the attract show and between games; found 2026-12-22 by RAM dumps, as Muchi
+// Muchi Pork's)
+constexpr uint32_t kScriptPlace = 0x0C5C00F0u;
 // The sound chip's sequences a boss comes on to: 22 as it arrives and 23 its theme in stages 1, 2 and 6, 24 and 25 in stages 3 to 5 (found by listing the
 // sequences started through a game played with the ship out of harm; each stage has its own pair besides, from 0/1)
 constexpr int kBossTunes[] = {22, 23, 24, 25};

@@ -29,6 +29,10 @@ constexpr uint32_t kBeginStage = 0x0C0724B0u;  // command 2's routine ("begin st
 constexpr uint32_t kScript = 0x0C2ABAA4u;      // the script's next word
 constexpr uint32_t kStagesBegun = 0x0C3C4170u; // (a byte)
 constexpr uint32_t kStageScript = 0x0C23E0A6u; // the stage script being played (a byte)
+// (between games, 10 and 11: the scripts of the title and the attract show's screens; found 2026-12-22 by RAM dumps)
+constexpr int kScriptTitle = 0x0A, kScriptRanking = 0x0B;
+// Player 1's score (a long, in points; found 2026-12-22 by RAM dumps of a game: it read as the picture showed it)
+constexpr uint32_t kScore1 = 0x0C29D468u;
 constexpr int kBeginStageSize = 6;
 // The sound chip's sequences a boss comes on to (as Ibara's: 9 and 10, the last stage's 7 and 8; found by listing the
 // sequences started through a whole game played with the ship out of harm)

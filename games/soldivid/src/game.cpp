@@ -188,6 +188,25 @@ const Game &ThisGame() {
         Game g = shmup::MakeGame(kCredits, f);
         g.moveShip = MoveShip;
         g.shipAt = ShipAt;
+        // (the score by stage: a real game's (kPlayers 0 in the attract show's demonstrations, which score too), while a
+        // stage begins or is played, the map between stages or the continue's count is up; stages by their place in the
+        // game: the third and fourth come in the order the player picks)
+        static constexpr auto playing = [](const Board &board) {
+            const uint32_t state = psikyosh::Ram{board}.L(kState);
+            return board.ram[kPlayers & (SH3::kRamSize - 1)] != 0 && (state == kBegun || state == kPlaying || state == kMap || state == kContinueCount);
+        };
+        g.score = [](const Board &board) -> long long { return playing(board) ? static_cast<long long>(psikyosh::Ram{board}.L(kScore1)) : -1; };
+        g.stage = [](const Board &board) {
+            const int stage = board.ram[kStage & (SH3::kRamSize - 1)];
+            if (!playing(board) || stage < 1 || stage == 2 || stage > 7) {
+                return -1;
+            }
+            return stage == 1 ? 0 : stage == 3 || stage == 4 ? (stage == board.ram[kFirstOfTwo & (SH3::kRamSize - 1)] ? 1 : 2) : stage - 2;
+        };
+        for (int place = 1; place <= 6; place++) {
+            g.stageNames.push_back("Stage " + std::to_string(place));
+        }
+        g.stageFollowed = false; // (the third and fourth stages come in the order the player picks)
         return g;
     }();
     return game;

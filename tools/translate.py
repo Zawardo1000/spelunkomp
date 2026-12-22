@@ -24,6 +24,12 @@ BARRIERS = {"TRAPA", "ILLEGAL", "SLEEP", "LDC_SR", "LDCL_SR"}
 # A branch taken, for the board's bus timing (machine/bus_timing.h): where the interpreter calls it, after the branch's
 # and its slot's cycles
 TIME_BRANCH = "if (c.timing) [[unlikely]] {{ c.TimeBranch(0x{a:08X}u, {target}); }}"
+# What a block's timing events are (machine/bus_timing.h, TimingSite: its kinds, in their order there): each is written
+# down with where the code before it starts, so its path is worked out once, when the translations are installed
+ACCESS, SLOT_ACCESS, BRANCH, SLOT_DONE = range(4)
+# (the instructions that touch memory through sh3_ops.h: their events are the model's to find, but the next one's code
+# starts after them all the same)
+TOUCHES = re.compile(r"(MOV[BWL]_\w+|MAC[LW]|TASB|(TST|AND|OR|XOR)B_G|STSL_\w+|LDSL_\w+|STCL_\w+|LDCL_\w+)$")
 NOT_DELAYED = {"BT", "BF"}
 MAX_INSTRUCTIONS = 128
 PER_FILE = 600
@@ -130,6 +136,10 @@ def direct(name, op):
         "MOVL_S0": lambda: [f"c.Write32({R(n)} + {R(0)}, {R(m)});"],
         "MOVL_P": lambda: ([f"{R(n)} = c.Read32({R(m)});"] if n == m else
                            [f"{{ const uint32 v = c.Read32({R(m)}); {R(m)} += 4; {R(n)} = v; }}"]),
+        "MOVW_P": lambda: ([f"{R(n)} = {se16(f'c.Read16({R(m)})')};"] if n == m else
+                           [f"{{ const uint32 v = {se16(f'c.Read16({R(m)})')}; {R(m)} += 2; {R(n)} = v; }}"]),
+        "MOVB_P": lambda: ([f"{R(n)} = {se8(f'c.Read8({R(m)})')};"] if n == m else
+                           [f"{{ const uint32 v = {se8(f'c.Read8({R(m)})')}; {R(m)} += 1; {R(n)} = v; }}"]),
         "MOVL_M": lambda: [f"{{ const uint32 a = {R(n)} - 4; c.Write32(a, {R(m)}); {R(n)} = a; }}"],
         "MOVB_L": lambda: [f"{R(n)} = {se8(f'c.Read8({R(m)})')};"],
         "MOVB_L0": lambda: [f"{R(n)} = {se8(f'c.Read8({R(m)} + {R(0)})')};"],
@@ -150,12 +160,57 @@ def direct(name, op):
     }.get(name, lambda: None)()
 
 
-def instruction(table, op, a, lines, indent):
+class Sites:
+    """a block's timing events, as they are translated (none kept for the SH-2, which has a model of its own)"""
+
+    def __init__(self, pc, name, on):
+        self.start, self.name, self.on, self.rows = pc | 1, name, on, []
+
+    def add(self, kind, a):
+        self.rows.append((self.start, a, kind))
+        return f"t_{self.name}[{len(self.rows) - 1}]"
+
+    def access(self, name, a, lines, slot):
+        """the lines of an instruction at `a`, its one access (if plain C++) made at a site"""
+        if not TOUCHES.match(name) or name in ("MOV_I",):
+            return lines
+        hits = [i for i, line in enumerate(lines) if re.search(r"c\.(Read|Write)\d+\(", line)]
+        if len(hits) == 1 and self.on:
+            lines[hits[0]] = self.at_site(lines[hits[0]], self.add(SLOT_ACCESS if slot else ACCESS, a))
+        self.start = a + 2
+        return lines
+
+    @staticmethod
+    def at_site(line, site):
+        """the access in `line` given `site` as its last argument"""
+        i = re.search(r"c\.(Read|Write)\d+\(", line).end()
+        depth = 1
+        while depth:
+            depth += {"(": 1, ")": -1}.get(line[i], 0)
+            i += 1
+        return f"{line[:i - 1]}, {site}{line[i - 1:]}"
+
+    def branch(self, a, target):
+        """a branch taken, at `a`: where the interpreter calls it"""
+        if not self.on:
+            return TIME_BRANCH.format(a=u32(a), target=target)
+        site = self.add(SLOT_DONE if self.start == a + 4 else BRANCH, a)
+        return f"if (c.timing) [[unlikely]] {{ c.TimeBranchAt({target}, {site}); }}"
+
+    def table(self):
+        rows = ", ".join(f"{{0x{u32(start):08X}u, 0x{u32(a):08X}u, {kind}}}" for start, a, kind in self.rows)
+        return f"static TimingSite t_{self.name}[] = {{{rows}}};"
+
+
+def instruction(table, op, a, lines, indent, sites, slot=False):
     """C++ for one instruction that does not branch, at address a. One that touches memory says where it is first
     (c.at: the board's bus timing looks its own cache line up, machine/bus_timing.h)"""
     own = []
     instruction_lines(table, op, a, own, indent)
-    if any("Read" in line or "Write" in line or "(c, 0x" in line for line in own):
+    own = sites.access(table[op][0], a, own, slot)
+    if any(" t_" in line for line in own):
+        pass  # (its site says where it is)
+    elif any("Read" in line or "Write" in line or "(c, 0x" in line for line in own):
         lines.append(f"{' ' * indent}c.at = 0x{u32(a):08X}u;")
     lines.extend(own)
 
@@ -183,7 +238,8 @@ def block_name(pc, version):
     return f"{pc:08X}" if version == 0 else f"{pc:08X}_{version}"
 
 
-def block_function(table, pc, code, name):
+def block_function(table, pc, code, name, sh2=False):
+    sites = Sites(pc, name, not sh2 and (pc & 0x1F000000) == 0x0C000000)
     ops = [(code[i] << 8) | code[i + 1] for i in range(0, len(code) - 1, 2)]  # (big-endian)
     lines = [f"static void B_{name}(SH3 &c) {{", "    for (;;) {"]
     a = pc
@@ -199,7 +255,7 @@ def block_function(table, pc, code, name):
                 cond = "c.T" if name == "BT" else "!c.T"
                 lines.append(f"    if ({cond}) {{")
                 lines.append(f"        c.cycles += {cyc + TAKEN['plain']};")
-                lines.append(f"        {TIME_BRANCH.format(a=u32(a), target=f'0x{target:08X}u')}")
+                lines.append(f"        {sites.branch(a, f'0x{target:08X}u')}")
                 lines.append(f"        c.PC = 0x{target:08X}u;")
                 lines.append("    } else {")
                 lines.append(f"        c.cycles += {cyc};")
@@ -214,10 +270,10 @@ def block_function(table, pc, code, name):
                 cond = "c.T" if name == "BTS" else "!c.T"
                 lines.append(f"    if ({cond}) {{")
                 lines.append("        c.inSlot = true;")
-                instruction(table, slot, a + 2, lines, 8)
+                instruction(table, slot, a + 2, lines, 8, sites, True)
                 lines.append("        c.inSlot = false;")
                 lines.append(f"        c.cycles += {cyc + TAKEN['slot']};")
-                lines.append(f"        {TIME_BRANCH.format(a=u32(a), target=f'0x{target:08X}u')}")
+                lines.append(f"        {sites.branch(a, f'0x{target:08X}u')}")
                 lines.append(f"        c.PC = 0x{target:08X}u;")
                 lines.append("    } else {")
                 lines.append(f"        c.cycles += {cyc};")
@@ -242,9 +298,9 @@ def block_function(table, pc, code, name):
                 target = "target"
             if name in ("BSR", "BSRF", "JSR"):
                 lines.append(f"    c.PR = 0x{u32(a + 4):08X}u;")
-            instruction(table, slot, a + 2, lines, 4)
+            instruction(table, slot, a + 2, lines, 4, sites, True)
             lines.append(f"    c.cycles += {cyc};")
-            lines.append(f"    {TIME_BRANCH.format(a=u32(a), target=target)}")
+            lines.append(f"    {sites.branch(a, target)}")
             lines.append(f"    c.PC = {target};")
             break
         if name in BARRIERS:
@@ -259,7 +315,7 @@ def block_function(table, pc, code, name):
             lines.append(f"        c.TimeBranch(0x{a:08X}u, c.PC);")
             lines.append("    }")
             break
-        instruction(table, op, a, lines, 4)
+        instruction(table, op, a, lines, 4, sites)
         a += 2
         i += 1
         count += 1
@@ -292,7 +348,7 @@ def block_function(table, pc, code, name):
             out.append(f"{pad}    continue;")
             out.append(f"{pad}}}")
             out.append(f"{pad}return;")
-    return out
+    return ([sites.table()] if sites.rows else []) + out, len(sites.rows)
 
 
 def main():
@@ -319,7 +375,8 @@ def main():
         version = names.get(pc, 0)
         names[pc] = version + 1
         blocks[(pc, code)] = block_name(pc, version)
-    table = load_table(is_sh2(args[0]))
+    sh2 = is_sh2(args[0])
+    table = load_table(sh2)
     os.makedirs(out, exist_ok=True)
     for f in os.listdir(out):
         if f.endswith(".cpp"):
@@ -329,15 +386,18 @@ def main():
               '#include "blocks.h"', '#include "sh3_ops.h"', '', 'namespace spelunk {', 'using namespace ops;', '']
     for chunk in range(0, len(order), PER_FILE):
         lines = list(header)
+        sites = {}
         for pc, code in order[chunk:chunk + PER_FILE]:
-            lines += block_function(table, pc, code, blocks[(pc, code)])
+            body, sites[(pc, code)] = block_function(table, pc, code, blocks[(pc, code)], sh2)
+            lines += body
             lines.append("")
         lines.append("const NativeBlock *Blocks%d(size_t &count);" % (chunk // PER_FILE))
         lines.append("")
         lines.append("const NativeBlock kBlocks%d[] = {" % (chunk // PER_FILE))
         for pc, code in order[chunk:chunk + PER_FILE]:
             name = blocks[(pc, code)]
-            lines.append(f"    {{0x{pc:08X}u, {len(code)}, k_{name}, B_{name}}},")
+            timed = f", t_{name}, {sites[(pc, code)]}" if sites[(pc, code)] else ""
+            lines.append(f"    {{0x{pc:08X}u, {len(code)}, k_{name}, B_{name}{timed}}},")
         lines.append("};")
         lines.append("const NativeBlock *Blocks%d(size_t &count) {" % (chunk // PER_FILE))
         lines.append("    count = sizeof(kBlocks%d) / sizeof(kBlocks%d[0]);" % (chunk // PER_FILE, chunk // PER_FILE))

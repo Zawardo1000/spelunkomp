@@ -27,6 +27,7 @@ constexpr int kWorlds = 6, kPartsPerWorld = 4;
 
 // --- Player 1's record (0x06014354) ---
 constexpr uint32_t kShips = 0x06014380u;      // the ships left, the one flown with them (a word)
+constexpr uint32_t kScore1 = 0x06014384u;     // the score (a long, in points; found 2026-12-22 by RAM dumps of a game)
 constexpr uint32_t kSafeFrames = 0x060143C4u; // the frames the ship is still out of harm for (a word that counts down to -50)
 // Touch movement 1:1 (found 2026-12-21): the ship's place (16.16, across then up: the record's first words, where its
 // boxes are placed), the word that is 9 while the player steers it (record + 0x4A), and its edges, the same for every

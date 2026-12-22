@@ -155,6 +155,15 @@ const Game &ThisGame() {
         f.hitTest = kCollisions;
         f.hitBoxes = HitBoxes;
         Game g = shmup::MakeGame(kCredits, f);
+        // (the score by stage: player 1 in a real game; the attract show's demonstrations set kPlaying too, not kDemo)
+        static constexpr auto playing = [](const Board &board) { return Byte(board, kDemo) == 0 && (Byte(board, kPlaying) & 1); };
+        g.score = [](const Board &board) -> long long {
+            const uint32_t tens = static_cast<uint32_t>(Byte(board, kScore1)) | static_cast<uint32_t>(Byte(board, kScore1 + 1)) << 8 |
+                                  static_cast<uint32_t>(Byte(board, kScore1 + 2)) << 16 | static_cast<uint32_t>(Byte(board, kScore1 + 3)) << 24;
+            return playing(board) ? static_cast<long long>(tens) * 10 : -1;
+        };
+        g.stage = [](const Board &board) { return playing(board) ? static_cast<int>(Byte(board, kPosition)) : -1; };
+        g.stageNames = f.stages;
         static const size_t continueAt = g.features.size();
         g.features.push_back({"final_stage_continue", "Game", "Continue in the final stage",
                               "The last ship lost in the sixth stage offers a continue, as in the other stages. Off: as the "

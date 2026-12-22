@@ -115,6 +115,10 @@ struct Game {
     // Words for the top of the picture this frame (an alternative mode's readout: Dodge training's pattern and hits);
     // none: nothing shown
     std::string (*readout)(const Board &board) = nullptr;
+    // A picture of the game's own over the board's (a mode's counter, its title): `picture` is the board's pixels before
+    // they are turned (its width x height, red in the low byte, alpha in the high), given see-through and shown under the
+    // tools' words, turned and scaled as the board's picture is. False: nothing this frame
+    bool (*drawOver)(const Board &board, std::vector<uint32_t> &picture) = nullptr;
     // True while a game is being played (the ship is the player's), where the game's facts say so: the input lag
     // readout measures only then
     bool (*playing)(Board &board) = nullptr;

@@ -87,11 +87,12 @@ SOURCE_COMMIT="$(git rev-parse HEAD 2>/dev/null || echo unknown)$(git diff --qui
 
 [ "${NO_AUDIT:-}" = 1 ] || [ ! -x tools/audit.sh ] || step "audit" tools/audit.sh
 
-# (CCACHE_BASE, if set: the folder each container keeps its per-target caches in, mounted at /ccache)
-if [ -n "${CCACHE_BASE:-}" ]; then
-    mkdir -p "$CCACHE_BASE"
-    CCACHE_BASE="$(cd "$CCACHE_BASE" && pwd)"
-fi
+# (CCACHE_BASE: the folder of the per-target caches, ~/.cache/spelunkomp/ccache unless said, kept across releases and
+# worktrees, beside `make`'s own (dev); mounted at /ccache in the containers)
+CCACHE_BASE="${CCACHE_BASE:-$HOME/.cache/spelunkomp/ccache}"
+mkdir -p "$CCACHE_BASE"
+CCACHE_BASE="$(cd "$CCACHE_BASE" && pwd)"
+export CCACHE_BASE
 # (the folders work/<id>/gen links reach, to mount in the containers at the same paths)
 LINKED=""
 for gen in work/*/gen; do

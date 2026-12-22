@@ -3,7 +3,7 @@
 // The board the game this program is built for runs on (the build says which, from game.cfg's `hardware`): what the
 // port, the features and a game's own sources call Board. (SPELUNK_CAVE68K is defined for every 68000 board of Cave's
 // games, the PGM's and Toaplan's second board's too: what is the 68000's is shared; SPELUNK_PGM, SPELUNK_TOAPLAN2
-// or SPELUNK_PSIKYO then picks the board. SPELUNK_PSIKYOSH, Psikyo's SH-2 boards, is an SH CPU's like the CV1000's: SPELUNK_CAVE68K is not
+// SPELUNK_PSIKYO or SPELUNK_TAITOF2 then picks the board. SPELUNK_PSIKYOSH, Psikyo's SH-2 boards, is an SH CPU's like the CV1000's: SPELUNK_CAVE68K is not
 // defined for it.)
 #pragma once
 
@@ -41,6 +41,11 @@ using Board = Toaplan2;
 #include "psikyo.h"
 namespace spelunk {
 using Board = Psikyo;
+}
+#elif defined(SPELUNK_TAITOF2)
+#include "taitof2.h"
+namespace spelunk {
+using Board = TaitoF2;
 }
 #elif defined(SPELUNK_CAVE68K)
 #include "cave68k.h"

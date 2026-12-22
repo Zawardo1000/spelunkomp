@@ -22,6 +22,10 @@ constexpr uint32_t kMusic = 0x10033E;
 
 // Game-state flags (bit 7 set during attract demo).
 constexpr uint32_t kGameState = 0x1003C7;
+// The scene (7 in a game, 4 from the last ship lost through the continue offer and the game's end; the attract show's
+// title, ranking and demonstration 1, 2, 5, 11 and 12) and player 1's score (a BCD long; found 2026-12-22 by RAM dumps)
+constexpr uint32_t kScene = 0x1003C9;
+constexpr uint32_t kScore1 = 0x100342;
 
 // New game setup (0027FA, right after 0027F4 clears 100408 and before the first stage starts at 001FCE).
 constexpr uint32_t kNewGame = 0x0027FA;

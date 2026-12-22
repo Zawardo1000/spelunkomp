@@ -81,6 +81,22 @@ inline bool TimingCacheEqual(const Sh3Timing &a, const ref::Sh3Timing &b) {
     return std::memcmp(a.order, b.order, sizeof a.order) == 0;
 }
 
+// The sets an event may have used: its data's, and its code's last lines (up to `insn`'s slot). Asked at every event: a
+// use order gone wrong is often put right by the next use of the line, long before the whole cache is compared
+inline bool TimingSetsEqual(const Sh3Timing &a, const ref::Sh3Timing &b, uint32_t insn, uint32_t address) {
+    const auto same = [&](uint32_t line) {
+        const uint32_t s = line % Sh3Timing::kSets;
+        for (uint32_t w = 0; w < Sh3Timing::kWays; w++) {
+            if (a.ways[s][w].line != b.ways[s][w].line || a.ways[s][w].dirty != b.ways[s][w].dirty || a.order[s][w] != b.order[s][w]) {
+                return false;
+            }
+        }
+        return true;
+    };
+    const uint32_t last = (insn + 2) / Sh3Timing::kLineBytes;
+    return same(address / Sh3Timing::kLineBytes) && same(last) && same(last - 1) && same(last - 2) && same(last - 3);
+}
+
 // The reference given the model's state (a state loaded: the same plain data)
 inline void TimingCopy(const Sh3Timing &from, ref::Sh3Timing &to) {
     std::memcpy(static_cast<void *>(&to), static_cast<const void *>(&from), sizeof to);

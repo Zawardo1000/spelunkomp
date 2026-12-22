@@ -281,6 +281,17 @@ const Game &ThisGame() {
         Game g = shmup::MakeGame(mmpork::kCredits, f);
         g.moveShip = MoveShip;
         g.shipAt = ShipAt;
+        // (the score by stage: where a real game's script is, past the "begin stage" of the stage played; the attract
+        // show's demonstrations, and the time between games, leave it 0)
+        static constexpr auto stagePlayed = [](const Board &board) {
+            const uint32_t at = Long(board, mmpork::kScriptPlace) - (mmpork::kFirstStage + 2);
+            return at % mmpork::kBeginStageSize == 0 && at / mmpork::kBeginStageSize < static_cast<uint32_t>(mmpork::kStages)
+                       ? static_cast<int>(at / mmpork::kBeginStageSize)
+                       : -1;
+        };
+        g.score = [](const Board &board) -> long long { return stagePlayed(board) >= 0 ? static_cast<long long>(Long(board, mmpork::kScore1)) : -1; };
+        g.stage = [](const Board &board) { return stagePlayed(board); };
+        g.stageNames = f.stages;
         // (the scoring readouts: the lard meter as a number, which the game shows only as its bar)
         g.readouts = {{"LARD", [](const Board &board) {
                            const uint32_t a = mmpork::kLard & (SH3::kRamSize - 1);

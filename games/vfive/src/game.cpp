@@ -117,6 +117,16 @@ const Game &ThisGame() {
         // it from the switch: the switch would also make player 2's Start pause the game)
         f.safeSwitch = [](Board &, bool on) { g_outOfHarm = on; };
         Game g = shmup::MakeGame(kCredits, f);
+        // (the score by stage: the state playing, or the continue's countdown)
+        static constexpr auto playing = [](const Board &board) {
+            const unsigned state = Word(board, kGameState);
+            return state == kStatePlaying || state == kStateCountdown;
+        };
+        g.score = [](const Board &board) -> long long {
+            return playing(board) ? FromBcd(static_cast<uint32_t>(Word(board, kScore1)) << 16 | Word(board, kScore1 + 2)) : -1;
+        };
+        g.stage = [](const Board &board) { return playing(board) && Word(board, kStage) < kStages ? static_cast<int>(Word(board, kStage)) : -1; };
+        g.stageNames = f.stages;
         static const size_t respawnAt = g.features.size();
         g.features.push_back(RespawnFeature());
         static void (*const shared)(Board &, const std::vector<int> &) = g.beforeFrame;

@@ -160,6 +160,14 @@ const Game &ThisGame() {
             SetRespawn(respawnAt < values.size() && values[respawnAt] != 0);
             shared(board, values);
         };
+        // (the score by stage: in a game, its ships played or its continue offer, not the attract show's)
+        static constexpr auto playing = [](const Board &board) {
+            const uint8_t scene = board.ram[kScene & 0x3FFF];
+            return !(board.ram[kGameState & 0x3FFF] & kStateDemo) && (scene == 7 || scene == 4);
+        };
+        g.score = [](const Board &board) -> long long { return playing(board) ? FromBcd(Long(board, kScore1)) : -1; };
+        g.stage = [](const Board &board) { return playing(board) && Word(board, kStage) < kStages ? static_cast<int>(Word(board, kStage)) : -1; };
+        g.stageNames = f.stages;
         static void (*const install)(Board &) = g.start;
         g.start = [](Board &board) {
             install(board);

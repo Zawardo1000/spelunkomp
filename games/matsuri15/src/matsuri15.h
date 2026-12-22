@@ -22,6 +22,12 @@ constexpr uint32_t kNewGameCaller = 0x0C0D988Cu;
 constexpr uint32_t kNewGame = 0x0C05C590u;    // (stage in r4)
 constexpr uint32_t kBeginStage = 0x0C05DBC0u; // (stage in r5)
 constexpr uint32_t kStage = 0x0C1FB588u;      // the stage being played, from 0 (32 bits; found as Start at stage's 1-4 left it)
+// A real game is on (a byte: 1 from the ship's choice through the continue offer; 0 through the attract show, whose
+// demonstrations score too, and between games), and player 1's score (ten digit bytes, the lowest first); found
+// 2026-12-22 by RAM dumps of the attract show and of a game
+constexpr uint32_t kInGame = 0x0C1FB6D3u;
+constexpr uint32_t kScore1 = 0x0C1FBC30u;
+constexpr int kScoreDigits = 10;
 // The sound chip's sequences a boss comes on to (Mushihimesama's numbers; checked on the trip to stage 1's boss)
 constexpr int kBossTunes[] = {4, 5, 16, 17};
 

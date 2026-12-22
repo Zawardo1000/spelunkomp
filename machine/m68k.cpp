@@ -79,6 +79,14 @@ uint32_t M68K::Read(uint32_t address, unsigned size) {
     }
     }
 }
+// The read CLR and Scc make before their write: only its wait (clearReads)
+void M68K::ClearRead(const Operand &target, unsigned size) {
+    if (clearReads && target.kind == Operand::Kind::Memory) {
+        accessInto = 4u * (fetchedWords ? fetchedWords - 1 : 0);
+        m_readCycles += size == 2 ? 2 : 1;
+        ClearWait(target.at, size);
+    }
+}
 void M68K::Write(uint32_t address, unsigned size, uint32_t value) {
     accessInto = 4u * ((fetchedWords ? fetchedWords - 1 : 0) + m_readCycles + m_writeCycles);
     // (an instruction that reads its operand and writes it back, ADDQ to memory and the like, fetches the next word
@@ -791,6 +799,9 @@ void M68K::Execute(uint16_t op) {
             } else {
                 const Operand target = Locate(mode, reg, size);
                 const uint32_t value = (op & 0xFF00) == 0x4200 ? 0 : Load(target, size);
+                if ((op & 0xFF00) == 0x4200) {
+                    ClearRead(target, size);
+                }
                 uint32_t result = 0;
                 switch (op & 0xFF00) {
                 case 0x4000: result = Sub(0, value, size, true, true); break;
@@ -935,7 +946,9 @@ void M68K::Execute(uint16_t op) {
                 }
             } else { // Scc
                 const bool set = Condition(cc);
-                Store(Locate(mode, reg, 0), 0, set ? 0xFF : 0);
+                const Operand target = Locate(mode, reg, 0);
+                ClearRead(target, 0);
+                Store(target, 0, set ? 0xFF : 0);
                 m_cycles += mode == 0 ? (set ? 6 : 4) : 8 + operandCycles(0);
             }
             return;
