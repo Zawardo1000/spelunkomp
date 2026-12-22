@@ -30,14 +30,14 @@ namespace {
     constexpr uint32_t kBeginGivesUp = 20000;
 
     uint8_t &Byte(Board &board, uint32_t address) {
-#if defined(SPELUNK_CAVE68K) || defined(SPELUNK_SEIBUSPI)
+#if defined(SPELUNK_CAVE68K) || (defined(SPELUNK_SEIBUSPI) || defined(SPELUNK_SSV))
         return board.ram[address & (board.ram.size() - 1)];
 #else
         board.cpu.NoteRamWrite(address); // (a write, or maybe one: the reference is kept)
         return board.ram[address & (SH3::kRamSize - 1)];
 #endif
     }
-#ifdef SPELUNK_SEIBUSPI
+#if defined(SPELUNK_SEIBUSPI) || defined(SPELUNK_SSV)
     // (the 386 keeps its words low byte first)
     uint32_t Read(Board &board, uint32_t address, int bytes) {
         uint32_t value = 0;
@@ -92,7 +92,7 @@ namespace {
     // (a CV1000's: kept here)
     bool g_toBoss = false, g_toBossPending = false;
     uint32_t g_toBossFrames = 0;
-#ifndef SPELUNK_SEIBUSPI
+#if !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
     struct Hook {
         int reg;
         uint32_t caller;
@@ -122,7 +122,7 @@ namespace {
     bool HasBossCue(const Facts &facts) {
 #ifdef SPELUNK_CAVE68K
         return facts.bossWord != 0 || facts.bossOn;
-#elif defined(SPELUNK_SEIBUSPI)
+#elif (defined(SPELUNK_SEIBUSPI) || defined(SPELUNK_SSV))
         return facts.bossOn && (facts.shipState || facts.shipFlown);
 #else
 #ifdef SPELUNK_SH2
@@ -255,7 +255,7 @@ void Install(Board &board, const Facts &facts) {
     }
 }
 
-#elif defined(SPELUNK_SEIBUSPI)
+#elif (defined(SPELUNK_SEIBUSPI) || defined(SPELUNK_SSV))
 
 void Install(Board &board, const Facts &facts) {
     g_toBoss = g_toBossPending = g_beginning = false;
@@ -263,7 +263,7 @@ void Install(Board &board, const Facts &facts) {
     if (facts.scriptStage && facts.toStage) {
         g_scriptFacts = &facts;
         g_scriptBoard = &board;
-        board.cpu.SetHook(facts.scriptStage, [](I386 &, void *) {
+        board.cpu.SetHook(facts.scriptStage, [](auto &, void *) {
             // (with the stage start off and no trip to the boss wanted, the game is not touched)
             if ((g_stage > 0 || g_toBossWanted || g_begin) && g_scriptFacts->toStage(*g_scriptBoard, g_stage)) {
                 g_toBossPending = g_toBossWanted; // (it begins when the ship is first flown)
@@ -274,7 +274,7 @@ void Install(Board &board, const Facts &facts) {
     if (facts.hitTest && facts.hitBoxes) {
         g_hitFacts = &facts;
         g_hitBoard = &board;
-        board.cpu.SetHook(facts.hitTest, [](I386 &, void *) {
+        board.cpu.SetHook(facts.hitTest, [](auto &, void *) {
             // (once a frame: the boxes as the game's collision tests are about to see them; what the tests take away
             // (a bullet that hit) is not gone from them)
             g_caught.clear();
@@ -352,7 +352,7 @@ void BeforeFrame(Board &board, const Facts &facts, const int *values) {
         gaugesFull.push_back(values[at++] != 0);
     }
     g_stage = startStage;
-#ifdef SPELUNK_SEIBUSPI
+#if defined(SPELUNK_SEIBUSPI) || defined(SPELUNK_SSV)
     constexpr uint64_t kStartUp = 60; // (the 386's program clears RAM and has the game's records by the frame after 20)
 #else
     constexpr uint64_t kStartUp = 1200;
@@ -459,7 +459,7 @@ namespace {
             g_begin = false;
             return -1;
         }
-#ifdef SPELUNK_SEIBUSPI
+#if defined(SPELUNK_SEIBUSPI) || defined(SPELUNK_SSV)
         if (board.frame < 60) {
 #else
         if (board.frame < 1200) {
@@ -504,7 +504,7 @@ int Unseen(Board &board, const Facts &facts, const int *values) {
         return -1;
     }
     // (there, or it has taken longer than any stage is: something is not as expected, and the game is the player's)
-#if defined(SPELUNK_SH2) || defined(SPELUNK_SEIBUSPI)
+#if defined(SPELUNK_SH2) || (defined(SPELUNK_SEIBUSPI) || defined(SPELUNK_SSV))
     const int tune = facts.tuneByte ? Byte(board, facts.tuneByte) : -1;
 #else
     const int tune = board.sound.SequencePlaying(0);
@@ -513,7 +513,7 @@ int Unseen(Board &board, const Facts &facts, const int *values) {
     for (int boss : facts.bossTunes) {
         there = there || tune == boss;
     }
-#if defined(SPELUNK_SH2) || defined(SPELUNK_SEIBUSPI)
+#if defined(SPELUNK_SH2) || (defined(SPELUNK_SEIBUSPI) || defined(SPELUNK_SSV))
     there = there || (facts.bossWord && (Read(board, facts.bossWord, 2) & facts.bossBits) != 0);
     there = there || (facts.bossOn && facts.bossOn(board));
 #endif
@@ -525,7 +525,7 @@ int Unseen(Board &board, const Facts &facts, const int *values) {
         return -1;
     }
 #endif
-#if defined(SPELUNK_SH2) || defined(SPELUNK_SEIBUSPI)
+#if defined(SPELUNK_SH2) || (defined(SPELUNK_SEIBUSPI) || defined(SPELUNK_SSV))
     return board.frame % 10 < 5 ? static_cast<int>(kInButton1) : 0; // (tapped: held, the shot is charged and few are fired)
 #else
     return kInButton1; // (the shot, held)

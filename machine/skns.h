@@ -192,7 +192,6 @@ private:
 
     // Save-state snapshots for run-ahead / rollback
     std::vector<uint8_t> m_kept[kKept];
-    size_t m_keptSound[kKept] = {};
 };
 
 } // namespace spelunk

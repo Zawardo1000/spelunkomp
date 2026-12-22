@@ -45,7 +45,7 @@
 #include "../runtime/hit_boxes.h"
 #include "../runtime/romset.h"
 #include "../runtime/score_table.h"
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
 #include "../runtime/todays_ranking.h"
 #endif
 #include "../runtime/state.h"
@@ -63,7 +63,7 @@
 #include "sound_filter.h"
 #include "state_file.h"
 #include "state_saver.h"
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
 #include "soundtrack.h"
 #endif
 #include "gadgets.h"
@@ -74,7 +74,9 @@
 #ifdef __ANDROID__
 #include "android.h"
 #endif
-#if defined(SPELUNK_SEIBUSPI)
+#if defined(SPELUNK_SSV)
+#include "hw_ssv.h"
+#elif defined(SPELUNK_SEIBUSPI)
 #include "hw_seibuspi.h"
 #elif defined(SPELUNK_PSIKYOSH)
 #include "hw_psikyosh.h"
@@ -265,7 +267,7 @@ const std::vector<HitBox> &ShownHitBoxes(const Board &board) {
     now.frame = board.frame;
     now.boxes.clear();
     ThisGame().hitBoxes(board, now.boxes);
-#if defined(SPELUNK_SH2) || defined(SPELUNK_SEIBUSPI)
+#if defined(SPELUNK_SH2) || (defined(SPELUNK_SEIBUSPI) || defined(SPELUNK_SSV))
     const uint64_t picLag = Hw::kPictureLag;
 #elif defined(SPELUNK_PGM)
     const uint64_t picLag = Hw::kPictureLag; // (One frame less rests while the boxes are shown: beforeFrame)
@@ -1080,7 +1082,7 @@ int main(int argc, char **argv) {
     }
     bool scoresOff = false; // (in an online match)
     bool replayShown = false; // (a replay playing: the board is the replay's, and nothing of it is kept)
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
     // ... and today's ranking made the kept one's (the Board page's choice: runtime/todays_ranking.h), not after a
     // save state is loaded until the next reset (todaysHeld)
     TodaysRanking todays;
@@ -1105,7 +1107,7 @@ int main(int argc, char **argv) {
         if (scores.Any() && !scoresOff) {
             scores.BeforeFrame(hw.ScoreRam(scoreBase), scoreBase);
         }
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
         if (todays.Any() && todaysAt < features.size() && features[todaysAt] && !scoresOff && !replayShown && !todaysHeld) {
             todays.BeforeFrame(*board);
         }
@@ -2011,7 +2013,7 @@ int main(int argc, char **argv) {
     uint32_t audioRate = 0;
     const bool audioLog = getenv("SPELUNK_AUDIO_LOG") != nullptr;
     // (the Sound page's Sound filter, port/sound_filter.h: on what is played only, as it is handed to SDL)
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
     static_assert(port::Soundtrack::kRate == Ymz770::kMusicRate);
     port::Soundtrack soundtrack;
     const size_t soundtrackAt = FeatureIndex("soundtrack");
@@ -2323,7 +2325,7 @@ int main(int argc, char **argv) {
         if (scores.Any()) {
             scores.PutOver(hw.ScoreRam(scoreBase), scoreBase);
         }
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
         todaysHeld = true; // (the state's ranking, as it was saved)
 #endif
         hw.AfterLoad();
@@ -2590,7 +2592,7 @@ int main(int argc, char **argv) {
                 return;
             }
             (attract && attractOff(i) ? attractOwn[i] : features[i]) = v;
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
             if (i == soundtrackAt || i == musicAt || i == effectsAt) {
                 setMusic();
             }
@@ -2959,6 +2961,8 @@ int main(int argc, char **argv) {
         const uint32_t heldBefore[3] = {board->inputs[0], board->inputs[1], board->system};
         const uint32_t *forcedBefore = controls.forced;
         controls.forced = these;
+        // (the look's frame unheard: boards that hold their sound in a trade make none; the others' is taken off)
+        const size_t lookSound = hw.Sound().size();
         hw.LookIn(way);
         board->inputs[0] = these[0];
         board->inputs[1] = these[1];
@@ -2967,6 +2971,9 @@ int main(int argc, char **argv) {
         beforeFrame();
         hw.LookFrame(step % 2);
         hw.LookOut(way);
+        if (hw.Sound().size() > lookSound) {
+            hw.Sound().resize(lookSound);
+        }
         controls.forced = forcedBefore;
         controls.readThisFrame = false;
         board->inputs[0] = heldBefore[0];
@@ -3057,7 +3064,7 @@ int main(int argc, char **argv) {
         ownMenuRow(); // (the presets there now)
         shaderSettingsRows(); // (the preset drawing now's settings)
         replaySlotRow();
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
         for (size_t at = 0; at < rowFeature.size(); ++at) {
             if (rowFeature[at] == soundtrackAt) {
                 const int tune = board->sound.SequencePlaying(0), stage = musicStage();
@@ -3588,7 +3595,7 @@ int main(int argc, char **argv) {
         if (LoadSet(romFolder, config, *fresh, why)) {
             saveScores();
             scores.BoardMade();
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
             todaysHeld = false;
 #endif
             hw.CarryOver(*fresh);
@@ -5495,7 +5502,7 @@ int main(int argc, char **argv) {
             }
         }
 
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
         setMusic(); // also picks up Reset all options and the player's settings after a match
 #endif
         setTiming();
@@ -5882,6 +5889,7 @@ int main(int argc, char **argv) {
             aheadForget();
         }
         bool aheadBegun = false;
+        size_t aheadSound = 0; // (the sound before the frames ahead: theirs is never heard)
         if (keepAhead) {
             // (the frames ahead run as the game's own, each kept before it is run, and the board left at the last:
             // aheadKept. Those still ahead from the last frame are kept as they are: their controls are these)
@@ -5891,6 +5899,7 @@ int main(int argc, char **argv) {
         } else if (ahead > 0) {
             uint16_t netShown[2] = {};
             if (!netOn || net->ShownFrame(netShown)) {
+                aheadSound = hw.Sound().size();
                 hw.BeginAhead();
                 aheadBegun = true;
                 for (int i = 0; i < ahead; i++) {
@@ -6130,6 +6139,9 @@ int main(int argc, char **argv) {
         }
         if (aheadBegun) {
             hw.EndAhead();
+            if (hw.Sound().size() > aheadSound) {
+                hw.Sound().resize(aheadSound);
+            }
         }
         // (run-ahead's Auto: its level for the frames from the next on, from this frame's time, port/auto_ahead.h. Only
         // here, between frames: the frames still ahead are kept or put back at the next as at a change in the menu)
@@ -6490,9 +6502,11 @@ int main(int argc, char **argv) {
                                     }
                                 }
                                 bool amendAheadBegun = false;
+                                size_t amendSound = 0;
                                 if (ahead > 0) {
                                     uint16_t netShown[2] = {};
                                     if (!netOn || net->ShownFrame(netShown)) {
+                                        amendSound = hw.Sound().size();
                                         hw.BeginAhead();
                                         amendAheadBegun = true;
                                         for (int i = 0; i < ahead; i++) {
@@ -6520,6 +6534,9 @@ int main(int argc, char **argv) {
                                 presentPicture();
                                 if (amendAheadBegun) {
                                     hw.EndAhead();
+                                    if (hw.Sound().size() > amendSound) {
+                                        hw.Sound().resize(amendSound);
+                                    }
                                 }
                                 boardNsSeen = boardTime.ns;
                                 boardCountSeen = boardTime.count;
