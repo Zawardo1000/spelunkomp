@@ -186,6 +186,12 @@ class Ea:
             return "P%d(c, %s)" % (BYTES[size] * 8, self.var)
         return "0x%Xu" % self.value
 
+    def clear_read(self):
+        """What CLR and Scc read before they write: only its wait (CLEAR_READS)"""
+        if not CLEAR_READS or self.kind != "m":
+            return []
+        return ["N%d(c\x01%d\x01, %s);" % (BYTES[self.size] * 8, self.words, self.var)]
+
     def store(self, expr, size=None):
         size = self.size if size is None else size
         if self.kind == "d":
@@ -239,7 +245,9 @@ def cyc(n):
     return "c.cycles += %s;" % n
 
 
-ACCESS = re.compile(r"\b([RWP])(8|16|32)\(c(?:\x01(\d+)\x01)?, ")
+# CLR and Scc wait for the read they make before their write (M68K::clearReads): said for a board that has it
+CLEAR_READS = False
+ACCESS = re.compile(r"\b([RWPN])(8|16|32)\(c(?:\x01(\d+)\x01)?, ")
 
 
 def access_times(lines, length, moving=False):
@@ -258,7 +266,7 @@ def access_times(lines, length, moving=False):
             at = (int(words) if words is not None else length // 2 - 1) + before
             if kind == "W" and read and not moving:
                 at += 1
-            read = read or kind == "R"
+            read = read or kind in "RN"
             before += 2 if bits == 32 else 1
             if kind == "P" or length is None:
                 return "%s%d(c, " % (kind, bits)
@@ -605,7 +613,7 @@ def _decode(insn, dec, op):
                 if top == 0x4200:
                     if live:
                         lines.append(logic("0", size))
-                    lines += ea.store("0")
+                    lines += ea.clear_read() + ea.store("0")
                 elif top == 0x4600:
                     lines.append("const uint32_t result = ~%s & 0x%Xu;" % (ea.load(), MASK[size]))
                     if live:
@@ -739,7 +747,7 @@ def _decode(insn, dec, op):
             insn.uses = CC_USES[cc]
 
             def emit(live, ea=ea, cc=cc):
-                lines = ea.pre + ["const bool set = %s;" % CC_EXPR[cc]] + ea.store("(set ? 0xFFu : 0u)")
+                lines = ea.pre + ["const bool set = %s;" % CC_EXPR[cc]] + ea.clear_read() + ea.store("(set ? 0xFFu : 0u)")
                 return lines + [cyc("(set ? 6 : 4)" if mode == 0 else 8 + opc(0))]
 
             insn.emit = emit

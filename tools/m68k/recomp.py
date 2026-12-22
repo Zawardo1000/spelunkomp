@@ -393,6 +393,8 @@ def main():
                                                for line in open(cfg) if "=" in line):
             ACCESS_TIMES = True
 
+            m68k.CLEAR_READS = any(line.split("=", 1)[1].strip() == "taitof2" for line in open(cfg) if "=" in line)
+
         # (and a 68EC020's program for a game on Psikyo's first boards)
         if cfg and os.path.exists(cfg) and any(line.split("=")[0].strip() == "hardware" and line.split("=", 1)[1].strip() == "psikyo"
                                                for line in open(cfg) if "=" in line):

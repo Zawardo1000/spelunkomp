@@ -140,6 +140,18 @@ public:
             waitsCounted += wait;
         }
     }
+    // CLR and Scc read their operand before they write it, and wait for that read too: set by a board whose waits have it
+    // (Taito's F2; what is read is thrown away, so only the wait is made)
+    bool clearReads = false;
+    void ClearWait(uint32_t address, unsigned size) {
+        if (clearReads) {
+            DataWait(address, false);
+            if (size == 2) {
+                accessInto += 4;
+                DataWait(address + 2, false);
+            }
+        }
+    }
     uint64_t waitsCounted = 0; // (all the waits since reset: the headless runners' --frame-log)
     // (cycles a board holds the CPU for in a write of its own, not through DataWait: Toaplan 2's latches to the Z80,
     // which wait for the Z80's answer. The check build's side run makes no writes, so it adds these to the translated
@@ -433,6 +445,7 @@ private:
     uint16_t Fetch();
     uint32_t Fetch32();
     Operand Locate(unsigned mode, unsigned reg, unsigned size);
+    void ClearRead(const Operand &target, unsigned size);
     Operand LocateEa(unsigned mode, unsigned reg, unsigned size);
     uint32_t Load(const Operand &operand, unsigned size);
     void Store(const Operand &operand, unsigned size, uint32_t value);

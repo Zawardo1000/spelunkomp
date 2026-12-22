@@ -25,6 +25,7 @@ TaitoF2::TaitoF2()
     cpu.ramSize = 0x10000;
     cpu.accessWait = AccessWait;
     cpu.accessWaitBoard = this;
+    cpu.clearReads = true;
 }
 
 void TaitoF2::Reset() {

@@ -75,6 +75,11 @@ namespace native {
     // A routine was entered at an address none of its blocks starts at (the tables are wrong)
     [[noreturn]] void NotHere(M68K &c, uint32_t routine);
 
+    // The read CLR and Scc make before their write: only its wait, on a board that has it (M68K::clearReads)
+    inline void N8(M68K &c, uint32_t address) { c.ClearWait(address, 0); }
+    inline void N16(M68K &c, uint32_t address) { c.ClearWait(address, 1); }
+    inline void N32(M68K &c, uint32_t address) { c.ClearWait(address, 2); }
+
 #ifdef SPELUNK_CHECK68K
     // The check build: translated code runs a block at a time on the side, its writes kept in a list and
     // compared with what the interpreter does (runtime/recomp68k.cpp)
