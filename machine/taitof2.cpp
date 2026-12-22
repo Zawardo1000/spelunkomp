@@ -71,27 +71,29 @@ uint32_t TaitoF2::AccessWait(const void *, uint32_t address, uint64_t cycles, bo
         // The sprites: the CPU is let in once a pixel, and not while the sprite chip has them (from the blank until every
         // sprite is placed, then 36 ticks of each 256, as an entry is read)
         constexpr uint64_t kPixel = 8, kFrame = kFrameTicks * 4, kPlaced = kPlacedTicks * 4; // (quarters)
-        const uint64_t asked = (begun + kCycle + kQuarter - 1) / kQuarter;
+        const uint64_t asked = (begun + kCycle + kQuarter / 2 - 1) / kQuarter; // (half a quarter late is in time)
         uint64_t in = (asked + kPixel - 7) / kPixel * kPixel + 6;
         const uint64_t into = in % kFrame;
         if (into >= 4 && into < kPlaced) {
             in += kPlaced + 2 - into;
         } else if (into >= kPlaced && into < kPlaced + kListed * 1024u) {
             const uint64_t entry = (into - kPlaced) % 1024;
-            if (entry >= 4 && entry < 144) {
+            if (entry >= 8 && entry < 144) {
                 in += 146 - entry;
             }
         }
         answered = in * kQuarter + kQuarter * 36 / 5;
     } else if (address >= 0x800000 && address < 0x810000) {
         // The layers' RAM: the CPU has one pixel's time in every eight, the seventh of each (the line and the frame are
-        // whole eights, so always the same ones); its answer reaches the CPU a third of a tick after it
+        // whole eights, so always the same ones); its answer reaches the CPU a third of a tick after it, and it has to be
+        // asked for a little before it begins
         constexpr uint64_t kEight = 16 * kTick, kSlot = 10 * kTick;
         const uint64_t asked = begun + kCycle * (write ? 2 : 1);
-        const uint64_t slot = asked < kSlot ? 0 : (asked - kSlot) / kEight + 1;
+        constexpr uint64_t kLast = kSlot - kQuarter * 8 / 5;
+        const uint64_t slot = asked < kLast ? 0 : (asked - kLast) / kEight + 1;
         answered = slot * kEight + kSlot + 2 * kTick + kTick / 3;
     } else if (address < 0x202000) {
-        return 1; // the palette: answered at the next tick, always one cycle too late to be in time
+        return write ? 1 : 0; // the palette: a read is answered in time, a write one cycle late
     } else {
         return 0;
     }

@@ -35,7 +35,8 @@ Donlon; read for its facts, no code copied), not from MAME:
   frame. A game that writes its list late in the frame has some of it shown a frame later than the rest, as on the board.
 - The layers are drawn as the beam passes, from what their RAM and registers hold then.
 - The 68000 waits for the layers' RAM (one turn every 8 pixels), the sprites' (once a pixel, but for the first 36 of each
-  256 ticks, as the chip reads an entry) and the palette's (always one cycle); its work RAM and its program do not make it
+  256 ticks, as the chip reads an entry) and the palette's (a write, one cycle); CLR and Scc wait twice, as they
+  read what they are about to write; its work RAM and its program do not make it
   wait.
 - What zooming a sprite tile's rows leaves of the count goes on into the next tile drawn, whatever it is: a zoomed sprite
   can stand a line higher or lower for what was drawn before it.
@@ -43,16 +44,18 @@ Donlon; read for its facts, no code copied), not from MAME:
 This was compared with the core run in Verilator (its program ROM's own waits taken out, as they are the MiSTer's memory's
 and not the board's), from power on into the first stage, with the same presses:
 
-- The 68000's accesses to the layers' RAM, the sprites' and the palette, logged with the cycle each began and ended: in 21
-  frames of the start-up, about 97 in 100 wait exactly as long here, and nearly all the rest one cycle more or less.
+- The 68000's accesses to the layers' RAM, the sprites' and the palette, logged with the cycle each began and ended, in 21
+  frames of the start-up and 19 of a busy fight: about 95 in 100 wait exactly as long here, and nearly all the rest one
+  cycle more or less.
 - The picture, every 50 frames from power on (the self-test, the title, the take-off, the first stage): the same, pixel for
-  pixel, to the 1,300th.
-- Work RAM at the end of each frame: the same to the 1,268th but for 30 to 80 of its 32,768 words, which are the tasks'
-  stacks, timers, and the random number (0x107B2C). The game steps that number each time round the loop it waits for the
-  next frame in, so it follows how many cycles are left over to the last few, and it is not the core's from the 279th
-  frame on. In the 1,269th an enemy first goes by it, and the runs part there.
-- With the core's random number put in each frame and nothing else, the pictures of the 1,350th and 1,400th are the same
-  too.
+  pixel, to the 1,250th; and to the 1,450th with the core's random number (0x107B2C) put in each frame. The game steps that
+  number each time round the loop it waits for the next frame in, so it follows the cycles left over to the last few, which
+  is less than the two clocks of a real board promise from one power-on to the next. Enemies go by it from the 1,269th.
+- Work RAM at the end of each frame, with that number put in: the same to the 1,456th but for the tasks' stacks and timers.
+- **Slowdown**, with a bomb let off at the 1,400th frame: the stage stands still in 61 of the next hundred frames on both, and
+  in 51 of the hundred after. Each frame's work ends within about 60 cycles of the core's in most (350 in the worst looked
+  at) of 199,813. At the 1,457th the runs part: the core has its sprites written less than 200 cycles before the blank, and
+  here they are just late. At the 1,800th the stage is one line apart.
 
 Later in the game, two players and the sound have not been compared with it.
 
