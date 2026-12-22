@@ -5,6 +5,7 @@
 #include "ibarablk.h"
 
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 
 namespace spelunk {
@@ -89,6 +90,73 @@ namespace {
             Boxes(board, list, Fixed(board, ship + 16), Fixed(board, ship + 20) - camera, HitBox::Ship, 0, false, out);
         }
     }
+    // Player 1's ship while the player steers it (as Ibara's: in a game, its stages begun, and its state 1 to 9), and
+    // where the middle of its hit box (the first box of its list without the flag) is from its place
+    bool Steered(const Board &board, float &dx, float &dy) {
+        using namespace ibarablk;
+        const uint32_t state = Long(board, kShipState);
+        const uint8_t begun = board.ram[kStagesBegun & (SH3::kRamSize - 1)];
+        if (begun < 1 || begun > 7 || !(Long(board, kShipRecord) & 0x0C000000u) || state < 1 || state > 9) {
+            return false;
+        }
+        const uint32_t byType = Long(board, kShipBoxes + Long(board, kShipRecord + 4) * 8);
+        uint32_t list = Long(board, Long(board, byType + state * 16) + Long(board, kShipRecord + 12) * 8 + 4);
+        for (int n = 0; n < 16 && Long(board, list); n++, list += 16) {
+            if (!(Long(board, list) & 0x20000000u)) {
+                dx = Fixed(board, list + 8);
+                dy = Fixed(board, list + 12);
+                return true;
+            }
+        }
+        return false;
+    }
+    // Player 1's ship's place exactly (Game::shipAt), as Ibara's
+    bool ShipAt(const Board &board, float &x, float &y) {
+        using namespace ibarablk;
+        float dx = 0, dy = 0;
+        if (!Steered(board, dx, dy)) {
+            return false;
+        }
+        x = Fixed(board, kShipRecord + 16) + dx;
+        y = Fixed(board, kShipRecord + 20) - Fixed(board, kCamera) + dy;
+        return true;
+    }
+    // Touch movement 1:1 (Game::moveShip), as Ibara's: the ship put, and the camera moved with it as the game's
+    // steering moves it
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        using namespace ibarablk;
+        float dx = 0, dy = 0;
+        if (!Steered(board, dx, dy)) {
+            return false;
+        }
+        x = std::clamp(x, kShipUp[0] + dx, kShipUp[1] + dx);
+        y = std::clamp(y, kOnScreen[0] + dy, kOnScreen[1] + dy);
+        if (put) {
+            auto write = [&board](uint32_t address, float value) {
+                const uint32_t fixed = static_cast<uint32_t>(static_cast<int32_t>(std::lround(value * 65536.0f)));
+                for (int i = 0; i < 4; i++) {
+                    board.cpu.NoteRamWrite(address + i); // (kept and put back with the rest: rewind, the practice point)
+                    board.ram[(address + i) & (SH3::kRamSize - 1)] = static_cast<uint8_t>(fixed >> (24 - i * 8));
+                }
+            };
+            const float across = Fixed(board, kShipRecord + 20), camera = Fixed(board, kCamera);
+            const float to = y - dy, now = across - camera; // (on the screen)
+            float moved = camera;
+            if (to != now) {
+                const float *point = to < now ? kLeftmost : kRightmost;
+                float share = point[0] != across ? (point[1] - camera) / (point[0] - across) : 1.0f;
+                if (!(share >= 0.0f && share < 0.95f)) {
+                    share = 0.0f;
+                }
+                const float step = (to - now) / (1.0f - share);
+                moved = std::clamp(camera + step * share, kLeftmost[1], kRightmost[1]);
+            }
+            write(kShipRecord + 16, x - dx);
+            write(kShipRecord + 20, to + moved);
+            write(kCamera, moved);
+        }
+        return true;
+    }
     // As the script's "begin stage" is entered (as Ibara's): a real game's first stage, after the ship's arrival, is
     // about to be begun, and the script is sent on past the stages before the one chosen, as if they had been played
     bool ToStage(Board &board, int stage) {
@@ -119,6 +187,8 @@ const Game &ThisGame() {
         f.hitBoxes = HitBoxes;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(ibarablk::kCredits, f);
+        g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
         // (the score by stage, as Ibara's: a real game's, its stages counted from the ship's arrival; the attract show's
         // demonstrations, which score too, leave kStagesBegun 0, and between games the title's scripts play)
         static constexpr auto stagePlayed = [](const Board &board) {

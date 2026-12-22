@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // Espgaluda II: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include <algorithm>
+#include <cmath>
 #include <string>
 
 #include "../../../runtime/shmup.h"
@@ -62,6 +63,40 @@ namespace {
         out.push_back({static_cast<float>(y - Word(board, member + 24)), static_cast<float>(x - Word(board, member + 20)),
                        static_cast<float>(y + Word(board, member + 22) + 1), static_cast<float>(x + Word(board, member + 18) + 1), kind});
     }
+    // Player 1's ship's place exactly (Game::shipAt), as its box's middle but not rounded to the whole pixels the box
+    // is in (the board's across is the game's up, its down the game's across); none unless the player steers it
+    bool ShipAt(const Board &board, float &x, float &y) {
+        using namespace espgal2;
+        if (!Playing(board) || board.ram[kSteering & (SH3::kRamSize - 1)] != 1) {
+            return false;
+        }
+        x = static_cast<float>(static_cast<int32_t>(Long(board, kShipAt + 4))) / 65536.0f + 0.5f;
+        y = static_cast<float>(static_cast<int32_t>(Long(board, kShipAt))) / 65536.0f + 0.5f;
+        return true;
+    }
+    // Touch movement 1:1 (Game::moveShip): the ship's place written where the game keeps it (kShipAt), its box's
+    // middle where it is told; while the player steers it, and within where the game's own steering takes it
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        using namespace espgal2;
+        float nowX = 0, nowY = 0;
+        if (!ShipAt(board, nowX, nowY)) {
+            return false;
+        }
+        x = std::clamp(x, kShipUp[0], kShipUp[1]);
+        y = std::clamp(y, kShipAcross[0], kShipAcross[1]);
+        if (put) {
+            auto write = [&board](uint32_t address, float value) {
+                const uint32_t fixed = static_cast<uint32_t>(static_cast<int32_t>(std::lround(value * 65536.0f)));
+                for (int i = 0; i < 4; i++) {
+                    board.cpu.NoteRamWrite(address + i); // (kept and put back with the rest: rewind, the practice point)
+                    board.ram[(address + i) & (SH3::kRamSize - 1)] = static_cast<uint8_t>(fixed >> (24 - i * 8));
+                }
+            };
+            write(kShipAt, y - 0.5f);
+            write(kShipAt + 4, x - 0.5f);
+        }
+        return true;
+    }
     void HitBoxes(const Board &board, std::vector<HitBox> &out) {
         using namespace espgal2;
         // (the owners of the boxes that hit the ship: their enemies' hurt boxes are not drawn again)
@@ -100,6 +135,7 @@ const Game &ThisGame() {
         f.stages = {"Stage 1", "Stage 2", "Stage 3", "Stage 4", "Stage 5", "Stage 6"};
         f.stageArguments = {{espgal2::kNewGame, 4, espgal2::kNewGameCaller}, {espgal2::kBeginStage, 5}};
         f.ships = espgal2::kShips;
+        f.shipsKept = 2; // (the count has the ship flown in it: the game ends as a ship lost takes it to 0)
         f.gauges = {{espgal2::kBarrier, espgal2::kBarrierFull}, {espgal2::kBarrier + 4, espgal2::kBarrierFull}};
         f.bombsTitle = "Barrier never runs out";
         f.bombsWords = "The guard barrier's gauge is kept full.";
@@ -114,6 +150,8 @@ const Game &ThisGame() {
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         f.safeFramesHeld = 0xDA;
         Game g = shmup::MakeGame(espgal2::kCredits, f);
+        g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
         // (the gadgets, port/gadgets.h: Kakusei's multiplier, Overmode's level and its way to the next, the gold; and the
         // score and stage, for the score by stage)
         using Kind = Gadget::Kind;

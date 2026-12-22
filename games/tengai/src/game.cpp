@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // Tengai: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
+#include "../../../runtime/psikyo_touch.h"
 #include "../../../runtime/shmup.h"
 #include "tengai.h"
 
@@ -84,6 +85,35 @@ namespace {
             }
         }
     }
+
+    // Touch movement 1:1 (runtime/psikyo_touch.h): player 1's ship, while the player steers it (the board's x its column,
+    // its y its row)
+    bool TouchShip(const Board &board, psikyo::TouchShip &s) {
+        using namespace tengai;
+        if ((Word(board, kShip1 + kFlags) & (kShipFlown | kShipNotSteered)) != kShipFlown || !(Word(board, kSubstate) & 1) ||
+            (Word(board, kShip1 + 0x5C) & kShipHeld) || (Word(board, kSteps) & 2)) {
+            return false;
+        }
+        const auto box = [&](int at) { return Word(board, kShip1 + kBoxFrom + at); };
+        s = {kShip1 + 4, kShip1, {box(2), box(6)}, {box(0), box(4)}, {kEdgesColumn[0], kEdgesColumn[1]}, {kEdgesRow[0], kEdgesRow[1]}};
+        return true;
+    }
+    bool ShipAt(const Board &board, float &x, float &y) {
+        psikyo::TouchShip s;
+        if (!TouchShip(board, s)) {
+            return false;
+        }
+        psikyo::TouchShipAt(board, s, x, y);
+        return true;
+    }
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        psikyo::TouchShip s;
+        if (!TouchShip(board, s)) {
+            return false;
+        }
+        psikyo::TouchMoveShip(board, s, x, y, put);
+        return true;
+    }
 } // namespace
 
 const Game &ThisGame() {
@@ -107,7 +137,7 @@ const Game &ThisGame() {
         f.playModes = {tengai::kScenePlay};
         f.ships = tengai::kShips;
         f.shipsBytes = 2;
-        f.shipsKept = 1;
+        f.shipsKept = 2; // (the count has the ship flown in it: a ship lost with it at 1 ends the game, 00FA50)
         f.bombs = tengai::kBombs + 1; // (the low byte of the big-endian word: shmup keeps a byte)
         f.bombsHeld = 2;
         f.safeFrames = tengai::kSafeFrames;
@@ -150,6 +180,8 @@ const Game &ThisGame() {
         };
         g.stageFollowed = false;
         g.stageNames = f.stages;
+        g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
         return g;
     }();
     return game;

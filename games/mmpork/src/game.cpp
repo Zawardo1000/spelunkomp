@@ -5,6 +5,7 @@
 #include "mmpork.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <iterator>
 #include <string>
@@ -114,6 +115,78 @@ namespace {
         const unsigned lard = static_cast<unsigned>(board.ram[a]) << 8 | board.ram[a + 1];
         return lard <= mmpork::kLardFull && Long(board, mmpork::kScore1) < 1000000000u;
     }
+    // Player 1's ship while the player steers it (in a game, its record in use, its lean 1 to 9: not as it flies in nor
+    // once it is hit), and where its box's middle is from its place (the first box not the graze box, turned by the
+    // owner's flags), as the collision pass reads it
+    bool Steered(const Board &board, float &dx, float &dy) {
+        using namespace mmpork;
+        const uint32_t lean = Long(board, kShipLean);
+        if (!Playing(board) || !(Long(board, kShipRecord) & 0x0C000000u) || lean < 1 || lean > 9) {
+            return false;
+        }
+        const uint32_t byState = Long(board, kShipBoxes + (Long(board, kShipRecord + 8) << 5) + 4);
+        const uint32_t entry = Long(board, byState + (lean << 4)) + (Long(board, kShipRecord + 16) << 3);
+        const uint32_t flags = Long(board, entry);
+        uint32_t list = Long(board, entry + 4);
+        for (int n = 0; n < 16 && list && Long(board, list); n++, list += 16) {
+            if (!(Long(board, list) & 0x20000000u)) {
+                dx = ((flags & 0x80000000u) ? -1.0f : 1.0f) * Fixed(board, list + 8);
+                dy = ((flags & 0x40000000u) ? -1.0f : 1.0f) * Fixed(board, list + 12);
+                return true;
+            }
+        }
+        return false;
+    }
+    // Player 1's ship's place exactly (Game::shipAt): its box's middle, the board's across its up, its down its across
+    // on the screen (its across in the field less the camera)
+    bool ShipAt(const Board &board, float &x, float &y) {
+        using namespace mmpork;
+        float dx = 0, dy = 0;
+        if (!Steered(board, dx, dy)) {
+            return false;
+        }
+        x = Fixed(board, kShipRecord + 28) + dx;
+        y = Fixed(board, kShipRecord + 32) - Fixed(board, kCamera) + dy;
+        return true;
+    }
+    // Touch movement 1:1 (Game::moveShip), as Pink Sweets': the ship put, its box's middle where it is told, within
+    // where the game's own steering takes it, and the camera moved with it as the game's steering moves it
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        using namespace mmpork;
+        float dx = 0, dy = 0;
+        if (!Steered(board, dx, dy)) {
+            return false;
+        }
+        x = std::clamp(x, kShipUp[0] + dx, kShipUp[1] + dx);
+        y = std::clamp(y, kOnScreen[0] + dy, kOnScreen[1] + dy);
+        if (put) {
+            auto write = [&board](uint32_t address, float value) {
+                const uint32_t fixed = static_cast<uint32_t>(static_cast<int32_t>(std::lround(value * 65536.0f)));
+                for (int i = 0; i < 4; i++) {
+                    board.cpu.NoteRamWrite(address + i); // (kept and put back with the rest: rewind, the practice point)
+                    board.ram[(address + i) & (SH3::kRamSize - 1)] = static_cast<uint8_t>(fixed >> (24 - i * 8));
+                }
+            };
+            const float across = Fixed(board, kShipRecord + 32), camera = Fixed(board, kCamera);
+            const float to = y - dy, now = across - camera; // (on the screen)
+            float moved = camera;
+            if (to != now) {
+                // (the camera's share of the ship's step: the line to the point it heads for; none where that is
+                // not below the whole step, which only a ship off those lines could ask)
+                const float *point = to < now ? kLeftmost : kRightmost;
+                float share = point[0] != across ? (point[1] - camera) / (point[0] - across) : 1.0f;
+                if (!(share >= 0.0f && share < 0.95f)) {
+                    share = 0.0f;
+                }
+                const float step = (to - now) / (1.0f - share);
+                moved = std::clamp(camera + step * share, kLeftmost[1], kRightmost[1]);
+            }
+            write(kShipRecord + 28, x - dx);
+            write(kShipRecord + 32, to + moved);
+            write(kCamera, moved);
+        }
+        return true;
+    }
     unsigned Word(const Board &board, uint32_t address) {
         const uint8_t *p = &board.ram[address & (SH3::kRamSize - 1)];
         return static_cast<unsigned>(p[0]) << 8 | p[1];
@@ -206,6 +279,8 @@ const Game &ThisGame() {
         f.unlocks = {{mmpork::kManpukuUnlocked}, {mmpork::kHaraharaUnlocked}};
         f.unlockWords = "Manpuku mode (hold up as Start is pressed) and Harahara mode (hold down)";
         Game g = shmup::MakeGame(mmpork::kCredits, f);
+        g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
         // (the score by stage: where a real game's script is, past the "begin stage" of the stage played; the attract
         // show's demonstrations, and the time between games, leave it 0)
         static constexpr auto stagePlayed = [](const Board &board) {

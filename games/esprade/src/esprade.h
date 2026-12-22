@@ -71,6 +71,9 @@ constexpr uint32_t kBarrierFull = 0xFA0;
 // words at +2 across and +4 down, and its box goes from the position less the word at +0x12 to the position plus the
 // word at +0x10 across, less +0x16 to plus +0x14 down (both ends in it). A hit sets bit 4 of the record's first byte
 constexpr int kX = 2, kY = 4, kBoxRight = 0x10, kBoxLeft = 0x12, kBoxDown = 0x14, kBoxUp = 0x16;
+// Where the game's steering takes player 1's character: its position (+2, +4), in the board's pixels across its 320
+// and down its 240. Measured with the finger followed to each corner, 2026-12-21
+constexpr float kShipAcross[2] = {28.0f, 280.0f}, kShipDown[2] = {8.0f, 232.0f};
 // The bullets (005E8E): records of 0x40 bytes from here, 200 of them (300 while the word kManyBullets is not 0), each a
 // point: it hits when it is inside the character's box and its first byte has none of the bits 0x59 (a record not in
 // use is at 0, 0, where no box reaches)

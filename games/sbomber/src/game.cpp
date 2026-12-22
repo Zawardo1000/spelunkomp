@@ -86,6 +86,10 @@ const Game &ThisGame() {
         f.hitTest = kHitTest;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(kCredits, f);
+        // (1:1's test of a stage played, a real game's: the state and the mode, as the other games' TrainingFacts has them)
+        static const psikyosh::Places places = {kCredits, kState, kBeginStage, kMode, kWorld, kPartsPerWorld, kShips, 0, kSafeFrames, 0, {}};
+        psikyosh::g_places = &places;
+        psikyosh::TouchDirect(g, kShip);
         // (the score by stage, as the other Psikyo SH-2 games': the state 0 all through the attract show, its
         // demonstrations too, and 2 from a game's end; the score is 4 bytes after the ships)
         static constexpr auto playing = [](const Board &board) {

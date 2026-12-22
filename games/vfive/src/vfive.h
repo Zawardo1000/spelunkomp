@@ -45,6 +45,14 @@ constexpr uint32_t kAfterSwitches = 0x0005DE;
 // 15 set while in use (the bits below are its high byte's, as the game tests them: bit 4 is the word's bit 12); the place +6 and +8 (along and across the picture, in 128ths of a pixel), and the reaches from
 // it +10 and +12 (along: forward, back) and +14 and +16 (across)
 constexpr uint32_t kShip = 0x1005E2;
+// Touch movement 1:1 (runtime/toaplan_touch.h): the stick keeps the ship within 0x1000 to 0x8C00 along and 0x800 to
+// 0x7000 across (0024F2). It is steered while it is in use (0x82 in its first byte as a ship comes back, steered at
+// once; a ship hit is out of use the frame after) and the stage not ending (bit 13 of its first word, set as the boss
+// is destroyed: the game takes the ship from there), in a game: kGamesBegun is counted up as one begins (ABC) and
+// wiped with the RAM as the attract show begins (636), whose demonstration flies a ship of its own
+constexpr uint32_t kGamesBegun = 0x10039E;
+constexpr int kShipAlong = 0x06, kShipAcross = 0x08;
+constexpr int kShipAlongEdges[2] = {0x1000, 0x8C00}, kShipAcrossEdges[2] = {0x800, 0x7000};
 // The bullets: points, each hitting the ship where it falls inside the ship's box (bit 4 set: spent)
 constexpr uint32_t kBullets = 0x101B4C, kBulletCount = 42;
 // The enemies: bit 6, their body hits the ship; bit 5, the shots hit them (+18: their life, not while negative; bit 3:

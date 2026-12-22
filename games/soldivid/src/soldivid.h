@@ -43,6 +43,12 @@ constexpr uint32_t kMagicMost = kPlayer + 0x30, kMagic = kPlayer + 0x34;
 // The frames the player is still out of harm for, without blinking (a byte: counted down at 0x0000CC08; the word at +0x6E
 // is the same with the player blinking, which would hide it half the time if held. Over 30 it is put back to 0)
 constexpr uint32_t kSafeFrames = kPlayer + 0xAF;
+// Touch movement 1:1 (found 2026-12-21): the player's place is the record's first two longs, 16.16, down from the
+// picture's top then across (where its boxes are placed; written, the player stays there), steered while kFlags has
+// 0x11 and neither 0x20 (as it comes into a stage) nor 0x40 (its life gone). The steering (0x0000C3AC, from the ROM)
+// keeps the whole pixels within 53 to 200 down and 16 to 272 across
+constexpr uint32_t kSteered = 0x11, kNotSteered = 0x60;
+constexpr float kDown[2] = {53.0f, 200.0f}, kAcross[2] = {16.0f, 272.0f};
 
 // --- What hits what ---
 // One table of boxes, 24 bytes each: the owner's routine, the owner, pointers to its y (+8, down from the picture's top)

@@ -41,6 +41,10 @@ constexpr float kShipUp[2] = {26.5f, 280.5f}, kShipAcross[2] = {8.5f, 232.5f};
 // The control select's choice for player 1 (a byte: 0 Type A, 1 Type B, which swaps the third and fourth buttons, the
 // autofire and the Hyper; found 2026-12-19 by choosing each and comparing RAM, the ship's state + 0xF)
 constexpr uint32_t kControlType = 0x0C5C376Bu;
+// The style chosen for player 1 (a byte in its record: 0 Bomb, 1 Power, whose bomb button switches the shot between
+// Normal and Boost, 2 Strong; found 2026-12-21 by choosing each and comparing RAM, the ships left + 7, the next byte
+// the same)
+constexpr uint32_t kStyle = 0x0C5C370Au;
 
 // --- What hits the ship (found 2026-11-11: a ship lost (the ships word written by 0x0C1F3500 from 0x0C20C080) back to
 // the ship's hit handler 0x0C20DB70, its caller the collision pass 0x0C1E6570, run for each player) ---

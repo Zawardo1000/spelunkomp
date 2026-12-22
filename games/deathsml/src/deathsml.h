@@ -45,6 +45,12 @@ constexpr uint32_t kBombs = 0x0C3887F7u;
 // ship is lost. Held up, nothing hits the ship (tried through three stages). While it is not 0 the game also gives the
 // ship a box of 24 pixels each way (its items' reach, 0x0C07F5D6), which hits nothing
 constexpr uint32_t kSafeFrames = kPlayer + 0xAC;
+// Where the ship is (16.16: across, then up from the bottom of the picture): the ship's object copies it each frame
+// (the up 3 less, its collision member placed 3 up from it), and written, the ship stays there (found 2026-12-21 as
+// the words equal to the object's place with the ship moved, then by writing it). The game's steering keeps it within
+// 10 to 300 across and 6 to 226 up, for every character (0x0C07F8C0, the ship handler's constants)
+constexpr uint32_t kShipAt = kPlayer + 0x54;
+constexpr float kShipAcross[2] = {10.0f, 300.0f}, kShipUp[2] = {6.0f, 226.0f};
 
 // --- What hits the ship (the game's collision kinds) ---
 // A table of 26 kinds at kKinds, 12 bytes each, its groups' list at +4 (each group: the next at +0, in use while its

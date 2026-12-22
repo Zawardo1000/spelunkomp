@@ -4,6 +4,8 @@
 #include "../../../runtime/psikyosh_game.h"
 #include "soldivid.h"
 
+#include <algorithm>
+#include <cmath>
 #include <iterator>
 
 namespace spelunk {
@@ -95,6 +97,72 @@ uint32_t LifeMost(const Board &board) {
 uint32_t MagicMost(const Board &board) {
     return psikyosh::Ram{board}.L(kMagicMost);
 }
+// Player 1's place exactly (Game::shipAt): the middle of the pixel it is at, as the board's pixels; none unless the
+// player steers it (in a real game's stage played, in the stage and with life left)
+bool ShipAt(const Board &board, float &x, float &y) {
+    const psikyosh::Ram m{board};
+    const unsigned flags = m.W(kPlayer + kFlags);
+    if (m.L(kState) != kPlaying || !board.ram[kPlayers & (SH3::kRamSize - 1)] || (flags & kSteered) != kSteered ||
+        (flags & kNotSteered)) {
+        return false;
+    }
+    x = psikyosh::Fixed(board, kPlayer + 4) + 0.5f;
+    y = psikyosh::Fixed(board, kPlayer) + 0.5f;
+    return true;
+}
+// Touch movement 1:1 (Game::moveShip). Unlike the others, this game steps the player by the stick as it was the frame
+// before (it is read as the frame ends), so the player is put where the finger says less the step the game is about to
+// take by that stick, at the game's own speeds (the record's +8 and +12 straight, +16 and +20 each way at a slant, down
+// then across). The port asks for where the finger says first (put false), then puts the ship a step short of it: that
+// gives the way the stick is pushed now, which moves it the frame after
+struct Steering {
+    float to[2] = {0, 0};
+    int pushed[2] = {0, 0}; // (the frame before's)
+    uint64_t frame = 0;
+};
+Steering g_steering;
+bool MoveShip(Board &board, float &x, float &y, bool put) {
+    Steering &s = g_steering;
+    float nowX = 0, nowY = 0;
+    if (!ShipAt(board, nowX, nowY)) {
+        s.pushed[0] = s.pushed[1] = 0;
+        return false;
+    }
+    x = std::clamp(x, kAcross[0] + 0.5f, kAcross[1] + 0.5f);
+    y = std::clamp(y, kDown[0] + 0.5f, kDown[1] + 0.5f);
+    if (board.frame <= s.frame || board.frame > s.frame + 4) { // (not steered since, or wound back: nothing pushed)
+        s.pushed[0] = s.pushed[1] = 0;
+    }
+    // (held still where it is, the port puts nothing and pushes nothing: the step the game is about to take is undone
+    // here)
+    const bool still = !put && std::fabs(x - nowX) < 1 / 64.0f && std::fabs(y - nowY) < 1 / 64.0f;
+    if (!put && !still) {
+        s.to[0] = x, s.to[1] = y;
+        return true;
+    }
+    if (still) {
+        s.to[0] = x, s.to[1] = y;
+    }
+    const bool slant = s.pushed[0] && s.pushed[1];
+    const float speed[2] = {psikyosh::Fixed(board, kPlayer + (slant ? 20 : 12)), psikyosh::Fixed(board, kPlayer + (slant ? 16 : 8))};
+    const float at[2] = {x, y};
+    float place[2];
+    for (int a = 0; a < 2; a++) {
+        place[a] = s.to[a] - static_cast<float>(s.pushed[a]) * speed[a];
+        s.pushed[a] = still ? 0 : s.to[a] - at[a] > 1 / 64.0f ? 1 : s.to[a] - at[a] < -1 / 64.0f ? -1 : 0;
+    }
+    s.frame = board.frame;
+    auto write = [&board](uint32_t address, float value) {
+        const uint32_t fixed = static_cast<uint32_t>(static_cast<int32_t>(std::lround(value * 65536.0f)));
+        for (int i = 0; i < 4; i++) {
+            board.cpu.NoteRamWrite(address + i); // (kept and put back with the rest: rewind, the practice point)
+            board.ram[(address + i) & (SH3::kRamSize - 1)] = static_cast<uint8_t>(fixed >> (24 - i * 8));
+        }
+    };
+    write(kPlayer, place[1] - 0.5f);
+    write(kPlayer + 4, place[0] - 0.5f);
+    return true;
+}
 } // namespace
 
 const Game &ThisGame() {
@@ -118,6 +186,8 @@ const Game &ThisGame() {
         f.hitTest = kHitTest;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(kCredits, f);
+        g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
         // (the score by stage: a real game's (kPlayers 0 in the attract show's demonstrations, which score too), while a
         // stage begins or is played, the map between stages or the continue's count is up; stages by their place in the
         // game: the third and fourth come in the order the player picks)

@@ -55,6 +55,13 @@ constexpr uint32_t kView = 0x2034E2;
 // The ship (player 1's record): its position along at +0x4A and across at +0x4C, its boxes by the table at +0x0A and
 // the indexes at +0x14 and +0x16 (0098AA)
 constexpr int kShipAlong = 0x4A, kShipAcross = 0x4C, kShipBoxes = 0x0A, kShipLook1 = 0x14, kShipLook2 = 0x16;
+
+// --- Touch movement 1:1 (runtime/batrider_touch.h says how the ship is steered) ---
+// Player 2's record, whose ship the game keeps in the picture as it moves the view (so 1:1 leaves the view as it is
+// with player 2 in). The player's ship is in a stage with kRound not 0 and kDemo's bit 7 clear (the demonstration's is
+// the game's own)
+constexpr uint32_t kPlayer2 = 0x2041D4; // (the record 02F23C takes for the other player, from the table at 02F270)
+
 // The enemies: 0x72-byte records from 20869A, kEnemyCount of them plus one (0094A6, 0098D6)
 constexpr uint32_t kEnemies = 0x20869A, kEnemyCount = 0x204056, kEnemySize = 0x72;
 // The enemies' bullets: 0x40-byte records from 20B15A, kBulletCount of them plus one (00998E). (The 0x38-byte records

@@ -65,6 +65,17 @@ constexpr uint32_t kShipHit = 0x004BE6;
 // found: in a dump the four words were the ship's place plus -2, -5, 3 and 4). The ship is flown while the word at +0x4E
 // has bits 0 and 4 (005E1C)
 constexpr uint32_t kShipFlown = 0x11;
+
+// --- Touch movement 1:1 ---
+// The ship's place: 16.16 longs at +0 (across the game's 224) and +4 (up its 320, the board's x), stepped by the stick
+// at 0118A2 (the longs at +8 to +0x14 its steps) and its whole pixels kept within 10 to 213 across and 32 to 272 up
+// (011A96 on). The player steers it while its word at +0x4E has bits 0 and 4 (0043BE) but not 5, the demo's (0043E0:
+// its stick read from the demo's moves at 00B05E), and the word at kSteering has bit 0 (0043CE: not at a stage's end)
+constexpr uint32_t kSteering = 0xFE0276;
+constexpr uint16_t kShipDemo = 0x20;
+constexpr int kEdgesAcross[2] = {10, 0xD5}, kEdgesUp[2] = {0x20, 0x110};
+// The ship's box about its place, from its whole pixels (words at +0x58 left, +0x5A top, +0x5C right, +0x5E bottom)
+constexpr int kBoxFrom = 0x58;
 // The enemy bullets (005C66 on): 0x60 records of 0x28 bytes, a bullet there while the word at +0x20 is not negative
 // (005CEC); its place the words at +0 and +4 (the whole part of a 16.16 long each), its box that place plus the words at
 // +0x14 and +0x18 across and +0x16 and +0x1A down (005DF0 on), found by the ship's hit being the one place 004BE6 is

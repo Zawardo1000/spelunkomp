@@ -5,6 +5,7 @@
 #include "dfeveron.h"
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 
 namespace spelunk {
@@ -95,6 +96,49 @@ namespace {
             }
         }
     }
+    // Touch movement 1:1. Player 1's ship steered by the player: in a game played and its record's first word negative
+    // (not as a lost one's pieces fly, nor as a beaten stage's end flies it on by itself: 0x2000 in that word), and
+    // within the steering's edges (not the frame or two as a game begins, the ship select over, before the ship is put
+    // where the first stage begins)
+    bool Steered(const Board &board) {
+        using namespace dfeveron;
+        const float across = Word(board, kShip1 + 6) / 64.0f, down = Word(board, kShip1 + 8) / 64.0f;
+        return Playing(board) && (Word(board, kShip1) & 0xA000) == 0x8000 && across >= kShipAcross[0] &&
+               across <= kShipAcross[1] && down >= kShipDown[0] && down <= kShipDown[1];
+    }
+    // Player 1's ship's place exactly (Game::shipAt): the middle of the pixel its position is at, while it is steered.
+    // As ESP Ra.De.'s
+    bool ShipAt(const Board &board, float &x, float &y) {
+        if (!Steered(board)) {
+            return false;
+        }
+        x = Word(board, dfeveron::kShip1 + 6) / 64.0f + 0.5f;
+        y = Word(board, dfeveron::kShip1 + 8) / 64.0f + 0.5f;
+        return true;
+    }
+    // Touch movement 1:1 (Game::moveShip): player 1's ship moved by its record's position (words at +6 across and +8
+    // down, in 64ths of the board's pixels), put where it is told (as ShipAt has it), within where the game's own
+    // steering takes it; the place put given back as the 64ths written have it, so that the port learns the game's own
+    // step from where it was put exactly. As ESP Ra.De.'s
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        using namespace dfeveron;
+        if (!Steered(board)) {
+            return false;
+        }
+        x = std::clamp(x, kShipAcross[0] + 0.5f, kShipAcross[1] + 0.5f);
+        y = std::clamp(y, kShipDown[0] + 0.5f, kShipDown[1] + 0.5f);
+        if (put) {
+            const auto move = [&board](uint32_t at, float &to) {
+                const int word = static_cast<int>(std::lround((to - 0.5f) * 64.0f)) & 0xFFFF;
+                board.ram[at & 0xFFFF] = static_cast<uint8_t>(word >> 8);
+                board.ram[(at + 1) & 0xFFFF] = static_cast<uint8_t>(word);
+                to = Word(board, at) / 64.0f + 0.5f;
+            };
+            move(kShip1 + 6, x);
+            move(kShip1 + 8, y);
+        }
+        return true;
+    }
 } // namespace
 
 const Game &ThisGame() {
@@ -162,6 +206,8 @@ const Game &ThisGame() {
             const bool tally = Word(board, dfeveron::kFlags) >> 8 & 0x02;
             return Playing(board) && !tally ? Score(board) : -1;
         };
+        g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
         // (the first round's five stages, then the second's)
         g.stage = [](const Board &board) {
             return Playing(board) ? (Word(board, dfeveron::kLoop) ? 5 : 0) + std::min(Word(board, dfeveron::kStage), 4) : -1;

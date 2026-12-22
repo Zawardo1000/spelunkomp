@@ -40,6 +40,12 @@ constexpr uint32_t kHitTest = 0x00431E;
 constexpr uint32_t kShipsRec = 0x102A5A;
 constexpr uint32_t kShipSize = 0xC0;
 constexpr uint32_t kShipCount = 2;
+// Touch movement 1:1 (runtime/toaplan_touch.h): the stick keeps player 1's ship within 0x800 to 0x9400 along (0xC00 on
+// while bit 3 of its first byte is set) and 0x600 to 0x7200 across (0072B2). It is steered while it is in play (as
+// the hit test takes it) once it has flown in: as a stage begins and as a ship comes back, the game holds the stick up
+// while the word at +0x30 (its frames) is below 0x28 (0069DC). Not in the attract show's demonstration (kGameState)
+constexpr int kShipAlong = 0x26, kShipAcross = 0x28, kShipFrames = 0x30, kShipFlownIn = 0x28;
+constexpr int kShipAlongEdges[2] = {0x800, 0x9400}, kShipAcrossEdges[2] = {0x600, 0x7200}, kShipAlongLeastHeld = 0xC00;
 
 constexpr uint32_t kBulletsRec = 0x10255A;
 constexpr uint32_t kBulletSize = 0x40;

@@ -64,6 +64,17 @@ constexpr uint32_t kCamera = 0x0C3929E0u;
 // record +16, +20. A box with flag 0x20000000 is the graze box (a bullet there scores); the others are the ship's hit
 // box. The ship is tested while record +0 has 0x04000000 (bullets) or 0x08000000 (bodies)
 constexpr uint32_t kShipBoxes = 0x0C16BE68u;
+
+// --- Touch movement 1:1 (found 2026-12-21 from the code the stick's directions run, a table at 0x0C062210 by the
+// record's stick byte, +0x24C) ---
+// The ship's place: record +16 its up (the board's across), +20 its across in the field (the board's down), 16.16.
+// Its up is kept within 16 to 304 (0x0C062230, 0x0C062260). Its across is within the camera + 16 to + 224 (the screen
+// 240 wide), and moving it moves the camera too: to the left (0x0C062100) the camera goes along the line from where
+// it and the ship are to kLeftmost, to the right (0x0C062040) along the line to kRightmost (the camera moves by the
+// ship's step times its distance from that point over the ship's: so the camera reaches 352 as the ship reaches 368,
+// 432 as it reaches 656, and never moves more than the ship)
+constexpr float kShipUp[2] = {16.0f, 304.0f}, kOnScreen[2] = {16.0f, 224.0f};
+constexpr float kLeftmost[2] = {368.0f, 352.0f}, kRightmost[2] = {656.0f, 432.0f}; // (the ship's across, the camera)
 // The bullets (0x0C05F460): 256 records of 84 bytes from kBullets, in use while +0 has 0x10000000; the box list's
 // address at +32, the position at +40, +44
 constexpr uint32_t kBullets = 0x0C27E0FCu;

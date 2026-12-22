@@ -29,6 +29,12 @@ constexpr int kStagesPerLoop = 8;
 constexpr uint32_t kShips = 0x0607271Cu;      // the ships left, the one flown with them (a word)
 constexpr uint32_t kBombs = 0x0607271Eu;      // the bombs left (a word)
 constexpr uint32_t kSafeFrames = 0x06072760u; // the frames the ship is still out of harm for (a word, 0x120 as it comes back)
+// Touch movement 1:1 (found 2026-12-21): the ship's place (16.16, across then up, where its boxes are placed: the
+// steering's record is 0x0607268C, the place at +4), the word that is 0x8004 while the player steers it (+0xC2: 0x8010
+// as a ship flies in, 0x8002 at the continue, as Dragon Blaze's; by RAM dumps across a game with its ships lost), and
+// its edges (the steering's, 0x0600F780: the whole pixels kept within the words at +0x8C to +0x92 of the ship's table,
+// +0x98)
+constexpr psikyosh::ShipPlaces kShip = {0x06072690u, 0x0607274Eu, 0x8004, 0x06072724u, 0x8C};
 
 // The tune the sound driver plays (a byte; found as the byte that is one value through each stage and another through
 // its boss, in RAM dumps of the first three stages)

@@ -29,6 +29,11 @@ constexpr int kStagesPerLoop = 7;
 constexpr uint32_t kShips = 0x06070F30u;      // the ships left, the one flown with them (a word)
 constexpr uint32_t kBombs = 0x06070F32u;      // the bombs left (a word)
 constexpr uint32_t kSafeFrames = 0x06070F74u; // the frames the ship is still out of harm for (a word, 0x120 as it comes back)
+// Touch movement 1:1 (found 2026-12-21): the ship's place (16.16, across then up: record + 4, where its boxes are
+// placed), the word that is 0x8004 while the player steers it (record + 0x6C: 0x8010 as it flies in, a new ship at
+// once after a hit; 0x8002 at the continue: by RAM dumps across a game with its ships lost), and its edges (the
+// steering's, 0x0601030C: the whole pixels kept within the words at +0x88 to +0x8E of the ship's table, record + 0x300)
+constexpr psikyosh::ShipPlaces kShip = {0x06070EF8u, 0x06070F60u, 0x8004, 0x060711F4u, 0x88};
 
 // 1 while a boss is on (a word; found as the one that is so in RAM dumps of the first two stages)
 constexpr uint32_t kBossOn = 0x0607C6D2u;

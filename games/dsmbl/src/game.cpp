@@ -3,6 +3,7 @@
 // Deathsmiles MegaBlack Label: the game's own features (free play and the training features, from its facts:
 // runtime/shmup.h).
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 #include <string>
 
@@ -115,6 +116,43 @@ namespace {
     bool Playing(const Board &board) {
         return Long(board, dsmbl::kGameOn) == 1;
     }
+    float Fixed(const Board &board, uint32_t address) {
+        return static_cast<float>(static_cast<int32_t>(Long(board, address))) / 65536.0f;
+    }
+    // Player 1's ship's place exactly (Game::shipAt), as Deathsmiles': the middle of the pixel it is at, as the board's
+    // pixels; none unless the player has it (in a game, the ship flown, with life left)
+    bool ShipAt(const Board &board, float &x, float &y) {
+        using namespace dsmbl;
+        if (!Playing(board) || Long(board, kShipState) != 1 || Word(board, kLife) == 0) {
+            return false;
+        }
+        x = Fixed(board, kShipAt) + 0.5f;
+        y = kTall + 0.5f - Fixed(board, kShipAt + 4);
+        return true;
+    }
+    // Touch movement 1:1 (Game::moveShip), as Deathsmiles': the ship's place written where the game keeps it, within
+    // where the game's own steering takes it
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        using namespace dsmbl;
+        float nowX = 0, nowY = 0;
+        if (!ShipAt(board, nowX, nowY)) {
+            return false;
+        }
+        x = std::clamp(x, kShipAcross[0] + 0.5f, kShipAcross[1] + 0.5f);
+        y = std::clamp(y, kTall + 0.5f - kShipUp[1], kTall + 0.5f - kShipUp[0]);
+        if (put) {
+            auto write = [&board](uint32_t address, float value) {
+                const uint32_t fixed = static_cast<uint32_t>(static_cast<int32_t>(std::lround(value * 65536.0f)));
+                for (int i = 0; i < 4; i++) {
+                    board.cpu.NoteRamWrite(address + i); // (kept and put back with the rest: rewind, the practice point)
+                    board.ram[(address + i) & (SH3::kRamSize - 1)] = static_cast<uint8_t>(fixed >> (24 - i * 8));
+                }
+            };
+            write(kShipAt, x - 0.5f);
+            write(kShipAt + 4, kTall + 0.5f - y);
+        }
+        return true;
+    }
     // Player 1's score (32 bits, or ten digits, the lowest first)
     long long Score(const Board &board) {
         if (!NSD::kScoreDigits) {
@@ -151,6 +189,8 @@ const Game &ThisGame() {
         f.hitBoxes = HitBoxes;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(dsmbl::kCredits, f);
+        g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
         // (the gadgets, port/gadgets.h: the level chosen for each stage so far, and how many at the highest; and the
         // score and stage, for the score by stage)
         g.gadgets = {

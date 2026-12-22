@@ -63,6 +63,20 @@ constexpr int kHit = 0x60;
 constexpr int kBoxX0 = 0x54, kBoxY0 = 0x56, kBoxX1 = 0x58, kBoxY1 = 0x5A;
 constexpr int kX = 0x20, kY = 0x24;
 
+// --- Touch movement 1:1 ---
+// The ship's place is the 16.16 longs kX (across the game's 224) and kY (up its 320, the board's x), stepped by the stick
+// at 06D36E (the steps from the character's table below) only while its whole pixels are within 8 to 217 across and 32
+// to 280 up: it is stepped no further out, not brought back. The player steers it while the record is in the game, the
+// long at +0xE0 is 0 (06CD7E: its own routine flies the ship then, as it is lost), the word at +0xE8 is not -1
+// (06CF8A) and the word at +0x62 has not bit 3 (06D382)
+constexpr int kSteering = 0xE0, kNotSteered = 0xE8, kShipFlags = 0x62;
+constexpr uint16_t kShipHeld = 0x08;
+constexpr int kEdgesAcross[2] = {8, 0xD9}, kEdgesUp[2] = {0x20, 0x118};
+// Each character's table (60 bytes from 0x0019D2, the character the word at +0x46): its steps, then at +0x20 its box
+// about the ship's whole pixels (words: x from, y from, x to, y to; 06CF9C makes kBoxX0 on from them)
+constexpr uint32_t kCharacters = 0x0019D2, kCharacterSize = 60;
+constexpr int kCharacter = 0x46, kCharacterBox = 0x20, kCharactersCount = 6;
+
 
 // --- What hits what ---
 // The player's shots: 0x40 records of 0x60 bytes from 0xFE02D4 (the program steps through them at 0759B8 and at 072B98),

@@ -77,6 +77,17 @@ constexpr int kBoxRowLow = 0x50, kBoxColLow = 0x52, kBoxRowHigh = 0x54, kBoxColH
 // A ship is flown while its word at +0x3E has bits 0 and 4 (0x11)
 constexpr uint32_t kFlags = 0x3E;
 
+// --- Touch movement 1:1 ---
+// The ship's place is the 16.16 longs at +0 (its row) and +4 (its column), stepped by the stick at 00BEE4 and its whole
+// pixels kept within rows 30 to 200 and columns 16 to 288 (00C09A on). The player steers it while kFlags has bits 0 and
+// 4 but not 5, the demo's (00F834: its stick read from the demo's moves), nor 6 (00F818), kSubstate has bit 0 (00F82A:
+// play) and the routine steps it: not while the word at +0x5C has bit 7 or kSteps bit 1 (00BEFC)
+constexpr uint16_t kShipFlown = 0x11, kShipNotSteered = 0x60, kShipHeld = 0x80;
+constexpr uint32_t kSteps = 0xFEA6C2;
+constexpr int kEdgesRow[2] = {0x1E, 0xC8}, kEdgesColumn[2] = {0x10, 0x120};
+// The ship's box about its place, from its whole pixels: the words at +0x48 (rows) and +0x4A (columns) to +0x4C and +0x4E
+constexpr int kBoxFrom = 0x48;
+
 // --- What hits the ship ---
 // The enemy bullets (04EF2, a group the sprite system runs: its test is at 04FDE): 96 records of 0x24 bytes from FE3558, one
 // in use while its word at +0x14 is not negative. A record's place is the words at +0 (row) and +4 (column), its box the

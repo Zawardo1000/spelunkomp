@@ -100,6 +100,20 @@ constexpr uint32_t kView = 0x1000C8;
 // The ship (player 1's record): its position along at +0x2C and across at +0x7E; its box, found by two indexes into
 // tables (+0xA: a long, the table; +0x14 and +0x16: the indexes, its look's), as 00B784 finds it
 constexpr int kShipAlong = 0x2C, kShipAcross = 0x7E, kShipBoxes = 0x0A, kShipLook1 = 0x14, kShipLook2 = 0x16;
+
+// --- Touch movement 1:1 ---
+// The ship's task (029582) runs by the word at +0x14: 0 to 8 the ship flown, its lean (028814 steps it; 4 level), then
+// its own steering (02962C: 028890 across, 028982 along); 0x0C as a new ship flies in by itself, 0x12 as one is lost.
+// Along, the stick steps the position by the word at +0xD0 and keeps it within 0x800 to 0x8E00 (028982). Across it
+// steps it by the word at +0xD2 and the view with it the same way by that times 0x50 / 0x130 (kept within 0 to 0x2800),
+// keeping the ship within 0x400 to 0x7380 of the view (028890: the view is not moved so far that the other player's
+// ship would leave the picture). The player's is in a stage: kStage 1 on (0 through the choice of ship, the attract show's
+// too, which flies a ship in player 1's record; 0x8F through its demonstration)
+constexpr int kShipFlownMost = 8;
+constexpr int kAlongSpeed = 0xD0, kAcrossSpeed = 0xD2;
+constexpr int kEdgesAlong[2] = {0x800, 0x8E00}, kEdgesInView[2] = {0x400, 0x7380}, kViewMost = 0x2800;
+constexpr int kViewSpeedTimes = 0x50, kViewSpeedOver = 0x130;
+constexpr uint8_t kStageDemonstration = 0x80;
 // The enemies: 0x70-byte records from 1047C8, as many as kEnemyCount says, plus one. Flags in their first byte: bit 3
 // hits the ship (00B7B4), bit 1 is hurt by the shots (00B3AC; bit 0 by the bomb, 00B544); the second byte's bit 6
 // takes it out of the tests, and so does +0x24 below +0x6C. Their boxes are a chain at +0x1A (a long: boxes of five

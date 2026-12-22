@@ -3,6 +3,7 @@
 // Dogyuun: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/native68k.h"
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/toaplan_touch.h"
 #include "dogyuun.h"
 #include "respawn.h"
 
@@ -33,6 +34,27 @@ namespace {
             out.push_back({x0, y0, x1, y1, kind});
         }
     }
+    // Touch movement 1:1 (runtime/toaplan_touch.h)
+    bool Steered(const Board &board) {
+        using namespace dogyuun;
+        const uint32_t flags = Long(board, kShipsRec);
+        return (flags & 0x80000000u) && !(flags & 0x4000C000u) && Word(board, kShipsRec + kShipFrames) >= kShipFlownIn &&
+               !(board.ram[kGameState & 0x3FFF] & 0x80);
+    }
+    int AlongLeast(const Board &board) {
+        using namespace dogyuun;
+        return (board.ram[kShipsRec & 0x3FFF] & 0x08) ? kShipAlongLeastHeld : 0;
+    }
+    const toaplan_touch::Ship kTouchShip{dogyuun::kShipsRec, 0x3FFF, dogyuun::kShipAlong, dogyuun::kShipAcross,
+                                         {dogyuun::kShipAlongEdges[0], dogyuun::kShipAlongEdges[1]},
+                                         {dogyuun::kShipAcrossEdges[0], dogyuun::kShipAcrossEdges[1]}, Steered, AlongLeast};
+    bool ShipAt(const Board &board, float &x, float &y) {
+        return toaplan_touch::ShipAt(board, kTouchShip, x, y);
+    }
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        return toaplan_touch::MoveShip(board, kTouchShip, x, y, put);
+    }
+
     void HitBoxes(const Board &board, std::vector<HitBox> &out) {
         using namespace dogyuun;
         // Player ships (0043AA)
@@ -157,6 +179,8 @@ const Game &ThisGame() {
                 return false;
             });
         };
+        g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
         return g;
     }();
     return game;

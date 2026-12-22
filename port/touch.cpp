@@ -12,6 +12,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <iterator>
 
 namespace port {
@@ -19,6 +20,9 @@ namespace port {
 namespace {
 
 constexpr int kLeast = 4;          // the frames a press lasts at least (a quick tap's down and up can come in one frame)
+// (touch_auto_shot_both's press from a tap: the two let go for kCastGap frames, so that the game sees them both come
+// down together, then pressed together for kCastPress)
+constexpr int kCastGap = 2, kCastPress = 8;
 constexpr uint64_t kIdleMs = 5000; // no finger for this long: not drawn
 constexpr uint32_t kUp = 0x01, kDown = 0x02, kLeft = 0x04, kRight = 0x08; // (bindings.h's stick bits)
 
@@ -105,9 +109,34 @@ uint32_t Way(float dx, float dy) {
     return kWays[way];
 }
 
+// The controls are drawn at half the window's size (stretched to it), their lines and letters in dots of about a
+// 260th of the window's shorter side
+constexpr float kDrawnAt = 0.5f;
+float Dot(float width, float height) {
+    return std::max(1.0f, std::round(std::min(width, height) * kDrawnAt / 260.0f));
+}
+// A label's letters' size, in the picture's pixels, in a button of this radius (the window's): as large as goes across
+// the ring's inside, its dots whole (measured on its letters, not their cells' gap after the last), and no larger than
+// one and a half dots; a long label smaller, to fit
+float LabelSize(float radius, size_t letters, float dot) {
+    const float inside = std::max(0.0f, radius * kDrawnAt - 1.5f * dot) * 2 * 0.9f;
+    const float size = std::floor(inside / static_cast<float>(std::max<size_t>(letters, 3) * recomp::text::kCharWidth - 1));
+    return std::min(std::max(1.0f, size), dot * 1.5f);
+}
+// The radius of Menu, Coin and Start, from the size the layout gives them: larger by as little as keeps START's five
+// letters from half the size of the others' four (one dot to their two, on a phone where a few pixels less room, as
+// the picture filling the window or a navigation bar leaves, would have them so)
+float RowButton(float radius, float dot) {
+    for (int i = 0; i < 64 && LabelSize(radius, 5, dot) * 2 <= LabelSize(radius, 4, dot); ++i) {
+        radius += 1;
+    }
+    return radius;
+}
+
 } // namespace
 
-TouchControls::TouchControls(const std::string &buttons, const std::string &autoShotHides) {
+TouchControls::TouchControls(const std::string &buttons, const std::string &autoShotHides, const std::string &autoShotTop,
+                             const std::string &autoShotBoth) {
 #ifdef __ANDROID__
     m_shown = !SDL_HasGamepad(); // (a phone's own controls, unless a gamepad is there from the start)
     m_touched = SDL_GetTicks();
@@ -125,9 +154,11 @@ TouchControls::TouchControls(const std::string &buttons, const std::string &auto
         from = bar + 1;
     }
     // The game's buttons by its names (a shot, a bomb, and so on), else the board's four
+    std::vector<std::string> whole; // (their names before they are shortened)
     for (size_t from = 0; !buttons.empty() && m_names.size() < static_cast<size_t>(kButtons);) {
         const size_t bar = buttons.find('|', from);
         std::string name = upper(buttons.substr(from, bar == std::string::npos ? std::string::npos : bar - from));
+        whole.push_back(name);
         // (one Auto shot does without: what it does already, as a game's own rapid fire, or is done another way)
         if (!name.empty() && std::find(hides.begin(), hides.end(), name) != hides.end()) {
             m_autoShotHidden |= 1u << (kFirstButton + m_names.size());
@@ -147,6 +178,34 @@ TouchControls::TouchControls(const std::string &buttons, const std::string &auto
         }
         from = bar + 1;
     }
+    // Auto shot's top button, where the game's shot held is not a laser (touch_auto_shot_top), and a big button pressing
+    // the first two together (touch_auto_shot_both)
+    const auto named = [&](const std::string &name) {
+        const auto at = std::find(whole.begin(), whole.end(), name);
+        return at == whole.end() ? -1 : static_cast<int>(at - whole.begin());
+    };
+    const std::string top = upper(autoShotTop);
+    const size_t space = top.find(' ');
+    const std::string first = top.substr(0, space), rest = space == std::string::npos ? "" : upper(top.substr(space + 1));
+    if (first == "HOLD" && !rest.empty()) {
+        // ("Hold NAME FRAMES")
+        const size_t last = rest.rfind(' ');
+        const int frames = last == std::string::npos ? 0 : std::atoi(rest.c_str() + last + 1);
+        if (frames > 0) {
+            m_top = Top::kHold;
+            m_topName = upper(rest.substr(0, last)).substr(0, 7);
+            m_holdFrames = frames;
+        }
+    } else if (first == "SWITCH" && named(rest) == 1) {
+        m_top = Top::kSwitch;
+        m_topButton = 1;
+    } else if (named(top) > 0) {
+        m_top = Top::kButton;
+        m_topButton = named(top);
+    }
+    if (!upper(autoShotBoth).empty() && m_names.size() >= 2) {
+        m_bothName = upper(autoShotBoth).substr(0, 7);
+    }
 }
 
 void TouchControls::Allow(bool allowed) {
@@ -154,7 +213,7 @@ void TouchControls::Allow(bool allowed) {
         return;
     }
     m_allowed = allowed;
-    m_playing = m_focused = m_quiet = false;
+    m_playing = m_focused = m_switched = m_quiet = false;
     m_playingFor = 0;
     m_fingers.clear();
     m_lingering.clear();
@@ -165,7 +224,7 @@ void TouchControls::Allow(bool allowed) {
 void TouchControls::AutoShot(bool on) {
     if (m_autoShot != on) {
         m_autoShot = on;
-        m_playing = m_focused = m_quiet = false;
+        m_playing = m_focused = m_switched = m_quiet = false;
         m_playingFor = 0;
         m_fingers.clear();
         m_lingering.clear();
@@ -216,11 +275,45 @@ void TouchControls::Scripted(SDL_EventType type, float x, float y, SDL_FingerID 
     Event(event);
 }
 
+void TouchControls::Relabel(int button, const char *label) {
+    const std::string now = label ? label : "";
+    const auto at = m_relabel.find(button);
+    if (now == (at == m_relabel.end() ? std::string() : at->second)) {
+        return;
+    }
+    if (now.empty()) {
+        m_relabel.erase(button);
+    } else {
+        m_relabel[button] = now;
+    }
+    Changed();
+}
+
 std::string TouchControls::TopLabel() const {
     if (m_controls.empty()) {
         return "";
     }
-    return m_autoShot && m_playing && !m_quiet ? (m_focused ? "RAPID" : "FOCUS") : m_controls[0].label;
+    return m_autoShot && m_playing && !m_quiet ? AutoTop() : m_controls[0].label;
+}
+
+std::string TouchControls::AutoTop() const {
+    switch (m_top) {
+    case Top::kButton: return m_names[static_cast<size_t>(m_topButton)];
+    case Top::kHold: return m_topName;
+    case Top::kSwitch: return m_names[m_switched ? 0 : static_cast<size_t>(m_topButton)];
+    default: return m_focused ? "RAPID" : "FOCUS";
+    }
+}
+
+bool TouchControls::TopChooses() const {
+    return m_playing && !m_quiet && (m_top == Top::kFocus || m_top == Top::kSwitch);
+}
+
+uint32_t TouchControls::Presses(int control) const {
+    if (control == 0 && m_autoShot && m_playing && !m_quiet && m_top == Top::kButton) {
+        return 1u << (kFirstButton + m_topButton);
+    }
+    return m_controls[static_cast<size_t>(control)].bits;
 }
 
 std::string TouchControls::Steering() const {
@@ -234,7 +327,7 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
     }
     m_relayout = false;
     if (m_autoShot && (width > height) != (m_width > m_height)) {
-        m_focused = m_playing = m_tied = m_quiet = false;
+        m_focused = m_switched = m_playing = m_tied = m_quiet = false;
         m_playingFor = 0;
         m_fingers.clear();
         m_lingering.clear();
@@ -244,6 +337,7 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
     m_picture = picture;
     const float w = static_cast<float>(width), h = static_cast<float>(height);
     m_controls.clear();
+    m_bothControl = -1;
     const int count = m_names.empty() ? kButtons : static_cast<int>(m_names.size());
     // (the buttons in a row, or two rows of two for four, about the point (bx, by); in the game's order from the right,
     // so the first, the shot, is the furthest from the stick: AUTO BOMB SHOT)
@@ -256,9 +350,11 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
             // them, BOMB a place lower; more, at the other side, away from the steering thumb's
             const float edge = button * 1.6f, apart = button * 2.7f, middle = m_stickY + button * 0.6f;
             const float column = m_buttonsRight ? w - edge : edge, others = m_buttonsRight ? w - bx : bx;
+            // (and not the one the top button is in play, nor the one fired by turns in place of the shot)
             std::vector<int> rest;
             for (int i = 2; i < count; i++) {
-                if ((1u << (kFirstButton + i)) != m_fullAuto && !((1u << (kFirstButton + i)) & m_autoShotHidden)) {
+                if ((1u << (kFirstButton + i)) != m_fullAuto && !((1u << (kFirstButton + i)) & m_autoShotHidden) &&
+                    !(m_top != Top::kFocus && m_top != Top::kHold && i == m_topButton)) {
                     rest.push_back(i);
                 }
             }
@@ -269,13 +365,18 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
             const float bombX = m_buttonsRight ? w - side : side;
             const float above = rest.size() == 1 ? 2.0f : 1.0f;
             const float first = std::min(middle - apart * 0.5f, h - bomb * 1.4f - lower - apart * above);
+            // (the big one the first two together where the game has it: touch_auto_shot_both, Sol Divide's MAGIC)
+            const uint32_t big = m_bothName.empty() ? 1u << (kFirstButton + 1) : (1u << kFirstButton) | (1u << (kFirstButton + 1));
+            const std::string bigLabel = m_bothName.empty() ? label(1) : m_bothName;
             m_controls.push_back({column, first, button, 1u << kFirstButton, label(0)});
             if (rest.size() == 1) {
                 m_controls.push_back({column, first + apart, button, 1u << (kFirstButton + rest[0]), label(rest[0])});
-                m_controls.push_back({bombX, first + apart * 2 + lower, bomb, 1u << (kFirstButton + 1), label(1)});
+                m_controls.push_back({bombX, first + apart * 2 + lower, bomb, big, bigLabel});
+                m_bothControl = m_bothName.empty() ? -1 : 2;
                 return;
             }
-            m_controls.push_back({bombX, first + apart + lower, bomb, 1u << (kFirstButton + 1), label(1)});
+            m_controls.push_back({bombX, first + apart + lower, bomb, big, bigLabel});
+            m_bothControl = m_bothName.empty() ? -1 : 1;
             for (size_t k = 0; k < rest.size(); k++) {
                 const float x = others + (static_cast<float>(k) - (static_cast<float>(rest.size()) - 1) * 0.5f) * gap;
                 m_controls.push_back({x, by, button, 1u << (kFirstButton + rest[k]), label(rest[k])});
@@ -305,7 +406,7 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
         // Menu, Coin and Start in a row along the bottom; over the picture's foot where there is little room
         const float room = std::max(h - (picture.y + picture.h), h * 0.3f);
         const float top = h - room;
-        const float small = std::min(w * 0.06f, room * 0.08f), row = h - small * 1.8f;
+        const float small = RowButton(std::min(w * 0.06f, room * 0.08f), Dot(w, h)), row = h - small * 1.8f;
         const float middle = top + (row - small * 1.5f - top) * 0.5f;
         m_stickRadius = std::min(w * 0.2f, (row - top) * 0.36f);
         m_stickX = w * 0.25f;
@@ -328,7 +429,7 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
         m_stickRadius = std::min(side * 0.4f, h * 0.2f);
         m_stickX = side * 0.5f;
         m_stickY = h * 0.66f;
-        const float small = std::min(side * 0.12f, h * 0.06f), top = small * 1.6f;
+        const float small = RowButton(std::min(side * 0.12f, h * 0.06f), Dot(w, h)), top = small * 1.6f;
         m_stickArea = {0, top + small * 1.4f, side * 1.15f, h};
         addButtons(w - side * 0.5f, h * 0.62f, std::min(side * 0.16f, h * 0.09f));
         menu.x = side * 0.3f;
@@ -383,7 +484,7 @@ bool TouchControls::Event(const SDL_Event &event) {
         // (a gamepad or the keys are being played with; not the system's Back, which a phone has too)
         if (m_shown && !(event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_AC_BACK)) {
             m_shown = false;
-            m_playing = m_focused = m_quiet = false;
+            m_playing = m_focused = m_switched = m_quiet = false;
             m_playingFor = 0;
             m_fingers.clear();
             m_lingering.clear();
@@ -421,7 +522,7 @@ bool TouchControls::Event(const SDL_Event &event) {
                 m_knobX = m_stickX;
                 m_knobY = m_stickY;
             } else if (it->second.reads < kLeast) {
-                m_lingering.push_back({m_controls[static_cast<size_t>(it->second.control)].bits, kLeast - it->second.reads});
+                m_lingering.push_back({Presses(it->second.control), kLeast - it->second.reads});
             }
             m_fingers.erase(it);
             Changed();
@@ -468,10 +569,16 @@ bool TouchControls::Event(const SDL_Event &event) {
         if (hit >= 0 && m_controls[static_cast<size_t>(hit)].menu) {
             m_menuPressed = true;
         }
-        if (m_playing && !m_quiet && hit == 0) {
-            m_focused = !m_focused;
+        if (TopChooses() && hit == 0) {
+            (m_top == Top::kSwitch ? m_switched : m_focused) ^= true;
             Changed();
             return true; // neither a held button nor a tap to stretch across frames
+        }
+        if (m_playing && !m_quiet && hit == 0 && m_top == Top::kHold) {
+            m_holdLeft = m_holdFrames; // (the shot held alone from a tap: Read)
+        }
+        if (m_autoShot && hit >= 0 && hit == m_bothControl) {
+            m_castLeft = kCastGap + kCastPress;
         }
         if (stick && m_follow) {
             m_tied = false;
@@ -486,7 +593,7 @@ bool TouchControls::Event(const SDL_Event &event) {
         // (slid onto a button: that one pressed, as on a panel; not the menu's, pressed only where a finger goes down)
         const int hit = Hit(x, y);
         if (event.type == SDL_EVENT_FINGER_MOTION && hit >= 0 && !m_controls[static_cast<size_t>(hit)].menu &&
-            !(m_playing && !m_quiet && hit == 0)) {
+            !(TopChooses() && hit == 0)) {
             it->second = {hit, 0, it->second.x, it->second.y, x, y};
         }
     } else if (it->second.control == kFollowing) {
@@ -537,7 +644,8 @@ uint32_t TouchControls::Steer(bool menuOpen) {
     // (Ship::firing: m_quiet)
     constexpr int kQuietFrames = 60, kBombFrames = 240;
     m_sinceBomb = (m_read & (1u << (kFirstButton + 1))) ? 0 : std::min(m_sinceBomb + 1, kBombFrames);
-    const bool quiet = m_playing && m_ship.firing && !m_ship.firing() && m_sinceBomb >= kBombFrames;
+    // (nor the shot held alone from the top button: the Strikers' charge has none of the ship's shots out)
+    const bool quiet = m_playing && m_ship.firing && !m_ship.firing() && m_sinceBomb >= kBombFrames && m_holdLeft <= 0;
     m_quietFor = quiet ? m_quietFor + 1 : 0;
     if (const bool was = m_quiet; (m_quiet = m_playing && m_quietFor >= kQuietFrames) != was) {
         m_focused = false;
@@ -697,9 +805,12 @@ uint32_t TouchControls::Read(bool menuOpen) {
     m_stickBefore = stick;
     // (held past a moment in the menu, let go for a frame in every four: another press of it, on to the next row)
     uint32_t bits = menuOpen && m_stickHeld > 18 && m_stickHeld % 4 == 0 ? 0 : stick;
+    bool topHeld = false, bothHeld = false;
     for (auto &[finger, held] : m_fingers) {
         if (held.control >= 0) {
-            bits |= m_controls[static_cast<size_t>(held.control)].bits;
+            bits |= Presses(held.control);
+            topHeld = topHeld || held.control == 0;
+            bothHeld = bothHeld || held.control == m_bothControl;
         }
         held.reads++;
     }
@@ -708,13 +819,29 @@ uint32_t TouchControls::Read(bool menuOpen) {
         left--;
     }
     m_lingering.erase(std::remove_if(m_lingering.begin(), m_lingering.end(), [](const auto &l) { return l.second <= 0; }), m_lingering.end());
-    if (m_playing && m_quiet && (bits & (1u << kFirstButton))) {
+    const uint32_t shot = 1u << kFirstButton, second = 1u << (kFirstButton + 1);
+    // (the shot held alone from the top button, touch_auto_shot_top's Hold, and the first two pressed together from the
+    // big button, touch_auto_shot_both: for a while from a tap, and as long as the finger stays)
+    const bool holding = m_playing && !m_quiet && m_top == Top::kHold && (m_holdLeft > 0 || topHeld);
+    const bool casting = m_bothControl >= 0 && (m_castLeft > 0 || bothHeld), gap = m_castLeft > kCastPress;
+    m_holdLeft = std::max(0, m_holdLeft - 1);
+    m_castLeft = std::max(0, m_castLeft - 1);
+    if (m_playing && m_quiet && (bits & shot)) {
         // (where the ship cannot fire: the shot's button held, the shot alone, as before a game)
         bits &= ~m_fullAuto;
     } else if (m_playing) {
-        // Use the board's Full auto where present, otherwise the player's Rapid shot cadence.
-        bits &= ~((1u << kFirstButton) | m_fullAuto);
-        bits |= m_focused ? (1u << kFirstButton) : (m_fullAuto ? m_fullAuto : kRapidBit);
+        // Use the board's Full auto where present, otherwise the player's Rapid shot cadence (or, the top button
+        // switched, the second button's: Sol Divide's sword)
+        bits &= ~(shot | m_fullAuto);
+        if (casting) {
+            bits = gap ? bits & ~second : bits | shot | second;
+        } else if (holding) {
+            bits |= shot;
+        } else if (m_top == Top::kSwitch && m_switched) {
+            bits = (bits & ~second) | kRapid2Bit;
+        } else {
+            bits |= m_focused ? shot : (m_fullAuto ? m_fullAuto : kRapidBit);
+        }
     }
     m_read = Shown() ? bits : 0;
     return m_read;
@@ -776,12 +903,12 @@ bool TouchControls::TakePicture(std::vector<uint32_t> &pixels, int &width, int &
 
 void TouchControls::Draw() {
     // At half the window's size (stretched to it)
-    const float by = 0.5f;
+    const float by = kDrawnAt;
     m_pictureWidth = std::max(1, m_width / 2);
     m_pictureHeight = std::max(1, m_height / 2);
     m_pixels.assign(static_cast<size_t>(m_pictureWidth) * m_pictureHeight, 0);
     Picture p{m_pixels, m_pictureWidth, m_pictureHeight};
-    const float dot = std::max(1.0f, std::round(std::min(m_width, m_height) * by / 260.0f));
+    const float dot = Dot(static_cast<float>(m_width), static_cast<float>(m_height));
     std::vector<bool> down(m_controls.size(), false);
     for (const auto &[finger, held] : m_fingers) {
         if (held.control >= 0) {
@@ -805,19 +932,19 @@ void TouchControls::Draw() {
         for (int b = 0; b < kButtons; b++) {
             button = c.bits == (1u << (kFirstButton + b)) ? b : button;
         }
-        const int *colour = button >= 0 ? kColours[button] : nullptr;
+        // (the big button pressing the first two together in the bomb's colour, where the bomb is)
+        const int *colour = button >= 0 ? kColours[button] : static_cast<int>(i) == m_bothControl ? kColours[1] : nullptr;
         const int r = colour ? colour[0] : 200, g = colour ? colour[1] : 200, b = colour ? colour[2] : 200;
         p.Disc(c.x * by, c.y * by, c.radius * by, 0, r, g, b, down[i] ? 0.65f : 0.25f);
         p.Disc(c.x * by, c.y * by, c.radius * by, 1.5f * dot, r, g, b, 0.7f);
         std::string label = c.label;
-        if (m_playing && !m_quiet && i == 0) {
-            label = m_focused ? "RAPID" : "FOCUS";
+        if (const auto at = m_relabel.find(button); button >= 0 && at != m_relabel.end()) {
+            label = at->second;
         }
-        // (a long label smaller, to fit: as large as goes across the ring's inside, its dots whole. Measured on its
-        // letters, not their cells' gap after the last, so that a button a few pixels smaller does not halve START's)
-        const float inside = std::max(0.0f, c.radius * by - 1.5f * dot) * 2 * 0.9f;
-        const float size = std::max(1.0f, std::floor(inside / (std::max<size_t>(label.size(), 3) * recomp::text::kCharWidth - 1)));
-        p.Text(c.x * by, c.y * by, std::min(size, dot * 1.5f), label, 0.85f);
+        if (m_playing && !m_quiet && i == 0) {
+            label = AutoTop();
+        }
+        p.Text(c.x * by, c.y * by, LabelSize(c.radius, label.size(), dot), label, 0.85f);
     }
 }
 

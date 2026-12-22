@@ -503,6 +503,11 @@ struct Controls {
             touch->Feed(); // (the fingers as they are now, as the keys are: no frame later)
             const uint32_t fingers = touch->Read(false);
             p1 |= ThisGame().touchButtons ? ThisGame().touchButtons(*board, fingers) : fingers;
+            if (ThisGame().touchLabel) {
+                for (int b = 0; b < port::kButtons; b++) {
+                    touch->Relabel(b, ThisGame().touchLabel(*board, b));
+                }
+            }
         }
         uint32_t p2 = port::BoundBits(*table, *bindings, 1, keys, pads[1]);
         heldOver[0] &= p1;
@@ -1457,7 +1462,9 @@ int main(int argc, char **argv) {
         return 1;
     }
     // The controls on a touch screen (port/touch.h), drawn over the whole window
-    port::TouchControls touch(config.count("buttons") ? config["buttons"] : "", config.count("touch_auto_shot_hides") ? config["touch_auto_shot_hides"] : "");
+    const auto configured = [&](const char *key) { return config.count(key) ? config[key] : std::string(); };
+    port::TouchControls touch(configured("buttons"), configured("touch_auto_shot_hides"), configured("touch_auto_shot_top"),
+                              configured("touch_auto_shot_both"));
     // (Touch movement 1:1 let be: not while a replay is recorded, which keeps only the controls read, not where the
     // ship was put; the main loop says, each frame)
     bool touchDirectLet = true;

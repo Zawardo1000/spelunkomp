@@ -58,6 +58,9 @@ constexpr uint32_t kSafeFrames = kShip1 + 0x3E;
 // words at +6 across and +8 down, and its box goes from the position less the word at +0x12 to the position plus the
 // word at +0x10 across, less +0x16 to plus +0x14 down (both ends in it). A hit sets bit 4 of the ship's first byte
 constexpr int kBoxRight = 0x10, kBoxLeft = 0x12, kBoxDown = 0x14, kBoxUp = 0x16;
+// Where the game's steering takes player 1's ship: its position (+6, +8), in the board's pixels across its 320 and
+// down its 240. Measured with the finger followed to each corner, 2026-12-21
+constexpr float kShipAcross[2] = {14.0f, 276.0f}, kShipDown[2] = {6.0f, 234.0f};
 // The bullets: records of 0x40 bytes from here, 80 of them (160 while the byte kManyBullets has bit 7: the test's count),
 // each a point: it hits a ship when it is inside the ship's box and its first byte has 0x80 and none of the bits 0x51
 constexpr uint32_t kBullets = 0x109B72;

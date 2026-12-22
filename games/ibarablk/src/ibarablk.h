@@ -41,6 +41,11 @@ constexpr int kBossTunes[] = {9, 10, 7, 8};
 // --- What hits the ship (as Ibara's: ibara.h; the tests are 0x0C06ECE0, bodies, and 0x0C06EF50, bullets) ---
 constexpr uint32_t kCamera = 0x0C3C4048u;
 constexpr uint32_t kShipBoxes = 0x0C17E12Cu;
+
+// --- Touch movement 1:1 (as Ibara's: ibara.h; the stick's routines 0x0C0730D0, to the right, and 0x0C073190, to the
+// left, found 2026-12-21 as the camera's writers: the same edges and the same two points as Ibara's) ---
+constexpr float kShipUp[2] = {16.0f, 304.0f}, kOnScreen[2] = {16.0f, 224.0f};
+constexpr float kLeftmost[2] = {368.0f, 352.0f}, kRightmost[2] = {656.0f, 432.0f}; // (the ship's across, the camera)
 // The bullets: 256 records of 84 bytes, the box list at +32, the position at +40, +44. Unlike Ibara's, the test takes
 // only where each of a bullet's boxes is (a point, given a half-size of 1 each way), not its size
 constexpr uint32_t kBullets = 0x0C297B40u;

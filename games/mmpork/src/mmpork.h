@@ -81,6 +81,15 @@ constexpr uint32_t kCamera = 0x0C53EDE0u;
 // player a frame), against the bullets while it has 0x04000000
 constexpr uint32_t kShipBoxes = 0x0C0E247Cu;
 constexpr uint32_t kRecordSize = 0x24C;
+// Touch movement 1:1 (found 2026-12-21 from the ship's steering, 0x0C077F60: its moves up and down, then 0x0C077DC0
+// to the right and 0x0C077E90 to the left, the camera's writers): the ship's place is record +28 (up) and +32 (across
+// in the field), 16.16, its lean (1 to 9; 0 as it flies in, 0x20 lost) +12. Its up is kept within 32 to 272, its across
+// within 12 to 228 on the screen; the camera follows as Ibara's (games/ibara/src/ibara.h), towards a point each way:
+// moved the whole step with the ship's across at 364 (to the left) or 660 (to the right), else by the step times
+// the camera's way to go over the ship's (0x0C0DCE64 divides), never past 352 or 432
+constexpr uint32_t kShipLean = kShipRecord + 12;
+constexpr float kShipUp[2] = {32.0f, 272.0f}, kOnScreen[2] = {12.0f, 228.0f};
+constexpr float kLeftmost[2] = {364.0f, 352.0f}, kRightmost[2] = {660.0f, 432.0f}; // (the ship's across, the camera)
 // The bullets: pointers from kBulletsFrom up to the word at kBulletsTo; tested while +0 has 0x00800000; flags at +32,
 // box list at +36, position +48, +52
 constexpr uint32_t kBulletsFrom = 0x0C4C12E4u, kBulletsTo = 0x0C48A180u;

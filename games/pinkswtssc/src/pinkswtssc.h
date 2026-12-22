@@ -63,6 +63,16 @@ constexpr uint32_t kCamera = 0x0C5BFF8Cu;
 // bit), against the bullets while it has 0x04000000
 constexpr uint32_t kShipBoxes = 0x0C107F0Cu;
 constexpr uint32_t kRecordSize = 0x2B8;
+// Touch movement 1:1 (as Ibara's: ibara.h; found 2026-12-21 from the stick's routines, 0x0C07A470 to the right and
+// 0x0C07A530 to the left, the camera's writers, and those up and down): the ship's place is record +24 (up) and +28
+// (across in the field), 16.16, its lean (1 to 9; 0 as it flies in, 0x10 on as it is hit, 0x20 lost) +12. Its up is
+// kept within 24 to 296; its across, and the camera with it, as Ibara's: the same edges and the same two points
+constexpr uint32_t kShipLean = kShipRecord + 12;
+// A byte that is 1 while the attract show's How to Play steers the ship itself (0 in a game; the ship's code reads it,
+// 0x0C07EBB0: found by comparing RAM across the How to Play against play)
+constexpr uint32_t kHowToPlay = 0x0C3B298Cu;
+constexpr float kShipUp[2] = {24.0f, 296.0f}, kOnScreen[2] = {16.0f, 224.0f};
+constexpr float kLeftmost[2] = {368.0f, 352.0f}, kRightmost[2] = {656.0f, 432.0f}; // (the ship's across, the camera)
 // The bullets: a list of pointers from the word at kBulletsFrom up to the word at kBulletsTo, made for the pass; a
 // bullet is tested while its +0 has 0x00800000; its box list at +32, its flags at +36, its position at +48, +52
 constexpr uint32_t kBulletsFrom = 0x0C106BF8u, kBulletsTo = 0x0C5C178Cu;

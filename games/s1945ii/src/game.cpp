@@ -36,6 +36,7 @@ const Game &ThisGame() {
         Game g = shmup::MakeGame(kCredits, psikyosh::TrainingFacts({kCredits, kState, kBeginStage, kMode, kStage, kStagesPerLoop,
                                                                   kShips, kBombs, kSafeFrames, kTune, {std::begin(kBossTunes), std::end(kBossTunes)}, 0, HitBoxes, kHitTest}));
         psikyosh::AddScoreByStage(g);
+        psikyosh::TouchDirect(g, kShip);
         return g;
     }();
     return game;

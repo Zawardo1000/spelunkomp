@@ -62,6 +62,14 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Dogyuun: Respawn in place**, by Japhei, from their Dogyuun port (the Game page, off unless chosen): a ship lost
   is replaced where it was lost and the stage goes on, as the game already does with two players, instead of from the
   last checkpoint; a continue goes on from there too.
+- **Touch movement 1:1 in more games** (Android, Controls): the rest of the CV1000 games (Espgaluda II, Ibara and
+  Ibara Kuro, Pink Sweets and Pink Sweets Suicide Club, Muchi Muchi Pork!, Deathsmiles and its MegaBlack Label, Akai
+  Katana), Ketsui and its IKD 2007 Special, Espgaluda, ESP Ra.De. and Dangun Feveron; Psikyo's games (Strikers 1945 II
+  and III, Gunbird 2, Dragon Blaze, Sol Divide and Space Bomber, each character within its own edges, and Samurai
+  Aces, Gunbird, Strikers 1945 and Tengai); Air Gallet and Mazinger Z; Battle Garegga, Armed Police Batrider, Battle
+  Bakraid and Sorcer Striker; and Batsugun and its Special Version, Dogyuun and V-Five. Where the field is wider than
+  the screen (Ibara, Pink Sweets, Muchi Muchi Pork!, Battle Garegga, Batrider, Bakraid), the view follows the ship
+  sideways as the game's own steering moves it.
 
 ### Changed
 
@@ -81,6 +89,14 @@ Versions follow [Semantic Versioning](https://semver.org/).
   Batsugun and its Special Version, Battle Bakraid, Cyvern, DoDonPachi II (Practice apart), Samurai Aces, Gunbird,
   Gunbird 2, Strikers 1945, II and III, Tengai and Dragon Blaze. Where a game shuffles its stages, the panel counts them
   in the order played. Batrider and Battle Bakraid's side art now follows the stage played.
+- **Dai-Fukkatsu's touch BOMB button reads BOOST in the Power style** (Ver 1.0, 1.5 and Black Label, Android), where
+  the bomb button switches the shot between Normal and Boost and there are no bombs to drop (`Game::touchLabel`).
+- **Auto shot in Psikyo's games** (Android): the shot held there charges an attack rather than firing a laser, so the
+  top button is no longer FOCUS, which held the shot for good and, in most of them, stopped the ship firing. It is the
+  game's own instead (`touch_auto_shot_top` in game.cfg): MAGIC in Dragon Blaze and CHARGE in the others, which hold
+  the shot from a tap long enough for the attack and then let go (Gunbird 2's CHARGE is its third button, which does
+  it at once). In Sol Divide it switches what is fired by turns between the shot and the sword, and a big MAGIC presses
+  the two together to cast the magic chosen (`touch_auto_shot_both`).
 - **Score by stage and best scores in more games:** Ibara and Ibara Kuro Black Label, Muchi Muchi Pork, Pink Sweets
   and its Suicide Club, Mushihimesama Matsuri Ver 1.5, DoDonPachi SaiDaiOuJou, Mazinger Z, Hotdog Storm, Truxton II,
   V-Five, Sorcer Striker, Kingdom Grandprix, Sengeki Striker, Space Bomber, Sol Divide, Storm Blade, Twin Eagle II and
@@ -117,6 +133,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **CV1000 sound: the YMZ770 sample clock** keeps the exact fraction of a CPU cycle when a phrase changes its sample
   rate, instead of dropping it at each change; the phase is saved with the state. CV1000 save states and replays made
   by earlier versions are refused, as their layout is another.
+- **Espgaluda II's Ships never run out** kept one ship, but the game's count has the ship flown in it: the third ship
+  lost still ended the game, and the game stood still at the continue with the count put back. It now keeps two.
+- **The touch controls' START label** (Android) was still half the size of MENU's and COIN's where a phone's
+  navigation bar leaves a little less room under the picture: the bottom row is now a little larger there.
+- **Tengai's Ships never run out** let the game end: the count has the ship flown in it, so it is kept at 2, not 1.
 - **CV1000 sound: the AMM decoder's 16-bit samples** are rounded to the nearest step (halves away from zero) instead
   of adding 0.5 and truncating toward zero, which left negative samples up to half a step out; the decoder now
   meets ISO/IEC 13818-4's full accuracy limits on the Layer II conformance streams it takes (tests 24-31, 34, 35).

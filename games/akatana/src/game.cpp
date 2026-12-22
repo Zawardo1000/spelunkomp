@@ -5,6 +5,7 @@
 #include "akatana.h"
 
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 #include <string>
 
@@ -115,6 +116,55 @@ namespace {
     bool Playing(const Board &board) {
         return Long(board, akatana::kGameOn) == 1;
     }
+    float Fixed(const Board &board, uint32_t address) {
+        return static_cast<float>(static_cast<int32_t>(Long(board, address))) / 65536.0f;
+    }
+    // Player 1's ship while the player has it: in a stage begun (not while it loads), its collision member there (none
+    // from a hit until the next ship, nor after the last), and within the game's edges (as a stage begins the ship
+    // waits off the picture, at -100, until it has flown in)
+    bool Steered(const Board &board) {
+        using namespace akatana;
+        bool member = false;
+        Members(board, kShipKind, [&](uint32_t) { member = true; });
+        const float across = Fixed(board, kShipAt), up = Fixed(board, kShipAt + 4);
+        return Playing(board) && Long(board, kStageBegun) == 1 && member && across >= kShipAcross[0] &&
+               across <= kShipAcross[1] && up >= kShipUp[0] && up <= kShipUp[1];
+    }
+    // Player 1's ship's place exactly (Game::shipAt): the middle of the pixel it is at, as the board's pixels (down from
+    // the top)
+    bool ShipAt(const Board &board, float &x, float &y) {
+        using namespace akatana;
+        if (!Steered(board)) {
+            return false;
+        }
+        x = Fixed(board, kShipAt) + 0.5f;
+        y = static_cast<float>(kPictureHeight) + 0.5f - Fixed(board, kShipAt + 4);
+        return true;
+    }
+    // Touch movement 1:1 (Game::moveShip): the ship's place written where the game keeps it (kShipAt), within where the
+    // game's own steering takes it
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        using namespace akatana;
+        float nowX = 0, nowY = 0;
+        if (!ShipAt(board, nowX, nowY)) {
+            return false;
+        }
+        const float tall = static_cast<float>(kPictureHeight) + 0.5f;
+        x = std::clamp(x, kShipAcross[0] + 0.5f, kShipAcross[1] + 0.5f);
+        y = std::clamp(y, tall - kShipUp[1], tall - kShipUp[0]);
+        if (put) {
+            auto write = [&board](uint32_t address, float value) {
+                const uint32_t fixed = static_cast<uint32_t>(static_cast<int32_t>(std::lround(value * 65536.0f)));
+                for (int i = 0; i < 4; i++) {
+                    board.cpu.NoteRamWrite(address + i); // (kept and put back with the rest: rewind, the practice point)
+                    board.ram[(address + i) & (SH3::kRamSize - 1)] = static_cast<uint8_t>(fixed >> (24 - i * 8));
+                }
+            };
+            write(kShipAt, x - 0.5f);
+            write(kShipAt + 4, tall - y);
+        }
+        return true;
+    }
     // Player 1's score (ten digits, the lowest first)
     long long Score(const Board &board) {
         long long n = 0;
@@ -170,6 +220,8 @@ const Game &ThisGame() {
         f.hitBoxes = BoxesNow;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(akatana::kCredits, f);
+        g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
         // (the gadgets, port/gadgets.h: Phantom form's energy as a number, against the most it can be now; the gold
         // coins Phantom form's kills leave, and what they score if Phantom form is left now; and the score and stage,
         // for the score by stage)

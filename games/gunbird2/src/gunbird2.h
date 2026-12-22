@@ -31,6 +31,11 @@ constexpr uint32_t kShips = 0x0605502Cu;      // the lives left, the one played 
 constexpr uint32_t kBombs = 0x0605502Eu;      // the bombs left (a word)
 constexpr uint32_t kSafeFrames = 0x06055062u; // the frames the player is still out of harm for (a word, 0x122 from a hit)
 // (the word after it is 0xB in the frame the player is hit in, 1 else)
+// Touch movement 1:1 (found 2026-12-21): the ship's place (16.16, across then up: the record's first words, where its
+// boxes are placed, by RAM dumps), the word that is 9 while the player steers it (record + 0x44: 33 as it flies in, a
+// new ship at once after a hit; 5 at the continue: by RAM dumps across a game with its ships lost), and its edges (the
+// steering's, 0x06010BEC: the whole pixels kept within the words at +112 to +118 of the ship's table, record + 0x24)
+constexpr psikyosh::ShipPlaces kShip = {0x06055010u, 0x06055054u, 9, 0x06055034u, 112};
 
 // The tune the sound driver plays (a byte)
 constexpr uint32_t kTune = 0x0604C631u;

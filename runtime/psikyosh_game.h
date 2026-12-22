@@ -13,6 +13,7 @@
 #include "shmup.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace spelunk::psikyosh {
 
@@ -46,6 +47,88 @@ inline bool ToStage(Board &board, int stage) {
     byte(p.stage) = static_cast<uint8_t>(stage);
     byte(p.stage + 1) = stage >= p.stagesPerLoop;
     return true;
+}
+
+// --- Touch movement 1:1 (Game::moveShip, Game::shipAt) ---
+// Player 1's ship's place, 16.16: across from the picture's left at `at`, then up from its bottom at `at` + 4 (the
+// place its boxes are placed by, ReadHitLists below). The player steers it, in a real game's stage played, while the
+// word at `steered` is `steeredValue` (not as it flies in, nor once it is hit). The game's steering keeps the place's
+// whole pixels within the edges of the ship's own table in the program ROM (each character has one): the long at
+// `table` points to it, and its four words from `edges` on are the least and most across, then up. (Strikers 1945 II,
+// the oldest, has one set of edges in its code: `table` 0, and the edges given)
+struct ShipPlaces {
+    uint32_t at;
+    uint32_t steered;
+    uint16_t steeredValue;
+    uint32_t table, edges;
+    int16_t fixedEdges[4] = {0, 0, 0, 0};
+};
+inline const ShipPlaces *g_ship = nullptr;
+inline uint32_t RamLong(const Board &board, uint32_t address) {
+    const auto byte = [&](uint32_t a) { return static_cast<uint32_t>(board.ram[a & (SH3::kRamSize - 1)]); };
+    return byte(address) << 24 | byte(address + 1) << 16 | byte(address + 2) << 8 | byte(address + 3);
+}
+inline float Fixed(const Board &board, uint32_t address) {
+    return static_cast<float>(static_cast<int32_t>(RamLong(board, address))) / 65536.0f;
+}
+// The ship's edges from its table (none while the pointer is not into the program ROM)
+inline bool ShipEdges(const Board &board, float across[2], float up[2]) {
+    const ShipPlaces &s = *g_ship;
+    if (!s.table) {
+        across[0] = s.fixedEdges[0], across[1] = s.fixedEdges[1], up[0] = s.fixedEdges[2], up[1] = s.fixedEdges[3];
+        return true;
+    }
+    const uint32_t table = RamLong(board, s.table) + s.edges;
+    if (table + 8 > board.program.size()) {
+        return false;
+    }
+    const auto word = [&](int i) {
+        return static_cast<float>(static_cast<int16_t>(board.program[table + 2 * i] << 8 | board.program[table + 2 * i + 1]));
+    };
+    across[0] = word(0), across[1] = word(1), up[0] = word(2), up[1] = word(3);
+    return across[0] <= across[1] && up[0] <= up[1];
+}
+// The middle of the pixel it is at, as the board's pixels: its across the game's up, its down the game's across
+inline bool ShipAt(const Board &board, float &x, float &y) {
+    const Places &p = *g_places;
+    const ShipPlaces &s = *g_ship;
+    const auto word = [&](uint32_t address) { return RamLong(board, address) >> 16; };
+    if (RamLong(board, p.state) != kPlaying || word(p.mode) != 0 || word(s.steered) != s.steeredValue) {
+        return false;
+    }
+    x = Fixed(board, s.at + 4) + 0.5f;
+    y = Fixed(board, s.at) + 0.5f;
+    return true;
+}
+// The ship's place written where the game keeps it, within where the game's own steering takes it
+inline bool MoveShip(Board &board, float &x, float &y, bool put) {
+    const ShipPlaces &s = *g_ship;
+    float nowX = 0, nowY = 0, across[2], up[2];
+    if (!ShipAt(board, nowX, nowY) || !ShipEdges(board, across, up)) {
+        return false;
+    }
+    x = std::clamp(x, up[0] + 0.5f, up[1] + 0.5f);
+    y = std::clamp(y, across[0] + 0.5f, across[1] + 0.5f);
+    if (put) {
+        auto write = [&board](uint32_t address, float value) {
+            const uint32_t fixed = static_cast<uint32_t>(static_cast<int32_t>(std::lround(value * 65536.0f)));
+            for (int i = 0; i < 4; i++) {
+                board.cpu.NoteRamWrite(address + i); // (kept and put back with the rest: rewind, the practice point)
+                board.ram[(address + i) & (SH3::kRamSize - 1)] = static_cast<uint8_t>(fixed >> (24 - i * 8));
+            }
+        };
+        write(s.at, y - 0.5f);
+        write(s.at + 4, x - 0.5f);
+    }
+    return true;
+}
+// A game's 1:1, after TrainingFacts has its places
+inline void TouchDirect(Game &game, const ShipPlaces &ship) {
+    static ShipPlaces kept;
+    kept = ship;
+    g_ship = &kept;
+    game.moveShip = MoveShip;
+    game.shipAt = ShipAt;
 }
 
 inline shmup::Facts TrainingFacts(const Places &places) {

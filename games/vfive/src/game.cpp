@@ -3,6 +3,7 @@
 // V-Five: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/native68k.h"
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/toaplan_touch.h"
 #include "respawn.h"
 #include "vfive.h"
 
@@ -29,6 +30,22 @@ namespace {
             out.push_back({x0 / 128.0f, y0 / 128.0f, x1 / 128.0f, y1 / 128.0f, kind});
         }
     }
+    // Touch movement 1:1 (runtime/toaplan_touch.h)
+    bool Steered(const Board &board) {
+        using namespace vfive;
+        const unsigned first = Word(board, kShip);
+        return (first & 0x8000) && !(first & 0x2000) && Word(board, kGamesBegun) != 0;
+    }
+    const toaplan_touch::Ship kTouchShip{vfive::kShip, 0xFFFF, vfive::kShipAlong, vfive::kShipAcross,
+                                         {vfive::kShipAlongEdges[0], vfive::kShipAlongEdges[1]},
+                                         {vfive::kShipAcrossEdges[0], vfive::kShipAcrossEdges[1]}, Steered, nullptr};
+    bool ShipAt(const Board &board, float &x, float &y) {
+        return toaplan_touch::ShipAt(board, kTouchShip, x, y);
+    }
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        return toaplan_touch::MoveShip(board, kTouchShip, x, y, put);
+    }
+
     void HitBoxes(const Board &board, std::vector<HitBox> &out) {
         using namespace vfive;
         if (Word(board, kShip) & 0x8000) {
@@ -129,6 +146,8 @@ const Game &ThisGame() {
                 return false;
             });
         };
+        g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
         return g;
     }();
     return game;

@@ -49,6 +49,13 @@ constexpr uint32_t kBombsMax = kRecord + 0x29;
 // 1 (32 bits, kRecord + 0xAC) once the ship is the player's, 0 before (and through a later stage's start until its ship
 // has flown in): found by RAM dumps across a game's start at stages 1 and 3
 constexpr uint32_t kShipState = kRecord + 0xAC;
+// Where the ship is (16.16: across, then up from the bottom of the picture): its collision member's owner is placed
+// there (found 2026-12-21 as the words equal to the owner's place with the ship moved, then by writing them: written,
+// the ship stays there). The game's steering keeps it within 14 to 300 across and 5 to 234 up (the ship's code's
+// constants, 0x0C2158AC: 0x0E0000 to 0x12BFFFF and 0x050000 to 0xE9FFFF; measured too, with the finger followed to
+// each corner)
+constexpr uint32_t kShipAt = kRecord + 0xD4;
+constexpr float kShipAcross[2] = {14.0f, 300.0f}, kShipUp[2] = {5.0f, 234.0f};
 constexpr uint32_t kGoOnToStage = 0x0C1F48F0u;
 constexpr uint32_t kNewGameCaller = 0x0C275DE2u;
 // The sound chip's sequences a boss comes on to: 6 its warning and 7 its theme in stages 1 to 4, 18 and 19 the sixth
@@ -88,6 +95,9 @@ constexpr int kPictureHeight = 240;
 constexpr uint32_t kGameOn = 0x0C7E6740u;
 // The stage being played, from 0 (32 bits: the stage manager's number above)
 constexpr uint32_t kStage = 0x0C7E674Cu;
+// 1 (32 bits, the stage manager's + 0x88) once a stage has begun, 0 while one is loaded ("PLEASE WAIT", the ship
+// already made at its start place there): set by 0x0C1F5240, found 2026-12-21 by RAM dumps across a game's start
+constexpr uint32_t kStageBegun = 0x0C7E6774u;
 // Player 1's score (ten bytes at kRecord + 0x84, a digit each, the lowest first: 0, 7, 7, 3, 0, 1 in a dump as the
 // picture showed 103,770)
 constexpr uint32_t kScore = kRecord + 0x84;

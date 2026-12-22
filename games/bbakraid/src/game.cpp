@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // Battle Bakraid: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/batrider_boxes.h"
+#include "../../../runtime/batrider_touch.h"
 #include "../../../runtime/native68k.h"
 #include "../../../runtime/shmup.h"
 #include "bbakraid.h"
@@ -14,7 +15,7 @@ namespace {
     size_t g_endlessAt = 0, g_harmAt = 0;
     bool g_wasOutOfHarm = false;
 
-    void HitBoxes(const Board &board, std::vector<HitBox> &out) {
+    const batrider_boxes::Places &ThePlaces() {
         using namespace bbakraid;
         static const batrider_boxes::Places places{kView, kPlayer1, kShipAlong, kShipAcross, kShipBoxes, kShipLook1, kShipLook2,
                                                    kEnemies, kEnemyCount, kEnemySize, kBullets, kBulletCount, kBulletSize,
@@ -22,7 +23,24 @@ namespace {
                                                     {kMoreShots, 0x4E, 20, kMoreShotsOut, false},
                                                     {kOtherShots, 0x4E, 20, kOtherShotsOut, false},
                                                     {kSmallShots, 0x2C, 64, kSmallShotsOut, true}}};
-        batrider_boxes::HitBoxes(board, places, out);
+        return places;
+    }
+
+    void HitBoxes(const Board &board, std::vector<HitBox> &out) {
+        batrider_boxes::HitBoxes(board, ThePlaces(), out);
+    }
+
+    // Touch movement 1:1 (runtime/batrider_touch.h)
+    bool InStage(const Board &board) {
+        using namespace bbakraid;
+        return board.ram[kRound & 0xFFFF] != 0 && !(board.ram[kDemo & 0xFFFF] & 0x80);
+    }
+    const batrider_boxes::TouchPlaces kTouch{bbakraid::kPlayer2, InStage};
+    bool ShipAt(const Board &board, float &x, float &y) {
+        return batrider_boxes::TouchShipAt(board, ThePlaces(), kTouch, x, y);
+    }
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        return batrider_boxes::TouchMoveShip(board, ThePlaces(), kTouch, x, y, put);
     }
 
     // (the team flies again: where the pilot just lost was the last left, every other pilot is back, the first of them
@@ -125,6 +143,8 @@ const Game &ThisGame() {
             g_board = &board;
             AddHook(shmup::HookAt(bbakraid::kPilotLost), "bbakraid: a pilot lost", PilotLost);
         };
+        g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
         return g;
     }();
     return game;

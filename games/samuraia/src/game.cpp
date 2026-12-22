@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // Samurai Aces: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/native68k.h"
+#include "../../../runtime/psikyo_touch.h"
 #include "../../../runtime/shmup.h"
 #include "samuraia.h"
 
@@ -82,6 +83,42 @@ namespace {
             }
         }
         return false;
+    }
+
+    // Touch movement 1:1 (runtime/psikyo_touch.h): player 1's ship, while the player steers it
+    bool TouchShip(const Board &board, psikyo::TouchShip &s) {
+        using namespace samuraia;
+        const int character = Word(board, kPlayer1 + kCharacter);
+        if (static_cast<uint16_t>(Word(board, kPlayer1 + kActive)) != 0xFFFF || Long(board, kPlayer1 + kSteering) != 0 ||
+            Word(board, kPlayer1 + kNotSteered) == -1 || (Word(board, kPlayer1 + kShipFlags) & kShipHeld) || character < 0 ||
+            character >= kCharactersCount) {
+            return false;
+        }
+        const uint32_t table = kCharacters + static_cast<uint32_t>(character) * kCharacterSize + kCharacterBox;
+        if (table + 8 > board.program.size()) {
+            return false;
+        }
+        const auto box = [&](int at) {
+            return static_cast<int>(static_cast<int16_t>(board.program[table + at] << 8 | board.program[table + at + 1]));
+        };
+        s = {kPlayer1 + kY, kPlayer1 + kX, {box(2), box(6)}, {box(0), box(4)}, {kEdgesUp[0], kEdgesUp[1]}, {kEdgesAcross[0], kEdgesAcross[1]}};
+        return true;
+    }
+    bool ShipAt(const Board &board, float &x, float &y) {
+        psikyo::TouchShip s;
+        if (!TouchShip(board, s)) {
+            return false;
+        }
+        psikyo::TouchShipAt(board, s, x, y);
+        return true;
+    }
+    bool MoveShip(Board &board, float &x, float &y, bool put) {
+        psikyo::TouchShip s;
+        if (!TouchShip(board, s)) {
+            return false;
+        }
+        psikyo::TouchMoveShip(board, s, x, y, put);
+        return true;
     }
 } // namespace
 
@@ -176,6 +213,8 @@ const Game &ThisGame() {
                 return false;
             });
         };
+        g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
         return g;
     }();
     return game;
