@@ -8,6 +8,7 @@
 #include "hud.h"
 #include "netplay.h"
 
+#include "../recomp-common/i18n.h"
 #include "../recomp-common/menu_sdl.h"
 
 #include <SDL3/SDL.h>
@@ -240,7 +241,7 @@ public:
         }
         char text[64] = "";
         if (net.Silent() > 1000) {
-            hud.Text(0.5f, 0.45f, 0, "WAITING FOR THE OTHER PLAYER", 0xFF40FFFFu);
+            hud.Text(0.5f, 0.45f, 0, recomp::i18n::Tr("WAITING FOR THE OTHER PLAYER"), 0xFF40FFFFu);
         }
         if (showPing && showDelay) {
             snprintf(text, sizeof text, "PING %d MS  DELAY %d", net.Ping(), net.Delay());
@@ -251,22 +252,22 @@ public:
         }
         hud.Text(0.5f, 0.955f, 0, text);
         if (!localIn) {
-            hud.Text(0.5f, 0.55f, 0, "PRESS START TO JOIN", (tick / 30) % 2 ? 0xFFFFFFFFu : 0xFF40FFFFu);
+            hud.Text(0.5f, 0.55f, 0, recomp::i18n::Tr("PRESS START TO JOIN"), (tick / 30) % 2 ? 0xFFFFFFFFu : 0xFF40FFFFu);
         }
         if (leaving) {
-            hud.Text(0.5f, 0.40f, 0, "LEAVE THE MATCH?", 0xFF40FFFFu);
-            hud.Text(0.5f, 0.46f, 0, "ENTER: LEAVE    ESC: STAY");
-            hud.Text(0.5f, 0.52f, 0, "R: RESET GAME (FOR BOTH)");
+            hud.Text(0.5f, 0.40f, 0, recomp::i18n::Tr("LEAVE THE MATCH?"), 0xFF40FFFFu);
+            hud.Text(0.5f, 0.46f, 0, recomp::i18n::Tr("ENTER: LEAVE    ESC: STAY"));
+            hud.Text(0.5f, 0.52f, 0, recomp::i18n::Tr("R: RESET GAME (FOR BOTH)"));
         }
         // (the chat: its last lines for a few seconds each, and how to chat as the match begins, or how to send)
         float y = 0.90f;
         if (typing) {
             hud.Text(0.02f, y, -1, "SAY: " + line + ((tick / 20) % 2 ? "_" : " "), 0xFFFFFFFFu);
             y -= 0.045f;
-            hud.Text(0.02f, y, -1, "ENTER SENDS   ESC PUTS IT AWAY", 0xFFB0B0B0u);
+            hud.Text(0.02f, y, -1, recomp::i18n::Tr("ENTER SENDS   ESC PUTS IT AWAY"), 0xFFB0B0B0u);
             y -= 0.045f;
         } else if (matchFrame < 600) {
-            hud.Text(0.02f, y, -1, "T: CHAT", 0xFFB0B0B0u);
+            hud.Text(0.02f, y, -1, recomp::i18n::Tr("T: CHAT"), 0xFFB0B0B0u);
             y -= 0.045f;
         }
         for (auto it = chat.rbegin(); it != chat.rend(); ++it) {
@@ -280,27 +281,27 @@ public:
     void Wait(Hud &hud, Netplay *net, const std::string &ended, uint64_t tick) {
         static const char *const kDots[] = {"", ".", "..", "..."};
         if (!ended.empty()) {
-            hud.Text(0.5f, 0.40f, 0, ended, 0xFF40FFFFu);
-            hud.Text(0.5f, 0.50f, 0, "ESC: QUIT");
+            hud.Text(0.5f, 0.40f, 0, recomp::i18n::Tr(ended), 0xFF40FFFFu);
+            hud.Text(0.5f, 0.50f, 0, recomp::i18n::Tr("ESC: QUIT"));
             return;
         }
         if (!net) {
             return;
         }
-        hud.Text(0.5f, 0.40f, 0, net->waiting + kDots[(tick / 30) % 4]);
+        hud.Text(0.5f, 0.40f, 0, recomp::i18n::Tr(net->waiting) + kDots[(tick / 30) % 4]);
         if (!net->code.empty()) {
-            hud.Text(0.5f, 0.48f, 0, "MATCH CODE " + net->code, 0xFF78E660u);
+            hud.Text(0.5f, 0.48f, 0, recomp::i18n::TrFormat("MATCH CODE {}", {net->code}), 0xFF78E660u);
             if (net->Listed()) {
-                hud.Text(0.5f, 0.54f, 0, "IN THE LOBBY");
+                hud.Text(0.5f, 0.54f, 0, recomp::i18n::Tr("IN THE LOBBY"));
             }
             if (!net->Invited().empty()) {
                 hud.Text(0.5f, 0.60f, 0,
-                         net->Invitation() == "declined" ? net->Invited() + " declined"
-                         : net->Invitation() == "away"   ? net->Invited() + " couldn't be invited"
-                                                         : "Invited " + net->Invited());
+                         net->Invitation() == "declined" ? recomp::i18n::TrFormat("{} declined", {net->Invited()})
+                         : net->Invitation() == "away"   ? recomp::i18n::TrFormat("{} couldn't be invited", {net->Invited()})
+                                                         : recomp::i18n::TrFormat("Invited {}", {net->Invited()}));
             }
         }
-        hud.Text(0.5f, 0.70f, 0, "ESC: GIVE UP", 0xFFB0B0B0u);
+        hud.Text(0.5f, 0.70f, 0, recomp::i18n::Tr("ESC: GIVE UP"), 0xFFB0B0B0u);
     }
 
 private:

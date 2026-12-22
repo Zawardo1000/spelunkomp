@@ -10,6 +10,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
   played since, the two are joined: nothing is written over, and a file both have is kept in `earlier/`.
 ### Added
 
+- **Korean**: the features' names and descriptions, the boards' options, the launcher's pages and the notices over the
+  picture, beside Spanish and Brazilian Portuguese; and the shared menu's and launcher's Korean corrected. The games'
+  own words are as they were.
 - **Taito's F2 system, with Gun Frontier.** The 68000's program and the Z80's sound driver translated, the board's
   tile and sprite chips written fresh, and the frame, its interrupts and the chips' waits timed as the MiSTer core has
   them. Free play, straight to the title, the board's switches on the Board page, and the training features: Start at

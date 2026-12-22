@@ -4,6 +4,7 @@
 
 #include "scene.h"
 
+#include "../recomp-common/i18n.h"
 #include "png_write.h"
 
 #include <algorithm>
@@ -297,7 +298,7 @@ std::string SceneExport::Save(const Scene &scene, const std::string &under, cons
     }
     fprintf(stderr, "scene: %s\n", folder.c_str());
     const size_t at = folder.find("exports/");
-    return "SCENE SAVED  " + (at == std::string::npos ? folder : folder.substr(at));
+    return recomp::i18n::TrFormat("SCENE SAVED  {}", {at == std::string::npos ? folder : folder.substr(at)});
 }
 
 std::string SceneExport::StartClip(const std::string &under, const std::string &name, int frames, double fps) {
@@ -435,7 +436,7 @@ void SceneExport::Finish() {
     } else if (m_finalFrames == 0) {
         m_said = "NO SCENE TO SAVE YET";
     } else {
-        m_said = std::string(m_cutShort ? "CLIP CUT SHORT  " : "CLIP SAVED  ") + folder;
+        m_said = recomp::i18n::TrFormat(m_cutShort ? "CLIP CUT SHORT  {}" : "CLIP SAVED  {}", {folder});
     }
     m_saying = true;
     fprintf(stderr, "scene clip: %s (%d frames)\n", m_finalFolder.c_str(), m_finalFrames);
