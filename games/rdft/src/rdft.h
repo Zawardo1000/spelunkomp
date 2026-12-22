@@ -64,6 +64,11 @@ constexpr uint8_t kBossMusic1 = 0x0D, kBossMusic2 = 0x0E;
 constexpr uint32_t kPlayer1 = 0x029A80;
 constexpr uint32_t kPlayerSize = 0x4C;
 constexpr uint32_t kShipsOffset = 1;
+// +0x10 the score (a long, the low byte first; found 2026-12-22 by RAM dumps: the attract show's demonstrations score
+// there too)
+constexpr uint32_t kScoreOffset = 0x10;
+// The attract show's step (a byte: 3 to 12 through it, 0 through a game and its end; found the same way)
+constexpr uint32_t kAttractStep = 0x029B82;
 constexpr uint32_t kBombsOffset = 4;
 constexpr uint32_t kShipObjectOffset = 0xC;
 

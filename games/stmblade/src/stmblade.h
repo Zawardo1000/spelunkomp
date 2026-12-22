@@ -12,6 +12,8 @@ namespace spelunk::stmblade {
 constexpr uint32_t kCredits = 0x1C;  // (a byte: 9 at most)
 constexpr uint32_t kPlaying = 0x9B;  // (bit 0: player 1 plays, bit 1: player 2; 0 in the attract show)
 constexpr uint32_t kPosition = 0xCE; // (a byte: the stage's place in the game, from 0; 6 and 12 the loops' ends)
+constexpr uint32_t kDemo = 0xCC;     // (a byte: 0 in a real game, 1 through the attract show; found 2026-12-22 by RAM dumps)
+constexpr uint32_t kScore1 = 0x184;  // (player 1's score in tens, a long, the low byte first; found the same way)
 constexpr uint32_t kStage = 0xD0;    // (a byte: the stage, 0-5, from the game's order of them)
 
 // The stages' order (C59630: one of six, a new game the next): the first three stages are played in that game's

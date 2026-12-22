@@ -150,6 +150,21 @@ const Game &ThisGame() {
         f.hitBoxes = HitBoxes;
         // (free play is the board's switch: shmup's own, by the credits, is not used)
         Game g = shmup::MakeGame(0, f);
+        // (the score by stage: a game, its continue too; the attract show's demonstrations, which score, leave kMode 0)
+        static constexpr auto playing = [](const Board &board) { return Byte(board, kMode) == kModeGame; };
+        g.score = [](const Board &board) -> long long {
+            const uint32_t score = static_cast<uint32_t>(Byte(board, kScore1)) | static_cast<uint32_t>(Byte(board, kScore1 + 1)) << 8 |
+                                   static_cast<uint32_t>(Byte(board, kScore1 + 2)) << 16 | static_cast<uint32_t>(Byte(board, kScore1 + 3)) << 24;
+            return playing(board) ? static_cast<long long>(score) : -1;
+        };
+        g.stage = [](const Board &board) {
+            const int stage = Byte(board, kStage), loop = Byte(board, kPlayer1 + kLoopOffset);
+            return playing(board) && stage < 3 && loop >= 1 && loop <= 2 ? (loop - 1) * 3 + stage : -1;
+        };
+        g.stageNames = f.stages;
+        for (int stage = 1; stage <= 3; stage++) {
+            g.stageNames.push_back("Loop 2, stage " + std::to_string(stage));
+        }
         static void (*const before)(Board &, const std::vector<int> &) = g.beforeFrame;
         g.beforeFrame = [](Board &board, const std::vector<int> &values) {
             board.dipsOn[kFreePlayDips] = !values.empty() && values[0] != 0 ? kFreePlayBit : 0;

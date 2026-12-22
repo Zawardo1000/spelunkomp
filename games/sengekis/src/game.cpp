@@ -150,6 +150,13 @@ const Game &ThisGame() {
         f.hitBoxes = HitBoxes;
         f.hitKinds |= (1u << HitBox::Shot);
         Game g = shmup::MakeGame(kCredits, f);
+        // (the score by stage: from a game's start to its end; 0 all through the attract show)
+        g.score = [](const Board &board) -> long long { return Ram32(board, kInGame) == 1 ? static_cast<long long>(Ram32(board, kScore1)) : -1; };
+        g.stage = [](const Board &board) {
+            const uint32_t stage = Ram32(board, kStage), loop = Ram32(board, kLoop);
+            return Ram32(board, kInGame) == 1 && stage < kStagesPerLoop && loop < 2 ? static_cast<int>(loop * kStagesPerLoop + stage) : -1;
+        };
+        g.stageNames = f.stages;
         static const size_t respawnAt = g.features.size();
         g.features.push_back(RespawnFeature());
         static void (*const shared)(Board &, const std::vector<int> &) = g.beforeFrame;
