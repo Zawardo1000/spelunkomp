@@ -219,6 +219,20 @@ const Game &ThisGame() {
             const int place = Word(board, ddp2::kStageOrder);
             return place < 7 ? place : -1;
         };
+        // (the score by stage: while a player's game is played, not the attract show's demonstration; Practice's bests
+        // apart from the whole game's)
+        static constexpr auto playing = [](const Board &board) {
+            return board.ram[ddp2::kInGame & (board.ram.size() - 1)] == 1 && Word(board, ddp2::kMode) != ddp2::kModeDemo &&
+                   Word(board, ddp2::kStageOrder) < 7;
+        };
+        g.score = [](const Board &board) -> long long {
+            return playing(board) ? FromBcd(static_cast<uint32_t>(Word(board, ddp2::kScore1)) << 16 | static_cast<uint32_t>(Word(board, ddp2::kScore1 + 2))) : -1;
+        };
+        static int (*const sideArt)(const Board &) = g.stage;
+        g.stage = [](const Board &board) { return playing(board) ? sideArt(board) : -1; };
+        g.stagePicture = sideArt;
+        g.mode = [](const Board &board) { return Word(board, ddp2::kMode); };
+        g.stageNames = {"Stage 1", "Stage 2", "Stage 3", "Stage 4", "Stage 5", "Stage 6", "Stage 7"};
         return g;
     }();
     return game;

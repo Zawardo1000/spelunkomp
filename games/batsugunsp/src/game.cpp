@@ -115,6 +115,11 @@ const Game &ThisGame() {
         // (out of harm: the board's own invulnerability switch, on as the game reads it each frame)
         f.safeSwitch = [](Board &, bool on) { g_outOfHarm = on; };
         Game g = shmup::MakeGame(kCredits, f);
+        // (the score by stage: while kMode is a game's, 7, or its continue offer, 8)
+        static constexpr auto playing = [](const Board &board) { return Word(board, kMode) == kModePlay || Word(board, kMode) == 8; };
+        g.score = [](const Board &board) -> long long { return playing(board) ? FromBcd(Long(board, kScore1)) : -1; };
+        g.stage = [](const Board &board) { return playing(board) ? static_cast<int>(Word(board, kStage)) : -1; };
+        g.stageNames = f.stages;
         static void (*const install)(Board &) = g.start;
         g.start = [](Board &board) {
             install(board);

@@ -33,6 +33,9 @@ constexpr uint32_t kShips = 0x10139B, kBombs = 0x101415;
 // game's hidden stage select (the invulnerability switch on and player 2's buttons held, 1F3E) sets it as Start at stage
 // does, before the stage begins.
 constexpr uint32_t kStage = 0x1013AA;
+// Player 1's score, a long in BCD points (found 2026-12-21, as in Batsugun: the long of a game played that held the
+// score shown; kept through the continue offer)
+constexpr uint32_t kScore1 = 0x101096;
 constexpr int kStages = 5;
 // What the game is doing (a word): 2 the attract show, 4 the title with a credit, 0B the player select, 7 a game
 // played (1, 3 and 5 the attract show's demonstrations). A game begins at D2E0, which sets it from d7: 7 from the

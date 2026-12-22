@@ -66,6 +66,15 @@ struct Gadget {
     bool right = false;            // (the picture's right side; the left otherwise)
 };
 
+// A number kept in BCD (a score as many games keep it: a digit a nibble) as a number, for Game::score
+inline long long FromBcd(uint64_t bcd) {
+    long long n = 0, scale = 1;
+    for (; bcd; bcd >>= 4, scale *= 10) {
+        n += static_cast<long long>(bcd & 15) * scale;
+    }
+    return n;
+}
+
 struct Game {
     std::vector<recomp::FeatureInfo> features;
     // Before each frame, with each feature's value (in the order of `features`)
@@ -132,6 +141,9 @@ struct Game {
     // (the picture Side art's Follow the stage shows, "Stage N" N-1, where it is not `stage`'s: a game whose stages are
     // played in an order the player chooses has its pictures by place; none: `stage`)
     int (*stagePicture)(const Board &board) = nullptr;
+    // (false: `stage` is the place in the game and no stagePicture says which stage is there, as where the game
+    // shuffles its stages: no Follow the stage)
+    bool stageFollowed = true;
 };
 // The game's own (games/<id>/src)
 const Game &ThisGame();
