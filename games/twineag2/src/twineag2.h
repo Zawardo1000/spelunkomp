@@ -14,6 +14,9 @@ constexpr int kFreePlayDips = 1;
 constexpr uint16_t kFreePlayBit = 0x08;
 
 // The stage (three, each of three areas played in the order the player picks them on its map): 16-bit words
+// (a byte: 5 through a game and 17 through parts of it, 0 in the attract show; found 2026-12-22 by RAM dumps)
+constexpr uint32_t kMode = 0x666, kModeGame = 5, kModeGameToo = 17;
+constexpr uint32_t kScore1 = 0xE20C;            // (player 1's score, a long, the low byte first; found the same way)
 constexpr uint32_t kStage = 0xE441;      // (from 0; 3 after the last, before the next loop's)
 constexpr uint32_t kArea = 0xE443;       // (the area's place in its stage, from 0)
 constexpr uint32_t kStageShown = 0xE447; // (kStage + 1, for the map)

@@ -21,6 +21,8 @@ constexpr uint32_t kPlaying = 0x060B1EBCu;
 constexpr uint32_t kLoop = 0x060B1ED0u;
 constexpr uint32_t kStage = 0x060B1ED4u;
 constexpr int kStagesPerLoop = 5;
+// Player 1's score (a long, in points; found 2026-12-22 by RAM dumps of a game, as the picture showed it)
+constexpr uint32_t kScore1 = 0x060B1E94u;
 // Stage loader function (0x0600F368(r4 = stage), called from 0x0600C4CA on new game and stage advance)
 constexpr uint32_t kBeginStage = 0x0600F368u;
 
