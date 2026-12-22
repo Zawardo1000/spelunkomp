@@ -3,16 +3,16 @@
 The board Seta made for itself and for other companies (1993 to 2001: Visco, Sammy, Takumi, Jaleco and others): an NEC
 V60 at 16 MHz, Seta's own video chips (sprites and tile layers drawn from one sprite list, 8 bits a pixel), an Ensoniq
 ES5506 for sound, and, on some boards, a Seta ST010 (an NEC uPD96050) as a co-processor. The picture is 352 x 240 at
-60.19 Hz (Storm Blade's: on a monitor on its side).
+60.19 Hz (Storm Blade's; Twin Eagle II's is 336 across: both on a monitor on its side).
 
 SSV is a hardware family of its own: `hardware = ssv` in game.cfg, with `board = ssv`. The build defines `SPELUNK_SSV`,
 and `Board` is `Ssv` (machine/board.h). **There is no translated code**: the V60 is interpreted (third_party/v60/), so a
-game here has no work/ folder and no translator step, as Seibu's SPI games. The first game is Storm Blade (`stmblade`,
-the US set).
+game here has no work/ folder and no translator step, as Seibu's SPI games. The games are Storm Blade (`stmblade`, the
+US set) and Twin Eagle II (`twineag2`).
 
 This board, its V60, ES5506 and ST010 cores and its picture are from **Japhei**'s Storm Blade and Twin Eagle II PC ports,
 which ported MAME's to stand alone; the board is his reference runner's, in spelunkomp's form, and gives the same work RAM
-as his at frames 600, 3,000 and 6,000 of the attract show.
+as his at frames 600, 3,000 and 6,000 of each game's attract show.
 
 ## What is where
 
@@ -53,8 +53,31 @@ kept with the board (Japhei's port used the C library's), so that a run is the s
 - **Continue in the final stage** (the Game page, Japhei's): a one-player continue in the sixth stage carries on where the
   ship was lost, as in the other five, where the board restarts the stage from its beginning (the branch at 0xF3DE6D).
 
+## Twin Eagle II
+
+`games/twineag2/src/game.cpp`, from the facts in `games/twineag2/src/twineag2.h`. The board's differences are game.cfg's:
+256 KB of work RAM, the program at 0xE00000, the picture 336 across (`ssv_width`, and `screen_width` for the program's
+picture size), an interrupt at line 0 as well as the frame's, and a second bank of samples.
+
+- **Free play:** the board's own switch (DSW2's fourth), turned on as the game reads it (`Ssv::dipsOn`), the board's
+  settings left as they are.
+- **Board settings:** difficulty (eight levels) and lives, as MAME names them.
+- **Start at stage** (three stages, each of three areas played in the order the player picks on the stage's map) and
+  **Straight to the boss:** a hook at the map's routine (0xE37A0C) puts a new game's stage (0xE441) at the one chosen;
+  its map is that stage's. The boss is its tune asked for (0xE21E: 3 for each area's boss, 0x11 for the final one).
+- **Out of harm:** the four ship tests of the game's two collision routines let things through as while a new ship's
+  safe timer runs (they test it at 0xE19B2B, 0xE19BEF, 0xE19CEA and 0xE19DAE), so that the ship does not blink.
+- **Bombs and ships never run out:** the player record's bombs (0xE33E, kept at 3) and ships (0xE2FB, kept at 1: the
+  ships besides the one flown).
+- **Hit boxes:** each harmful thing as the collision test is given it (its centre and size: 8 across for a bullet, more
+  for an aircraft), and the ship's box (7 each side of its place). The game's places are up the picture and across a
+  field wider than it, which follows the ship: the picture is 18 lines into the field's height and at its camera
+  (0xE463) across.
+
+Its buttons are the shot, the weapon picked on the map, and the bomb (MAME's third button, which the game reads for it).
+
 ## Adding a game
 
-Twin Eagle II's source is in Japhei's port too (its own RAM and ROM base, and an interrupt at line 0: `ssv_ram`,
-`ssv_rom`, `ssv_line0_irq` in game.cfg). A game needs its set's files in game.cfg (`program`, `program2`, `sprites`,
-`sound`, `sound2`, `data`), its DIP switches' defaults (`dips`) and its facts.
+A game needs its set's files in game.cfg (`program`, `program2`, `sprites`, `sound`, `sound2`, `data`), the board's
+differences (`ssv_ram`, `ssv_rom`, `ssv_width` and `screen_width`, `ssv_line0_irq`), its DIP switches' defaults
+(`dips`) and its facts.

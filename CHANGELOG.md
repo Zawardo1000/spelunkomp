@@ -14,6 +14,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
   picture. Free play, straight to the title, the board's settings, and the training features: Start at stage, Straight
   to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes; and Japhei's Continue in the final stage
   ([docs/SSV.md](docs/SSV.md)).
+- **Twin Eagle II** on the SSV board, from Japhei's port: free play (the board's own switch), straight to the title, the
+  board's settings, and the training features: Start at stage, Straight to the boss, Out of harm, Bombs and Ships never
+  run out, and Hit boxes.
 - **Seibu's SPI board, with Raiden Fighters.** A 386 of its own (tested against SingleStepTests' recordings of a real
   chip), the YMF271 sound chip, and the board's decryption of its graphics. The samples the game takes
   minutes to copy into the board's flash at its first start are put there as it loads. Free play, straight to the

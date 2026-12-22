@@ -270,11 +270,15 @@ int main(int argc, char **argv) {
                 fprintf(stderr, "break frame %llu pc %06X ret %08X", static_cast<unsigned long long>(b.frame), cpu.Pc(),
                         b.Read32Peek(sp));
                 for (int r = 0; r < 32; r++) {
-                    if (r == 0 || r == 8 || r == 10 || r == 11 || r == 12 || r == 13 || r == 20 || r == 31) {
+                    if (r == 0 || r == 8 || r == 10 || r == 11 || r == 12 || r == 13 || r == 20 || r == 29 || r == 31) {
                         fprintf(stderr, " r%d=%X", r, cpu.Reg(r));
                     }
                 }
-                fprintf(stderr, "\n");
+                // (and, after its prepare, the routine's first arguments and last locals: [r30+8], [r30+12], [r30+16],
+                // [r30-8], [r30-4]; the frame pointer r30 is what the disassembler calls ap)
+                const uint32_t ap = cpu.Reg(30);
+                fprintf(stderr, " [ap+8]=%X [ap+12]=%X [ap+16]=%X [ap-8]=%X [ap-4]=%X\n", b.Read32Peek(ap + 8),
+                        b.Read32Peek(ap + 12), b.Read32Peek(ap + 16), b.Read32Peek(ap - 8), b.Read32Peek(ap - 4));
             }, board.get());
             p = *end ? end + 1 : end;
         }

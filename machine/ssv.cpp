@@ -219,8 +219,8 @@ uint16_t Ssv::IoRead(uint32_t a) {
         return v;
     };
     switch (a) {
-    case 0x210002: return dips[0];
-    case 0x210004: return dips[1];
+    case 0x210002: return dips[0] & ~dipsOn[0];
+    case 0x210004: return dips[1] & ~dipsOn[1];
     case 0x210008:
         if (onInputRead) {
             onInputRead(onInputReadContext);

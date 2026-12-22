@@ -848,6 +848,24 @@
 		<rom name="tp024_4.bin" size="1048576" crc="805c449e" sha1="fdf985344145bd320b88b9b0c25e73066c9b2ada"/>
 		<rom name="tp024_3.bin" size="1048576" crc="47587164" sha1="bac493e2d5507286b984957b289c929335d27eaa"/>
 	</game>
+	<game name="twineag2">
+		<description>Twin Eagle II - The Rescue Mission</description>
+		<year>1994</year>
+		<manufacturer>Seta</manufacturer>
+		<rom name="sx002-12.u22" size="2097152" crc="846044dc" sha1="c1c85de1c466fb7c3580824baa1571cd0fed6ec6"/>
+		<rom name="sx002-10.u14" size="2097152" crc="b0669dfa" sha1="ff805f59864ac4ccee3e249c06804d844d3df59c"/>
+		<rom name="sx002-11.u7" size="2097152" crc="b8dd621a" sha1="f9b43e018f2bb121e4f4e9554419cd32b870556b"/>
+		<rom name="sx002-01.u32" size="2097152" crc="6d6896b5" sha1="e8efd29b9f951bff6664e47cb5fd67f1d8f40608"/>
+		<rom name="sx002-02.u28" size="2097152" crc="3f47e97a" sha1="5b0fdc762cf704c8bd92c4a4a42dba4a127b3d49"/>
+		<rom name="sx002-03.u25" size="2097152" crc="544f18bf" sha1="539e6df1ded4e9ac8974c697215cc1e5c5a40cda"/>
+		<rom name="sx002-04.u19" size="2097152" crc="58c270e2" sha1="7629ba978b18252f375bdc16ed62388d64a35ca1"/>
+		<rom name="sx002-05.u16" size="2097152" crc="3c310229" sha1="9a8b81d5f17ce3078627a697aaf07f1b3ba6e08c"/>
+		<rom name="sx002-06.u13" size="2097152" crc="46d5b1f3" sha1="3ec03eddb159eb391ccdce5a0a867a54b3350150"/>
+		<rom name="sx002-07.u6" size="2097152" crc="c30fa397" sha1="d4575868c1b63f9e94bf24539a3fd8a85df93d0b"/>
+		<rom name="sx002-08.u3" size="2097152" crc="64edcefa" sha1="55a71afe87da93e35c5ba291e970bdcd91b52a7a"/>
+		<rom name="sx002-09.u2" size="2097152" crc="51527c56" sha1="378155a585e5b847bd8ae1f17cb651138d844e33"/>
+		<rom name="st010.bin" size="69632" crc="aa11ee2d" sha1="cc1984e989cb94e3dcbb5f99e085b5414e18a017"/>
+	</game>
 	<game name="vfive" cloneof="grindstm" romof="grindstm">
 		<description>V-Five (Japan)</description>
 		<year>1993</year>
