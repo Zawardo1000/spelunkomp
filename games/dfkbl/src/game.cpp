@@ -204,6 +204,23 @@ const Game &ThisGame() {
         g.moveShip = MoveShip;
         g.touchButtons = TouchButtons;
         g.shipAt = ShipAt;
+        // (the score by stage: in a game, not the attract show's demonstrations, which score as well)
+        static constexpr auto playing = [](const Board &board) { return board.ram[NS::kInGame & (SH3::kRamSize - 1)] == 1; };
+        g.score = [](const Board &board) -> long long {
+            if (!playing(board)) {
+                return -1;
+            }
+            long long n = 0;
+            for (int i = 9; i >= 0; i--) {
+                n = n * 10 + board.ram[(NS::kScore + static_cast<uint32_t>(i)) & (SH3::kRamSize - 1)] % 10;
+            }
+            return n;
+        };
+        g.stage = [](const Board &board) {
+            const int stage = board.ram[NS::kStage & (SH3::kRamSize - 1)];
+            return playing(board) && stage < 5 ? stage : -1;
+        };
+        g.stageNames = f.stages;
         return g;
     }();
     return game;

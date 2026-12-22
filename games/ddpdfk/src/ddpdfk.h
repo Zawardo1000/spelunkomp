@@ -82,4 +82,13 @@ constexpr uint32_t kSafeReach = 24, kShipSizes = 0x0C478364u, kShipType = 0xC8, 
 // byte set alone puts Strong on the style select) ---
 constexpr uint32_t kStrongUnlocked = 0x0C5C1E1Du; // (1 when unlocked)
 
+// --- The score by stage (found 2026-12-22 by RAM dumps of the attract show and of a game played) ---
+// A game is on (a byte: 1 from the ship's choice through the continue offer, a stage's end and tally too; 0 through the
+// attract show, whose demonstrations score as a game does). The game's mode (0x0C1D711F: 4 in a stage) is not it: at a
+// stage's end it is 8 and 7 for a while, as at the title and in the attract show.
+constexpr uint32_t kInGame = 0x0C1E0D67u;
+// Player 1's score: ten digit bytes, the lowest first; and the stage (a byte, 0 for the first)
+constexpr uint32_t kScore = 0x0C5C372Cu;
+constexpr uint32_t kStage = 0x0C5C38F7u;
+
 } // namespace spelunk::ddpdfk

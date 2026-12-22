@@ -74,6 +74,7 @@ public:
             m_wordsBefore = "\x01"; // (drawn again)
         }
         m_drawn = false;
+        m_under.clear();
         m_marks.clear();
         m_showInputs = false;
         m_showCorner = false;
@@ -103,6 +104,18 @@ public:
         m_marks.push_back({x0, y0, x1, y1, fill, edge});
         m_words += "M:" + std::to_string(x0) + "," + std::to_string(y0) + "," + std::to_string(x1) + "," + std::to_string(y1) + "," +
                    std::to_string(fill) + "\n";
+    }
+    // A picture under all the rest (Game::drawOver), of w x h pixels, already turned as the picture is: stretched over
+    // the whole of this one, each pixel as it is (the Overlay opacity is not its)
+    void Under(const std::vector<uint32_t> &picture, int w, int h) {
+        m_under = picture;
+        m_underW = w;
+        m_underH = h;
+        uint64_t hash = 0xCBF29CE484222325ull; // (FNV-1a: whether it differs from the last frame's)
+        for (const uint32_t p : picture) {
+            hash = (hash ^ p) * 0x100000001B3ull;
+        }
+        m_words += "U:" + std::to_string(hash) + "\n";
     }
     // A short line in the bottom right corner (the game's speed)
     void Corner(const char *words) {
@@ -162,6 +175,7 @@ public:
         if (m_turn == 0) {
             Words(width, height);
             FadePixels(pixels, m_opacity, false);
+            PutUnder();
             return true;
         }
         // (turned: the words drawn upright on a picture of the turned screen's shape, then turned onto this one over
@@ -184,6 +198,7 @@ public:
         m_toW = width;
         m_toH = height;
         FadePixels(pixels, m_opacity, false);
+        PutUnder();
         return true;
     }
     // What is written this frame without the marks and the note (the scene export's readout layer, port/scene.h: the
@@ -221,6 +236,32 @@ public:
     }
 
 private:
+    // Under's picture where nothing is written, and through what is see-through
+    void PutUnder() {
+        if (m_under.empty()) {
+            return;
+        }
+        for (int y = 0; y < height; y++) {
+            const uint32_t *from = &m_under[static_cast<size_t>(y * m_underH / height) * m_underW];
+            uint32_t *to = &pixels[static_cast<size_t>(y) * width];
+            for (int x = 0; x < width; x++) {
+                const uint32_t under = from[x * m_underW / width], ua = under >> 24, over = to[x], oa = over >> 24;
+                if (!ua || oa == 255) {
+                    continue;
+                }
+                if (!oa) {
+                    to[x] = under;
+                    continue;
+                }
+                const uint32_t shows = ua * (255 - oa) / 255, a = oa + shows;
+                uint32_t out = a << 24;
+                for (int c = 0; c < 24; c += 8) {
+                    out |= (((over >> c) & 0xFF) * oa + ((under >> c) & 0xFF) * shows) / a << c;
+                }
+                to[x] = out;
+            }
+        }
+    }
     // The words (all but the marks) on the picture m_to is (width x height: this one's, or the turned screen's)
     void Words(int width, int height) {
         const recomp::text::Canvas canvas{m_to, width, height};
@@ -346,6 +387,8 @@ private:
         uint32_t fill, edge;
     };
     std::vector<MarkBox> m_marks;
+    std::vector<uint32_t> m_under; // (Under's: empty, none)
+    int m_underW = 0, m_underH = 0;
     struct TextAt {
         float x, y;
         int align;

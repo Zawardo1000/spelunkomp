@@ -48,7 +48,7 @@ and not the board's), from power on into the first stage, with the same presses:
   frames of the start-up and 19 of a busy fight: about 95 in 100 wait exactly as long here, and nearly all the rest one
   cycle more or less.
 - The picture, every 50 frames from power on (the self-test, the title, the take-off, the first stage): the same, pixel for
-  pixel, to the 1,250th; and to the 1,450th with the core's random number (0x107B2C) put in each frame. The game steps that
+  pixel, to the 1,250th; and to the 1,500th with the core's random number (0x107B2C) put in each frame. The game steps that
   number each time round the loop it waits for the next frame in, so it follows the cycles left over to the last few, which
   is less than the two clocks of a real board promise from one power-on to the next. Enemies go by it from the 1,269th.
 - Work RAM at the end of each frame, with that number put in: the same to the 1,456th but for the tasks' stacks and timers.
