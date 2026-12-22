@@ -394,6 +394,21 @@ public:
         }
     }
 #endif
+#ifndef SPELUNK_SH2
+    // The translated code's events, where their paths were worked out ahead (TimingSite): the same cycles and the same
+    // state as TimeAccess and TimeBranch, which run them where the model is not on the site's path (sh3.cpp)
+    void TimeAccessAt(uint32 a, uint32 bytes, const TimingSite &site);
+    void TimeWriteAt(uint32 a, uint32 bytes, const TimingSite &site);
+    void TimeBranchAt(uint32 target, const TimingSite &site);
+    void TimeBranchAtSlow(uint32 target, const TimingSite &site);
+    bool sitesOff = false; // (TimeAccess and TimeBranch alone: the light model; `sitesNever`)
+    bool sitesNever = false; // (SPELUNK_NO_SITES, or a tool that looks at every event)
+    void SetLite(bool on) {
+        lite = on;
+        sitesOff = lite || sitesNever;
+    }
+    uint64 siteEvents = 0, siteMissed = 0; // (counted in the shadow build)
+#endif
     // The games' waits (docs/SLOWDOWN.md, "The poll loop"): a loop of four instructions that turns until what it reads
     // says to go on. Two shapes: the frame's wait, `sub Rm,Rn; cmp/hi Rm,Rn; bt/s back; mov.l @Rm,Rn`, reading a word
     // of main RAM or a timer's TCNT in the delay slot, until enough has counted; and the blitter's, `mov.l @Rm,R0;
@@ -445,6 +460,7 @@ public:
         shadowLog[shadowEvents & 63] = {kind, insn, address, bytes, got, want, cycles};
         shadowEvents++;
         if (got != want || !TimingScalarsEqual(memoryTiming, refTiming) ||
+            !TimingSetsEqual(memoryTiming, refTiming, insn, address) ||
             ((shadowEvents & 255) == 0 && !TimingCacheEqual(memoryTiming, refTiming))) [[unlikely]] {
             ShadowFail("event");
         }
@@ -462,19 +478,19 @@ public:
         refPaths.Forget();
     }
 #endif
-    uint8 Read8(uint32 a) {
-        if (timing) [[unlikely]] {
-            TimeAccess(a, 1, false);
-        }
+    uint8 Load8(uint32 a) {
         if (IsRam(a)) [[likely]] {
             return ram[a & (kRamSize - 1)];
         }
         return static_cast<uint8>(ReadSlow(a, 1));
     }
-    uint16 Read16(uint32 a) {
+    uint8 Read8(uint32 a) {
         if (timing) [[unlikely]] {
-            TimeAccess(a, 2, false);
+            TimeAccess(a, 1, false);
         }
+        return Load8(a);
+    }
+    uint16 Load16(uint32 a) {
         if (IsRam(a)) [[likely]] {
             uint16 v;
             std::memcpy(&v, ram + (a & (kRamSize - 2)), 2);
@@ -482,16 +498,25 @@ public:
         }
         return static_cast<uint16>(ReadSlow(a & ~1u, 2));
     }
-    uint32 Read32(uint32 a) {
+    uint16 Read16(uint32 a) {
         if (timing) [[unlikely]] {
-            TimeAccess(a, 4, false);
+            TimeAccess(a, 2, false);
         }
+        return Load16(a);
+    }
+    uint32 Load32(uint32 a) {
         if (IsRam(a)) [[likely]] {
             uint32 v;
             std::memcpy(&v, ram + (a & (kRamSize - 4)), 4);
             return __builtin_bswap32(v);
         }
         return ReadSlow(a & ~3u, 4);
+    }
+    uint32 Read32(uint32 a) {
+        if (timing) [[unlikely]] {
+            TimeAccess(a, 4, false);
+        }
+        return Load32(a);
     }
     // Main RAM's 4 KB pages, each with the generation of its last write while a keep is live (Cv1000::KeepNow: run-ahead
     // and online play's rollback copy, and put back, only the pages written since); null while none has been made
@@ -502,10 +527,7 @@ public:
             pageWritten[(a & (kRamSize - 1)) >> 12] = writeGen;
         }
     }
-    void Write8(uint32 a, uint8 v) {
-        if (timing) [[unlikely]] {
-            TimeAccess(a, 1, true);
-        }
+    void Store8(uint32 a, uint8 v) {
         if (watching) [[unlikely]] {
             Watch(a, v, 1);
         }
@@ -517,10 +539,13 @@ public:
         }
         WriteSlow(a, v, 1);
     }
-    void Write16(uint32 a, uint16 v) {
+    void Write8(uint32 a, uint8 v) {
         if (timing) [[unlikely]] {
-            TimeAccess(a, 2, true);
+            TimeAccess(a, 1, true);
         }
+        Store8(a, v);
+    }
+    void Store16(uint32 a, uint16 v) {
         if (watching) [[unlikely]] {
             Watch(a, v, 2);
         }
@@ -533,10 +558,13 @@ public:
         }
         WriteSlow(a & ~1u, v, 2);
     }
-    void Write32(uint32 a, uint32 v) {
+    void Write16(uint32 a, uint16 v) {
         if (timing) [[unlikely]] {
-            TimeAccess(a, 4, true);
+            TimeAccess(a, 2, true);
         }
+        Store16(a, v);
+    }
+    void Store32(uint32 a, uint32 v) {
         if (watching) [[unlikely]] {
             Watch(a, v, 4);
         }
@@ -549,6 +577,51 @@ public:
         }
         WriteSlow(a & ~3u, v, 4);
     }
+    void Write32(uint32 a, uint32 v) {
+        if (timing) [[unlikely]] {
+            TimeAccess(a, 4, true);
+        }
+        Store32(a, v);
+    }
+#ifndef SPELUNK_SH2
+    // (the same, made by the translated code at one of its sites)
+    uint8 Read8(uint32 a, const TimingSite &site) {
+        if (timing) [[unlikely]] {
+            TimeAccessAt(a, 1, site);
+        }
+        return Load8(a);
+    }
+    void Write8(uint32 a, uint8 v, const TimingSite &site) {
+        if (timing) [[unlikely]] {
+            TimeWriteAt(a, 1, site);
+        }
+        Store8(a, v);
+    }
+    uint16 Read16(uint32 a, const TimingSite &site) {
+        if (timing) [[unlikely]] {
+            TimeAccessAt(a, 2, site);
+        }
+        return Load16(a);
+    }
+    void Write16(uint32 a, uint16 v, const TimingSite &site) {
+        if (timing) [[unlikely]] {
+            TimeWriteAt(a, 2, site);
+        }
+        Store16(a, v);
+    }
+    uint32 Read32(uint32 a, const TimingSite &site) {
+        if (timing) [[unlikely]] {
+            TimeAccessAt(a, 4, site);
+        }
+        return Load32(a);
+    }
+    void Write32(uint32 a, uint32 v, const TimingSite &site) {
+        if (timing) [[unlikely]] {
+            TimeWriteAt(a, 4, site);
+        }
+        Store32(a, v);
+    }
+#endif
     uint16 Fetch(uint32 a) {
         if (IsRam(a)) [[likely]] {
             uint16 v;
@@ -631,6 +704,7 @@ public:
     using NativeCall = bool (*)(SH3 &cpu, void *context);
     void SetNativeCall(uint32 address, NativeCall fn, void *context) {
         const uint32 phys = address & 0x1FFFFFFFu;
+        m_quick.assign(kQuick, Quick{}); // (none kept at this page)
         m_nativeCalls[phys] = {fn, context};
         if (m_nativePages.empty()) {
             m_nativePages.assign(kPages, 0);
@@ -732,6 +806,17 @@ private:
     bool RecordBlock(uint32 pc, bool found);
     void FollowBlock(uint32 pc, unsigned steps);
     Translation *Lookup(uint32 pc);
+    // The blocks run last, by address: what Lookup found, good while neither page the block is on has been written (its
+    // epochs), and no C++ stands in for code on its page. (`pc` 1: none; no block starts at an odd address)
+    struct Quick {
+        uint32 pc = 1, epoch = 0, epoch2 = 0;
+        uint16 page = 0, page2 = 0;
+        void (*run)(SH3 &) = nullptr;
+    };
+    static constexpr uint32 kQuick = 4096;
+    std::vector<Quick> m_quick = std::vector<Quick>(kQuick);
+    static_assert(kPages <= 0x10000);
+    void KeepQuick(Quick &quick, const Translation &t);
     void RunBlocks(uint64 stop);
 
     uint32 ReadSlow(uint32 a, unsigned size);

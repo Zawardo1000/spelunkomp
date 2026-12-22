@@ -52,6 +52,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **The board's exact slowdown costs far less on the CV1000 games**: a busy frame takes a bit over half the time it did
+  (Akai Katana's first stage on a Steam Machine: 5.7 to 2.9 ms), with every cycle, and so every frame, the same as
+  before. Run-ahead and slower devices gain the most ([docs/SLOWDOWN.md](docs/SLOWDOWN.md)).
 - **Saving a state no longer holds the game for half a second**: a CV1000 game's state is 75 MB, and compressing it
   took that long. It is compressed and written in the background now, while the game goes on; one loaded straight
   after it was saved is that one. The files are the same as before, and older ones, compressed or not, still load.
