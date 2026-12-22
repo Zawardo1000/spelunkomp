@@ -386,12 +386,14 @@ def main():
     args = ap.parse_args()
     global ACCESS_TIMES
     ACCESS_TIMES = args.access_times
-    # (on by itself for a game on the PGM: its game.cfg beside the hook sources says so)
+    # (on by itself for a game on the PGM or Taito's F2: its game.cfg beside the hook sources says so)
     for folder in (args.hook_sources or "").split(os.pathsep):
         cfg = os.path.join(os.path.dirname(os.path.normpath(folder)), "game.cfg") if folder else ""
-        if cfg and os.path.exists(cfg) and any(line.split("=")[0].strip() == "hardware" and line.split("=", 1)[1].strip() == "pgm"
+        if cfg and os.path.exists(cfg) and any(line.split("=")[0].strip() == "hardware" and line.split("=", 1)[1].strip() in ("pgm", "taitof2")
                                                for line in open(cfg) if "=" in line):
             ACCESS_TIMES = True
+
+            m68k.CLEAR_READS = any(line.split("=", 1)[1].strip() == "taitof2" for line in open(cfg) if "=" in line)
 
         # (and a 68EC020's program for a game on Psikyo's first boards)
         if cfg and os.path.exists(cfg) and any(line.split("=")[0].strip() == "hardware" and line.split("=", 1)[1].strip() == "psikyo"

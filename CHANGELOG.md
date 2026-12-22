@@ -10,6 +10,13 @@ Versions follow [Semantic Versioning](https://semver.org/).
   played since, the two are joined: nothing is written over, and a file both have is kept in `earlier/`.
 ### Added
 
+- **Taito's F2 system, with Gun Frontier.** The 68000's program and the Z80's sound driver translated, the board's
+  tile and sprite chips written fresh, and the frame, its interrupts and the chips' waits timed as the MiSTer core has
+  them. Free play, straight to the title, the board's switches on the Board page, and the training features: Start at
+  stage, Straight to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes
+  ([docs/TAITOF2.md](docs/TAITOF2.md)).
+- **Gun Frontier: Japhei's options**, from their Gun Frontier PC (the Game page, each off unless chosen): Respawn in
+  place, Full power, Damage to enemies, Faster shots and More from items.
 - **Sengeki Striker: Respawn in place**, by Japhei, on its Game page (off unless chosen): from stage 3 on, a ship lost,
   or a game continued, goes on where it was lost, as the game does in stages 1 and 2, not from the section's start.
 - **Pink Sweets: Japhei Label**, Japhei's own arrangement of the game, as one switch on its Game page (off unless

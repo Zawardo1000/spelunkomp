@@ -89,6 +89,11 @@ set(SPELUNK_MACHINE_SOURCES
   machine/psikyo_video.cpp
   machine/psikyo_sound.cpp
   runtime/romset_psikyo.cpp
+  # Taito's F2 board (a 68000, and a Z80 for sound with a YM2610)
+  machine/taitof2.cpp
+  machine/taitof2_video.cpp
+  machine/taitof2_sound.cpp
+  runtime/romset_taitof2.cpp
   third_party/ymfm_opl.cpp
   third_party/ymfm_pcm.cpp
 )
@@ -166,7 +171,8 @@ include(recomp-common/switchres.cmake)
 function(spelunk_board cfg_text out)
   # The game's hardware: a CV1000 (an SH-3; game.cfg names none), one of Cave's 68000 boards (hardware = cave68k),
   # IGS's PGM (hardware = pgm: a 68000 too, so SPELUNK_CAVE68K as well), Toaplan's second board (hardware = toaplan2:
-  # the same) or Psikyo's first ones (hardware = psikyo: the same, and the 68000 a 68EC020: SPELUNK_M68020)
+  # the same) or Psikyo's first ones (hardware = psikyo: the same, and the 68000 a 68EC020: SPELUNK_M68020),
+  # or Taito's F2 (hardware = taitof2: as Toaplan's)
   string(REGEX MATCH "\nhardware = ([^\n]*)" _ "\n${cfg_text}")
   set(hardware "${CMAKE_MATCH_1}")
   if(NOT hardware)
@@ -175,7 +181,8 @@ function(spelunk_board cfg_text out)
   set(board ${hardware})
   set(defs "")
   set(extra "")
-  if(hardware STREQUAL cave68k OR hardware STREQUAL pgm OR hardware STREQUAL toaplan2 OR hardware STREQUAL psikyo)
+  if(hardware STREQUAL cave68k OR hardware STREQUAL pgm OR hardware STREQUAL toaplan2 OR hardware STREQUAL psikyo OR
+     hardware STREQUAL taitof2)
     list(APPEND defs SPELUNK_CAVE68K)
   endif()
   if(hardware STREQUAL pgm)
@@ -186,6 +193,9 @@ function(spelunk_board cfg_text out)
   endif()
   if(hardware STREQUAL psikyo)
     list(APPEND defs SPELUNK_PSIKYO SPELUNK_M68020)
+  endif()
+  if(hardware STREQUAL taitof2)
+    list(APPEND defs SPELUNK_TAITOF2)
   endif()
   # (Psikyo's SH-2 boards: the CPU core built as an SH-2, and the board's own sources)
   if(hardware STREQUAL psikyosh)
@@ -241,7 +251,8 @@ function(spelunk_board cfg_text out)
   target_link_libraries(spelunk_common_${board} PRIVATE spelunk_machine_${board})
 
   if(SDL3_FOUND)
-    if(hardware STREQUAL psikyosh OR hardware STREQUAL skns OR hardware STREQUAL psikyo OR hardware STREQUAL seibuspi OR hardware STREQUAL ssv)
+    if(hardware STREQUAL psikyosh OR hardware STREQUAL skns OR hardware STREQUAL psikyo OR hardware STREQUAL seibuspi OR hardware STREQUAL ssv OR
+       hardware STREQUAL taitof2)
       set(gpu port/gpu_toaplan2.cpp)
     elseif(hardware STREQUAL pgm)
       set(gpu port/gpu_pgm.cpp)
@@ -289,7 +300,7 @@ function(spelunk_game id prefix program)
   set(board ${BOARD_game})
   set(M68K_BOARD OFF)
   if(HARDWARE_game STREQUAL cave68k OR HARDWARE_game STREQUAL pgm OR HARDWARE_game STREQUAL toaplan2 OR
-     HARDWARE_game STREQUAL psikyo)
+     HARDWARE_game STREQUAL psikyo OR HARDWARE_game STREQUAL taitof2)
     set(M68K_BOARD ON)
   endif()
 
@@ -406,6 +417,8 @@ elseif(HARDWARE STREQUAL toaplan2)
   add_executable(spelunk-headless port/headless_toaplan2.cpp)
 elseif(HARDWARE STREQUAL psikyo)
   add_executable(spelunk-headless port/headless_psikyo.cpp)
+elseif(HARDWARE STREQUAL taitof2)
+  add_executable(spelunk-headless port/headless_taitof2.cpp)
 elseif(HARDWARE STREQUAL cave68k)
   add_executable(spelunk-headless port/headless68k.cpp)
 else()
