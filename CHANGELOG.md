@@ -12,6 +12,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 - **Sengeki Striker: Respawn in place**, by Japhei, on its Game page (off unless chosen): from stage 3 on, a ship lost,
   or a game continued, goes on where it was lost, as the game does in stages 1 and 2, not from the section's start.
+- **Pink Sweets: Japhei Label**, Japhei's own arrangement of the game, as one switch on its Game page (off unless
+  chosen): bombs on Button 4, 40 pieces to a bomb and pieces from every item taken, with a counter over the status bar
+  for each player; the rank held at its easiest; shots twice as strong; an item from every carrier, extends about four
+  times as often; and its lettering on the title. It works online, where the host's choice is the match's.
 - **Seta's SSV board, with Storm Blade**, from Japhei's Storm Blade PC port: its V60, ES5506 and ST010 cores and its
   picture. Free play, straight to the title, the board's settings, and the training features: Start at stage, Straight
   to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes; and Japhei's Continue in the final stage
@@ -54,6 +58,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **The board's exact slowdown costs far less on the CV1000 games**: a busy frame takes a bit over half the time it did
+  (Akai Katana's first stage on a Steam Machine: 5.7 to 2.9 ms), with every cycle, and so every frame, the same as
+  before. Run-ahead and slower devices gain the most ([docs/SLOWDOWN.md](docs/SLOWDOWN.md)).
 - **Saving a state no longer holds the game for half a second**: a CV1000 game's state is 75 MB, and compressing it
   took that long. It is compressed and written in the background now, while the game goes on; one loaded straight
   after it was saved is that one. The files are the same as before, and older ones, compressed or not, still load.
@@ -67,6 +74,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   Batsugun and its Special Version, Battle Bakraid, Cyvern, DoDonPachi II (Practice apart), Samurai Aces, Gunbird,
   Gunbird 2, Strikers 1945, II and III, Tengai and Dragon Blaze. Where a game shuffles its stages, the panel counts them
   in the order played. Batrider and Battle Bakraid's side art now follows the stage played.
+- **Score by stage and best scores in Dogyuun, FixEight and DoDonPachi Dai-Fukkatsu** (1.5, 1.0 and Black Label). The
+  attract show's demonstrations, which score too, are left out.
 
 ### Fixed
 

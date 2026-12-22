@@ -121,7 +121,7 @@ struct Hw {
 #endif
         }
         board->cpu.timing = on;
-        board->cpu.lite = on && lite;
+        board->cpu.SetLite(on && lite);
     }
 
     // The picture: the native renderer, or (softwareOnly, or no GPU that will do) the software blitter's through
