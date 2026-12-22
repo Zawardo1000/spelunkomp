@@ -82,34 +82,34 @@ jobs:
       - name: Build every game's program (no translated code) and the launcher
         run: |
           export CMAKE_PREFIX_PATH="$HOME/sdl3"
-          make games
+          make games GAME=ddp2
           make launcher
       - name: Start them
         run: tools/ci_smoke.sh
       - name: The ARM7 interpreter's self-test (no game data)
-        run: ninja -C build/ddp2 arm7-test && build/ddp2/arm7-test
+        run: ninja -C build/games arm7-test && build/games/arm7-test
       - name: The 68000 interpreter's self-test (no game data)
-        run: ninja -C build/ddp2 m68k-test && build/ddp2/m68k-test
+        run: ninja -C build/games m68k-test && build/games/m68k-test
       - name: The Z80 interpreter's self-test (no game data)
-        run: ninja -C build/ddp2 z80-test && build/ddp2/z80-test
+        run: ninja -C build/games z80-test && build/games/z80-test
       - name: Run-ahead's Auto on made-up frame times (no game data)
-        run: ninja -C build/ddp2 auto-ahead-test && build/ddp2/auto-ahead-test
+        run: ninja -C build/games auto-ahead-test && build/games/auto-ahead-test
       - name: The score by stage on made-up games
-        run: ninja -C build/ddp2 stage-scores-test && build/ddp2/stage-scores-test
+        run: ninja -C build/games stage-scores-test && build/games/stage-scores-test
       - name: The bests kept from it, on made-up games
-        run: ninja -C build/ddp2 stage-bests-test && build/ddp2/stage-bests-test
+        run: ninja -C build/games stage-bests-test && build/games/stage-bests-test
       - name: A save written over the one before (no game data)
-        run: ninja -C build/ddp2 save-file-test && build/ddp2/save-file-test
+        run: ninja -C build/games save-file-test && build/games/save-file-test
       - name: Save states written off the game's thread (no game data)
-        run: ninja -C build/ddp2 state-saver-test && build/ddp2/state-saver-test
+        run: ninja -C build/games state-saver-test && build/games/state-saver-test
       - name: The Run-ahead row's settings, kept by name (no game data)
-        run: ninja -C build/ddp2 run-ahead-settings-test && build/ddp2/run-ahead-settings-test
+        run: ninja -C build/games run-ahead-settings-test && build/games/run-ahead-settings-test
       - name: The CV1000 sound chip kept and put back in every slot (no game data)
-        run: ninja -C build/ddp2 ymz770-keep-test && build/ddp2/ymz770-keep-test
+        run: ninja -C build/games ymz770-keep-test && build/games/ymz770-keep-test
       - name: The CV1000 sound chip's sample clock across rate changes (no game data)
-        run: ninja -C build/ddp2 ymz770-clock-test && build/ddp2/ymz770-clock-test
+        run: ninja -C build/games ymz770-clock-test && build/games/ymz770-clock-test
       - name: The SH-3's on-chip registers kept by address (no game data)
-        run: ninja -C build/ddp2 sh3-test && build/ddp2/sh3-test
+        run: ninja -C build/games sh3-test && build/games/sh3-test
 
   build-windows:
     runs-on: windows-latest
@@ -136,31 +136,31 @@ jobs:
           restore-keys: ccache-windows-
       - name: Build every game's program (no translated code) and the launcher
         run: |
-          make games
+          make games GAME=ddp2
           make launcher
       - name: Start them
         run: tools/ci_smoke.sh
       - name: The ARM7 interpreter's self-test (no game data)
-        run: ninja -C build/ddp2 arm7-test && build/ddp2/arm7-test.exe
+        run: ninja -C build/games arm7-test && build/games/arm7-test.exe
       - name: The 68000 interpreter's self-test (no game data)
-        run: ninja -C build/ddp2 m68k-test && build/ddp2/m68k-test.exe
+        run: ninja -C build/games m68k-test && build/games/m68k-test.exe
       - name: The Z80 interpreter's self-test (no game data)
-        run: ninja -C build/ddp2 z80-test && build/ddp2/z80-test.exe
+        run: ninja -C build/games z80-test && build/games/z80-test.exe
       - name: Run-ahead's Auto on made-up frame times (no game data)
-        run: ninja -C build/ddp2 auto-ahead-test && build/ddp2/auto-ahead-test.exe
+        run: ninja -C build/games auto-ahead-test && build/games/auto-ahead-test.exe
       - name: The score by stage on made-up games
-        run: ninja -C build/ddp2 stage-scores-test && build/ddp2/stage-scores-test.exe
+        run: ninja -C build/games stage-scores-test && build/games/stage-scores-test.exe
       - name: The bests kept from it, on made-up games
-        run: ninja -C build/ddp2 stage-bests-test && build/ddp2/stage-bests-test.exe
+        run: ninja -C build/games stage-bests-test && build/games/stage-bests-test.exe
       - name: A save written over the one before (no game data)
-        run: ninja -C build/ddp2 save-file-test && build/ddp2/save-file-test.exe
+        run: ninja -C build/games save-file-test && build/games/save-file-test.exe
       - name: Save states written off the game's thread (no game data)
-        run: ninja -C build/ddp2 state-saver-test && build/ddp2/state-saver-test.exe
+        run: ninja -C build/games state-saver-test && build/games/state-saver-test.exe
       - name: The Run-ahead row's settings, kept by name (no game data)
-        run: ninja -C build/ddp2 run-ahead-settings-test && build/ddp2/run-ahead-settings-test.exe
+        run: ninja -C build/games run-ahead-settings-test && build/games/run-ahead-settings-test.exe
       - name: The CV1000 sound chip kept and put back in every slot (no game data)
-        run: ninja -C build/ddp2 ymz770-keep-test && build/ddp2/ymz770-keep-test.exe
+        run: ninja -C build/games ymz770-keep-test && build/games/ymz770-keep-test.exe
       - name: The CV1000 sound chip's sample clock across rate changes (no game data)
-        run: ninja -C build/ddp2 ymz770-clock-test && build/ddp2/ymz770-clock-test.exe
+        run: ninja -C build/games ymz770-clock-test && build/games/ymz770-clock-test.exe
       - name: The SH-3's on-chip registers kept by address (no game data)
-        run: ninja -C build/ddp2 sh3-test && build/ddp2/sh3-test.exe
+        run: ninja -C build/games sh3-test && build/games/sh3-test.exe

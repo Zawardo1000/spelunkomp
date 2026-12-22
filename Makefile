@@ -5,7 +5,8 @@
 # it runs the game in the board's interpreters, which is what CI builds, having no game.
 #
 #   make [GAME=<id>]   one game's program, build/<id>/<id> (mushisam unless named)
-#   make games         every game's program
+#   make games         every game's program, build/<id>/<id>, all built in one folder (build/games: each board's
+#                      code compiled once for all its games)
 #   make launcher      the collection's launcher, build/collection/build/spelunkomp-launcher
 #   make audit         nothing from a game, no keys, no personal paths, the license lines (tools/audit.sh)
 #   make check-common  the copy of recomp-common is as recomp-common gave it (tools/sync-common.sh --check)
@@ -32,7 +33,8 @@ game:
 	ninja -C build/$(GAME) game
 
 games:
-	@for id in $(GAMES); do $(MAKE) --no-print-directory game GAME=$$id || exit 1; done
+	cmake -S . -B build/games -G Ninja -DGAME=$(GAME) -DGAMES="$(GAMES)" -DGAMES_OUT=$(CURDIR)/build -DCMAKE_BUILD_TYPE=$(BUILD_TYPE) $(CMAKE_FLAGS)
+	ninja -C build/games $(GAMES)
 
 launcher:
 	cmake -S . -B build/collection/build -G Ninja -DGAME=$(GAME) -DCOLLECTION=ON -DCMAKE_BUILD_TYPE=$(BUILD_TYPE) $(CMAKE_FLAGS)

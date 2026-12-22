@@ -229,12 +229,19 @@ build_programs() {
     if [ "${NO_GAME_CODE:-}" != 1 ]; then
         WORK="$work" OVERRIDE=NO_GAME_CODE=1 "$ROOT/tools/check_gen.sh" $GAMES || exit 1
     fi
+    # (every game in one folder, $1/games/, each board's code compiled once for all of them; each program put in
+    # $1/game-<id>/. HEADLESS=1: each game's headless runner too, which is built for one game, in its own folder)
+    cmake -S "$ROOT" -B "$build/games" -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAMES="$GAMES" -DGAMES_OUT="$build/games-out" \
+        -DWORK_DIR="$work" $CCACHE_ARGS "$@" >/dev/null
+    cmake --build "$build/games" --target $GAMES
     for game in $GAMES; do
-        cmake -S "$ROOT" -B "$build/game-$game" -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME="$game" -DWORK_DIR="$work" \
-            $CCACHE_ARGS "$@" >/dev/null
-        targets=game
-        [ "${HEADLESS:-}" != 1 ] || targets="$targets spelunk-headless"
-        cmake --build "$build/game-$game" --target $targets
+        mkdir -p "$build/game-$game"
+        cp -p "$build/games-out/$game/"* "$build/game-$game/"
+        if [ "${HEADLESS:-}" = 1 ]; then
+            cmake -S "$ROOT" -B "$build/game-$game" -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME="$game" -DWORK_DIR="$work" \
+                $CCACHE_ARGS "$@" >/dev/null
+            cmake --build "$build/game-$game" --target spelunk-headless
+        fi
         echo "$game: built"
     done
     first=$(echo $GAMES | cut -d' ' -f1)
