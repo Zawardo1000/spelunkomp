@@ -2,7 +2,7 @@
 
 Unofficial native ports of 26 of Cave's arcade shooting games (32 versions), from three of the boards they ran on (the
 CV1000, Cave's 68000 board and IGS's PGM), of Raizing's and Toaplan's on Toaplan's second board, of Psikyo's on its
-68EC020 and SH-2 boards, of Kaneko's on the Super Kaneko Nova System, of Seibu's on its SPI board, and of Visco's on Seta's SSV board, in one collection with one launcher, for macOS, Linux (the Steam Deck included), Windows and Android. Each
+68EC020 and SH-2 boards, of Kaneko's on the Super Kaneko Nova System, of Seibu's on its SPI board, of Visco's on Seta's SSV board, and of Taito's on its F2 system, in one collection with one launcher, for macOS, Linux (the Steam Deck included), Windows and Android. Each
 game's code is translated to C++ ahead of time (Raiden Fighters' and the SSV games' are interpreted for now) and runs on the board's hardware written fresh, with its board's speed
 and slowdown, and training tools on top. You supply the games.
 
@@ -92,6 +92,7 @@ The games' names are their owners' trademarks.
 | Psikyo's SH-2 board | Strikers 1945 II, Sol Divide, Space Bomber, Gunbird 2, Strikers 1945 III and Dragon Blaze ([docs/PSIKYOSH.md](docs/PSIKYOSH.md)) |
 | Seibu's SPI board | Raiden Fighters ([docs/SEIBUSPI.md](docs/SEIBUSPI.md)) |
 | Seta's SSV board | Storm Blade and Twin Eagle II, from Japhei's ports ([docs/SSV.md](docs/SSV.md)) |
+| Taito's F2 system | Gun Frontier ([docs/TAITOF2.md](docs/TAITOF2.md)) |
 | Kaneko Super Nova | Cyvern: The Dragon Weapons and Sengeki Striker ([docs/SKNS.md](docs/SKNS.md)) |
 
 <p align="center"><img src="docs/screenshots/bosses.jpg" width="100%" alt="Eight boss fights from the collection, as the port draws them, the screen full of bullets"></p>

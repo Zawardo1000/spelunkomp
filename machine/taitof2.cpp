@@ -55,40 +55,42 @@ void TaitoF2::Reset() {
 
 // --- the video chips' waits ---
 
-// The 68000 looks for the chip's answer two and a half cycles into a bus cycle, then again each cycle; a chip is asked
-// one cycle in for a read, two for a write (when the data strobes fall). Work RAM, the program, the ports and the
-// TC0100SCN's registers answer in time.
+// The 68000 looks for a chip's answer two and a half cycles into a bus cycle, then again each cycle; its address is out
+// one cycle in, and its data strobes for a write two. Work RAM, the program, the ports and the TC0100SCN's registers
+// answer in time. The times here are fitted to the core running (docs/TAITOF2.md)
 uint32_t TaitoF2::AccessWait(const void *, uint32_t address, uint64_t cycles, bool write) {
     if (address < 0x200000 || address >= 0x910000) {
         return 0;
     }
-    // (in 12,000ths of a tick: a cycle is 13,343 of them)
-    constexpr uint64_t kTick = kCpuKHz, kCycle = kTickKHz;
-    const uint64_t begun = cycles * kCycle, asked = begun + kCycle * (write ? 2 : 1), looked = begun + kCycle * 5 / 2;
+    // (in 12,000ths of a tick: a cycle is 13,343 of them. A quarter: the board's crystal, four to a tick)
+    constexpr uint64_t kTick = kCpuKHz, kCycle = kTickKHz, kQuarter = kTick / 4;
+    const uint64_t begun = cycles * kCycle, looked = begun + kCycle * 5 / 2;
     uint64_t answered;
     if (address >= 0x900000) {
-        // The sprites: held while the sprite chip has them (from the blank until every sprite is placed, then about 36
-        // ticks of each 256 while an entry is read); let in at a pixel's start
-        const uint64_t frameUnits = kFrameTicks * kTick;
-        const uint64_t frameAt = asked / frameUnits * frameUnits, into = (asked - frameAt) / kTick;
-        uint64_t free = asked;
-        if (into >= 1 && into < kPlacedTicks) {
-            free = frameAt + kPlacedTicks * kTick;
-        } else if (into >= kPlacedTicks + 1 && into < kPlacedTicks + 1 + kListed * 256u) {
-            const uint64_t entry = (into - kPlacedTicks - 1) / 256;
-            if ((into - kPlacedTicks - 1) % 256 < 36) {
-                free = frameAt + (kPlacedTicks + 1 + entry * 256 + 36) * kTick;
+        // The sprites: the CPU is let in once a pixel, and not while the sprite chip has them (from the blank until every
+        // sprite is placed, then 36 ticks of each 256, as an entry is read)
+        constexpr uint64_t kPixel = 8, kFrame = kFrameTicks * 4, kPlaced = kPlacedTicks * 4; // (quarters)
+        const uint64_t asked = (begun + kCycle + kQuarter - 1) / kQuarter;
+        uint64_t in = (asked + kPixel - 7) / kPixel * kPixel + 6;
+        const uint64_t into = in % kFrame;
+        if (into >= 4 && into < kPlaced) {
+            in += kPlaced + 2 - into;
+        } else if (into >= kPlaced && into < kPlaced + kListed * 1024u) {
+            const uint64_t entry = (into - kPlaced) % 1024;
+            if (entry >= 4 && entry < 144) {
+                in += 146 - entry;
             }
         }
-        answered = (free / (2 * kTick) + 1) * 2 * kTick;
+        answered = in * kQuarter + kQuarter * 36 / 5;
     } else if (address >= 0x800000 && address < 0x810000) {
         // The layers' RAM: the CPU has one pixel's time in every eight, the seventh of each (the line and the frame are
-        // whole eights, so always the same ones)
+        // whole eights, so always the same ones); its answer reaches the CPU a third of a tick after it
         constexpr uint64_t kEight = 16 * kTick, kSlot = 10 * kTick;
+        const uint64_t asked = begun + kCycle * (write ? 2 : 1);
         const uint64_t slot = asked < kSlot ? 0 : (asked - kSlot) / kEight + 1;
-        answered = slot * kEight + kSlot + 2 * kTick;
+        answered = slot * kEight + kSlot + 2 * kTick + kTick / 3;
     } else if (address < 0x202000) {
-        answered = (asked / kTick + 1) * kTick; // the palette: at the next tick
+        return 1; // the palette: answered at the next tick, always one cycle too late to be in time
     } else {
         return 0;
     }

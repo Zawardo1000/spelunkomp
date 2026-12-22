@@ -24,6 +24,7 @@ A game's `hardware =` line in its `game.cfg` names its board. None (no line) is 
 | `psikyosh` | Psikyo SH-2 | [PSIKYOSH.md](PSIKYOSH.md) |
 | `seibuspi` | Seibu SPI | [SEIBUSPI.md](SEIBUSPI.md) |
 | `skns` | Kaneko Super Nova | [SKNS.md](SKNS.md) |
+| `taitof2` | Taito F2 | [TAITOF2.md](TAITOF2.md) |
 | `ssv` | Seta SSV | [SSV.md](SSV.md) (it has its own "Adding a game") |
 
 The board's document says what is where, what its games have, and what is not done. A new game on a board takes the
@@ -81,9 +82,9 @@ a header with every place found), `games/sbomber` (Psikyo SH-2), `games/sengekis
    `work/<id>/gen`:
    - CV1000: `GAME=<id> STATIC=4 FOUND=1 tools/translate.sh <set>.zip`; `tools/explore.sh` finds code the first
      translation missed.
-   - 68000 boards (`cave68k`, `pgm`, `toaplan2`, `psikyo`): `GAME=<id> tools/translate68k.sh <set>.zip`, with a number
+   - 68000 boards (`cave68k`, `pgm`, `toaplan2`, `psikyo`, `taitof2`): `GAME=<id> tools/translate68k.sh <set>.zip`, with a number
      of rounds of made-up play as its second word to find more entries.
-   - A Z80 sound driver (PGM games, Cave games with `z80 =`): `GAME=<id> tools/translatez80.sh <set>.zip`.
+   - A Z80 sound driver (PGM and Taito F2 games, Cave games with `z80 =`): `GAME=<id> tools/translatez80.sh <set>.zip`.
    - Seibu SPI and Seta SSV games have none: their CPUs run on interpreters (`tools/check_gen.sh` skips them).
    The other boards' documents say what theirs do.
    Then `make GAME=<id>` (`docs/BUILDING.md`). Without the translated code the program still runs, in the
