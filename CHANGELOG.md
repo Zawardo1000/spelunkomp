@@ -138,6 +138,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **The touch controls' START label** (Android) was still half the size of MENU's and COIN's where a phone's
   navigation bar leaves a little less room under the picture: the bottom row is now a little larger there.
 - **Tengai's Ships never run out** let the game end: the count has the ship flown in it, so it is kept at 2, not 1.
+- **CV1000 sound: the AMM decoder's 16-bit samples** are rounded to the nearest step (halves away from zero) instead
+  of adding 0.5 and truncating toward zero, which left negative samples up to half a step out; the decoder now
+  meets ISO/IEC 13818-4's full accuracy limits on the Layer II conformance streams it takes (tests 24-31, 34, 35).
 
 ## 0.13.0-beta.1
 
