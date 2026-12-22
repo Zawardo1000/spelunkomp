@@ -4,6 +4,7 @@
 #include "../../../runtime/native68k.h"
 #include "../../../runtime/shmup.h"
 #include "dogyuun.h"
+#include "respawn.h"
 
 namespace spelunk {
 
@@ -130,9 +131,17 @@ const Game &ThisGame() {
         f.bombsHeld = 0x0C;
         f.safeSwitch = [](Board &, bool on) { g_outOfHarm = on; };
         Game g = shmup::MakeGame(kCredits, f);
+        static const size_t respawnAt = g.features.size();
+        g.features.push_back(RespawnFeature());
+        static void (*const shared)(Board &, const std::vector<int> &) = g.beforeFrame;
+        g.beforeFrame = [](Board &board, const std::vector<int> &values) {
+            SetRespawn(respawnAt < values.size() && values[respawnAt] != 0);
+            shared(board, values);
+        };
         static void (*const install)(Board &) = g.start;
         g.start = [](Board &board) {
             install(board);
+            InstallRespawn();
             AddHook(shmup::HookAt(kShipHit), "dogyuun: invulnerability", [](M68K &cpu) {
                 if (g_outOfHarm && !(cpu.ram[kGameState & 0x3FFF] & 0x80)) {
                     cpu.ram[(cpu.a[6] + 2 - cpu.ramBase) & 0x3FFF] &= ~0x80;

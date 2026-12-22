@@ -37,6 +37,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **V-Five: Respawn in place**, by Japhei, from their Grind Stormer (the Game page, off unless chosen): a ship lost is
   replaced where it was lost and the stage goes on, instead of from the last checkpoint; a continue goes on from there
   too, and the music plays on.
+- **Dogyuun: Respawn in place**, by Japhei, from their Dogyuun port (the Game page, off unless chosen): a ship lost
+  is replaced where it was lost and the stage goes on, as the game already does with two players, instead of from the
+  last checkpoint; a continue goes on from there too.
 
 ### Changed
 
