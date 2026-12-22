@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
+// Copyright (C) 2026 Japhei, Tommy McLeroy. Part of spelunkomp.
 // Sengeki Striker — free play, stage select, boss skip, training features and hit boxes.
 #include "sengekis.h"
 
@@ -115,6 +115,18 @@ bool BossOn(const Board &b) {
     }
     return false;
 }
+
+// Respawn in place, by Japhei, who made it for their own port (there the branch at 0x0600CAFC taken out; here a hook
+// where it goes, which sets what it skips). From stage 3 on the game then goes on as it does in stages 1 and 2
+bool g_respawn = false;
+
+recomp::FeatureInfo RespawnFeature() {
+    return {"respawn_in_place", "Game", "Respawn in place",
+            "From stage 3 on, a ship lost is replaced where it was lost and the stage goes on, as the game does in "
+            "stages 1 and 2 and against the bosses; a continue too. Off: as the board, back to the start of the section. By "
+            "Japhei.",
+            0, {}};
+}
 } // namespace
 
 const Game &ThisGame() {
@@ -137,7 +149,26 @@ const Game &ThisGame() {
         f.bossOn = BossOn;
         f.hitBoxes = HitBoxes;
         f.hitKinds |= (1u << HitBox::Shot);
-        return shmup::MakeGame(kCredits, f);
+        Game g = shmup::MakeGame(kCredits, f);
+        static const size_t respawnAt = g.features.size();
+        g.features.push_back(RespawnFeature());
+        static void (*const shared)(Board &, const std::vector<int> &) = g.beforeFrame;
+        g.beforeFrame = [](Board &board, const std::vector<int> &values) {
+            g_respawn = respawnAt < values.size() && values[respawnAt] != 0;
+            shared(board, values);
+        };
+        static void (*const install)(Board &) = g.start;
+        g.start = [](Board &board) {
+            install(board);
+            board.cpu.SetNativeCall(kSectionStage, [](SH3 &, void *context) {
+                Board &b = *static_cast<Board *>(context);
+                if (g_respawn && Ram32(b, kPlaying) == 0) {
+                    WriteRam32(b, kPlaying, 1);
+                }
+                return false; // (the game's own code goes on)
+            }, &board);
+        };
+        return g;
     }();
     return game;
 }

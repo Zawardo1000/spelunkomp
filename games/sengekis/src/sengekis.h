@@ -24,6 +24,14 @@ constexpr int kStagesPerLoop = 5;
 // Stage loader function (0x0600F368(r4 = stage), called from 0x0600C4CA on new game and stage advance)
 constexpr uint32_t kBeginStage = 0x0600F368u;
 
+// --- Respawn in place (Japhei's; game.cpp) ---
+// kPlaying is also how a lost ship comes back: 1, where it was lost (a continue too, while the count goes on over the
+// stage); 0, by leaving the play loop (0x0600CB30, 0x0600CFD8) and starting the section again. The play loop sets it
+// every frame in stages 1 and 2, each boss sets it as it comes in (0x06011F0C, 0x06016304, 0x06019E44, 0x0601FFE0,
+// 0x06023CA0), and a stage's start clears it (0x0600C4D4). The play loop's test, at 0x0600CAFC, jumps past the setting
+// to here from stage 3 on: nothing else jumps here. The attract show has a loop of its own (0x0601D33E)
+constexpr uint32_t kSectionStage = 0x0600CB04u;
+
 // --- Player 1 status & ship object (found from RAM diffs and death routine 0x0600CE84) ---
 constexpr uint32_t kShips = 0x060B1E88u;  // word (starts at 3 at select, 2 at stage start)
 constexpr uint32_t kBombs = 0x060B1E91u;  // low byte of word 0x060B1E90 (starts at 3)

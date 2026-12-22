@@ -10,6 +10,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   played since, the two are joined: nothing is written over, and a file both have is kept in `earlier/`.
 ### Added
 
+- **Sengeki Striker: Respawn in place**, by Japhei, on its Game page (off unless chosen): from stage 3 on, a ship lost,
+  or a game continued, goes on where it was lost, as the game does in stages 1 and 2, not from the section's start.
 - **Pink Sweets: Japhei Label**, Japhei's own arrangement of the game, as one switch on its Game page (off unless
   chosen): bombs on Button 4, 40 pieces to a bomb and pieces from every item taken, with a counter over the status bar
   for each player; the rank held at its easiest; shots twice as strong; an item from every carrier, extends about four
