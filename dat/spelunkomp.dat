@@ -484,6 +484,21 @@
 		<rom name="eeprom-gunbird2.bin" size="256" crc="7ac38846" sha1="c5f4b05a94211f3c96b8c472adbe634f2e77d753"/>
 		<rom name="3_pdata.u1" size="524288" crc="a5b697e6" sha1="947f124fa585c2cf77c6571af7559bd652897b89"/>
 	</game>
+	<game name="gunfront">
+		<description>Gun &amp; Frontier (World)</description>
+		<year>1990</year>
+		<manufacturer>Taito</manufacturer>
+		<rom name="c71-09.ic42" size="131072" crc="10a544a2" sha1="3b46bbd494b432d36aed3fd4b429cef074050c1d"/>
+		<rom name="c71-08.ic41" size="131072" crc="c17dc0a0" sha1="f84e0d1afb403bb06480e8687558cd320d60099e"/>
+		<rom name="c71-10.ic40" size="131072" crc="f39c0a06" sha1="8217f0dd855d6e15756349d47f327742ab50db15"/>
+		<rom name="c71-14.ic39" size="131072" crc="312da036" sha1="44215c64ad9f8a4566cc9f407a7b38799a08d485"/>
+		<rom name="c71-16.ic38" size="131072" crc="1bbcc2d4" sha1="fe664f8d2b6d902f034cf51f42378cc68c970b53"/>
+		<rom name="c71-15.ic37" size="131072" crc="df3e00bb" sha1="9fe2ece7289945692099eba92f02e5a97a4d148c"/>
+		<rom name="c71-01.ic29" size="1048576" crc="0e73105a" sha1="c5c9743f68a43273e16f5e5179557f2392505a1e"/>
+		<rom name="c71-03.ic19" size="1048576" crc="9133c605" sha1="fa10c60cd4ca439a273c644bbf3810824a0ca523"/>
+		<rom name="c71-02.ic59" size="1048576" crc="2a600c92" sha1="38a08ade2c6fa005a402d04fabf87ff10236d4c6"/>
+		<rom name="c71-12.ic49" size="65536" crc="0038c7f8" sha1="405def36e67949219b6f9394333278ec60ad5783"/>
+	</game>
 	<game name="guwange">
 		<description>Guwange (Japan, 1999 6/24 Master Ver 16:55)</description>
 		<year>1999</year>

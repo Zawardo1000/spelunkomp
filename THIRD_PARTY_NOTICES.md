@@ -139,10 +139,17 @@ SPCII-A/B RLE-compressed scaling sprites (machine/skns_video.cpp), were written 
 `src/mame/kaneko/suprnova.cpp`, `suprnova_v.cpp` and `kaneko_rlespr.cpp` (David Haywood, Sylvain Glaize, Paul Priest,
 Olivier Galibert) as the reference.
 
+## MAME: Taito's F2 system (BSD-3-Clause, as above)
+
+The memory map, inputs, switches and sound ports of Gun Frontier's board (machine/taitof2.*, machine/taitof2_sound.*)
+and its layers', sprites' and priorities' formats (machine/taitof2_video.cpp) were written with MAME's
+`src/mame/taito/taito_f2.cpp`, `taito_f2_v.cpp`, `tc0100scn.cpp`, `tc0360pri.cpp`, `taitoio.cpp` and `taitosnd.cpp`
+(David Graves, Bryan McPhail, Brad Oliver, Andrew Prime, Brian Troha, Nicola Salmoria) as the reference.
+
 ## ymfm (BSD-3-Clause)
 
 Yamaha FM synthesis by Aaron Giles, [ymfm](https://github.com/aaronsgiles/ymfm) revision 81aec25, copyright (c) 2021
-Aaron Giles: the YM2203 of Mazinger Z's board, the YM2151 of Air Gallet's, and the YM2610 and YMF278B of Psikyo's boards. Its
+Aaron Giles: the YM2203 of Mazinger Z's board, the YM2151 of Air Gallet's, the YM2610 and YMF278B of Psikyo's boards, and the YM2610 of Taito's. Its
 sources are kept as published: `third_party/ymfm.h`, `ymfm_fm.h`, `ymfm_fm.ipp`, `ymfm_opn.*`, `ymfm_ssg.*`,
 `ymfm_adpcm.*` (the YM2203's file includes them), `ymfm_opm.*`, `ymfm_opl.*` and `ymfm_pcm.*`. The licence's text is the one above, with its own copyright line, at the top of each file.
 
@@ -240,6 +247,13 @@ measure the port against them (docs/SLOWDOWN.md):
   were measured so (docs/SLOWDOWN.md, "The 68000 against the Cave core running"), written fresh. The divide times
   follow Jorge Cwik's published rules for the 68000's DIVU and DIVS (2005), written fresh.
 
+- [Arcade-TaitoF2_MiSTer](https://github.com/MiSTer-devel/Arcade-TaitoF2_MiSTer) (Martin Donlon and contributors,
+  GPL-2.0): `rtl/F2.sv`, `rtl/tc0200obj.sv`, `rtl/tc0100scn.sv`, `rtl/tc0360pri.sv`, `rtl/tc0260dar.sv` and
+  `rtl/video_timing.sv`: the frame, when the two interrupts come, when the sprite chip reads its list and how its zoom
+  counts, how each chip acknowledges the 68000, and the priority chip's blending (machine/taitof2.*,
+  machine/taitof2_video.cpp), written fresh. Run (Gun Frontier, its work RAM at every blank compared with the port's:
+  docs/TAITOF2.md).
+
 ## recomp-common (GPL-3.0-only, the same author)
 
 `recomp-common/` is a copy of [recomp-common](https://github.com/tmcleroy/recomp-common) (the in-game menu, the
@@ -264,6 +278,11 @@ settings, the launcher), kept by tools/sync-common.sh. Its own notices apply and
   (checked against their SHA-256: `recomp-common/switchres.cmake`), compiled into the program for the Arcade monitor
   page's modes made at the board's exact rate (`recomp-common/arcade_screen.h`). Its sources state their licence
   (it ships no licence file); the Windows download's programs are under the GPL-3.0 in its `LICENSE.txt`.
+
+### The Japhei Label's lettering
+
+`games/pinkswts/src/japhei_label.inc` is a small picture of two words, drawn by Japhei with the **Great Vibes** font (TypeSETit;
+SIL Open Font License 1.1). The font itself is not included.
 
 ### Korean fonts
 

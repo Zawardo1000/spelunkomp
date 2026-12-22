@@ -13,6 +13,19 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Korean**: the features' names and descriptions, the boards' options, the launcher's pages and the notices over the
   picture, beside Spanish and Brazilian Portuguese; and the shared menu's and launcher's Korean corrected. The games'
   own words are as they were.
+- **Taito's F2 system, with Gun Frontier.** The 68000's program and the Z80's sound driver translated, the board's
+  tile and sprite chips written fresh, and the frame, its interrupts and the chips' waits timed as the MiSTer core has
+  them. Free play, straight to the title, the board's switches on the Board page, and the training features: Start at
+  stage, Straight to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes
+  ([docs/TAITOF2.md](docs/TAITOF2.md)).
+- **Gun Frontier: Japhei's options**, from their Gun Frontier PC (the Game page, each off unless chosen): Respawn in
+  place, Full power, Damage to enemies, Faster shots and More from items.
+- **Sengeki Striker: Respawn in place**, by Japhei, on its Game page (off unless chosen): from stage 3 on, a ship lost,
+  or a game continued, goes on where it was lost, as the game does in stages 1 and 2, not from the section's start.
+- **Pink Sweets: Japhei Label**, Japhei's own arrangement of the game, as one switch on its Game page (off unless
+  chosen): bombs on Button 4, 40 pieces to a bomb and pieces from every item taken, with a counter over the status bar
+  for each player; the rank held at its easiest; shots twice as strong; an item from every carrier, extends about four
+  times as often; and its lettering on the title. It works online, where the host's choice is the match's.
 - **Seta's SSV board, with Storm Blade**, from Japhei's Storm Blade PC port: its V60, ES5506 and ST010 cores and its
   picture. Free play, straight to the title, the board's settings, and the training features: Start at stage, Straight
   to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes; and Japhei's Continue in the final stage
@@ -55,6 +68,12 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **The board's exact slowdown costs far less on the CV1000 games**: a busy frame takes a bit over half the time it did
+  (Akai Katana's first stage on a Steam Machine: 5.7 to 2.9 ms), with every cycle, and so every frame, the same as
+  before. Run-ahead and slower devices gain the most ([docs/SLOWDOWN.md](docs/SLOWDOWN.md)).
+- **Saving a state no longer holds the game for half a second**: a CV1000 game's state is 75 MB, and compressing it
+  took that long. It is compressed and written in the background now, while the game goes on; one loaded straight
+  after it was saved is that one. The files are the same as before, and older ones, compressed or not, still load.
 - Frame advance is no longer a row in the menu: P stops the game and O goes on a frame at a time, as before.
 - **Your best scores in the gadget Score by stage**: the best total you have made (PB), every stage of the loop with
   the ones still to come, and under each stage finished how it stands against your best there: yellow for more, red for
@@ -65,6 +84,13 @@ Versions follow [Semantic Versioning](https://semver.org/).
   Batsugun and its Special Version, Battle Bakraid, Cyvern, DoDonPachi II (Practice apart), Samurai Aces, Gunbird,
   Gunbird 2, Strikers 1945, II and III, Tengai and Dragon Blaze. Where a game shuffles its stages, the panel counts them
   in the order played. Batrider and Battle Bakraid's side art now follows the stage played.
+- **Score by stage and best scores in more games:** Ibara and Ibara Kuro Black Label, Muchi Muchi Pork, Pink Sweets
+  and its Suicide Club, Mushihimesama Matsuri Ver 1.5, DoDonPachi SaiDaiOuJou, Mazinger Z, Hotdog Storm, Truxton II,
+  V-Five, Sorcer Striker, Kingdom Grandprix, Sengeki Striker, Space Bomber, Sol Divide, Storm Blade, Twin Eagle II and
+  Raiden Fighters (Sol Divide's score, which the game never shows, too). The attract show's demonstrations, which score
+  too, are left out.
+- **Score by stage and best scores in Dogyuun, FixEight and DoDonPachi Dai-Fukkatsu** (1.5, 1.0 and Black Label). The
+  attract show's demonstrations, which score too, are left out.
 
 ### Fixed
 
@@ -94,6 +120,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **CV1000 sound: the YMZ770 sample clock** keeps the exact fraction of a CPU cycle when a phrase changes its sample
   rate, instead of dropping it at each change; the phase is saved with the state. CV1000 save states and replays made
   by earlier versions are refused, as their layout is another.
+- **CV1000 sound: the AMM decoder's 16-bit samples** are rounded to the nearest step (halves away from zero) instead
+  of adding 0.5 and truncating toward zero, which left negative samples up to half a step out; the decoder now
+  meets ISO/IEC 13818-4's full accuracy limits on the Layer II conformance streams it takes (tests 24-31, 34, 35).
 
 ## 0.13.0-beta.1
 

@@ -122,6 +122,16 @@ const Game &ThisGame() {
         f.hitBoxes = HitBoxes;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(ibara::kCredits, f);
+        // (the score by stage: a real game's, its stages counted from the ship's arrival; the attract show's
+        // demonstrations, which score too, leave kStagesBegun 0, and between games the title's scripts play)
+        static constexpr auto stagePlayed = [](const Board &board) {
+            const int begun = board.ram[ibara::kStagesBegun & (SH3::kRamSize - 1)];
+            const int script = board.ram[ibara::kStageScript & (SH3::kRamSize - 1)];
+            return begun >= 1 && begun <= 7 && script != ibara::kScriptTitle && script != ibara::kScriptRanking ? std::max(begun - 2, 0) : -1;
+        };
+        g.score = [](const Board &board) -> long long { return stagePlayed(board) >= 0 ? static_cast<long long>(Long(board, ibara::kScore1)) : -1; };
+        g.stage = [](const Board &board) { return stagePlayed(board); };
+        g.stageNames = f.stages;
         // (the gadgets, port/gadgets.h: what the MAME layout for the game shows)
         using Kind = Gadget::Kind;
         g.gadgets = {

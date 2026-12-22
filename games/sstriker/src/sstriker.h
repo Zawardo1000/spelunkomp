@@ -11,6 +11,13 @@ namespace spelunk::sstriker {
 // back to 2 at a start; 100395 is the copy the screen shows, made from it each frame)
 constexpr uint32_t kCredits = 0x100393;
 
+// ---- The score by stage (found 2026-12-22 by RAM dumps of the attract show and of a long game continued) ----
+// Player 1's score (a BCD long), player 1's state (a byte: 4 in the game, its continue offer too; 0 choosing the ship,
+// 0x80 and up through the attract show and at the title) and the stages played (a byte: 0 the first, 1 from the second;
+// 0 all through the attract show)
+constexpr uint32_t kScore1 = 0x100496, kPlayer1State = 0x10049F, kStagesPlayed = 0x100247;
+constexpr int kStages = 12; // (six stages, and the second loop's)
+
 // ---- Hit boxes (runtime/raizing_boxes.h; found 2026-12-16 in the game's tests) ----
 // The players' side's list (FDFC empties it, FE10 adds an object's boxes): its entries, and their count less one
 constexpr uint32_t kSideBoxes = 0x103066, kSideCount = 0x1034E6;

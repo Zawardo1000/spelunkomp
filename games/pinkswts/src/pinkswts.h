@@ -39,6 +39,10 @@ constexpr uint32_t kBeginStage = 0x0C0798B0u;
 constexpr uint32_t kScript = 0x0C4ABEDCu;
 constexpr uint32_t kFirstStage = 0x0C13102Au;
 constexpr int kBeginStageSize = 6;
+// Where a real game's script is while a stage plays (a long: just past that stage's "begin stage", its argument at
+// kFirstStage + 6 * the stage; 0 through the attract show and between games; found 2026-12-22 by RAM dumps, as Muchi
+// Muchi Pork's)
+constexpr uint32_t kScriptPlace = 0x0C5C00F0u;
 // The sound chip's sequences a boss comes on to: 22 as it arrives and 23 its theme in stages 1, 2 and 6, 24 and 25 in stages 3 to 5 (found by listing the
 // sequences started through a game played with the ship out of harm; each stage has its own pair besides, from 0/1)
 constexpr int kBossTunes[] = {22, 23, 24, 25};
@@ -108,5 +112,40 @@ constexpr uint32_t kNextMedal = 0x0C5C0162u;
 // counts are the layout's table (game.cpp's BossLife)
 constexpr uint32_t kEnemies = 0x0C416968u;
 constexpr int kEnemyCount = 256, kEnemySize = 204, kEnemyKind = 4, kEnemyPart = 8, kEnemyLife = 68, kEnemyPhase = 184;
+
+// --- What the Japhei Label changes (japhei.cpp). The rank's, the damage's, the carriers', the Rose Cracker's, the
+// ship's and the title's places are Japhei's, from their own port; each a routine's entry or a place a jump goes to,
+// where a hook can be. Read again here 2026-12-22 in the program as it is in RAM ---
+//
+// Raises the rank by R4 (takes it from kRank, which counts down); kRank's value at the easiest setting
+constexpr uint32_t kRaiseRank = 0x0C0781A0u, kRankEasiest = 0x00F80000u;
+// Hurts an enemy: R7 the damage (a signed word)
+constexpr uint32_t kHurtEnemy = 0x0C084F10u;
+// The item maker's test for an extend: the Zan counter (kZan less kZanLess) over kExtendZan goes on to kExtendDue (the
+// rank's part of the test), else to kNoExtend, the counter in R2
+constexpr uint32_t kExtendDue = 0x0C082ADEu, kNoExtend = 0x0C082AF0u, kExtendZan = 2500;
+// An item carrier shot down (0x0C086BC0), back from its number from 0 to 5 (R0): 4 and 5 leave no item
+constexpr uint32_t kCarrierRoll = 0x0C086BF6u;
+// An item taken by the player in R4, a routine for each kind (a table of 32 bytes a kind at 0x0C1087F4, its word at
+// +16; kind 3, 0x0C084700, is the extend). (0x0C082060, whose end at 0x0C0820B0 Japhei's port took for this, is an
+// item gone off the screen: it is what puts the medals back to 100)
+constexpr uint32_t kTakeShot = 0x0C082C60u, kTakeOption = 0x0C083060u, kTakeMedal = 0x0C082F10u,
+                   kTakeRose = 0x0C0847B0u;
+// A player (R9) given a new game's ships, or a continue's; not the attract show's
+constexpr uint32_t kPlayerBegins = 0x0C07F7F0u;
+// A ship lost and counted, by the player in R8
+constexpr uint32_t kShipLost = 0x0C07EB90u;
+// The ship hit; the ship's update, each frame; and what releases a Rose Cracker: the player in R4
+constexpr uint32_t kShipHit = 0x0C080DD0u, kShipUpdate = 0x0C080BA0u, kFireRoseCracker = 0x0C0984B0u;
+// Bits of a player's record's first long: a ship in play; and that ship hit and falling (180 frames, then it is
+// counted)
+constexpr uint32_t kInPlay = 0x40000000u, kFalling = 0x20000000u;
+// Bytes that are not 0 while the attract show's demonstration plays, and while the choice of ship shows one flying
+constexpr uint32_t kAttract = 0x0C3AE11Cu, kShow = 0x0C3B298Cu;
+// What is on the screen (bytes): 09 11 here and 07 five on, the title
+constexpr uint32_t kScreen = 0x0C453606u;
+// Memory the game leaves alone (from 0x0C04A000 to 0x0C051000: only the boot's clearing writes there, in made-up play
+// by two players, the attract show and the test menu): where the bombs are kept
+constexpr uint32_t kJaphei = 0x0C04E000u;
 
 } // namespace spelunk::pinkswts

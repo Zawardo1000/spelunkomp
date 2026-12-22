@@ -16,7 +16,7 @@ constexpr uint32_t kCredits = 0x0600B7F2u;
 // The word that says what the program is doing: 6 the player chosen, 1 a stage begun, 4 the story told, 3 a stage
 // played, 5 the map between stages, 10 the continue's count
 constexpr uint32_t kState = 0x0600BB34u;
-constexpr uint32_t kPlaying = 3, kMap = 5;
+constexpr uint32_t kPlaying = 3, kMap = 5, kBegun = 1, kContinueCount = 10;
 // State 3's routine, entered as each stage, or part of one, begins to be played
 constexpr uint32_t kPlayStage = 0x000024D4u;
 // Not 0 in a real game, 0 in the attract show's demonstrations (a byte)
@@ -38,6 +38,7 @@ constexpr uint32_t kPlayer = 0x0600B8E8u, kPlayerBytes = 0xB4; // (player 2's af
 constexpr uint32_t kFlags = 0x54;                               // (a word: 1 is playing, 0x10 is in the stage)
 constexpr int kInStage = 0x10;
 constexpr uint32_t kLifeMost = kPlayer + 0x20, kLife = kPlayer + 0x24;
+constexpr uint32_t kScore1 = kPlayer + 0x38; // (the score, a long in points: not shown in play; found 2026-12-22 by RAM dumps)
 constexpr uint32_t kMagicMost = kPlayer + 0x30, kMagic = kPlayer + 0x34;
 // The frames the player is still out of harm for, without blinking (a byte: counted down at 0x0000CC08; the word at +0x6E
 // is the same with the player blinking, which would hide it half the time if held. Over 30 it is put back to 0)

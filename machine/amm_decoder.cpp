@@ -417,9 +417,9 @@ void AmmDecoder::Synthesise(int channel, const double *subbands, int bandsUsed, 
                 out += history[(newest + 2 * p) & 15][a] * t.tap[0][j][p] + history[(newest + 2 * p + 1) & 15][b] * t.tap[1][j][p];
             }
         }
-        // (to 16 bits: half added, then the fraction dropped toward zero)
-        const double scaled = out * 32768 + 0.5;
-        pcm[j * stride] = scaled <= -32768 ? -32768 : scaled >= 32767 ? 32767 : static_cast<int16_t>(static_cast<int>(scaled));
+        // (to 16 bits: rounded to the nearest step, halves away from zero)
+        const long rounded = std::lround(out * 32768);
+        pcm[j * stride] = rounded <= -32768 ? -32768 : rounded >= 32767 ? 32767 : static_cast<int16_t>(rounded);
     }
 }
 

@@ -269,6 +269,7 @@ const launcher::Collection &launcher::describe_collection() {
                 {"toaplan2", "Toaplan 2"},
                 {"psikyo", "Psikyo 68EC020"},
                 {"psikyosh", "Psikyo SH-2"},
+                {"taitof2", "Taito F2"},
                 {"skns", "Kaneko Super Nova"},
                 {"seibuspi", "Seibu SPI"},
                 {"ssv", "Seta SSV"},

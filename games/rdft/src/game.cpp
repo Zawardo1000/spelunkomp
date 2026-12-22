@@ -157,6 +157,23 @@ const Game &ThisGame() {
         f.hitBoxes = HitBoxes;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(0, f);
+        // (the score by stage: player 1 in a game or its continue, while the attract show's steps are not running: its
+        // demonstrations score in the same record)
+        static constexpr auto playing = [](const Board &board) {
+            const uint8_t state = Byte(board, kPlayer1);
+            return Byte(board, kAttractStep) == 0 && (state == 1 || state == 2);
+        };
+        g.score = [](const Board &board) -> long long {
+            const uint32_t at = kPlayer1 + kScoreOffset;
+            const uint32_t score = static_cast<uint32_t>(Byte(board, at)) | static_cast<uint32_t>(Byte(board, at + 1)) << 8 |
+                                   static_cast<uint32_t>(Byte(board, at + 2)) << 16 | static_cast<uint32_t>(Byte(board, at + 3)) << 24;
+            return playing(board) ? static_cast<long long>(score) : -1;
+        };
+        g.stage = [](const Board &board) {
+            const int stage = Byte(board, kStageIndex), loop = Byte(board, kLoop);
+            return playing(board) && stage < kStagesPerLoop && loop < 2 ? loop * kStagesPerLoop + stage : -1;
+        };
+        g.stageNames = f.stages;
         static void (*const before)(Board &, const std::vector<int> &) = g.beforeFrame;
         g.beforeFrame = [](Board &board, const std::vector<int> &values) {
             before(board, values);

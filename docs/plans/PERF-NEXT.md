@@ -5,6 +5,13 @@ low-power CPUs): work moved to a second core, and the timing model run less ofte
 what it can save at best and in practice, bounded by the measured profiles. Frames must stay exact (the same hashes);
 an idea that cannot keep that is out.
 
+**Since then (2026-12-22):** neither idea was built. The timing model was made about twice as cheap another way, by
+working out each event's path when the translations are installed and its pipeline for the eight states it can meet it
+in: docs/SLOWDOWN.md, "The translated code's own events". The shares below are from before it, and the ceilings of
+both ideas have shrunk with the model. Like Option B it keeps
+something for each translated site. Option B was shelved for the instructions it added (+9.4% on Muchi Muchi Pork!);
+this takes 43 to 49% away, as the pipeline is no longer stepped at a site at all.
+
 ## What is measured
 
 The device numbers are the deck-perf round's (../spelunkomp-data/research/deck-perf/SHELVED.md and its printed files):

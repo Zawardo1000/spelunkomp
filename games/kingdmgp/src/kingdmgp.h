@@ -11,6 +11,13 @@ namespace spelunk::kingdmgp {
 // the copy the screen shows, made from it each frame)
 constexpr uint32_t kCredits = 0x10041D;
 
+// ---- The score by stage (found 2026-12-22 by RAM dumps of the attract show and of a long game continued) ----
+// Player 1's score (a BCD long), player 1's state (a byte: 4 in the game, its continue offer too; 0 choosing the ship,
+// 0x80 and up through the attract show and at the title) and the course raced (a byte: 0 the first, 1 the second, 2 the
+// third, past each GOAL)
+constexpr uint32_t kScore1 = 0x100546, kPlayer1State = 0x10054F, kCourse = 0x1019EE;
+constexpr int kStages = 10;
+
 // ---- Hit boxes (runtime/raizing_boxes.h; found 2026-12-16 in the game's tests) ----
 // The players' side's lists, two, this frame's and the last frame's, swapped at each frame's start (0135CC): where this
 // frame's is (a long), and its count less one (0AE5A adds an object's boxes)

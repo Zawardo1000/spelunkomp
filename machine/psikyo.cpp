@@ -6,6 +6,8 @@
 
 #include "../runtime/state.h"
 
+#include <algorithm>
+
 namespace spelunk {
 
 Psikyo::Psikyo()

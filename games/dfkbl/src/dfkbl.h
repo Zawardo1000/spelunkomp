@@ -60,4 +60,13 @@ constexpr uint8_t kNotShot = 0x80, kNotShotByKind4 = 0x02;
 // The ship's box (0x0C20E096): as Dai-Fukkatsu 1.5's, the table here, the ship's type its byte at +0xC1
 constexpr uint32_t kSafeReach = 24, kShipSizes = 0x0C489DB0u, kShipType = 0xC1, kSizesAt = 12, kSizesMode = 0, kSizesModeAt = 0;
 
+// --- The score by stage (found 2026-12-22 by RAM dumps of the attract show and of a game played) ---
+// A game is on (a byte: 1 from the ship's choice through the continue offer, a stage's end and tally too; 0 through the
+// attract show, whose demonstrations score as a game does). The game's mode (0x0C1D711F: 4 in a stage) is not it: at a
+// stage's end it is 8 and 7 for a while, as at the title and in the attract show.
+constexpr uint32_t kInGame = 0x0C1E0D67u;
+// Player 1's score: ten digit bytes, the lowest first; and the stage (a byte, 0 for the first)
+constexpr uint32_t kScore = 0x0C717468u;
+constexpr uint32_t kStage = 0x0C71762Bu;
+
 } // namespace spelunk::dfkbl

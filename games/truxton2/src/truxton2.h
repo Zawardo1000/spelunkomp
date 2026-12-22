@@ -13,6 +13,8 @@ constexpr uint32_t kGameState = 0x1002A3;
 constexpr uint32_t kCredits = 0x1002A5;
 // Player 1's ships (a word: its low byte; includes the ship flown, set from SW2 at 023482 via table 01F14A)
 constexpr uint32_t kShips = 0x100429;
+// Player 1's score in tens (a BCD long: the last digit shown is always 0; found 2026-12-22 by RAM dumps of a game)
+constexpr uint32_t kScore1 = 0x100424;
 // Player 1's bombs (a word: its low byte; 3 at start, 0234A4, decremented at 002EE0)
 constexpr uint32_t kBombs = 0x10042D;
 // The continuous scroll coordinate across all six stages (a long, 0..0xA76000; 023716, 0006B6, 0007F6)

@@ -6,6 +6,7 @@ title = "DoDonPachi SaiDaiOuJou"
 series = ["DoDonPachi"]
 released = "2012-04-20"
 developer = ["Cave"]
+publisher = ["AMI"]
 board = "cv1000"
 genre = "shmup"
 subgenre = ["vertical", "bullet-hell"]

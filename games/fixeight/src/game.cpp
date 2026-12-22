@@ -17,6 +17,9 @@ namespace {
         const uint32_t at = address & 0x3FFF;
         return static_cast<uint16_t>((board.ram[at] << 8) | board.ram[at + 1]);
     }
+    uint32_t Long(const Board &board, uint32_t address) {
+        return (static_cast<uint32_t>(Word(board, address)) << 16) | Word(board, address + 2);
+    }
     void WriteWord(Board &board, uint32_t address, uint16_t value) {
         const uint32_t at = address & 0x3FFF;
         board.ram[at] = static_cast<uint8_t>(value >> 8);
@@ -151,6 +154,14 @@ const Game &ThisGame() {
             }
             return bits;
         };
+        // (the score by stage: in a game, its ships played or its continue offer, not the attract show's)
+        static constexpr auto playing = [](const Board &board) {
+            const uint8_t state = board.ram[kPlayer1State & 0x3FFF];
+            return !(board.ram[kShow & 0x3FFF] & 0x80) && (state == 2 || state == 3);
+        };
+        g.score = [](const Board &board) -> long long { return playing(board) ? FromBcd(Long(board, kScore1)) : -1; };
+        g.stage = [](const Board &board) { return playing(board) && Word(board, kStage) < kStages ? static_cast<int>(Word(board, kStage)) : -1; };
+        g.stageNames = f.stages;
         return g;
     }();
     return game;

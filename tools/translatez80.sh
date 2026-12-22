@@ -7,7 +7,7 @@
 # the reset, the interrupts and the places in work/<game>/entries_z80.txt (computed jumps and the mode 2 interrupt's
 # vectors, noted by the runs), and the game is built with it. The translation keeps the bytes it was made from and
 # runs only while the RAM holds them (runtime/native_z80.h): a driver that differs is interpreted.
-# On Cave's 68000 board (Mazinger Z, Air Gallet) the driver is in a ROM: the 16 KB of it that are always there are
+# On Cave's 68000 board (Mazinger Z, Air Gallet) and Taito's F2 the driver is in a ROM: the 16 KB of it that are always there are
 # translated (the rest is seen a 16 KB bank at a time: left to the interpreter).
 #   tools/translatez80.sh ROMS [RUNS [FRAMES]]   (GAME=ddpdoj, B=build/$GAME; RUNS rounds of 4 runs side by side
 #   noting entries, each built with what the one before found: 2 by default; FRAMES 20000)
@@ -30,7 +30,7 @@ build() {
     ninja -C $B spelunk-headless >/dev/null
 }
 LIMIT=
-grep -q '^hardware = cave68k' games/$GAME/game.cfg && LIMIT="--limit 4000"
+grep -qE '^hardware = (cave68k|taitof2)' games/$GAME/game.cfg && LIMIT="--limit 4000"
 # (Toaplan's second board: the Z80's own ROM below 8000, its bank above)
 grep -q '^hardware = toaplan2' games/$GAME/game.cfg && LIMIT="--limit 8000"
 # (Psikyo's first boards: its ROM below 8000, or 7800 on Samurai Aces', then RAM and its bank)
