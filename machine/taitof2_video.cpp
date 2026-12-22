@@ -102,9 +102,7 @@ void TaitoF2::ReadSprite(uint32_t entry) {
     }
     const bool nextRow = how & 0x1000, nextColumn = how & 0x8000;
     r.y = static_cast<uint16_t>((nextRow ? r.y + r.rows : r.baseY) & 0xFFF);
-    if (!nextRow) {
-        r.rowFrom = 0;
-    }
+    // (what a tile's rows leave of the count goes on into the next tile, whatever it is: the chip never clears it)
     if (nextColumn) {
         r.x = static_cast<uint16_t>((r.x + r.columns) & 0xFFF);
     } else if (!(how & 0x4000)) {
@@ -114,10 +112,10 @@ void TaitoF2::ReadSprite(uint32_t entry) {
         r.colour = static_cast<uint8_t>(how);
     }
     // (a tile below another of its column starts where the column did; one that starts a column carries on from the last)
-    if (starts) {
-        r.columnFrom = r.columnNext = 0;
-    } else if (nextColumn) {
+    if (nextColumn) {
         r.columnFrom = r.columnNext;
+    } else if (starts) {
+        r.columnFrom = r.columnNext = 0;
     }
     Sprite &s = m_reading[entry];
     s = {static_cast<uint16_t>(r.control & 0x1000 ? 0 : m_sprites[at] & 0x1FFF), r.x, r.y, r.zoomX, r.zoomY, r.columnFrom, r.rowFrom, r.colour,

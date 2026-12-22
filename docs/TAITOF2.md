@@ -34,10 +34,27 @@ Donlon; read for its facts, no code copied), not from MAME:
 - The sprite chip then reads its list, an entry every 19 microseconds, and the sprites it read are shown in the next
   frame. A game that writes its list late in the frame has some of it shown a frame later than the rest, as on the board.
 - The layers are drawn as the beam passes, from what their RAM and registers hold then.
-- The 68000 waits for the layers' RAM (one turn every 8 pixels), the sprites' (a turn every 256 ticks of the video clock)
-  and the palette's; its work RAM and its program do not make it wait.
+- The 68000 waits for the layers' RAM (one turn every 8 pixels), the sprites' (once a pixel, but for the first 36 of each
+  256 ticks, as the chip reads an entry) and the palette's (always one cycle); its work RAM and its program do not make it
+  wait.
+- What zooming a sprite tile's rows leaves of the count goes on into the next tile drawn, whatever it is: a zoomed sprite
+  can stand a line higher or lower for what was drawn before it.
 
-COMPARED
+This was compared with the core run in Verilator (its program ROM's own waits taken out, as they are the MiSTer's memory's
+and not the board's), from power on into the first stage, with the same presses:
+
+- The 68000's accesses to the layers' RAM, the sprites' and the palette, logged with the cycle each began and ended: in 21
+  frames of the start-up, about 97 in 100 wait exactly as long here, and nearly all the rest one cycle more or less.
+- The picture, every 50 frames from power on (the self-test, the title, the take-off, the first stage): the same, pixel for
+  pixel, to the 1,300th.
+- Work RAM at the end of each frame: the same to the 1,268th but for 30 to 80 of its 32,768 words, which are the tasks'
+  stacks, timers, and the random number (0x107B2C). The game steps that number each time round the loop it waits for the
+  next frame in, so it follows how many cycles are left over to the last few, and it is not the core's from the 279th
+  frame on. In the 1,269th an enemy first goes by it, and the runs part there.
+- With the core's random number put in each frame and nothing else, the pictures of the 1,350th and 1,400th are the same
+  too.
+
+Later in the game, two players and the sound have not been compared with it.
 
 The sound chip's own timing (its busy time, its FM channels' levels) is ymfm's and has not been compared with a board.
 Not done: turning the picture over (the cabinet switch for a table), and the service mode's screens have not been looked at.
