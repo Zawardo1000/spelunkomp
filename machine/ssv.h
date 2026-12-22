@@ -78,7 +78,7 @@ public:
     std::vector<uint8_t> dspProgram, dspData; // the ST010's (0x10000 and 0x1000 bytes; none on boards without one)
     // The board as the game has it (game.cfg: ssv_ram, ssv_rom, ssv_width, ssv_line0_irq)
     uint32_t ramSize = 0x10000, romBase = 0xc00000;
-    int screenWidth = 352;
+    int screenWidth = kWidth;
     bool line0Irq = false;
     // Tiles made into pixels, once after loading
     void Decode();
@@ -92,6 +92,9 @@ public:
     void *onInputReadContext = nullptr;
     // The DIP switches as the ports read them (0: on): DSW1, DSW2
     uint16_t dips[2] = {0xFF, 0xFE};
+    // Switches a feature turns on as the game reads them, the settings left as they are (Twin Eagle II's free play):
+    // the bits read as 0. Set before each frame by the game's features, and so not kept with the state
+    uint16_t dipsOn[2] = {0, 0};
 
     // One frame (60.19 Hz): 262 lines of 16 MHz / 60.18672 / 262 cycles, the picture drawn at line 240 and the
     // vertical blank's interrupt raised there
@@ -100,7 +103,13 @@ public:
     static constexpr double kCpuHz = 16000000.0;
     static constexpr int kLines = 262, kVisible = 240;
     uint64_t frame = 0;
+    // (the picture's width: game.cfg's screen_width, for a game whose board shows less than Storm Blade's 352: Twin
+    // Eagle II's 336)
+#ifdef SPELUNK_SCREEN_WIDTH
+    static constexpr int kWidth = SPELUNK_SCREEN_WIDTH, kHeight = 240;
+#else
     static constexpr int kWidth = 352, kHeight = 240;
+#endif
     // The picture on show: 352 x 240, 32 bits a pixel, red in the low byte (beyond screenWidth: black)
     void Picture(uint32_t *out) const;
     // The sound made since the last call: mono 16 bits
