@@ -85,7 +85,7 @@ namespace detail {
         // (the buttons: every game.cfg's)
         for (const char *button : {"Shot", "Bomb", "Full auto", "Rapid", "Hyper", "Special", "Formation", "Charge", "Option", "Phantom",
                                    "Dragon", "Beam", "Laser", "Sword", "Capture", "Choose magic", "Special attack", "Kakusei",
-                                   "Guard barrier", "Lard attack", "Shot left", "Shot right", "Rapid shot", "Button B", "Button C",
+                                   "Guard barrier", "Lard attack", "Shot left", "Shot right", "Rapid shot", "Weapon", "Button B", "Button C",
                                    "Button 3"}) {
             Compose("Autofire: {}", {button});
             Compose("While {1} is held, it is pressed and let go again and again, this many times a second (on the board's frames: "
@@ -132,6 +132,15 @@ namespace detail {
                                  "the lard meter as a number (104 full)"}) {
             Compose("The counters the game keeps and does not show, read from its memory as it plays. Shown down the left or the right "
                     "of the picture, clear of the game's own counters on the other: {}.", {what});
+        }
+        // (CRT output's, recomp-common/arcade_sdl.h: each board's lines and rate, as port/hw_*.h have them; a board not
+        // here has it in English)
+        for (const char *lines : {"224", "240"}) {
+            for (const char *rate : {"60.018", "57.445", "59.186", "59.923", "60.000", "53.990", "59.597", "60.187", "59.411"}) {
+                Compose("For a 15 kHz CRT (CRT Emudriver on Windows, or a 15 kHz desktop): full screen at the board's {} lines and {} "
+                        "Hz, the mode made as the game starts on Windows. TV or Arcade monitor: which ranges to use.",
+                        {lines, rate});
+            }
         }
         for (const char *what : {"the four hidden ships (Gain, Chitta, Miyamoto and Bornnam) on the select screen", "Strong Style",
                                  "the Type-B ship and Strong Style", "follett, Rosa and the canyon's extra stage", "Ultra mode",
