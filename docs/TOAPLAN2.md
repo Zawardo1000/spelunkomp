@@ -321,6 +321,20 @@ describes it, read as documentation.
   (clearing the player hit bit at 006A30 without SW2 bit 6's debug shortcuts), Bombs never run out (`102A6F`: held at
   `0x0C` bomb item) and Ships never run out (`1003E9`: kept at 3), and Hit boxes: read at the game's own hit test
   (00431E) for ships, enemy bullets, enemies/bosses/ground targets, player shots, and active bombs.
+- **Respawn in place** (games/dogyuun/src/respawn.cpp, by Japhei, from their port of Dogyuun; the Game page, off unless
+  chosen): a ship lost, or a game continued, goes on where it is instead of from the last checkpoint. The game has the
+  way for it already, for two players, and Japhei's four places send a player alone (1003CB bit 6) that way too: a
+  ship lost with ships left (0650: to 067E), the last one (06C0: on at 06C2, CONTINUE? over the game going on), the hit
+  (7A04: to 32A6, the player's task ended without the fade and restart) and a continue taken (0D16: the middle text
+  erased, 2E02, then the two players' resume at 0D22 instead of the restart at 0D50). One more here: when the countdown
+  runs out, the two players' game over (076E: on at 0772), which ends the stage's tasks; without it a game started at
+  once from the title after such a game over found them still running and stayed black. Each hook acts only where the
+  board's branch would go the other way, so a two-player game is the board's, cycle for cycle; the attract show
+  (1003C7 bit 7) is left alone. A held button runs the countdown five times as fast, as it does for two players.
+  Checked: off, the same as the board alone frame by frame; on, translated and interpreted alike (check68k, 9,000
+  frames with deaths and continues); a two-player game the same on and off; from stages 1, 4, 7 and 10, 30,000 frames
+  of dying (63 to 75 ships lost, 21 to 24 continues) with no trip back to a checkpoint; a new game after a game over;
+  online with the host's option on.
 - **Checked**: the translated program against the interpreter over 7,000 frames of the recipe's play; attract show
   against MAME (notice and "presented by toaplan" screens 0/76,800 differing pixels); all ten stage starts and boss
   trips; hit boxes read at 00431E explaining a real bullet hit, free play, out of harm, and endless bombs/ships.

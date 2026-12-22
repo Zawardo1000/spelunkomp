@@ -59,4 +59,20 @@ constexpr uint32_t kShotCount = 66;
 
 constexpr uint32_t kBombRec = 0x10149A;
 
+// Respawn in place (respawn.cpp, by Japhei): the places the two players' way is taken for one
+constexpr uint8_t kStateDemo = 0x80;            // (kGameState's bit: the attract show's demonstration)
+constexpr uint32_t kShipLost = 0x000650;        // beq $67E: a ship lost, ships left, alone (restart) or not
+constexpr uint32_t kShipLostCoop = 0x00067E;
+constexpr uint32_t kLastShipLost = 0x0006C0;    // bne $732: the last ship lost, alone
+constexpr uint32_t kLastShipLostNext = 0x0006C2;
+constexpr uint32_t kShipHitEnd = 0x007A04;      // beq $32A6: the hit, alone (fade, restart) or not
+constexpr uint32_t kShipHitCoop = 0x0032A6;
+constexpr uint32_t kContinued = 0x000D16;       // btst #6,d6; bne $D50: a continue taken, alone (restart) or not
+constexpr uint32_t kContinueCoop = 0x000D22;
+constexpr uint32_t kPlayerFlags = 0x1003CB;     // (bit 6: one player alone; 0x5(a5) at the places above)
+constexpr uint8_t kAloneBit = 0x40;             // (also in d6 at the continue)
+constexpr uint32_t kClearMiddleText = 0x002E02; // the middle text area erased (CONTINUE? and its count)
+constexpr uint32_t kGameOver = 0x00076E;        // bne $53C: the game over, alone (its restart already ended it all)
+constexpr uint32_t kGameOverCoop = 0x000772;    // the two players' game over: the stage's tasks ended (3D7E, 0780)
+
 } // namespace spelunk::dogyuun
