@@ -28,6 +28,9 @@ constexpr int kBombStockMost = 4, kBombGaugeFull = 0x28;
 // lost takes one, 028DD4, unless there are 6 or more, the setting's Infinite; at 0 the next ship lost ends the game,
 // 028E20)
 constexpr uint32_t kShips = kPlayer1 + 0xEE;
+// The score, a long in points (+0xD4: found 2026-12-21, the long of a game played that held the score shown; 0 from
+// a new game, and kept through the continue offer)
+constexpr uint32_t kScore = kPlayer1 + 0xD4;
 // The frames the ship is still out of harm for (+0xF0: 0xF0 as a new ship comes in, 000EA2, less one a frame, 028A1E;
 // 0xFF from a hit until the next ship, not counted). The hit test passes the ship by while it is not 0 (028ECC); while
 // it counts, its bit 1 picks the ship's look, the blink (028A34: 0 the ship's own). Found: the record's bytes read

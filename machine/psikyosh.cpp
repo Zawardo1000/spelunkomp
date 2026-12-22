@@ -418,7 +418,6 @@ void PsikyoSh::Serialize(Archive &ar) {
 }
 
 void PsikyoSh::KeepNow(bool, int which) {
-    m_keptSound[which] = sound.size();
     m_kept[which].clear();
     Archive ar(m_kept[which], true);
     Serialize(ar);
@@ -430,10 +429,6 @@ void PsikyoSh::PutBack(int which, bool) {
     }
     Archive ar(m_kept[which], false);
     Serialize(ar);
-    // (the sound made since it was kept is dropped: the frames run from there again make it again)
-    if (sound.size() > m_keptSound[which]) {
-        sound.resize(m_keptSound[which]);
-    }
 }
 
 void PsikyoSh::SetAside(Aside &to) {

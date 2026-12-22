@@ -45,7 +45,7 @@
 #include "../runtime/hit_boxes.h"
 #include "../runtime/romset.h"
 #include "../runtime/score_table.h"
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
 #include "../runtime/todays_ranking.h"
 #endif
 #include "../runtime/state.h"
@@ -62,7 +62,8 @@
 #include "shading.h"
 #include "sound_filter.h"
 #include "state_file.h"
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI)
+#include "state_saver.h"
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
 #include "soundtrack.h"
 #endif
 #include "gadgets.h"
@@ -73,7 +74,9 @@
 #ifdef __ANDROID__
 #include "android.h"
 #endif
-#if defined(SPELUNK_SEIBUSPI)
+#if defined(SPELUNK_SSV)
+#include "hw_ssv.h"
+#elif defined(SPELUNK_SEIBUSPI)
 #include "hw_seibuspi.h"
 #elif defined(SPELUNK_PSIKYOSH)
 #include "hw_psikyosh.h"
@@ -264,7 +267,7 @@ const std::vector<HitBox> &ShownHitBoxes(const Board &board) {
     now.frame = board.frame;
     now.boxes.clear();
     ThisGame().hitBoxes(board, now.boxes);
-#if defined(SPELUNK_SH2) || defined(SPELUNK_SEIBUSPI)
+#if defined(SPELUNK_SH2) || (defined(SPELUNK_SEIBUSPI) || defined(SPELUNK_SSV))
     const uint64_t picLag = Hw::kPictureLag;
 #elif defined(SPELUNK_PGM)
     const uint64_t picLag = Hw::kPictureLag; // (One frame less rests while the boxes are shown: beforeFrame)
@@ -1079,7 +1082,7 @@ int main(int argc, char **argv) {
     }
     bool scoresOff = false; // (in an online match)
     bool replayShown = false; // (a replay playing: the board is the replay's, and nothing of it is kept)
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
     // ... and today's ranking made the kept one's (the Board page's choice: runtime/todays_ranking.h), not after a
     // save state is loaded until the next reset (todaysHeld)
     TodaysRanking todays;
@@ -1104,7 +1107,7 @@ int main(int argc, char **argv) {
         if (scores.Any() && !scoresOff) {
             scores.BeforeFrame(hw.ScoreRam(scoreBase), scoreBase);
         }
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
         if (todays.Any() && todaysAt < features.size() && features[todaysAt] && !scoresOff && !replayShown && !todaysHeld) {
             todays.BeforeFrame(*board);
         }
@@ -2010,7 +2013,7 @@ int main(int argc, char **argv) {
     uint32_t audioRate = 0;
     const bool audioLog = getenv("SPELUNK_AUDIO_LOG") != nullptr;
     // (the Sound page's Sound filter, port/sound_filter.h: on what is played only, as it is handed to SDL)
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
     static_assert(port::Soundtrack::kRate == Ymz770::kMusicRate);
     port::Soundtrack soundtrack;
     const size_t soundtrackAt = FeatureIndex("soundtrack");
@@ -2246,8 +2249,13 @@ int main(int argc, char **argv) {
         snprintf(words, sizeof words, "%d  %d:%02d  %s", slot, seconds / 60, seconds % 60, stamp);
         return std::string(words);
     };
+    // (the board copied here; compressed and written by the saver's thread, so the game does not stand still for it:
+    // port/state_saver.h. One that could not be written is said when it is known: stateResults)
+    port::StateSaver stateSaver;
+    size_t stateSize = 0; // (the last one's: its room made at once)
     auto saveState = [&](int slot) {
         std::vector<uint8_t> data;
+        data.reserve(stateSize + stateSize / 16);
         Archive ar(data, true);
         uint64_t length = stateHeader.size();
         ar.Pod(length);
@@ -2255,20 +2263,7 @@ int main(int argc, char **argv) {
         ar.Bytes(header.data(), header.size());
         hw.BeforeSave();
         board->Serialize(ar);
-        std::vector<uint8_t> packed;
-        if (!PackState(data, packed)) {
-            return false;
-        }
-        const std::string path = statePath(slot), temp = path + ".new";
-        FILE *f = OpenFile(temp, "wb");
-        if (!f) {
-            return false;
-        }
-        const bool wrote = fwrite(packed.data(), 1, packed.size(), f) == packed.size();
-        fclose(f);
-        if (!wrote || !ReplaceFileWith(temp, path)) {
-            return false;
-        }
+        stateSize = data.size();
         stateScores[slot] = gadgets.Scores();
         // (beside it, what the menu says of the slot: the stage and score, and the picture as the player sees it)
         std::string where;
@@ -2289,13 +2284,22 @@ int main(int argc, char **argv) {
         int w = 0, h = 0;
         canvasSize(w, h);
         TurnTo(screen.data(), turnNow(), w, h, turned);
-        recomp::slots::Write(path, where, turned.data(), w, h, w, recomp::slots::Pixels::Abgr);
-        return true;
+        port::StateSaver::Job job;
+        job.slot = slot;
+        job.path = statePath(slot);
+        job.state = std::make_shared<const std::vector<uint8_t>>(std::move(data));
+        job.where = std::move(where);
+        job.screen = std::move(turned);
+        job.width = w;
+        job.height = h;
+        stateSaver.Save(std::move(job));
     };
     auto loadState = [&](int slot) {
         aheadForget(); // (frames run ahead are not the state's)
         std::vector<uint8_t> data;
-        if (!ReadWholeFile(statePath(slot), data) || !UnpackState(data)) {
+        if (const port::StateSaver::Bytes waiting = stateSaver.Waiting(statePath(slot))) {
+            data = *waiting; // (saved a moment ago, its file not written yet)
+        } else if (!ReadWholeFile(statePath(slot), data) || !UnpackState(data)) {
             return false;
         }
         Archive ar(data, false);
@@ -2321,7 +2325,7 @@ int main(int argc, char **argv) {
         if (scores.Any()) {
             scores.PutOver(hw.ScoreRam(scoreBase), scoreBase);
         }
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
         todaysHeld = true; // (the state's ranking, as it was saved)
 #endif
         hw.AfterLoad();
@@ -2588,7 +2592,7 @@ int main(int argc, char **argv) {
                 return;
             }
             (attract && attractOff(i) ? attractOwn[i] : features[i]) = v;
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
             if (i == soundtrackAt || i == musicAt || i == effectsAt) {
                 setMusic();
             }
@@ -2957,6 +2961,8 @@ int main(int argc, char **argv) {
         const uint32_t heldBefore[3] = {board->inputs[0], board->inputs[1], board->system};
         const uint32_t *forcedBefore = controls.forced;
         controls.forced = these;
+        // (the look's frame unheard: boards that hold their sound in a trade make none; the others' is taken off)
+        const size_t lookSound = hw.Sound().size();
         hw.LookIn(way);
         board->inputs[0] = these[0];
         board->inputs[1] = these[1];
@@ -2965,6 +2971,9 @@ int main(int argc, char **argv) {
         beforeFrame();
         hw.LookFrame(step % 2);
         hw.LookOut(way);
+        if (hw.Sound().size() > lookSound) {
+            hw.Sound().resize(lookSound);
+        }
         controls.forced = forcedBefore;
         controls.readThisFrame = false;
         board->inputs[0] = heldBefore[0];
@@ -3055,7 +3064,7 @@ int main(int argc, char **argv) {
         ownMenuRow(); // (the presets there now)
         shaderSettingsRows(); // (the preset drawing now's settings)
         replaySlotRow();
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
         for (size_t at = 0; at < rowFeature.size(); ++at) {
             if (rowFeature[at] == soundtrackAt) {
                 const int tune = board->sound.SequencePlaying(0), stage = musicStage();
@@ -3454,11 +3463,8 @@ int main(int argc, char **argv) {
     auto handleChosen = [&](const recomp::Menu::Chosen &chosen) {
         switch (chosen.kind) {
         case recomp::Menu::Chosen::Save:
-            if (saveState(menu.Slot())) {
-                menu.Close();
-            } else {
-                menu.Note("The state could not be saved.");
-            }
+            saveState(menu.Slot());
+            menu.Close();
             break;
         case recomp::Menu::Chosen::Load:
             if (loadState(menu.Slot())) {
@@ -3589,7 +3595,7 @@ int main(int argc, char **argv) {
         if (LoadSet(romFolder, config, *fresh, why)) {
             saveScores();
             scores.BoardMade();
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
             todaysHeld = false;
 #endif
             hw.CarryOver(*fresh);
@@ -4682,14 +4688,28 @@ int main(int argc, char **argv) {
         };
         const int slot = menu.Slot();
         if (press & recomp::kStateSave) {
-            const bool saved = saveState(slot);
+            saveState(slot);
             menu.ForgetSlots();
-            say(saved ? "STATE SAVED  SLOT " + std::to_string(slot) : "STATE NOT SAVED");
+            say("STATE SAVED  SLOT " + std::to_string(slot));
         } else if (press & recomp::kStateLoad) {
             say(loadState(slot) ? "STATE LOADED  SLOT " + std::to_string(slot) : "NO STATE IN SLOT " + std::to_string(slot));
         } else if (press & (recomp::kStateSlotPrev | recomp::kStateSlotNext)) {
             menu.SetSlot(slot + (press & recomp::kStateSlotNext ? 1 : -1));
             say(upper(menu.SlotLine(menu.Slot())));
+        }
+    };
+    // (the states written since the last look: what the menu says of their slots read again, and one that could not be
+    // written, a full disk's, said)
+    auto stateResults = [&]() {
+        for (const port::StateSaver::Result &result : stateSaver.Results()) {
+            menu.ForgetSlots();
+            if (!result.saved) {
+                stateScores.erase(result.slot);
+                say("STATE NOT SAVED");
+                if (menu.IsOpen()) {
+                    menu.Note("The state could not be saved.");
+                }
+            }
         }
     };
     // The mouse pointer hidden while it is still (recomp-common's idle_cursor.h), kept while something takes the mouse
@@ -4932,6 +4952,7 @@ int main(int argc, char **argv) {
             if (statePress && !net && !menu.IsOpen()) {
                 stateKey(statePress);
             }
+            stateResults();
         }
         // (what the game's buttons are before the menu's are asked: a press that closes it is not among the last frame's)
         const uint32_t heldBefore[2] = {menu.IsOpen() ? controls.HostBits(0) : 0u, menu.IsOpen() ? controls.HostBits(1) : 0u};
@@ -5481,7 +5502,7 @@ int main(int argc, char **argv) {
             }
         }
 
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
         setMusic(); // also picks up Reset all options and the player's settings after a match
 #endif
         setTiming();
@@ -5868,6 +5889,7 @@ int main(int argc, char **argv) {
             aheadForget();
         }
         bool aheadBegun = false;
+        size_t aheadSound = 0; // (the sound before the frames ahead: theirs is never heard)
         if (keepAhead) {
             // (the frames ahead run as the game's own, each kept before it is run, and the board left at the last:
             // aheadKept. Those still ahead from the last frame are kept as they are: their controls are these)
@@ -5877,6 +5899,7 @@ int main(int argc, char **argv) {
         } else if (ahead > 0) {
             uint16_t netShown[2] = {};
             if (!netOn || net->ShownFrame(netShown)) {
+                aheadSound = hw.Sound().size();
                 hw.BeginAhead();
                 aheadBegun = true;
                 for (int i = 0; i < ahead; i++) {
@@ -6116,6 +6139,9 @@ int main(int argc, char **argv) {
         }
         if (aheadBegun) {
             hw.EndAhead();
+            if (hw.Sound().size() > aheadSound) {
+                hw.Sound().resize(aheadSound);
+            }
         }
         // (run-ahead's Auto: its level for the frames from the next on, from this frame's time, port/auto_ahead.h. Only
         // here, between frames: the frames still ahead are kept or put back at the next as at a change in the menu)
@@ -6476,9 +6502,11 @@ int main(int argc, char **argv) {
                                     }
                                 }
                                 bool amendAheadBegun = false;
+                                size_t amendSound = 0;
                                 if (ahead > 0) {
                                     uint16_t netShown[2] = {};
                                     if (!netOn || net->ShownFrame(netShown)) {
+                                        amendSound = hw.Sound().size();
                                         hw.BeginAhead();
                                         amendAheadBegun = true;
                                         for (int i = 0; i < ahead; i++) {
@@ -6506,6 +6534,9 @@ int main(int argc, char **argv) {
                                 presentPicture();
                                 if (amendAheadBegun) {
                                     hw.EndAhead();
+                                    if (hw.Sound().size() > amendSound) {
+                                        hw.Sound().resize(amendSound);
+                                    }
                                 }
                                 boardNsSeen = boardTime.ns;
                                 boardCountSeen = boardTime.count;
@@ -6590,6 +6621,7 @@ int main(int argc, char **argv) {
     saveKept();
     saveFlash(true);
     saveScores();
+    stateSaver.Flush();
     gadgets.Over();
     saveBests();
     if (inputs) {

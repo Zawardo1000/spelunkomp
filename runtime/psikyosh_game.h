@@ -77,6 +77,35 @@ inline shmup::Facts TrainingFacts(const Places &places) {
     return f;
 }
 
+// The score by stage (port/gadgets.h): player 1's score, a long in points 4 bytes after the ships (found 2026-12-21 in
+// Strikers 1945 II, Gunbird 2 and Dragon Blaze: the long of a game played that held the score shown), and the stage's
+// number, while a player's game is on: the state is 0 all through the attract show (its demonstrations' scores
+// too) and 2 from a game's end; 9 or 8 the ship chosen, 1 a stage begun, 10 played, 8 between stages
+inline void AddScoreByStage(Game &g) {
+    auto playing = [](const Board &board) {
+        const uint32_t at = g_places->state & (SH3::kRamSize - 1);
+        const uint32_t state = static_cast<uint32_t>(board.ram[at] << 24 | board.ram[at + 1] << 16 | board.ram[at + 2] << 8 | board.ram[at + 3]);
+        return state != 0 && state != 2;
+    };
+    static bool (*const isPlaying)(const Board &) = playing;
+    g.score = [](const Board &board) -> long long {
+        if (!isPlaying(board)) {
+            return -1;
+        }
+        const uint32_t at = (g_places->ships + 4) & (SH3::kRamSize - 1);
+        return static_cast<long long>(static_cast<uint32_t>(board.ram[at] << 24 | board.ram[at + 1] << 16 | board.ram[at + 2] << 8 | board.ram[at + 3]));
+    };
+    g.stage = [](const Board &board) {
+        return isPlaying(board) ? static_cast<int>(board.ram[g_places->stage & (SH3::kRamSize - 1)]) : -1;
+    };
+    g.stageFollowed = false; // (the first stages come in a shuffled order: the number is not which stage is there)
+    // ("1-1" to "2-7": the place in the game, as the training features name it)
+    g.stageNames.clear();
+    for (int i = 0; i < g_places->stagesPerLoop * 2; i++) {
+        g.stageNames.push_back("Stage " + std::to_string(i / g_places->stagesPerLoop + 1) + "-" + std::to_string(i % g_places->stagesPerLoop + 1));
+    }
+}
+
 // --- The hit boxes ---
 // The games count positions in the picture as it stands up: across from its left, and up from its bottom.
 

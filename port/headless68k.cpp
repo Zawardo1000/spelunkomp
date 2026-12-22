@@ -32,8 +32,9 @@
 //   --ram-follow FILE:ADDRESS[:BYTES]  (measurement) at each frame's start the bytes at ADDRESS set as another
 //                                      --ram-log (a reference's) has them then: e.g. DoDonPachi's random index 101272,
 //                                      which its idle loop advances, so that spare time does not part the two runs
-//   --ram-log FILE                     work RAM (64 KB, as the 68000 sees it) after every frame, one after another:
-//                                      the format of the FPGA core's harness (docs/ACCURACY.md), to compare frame by frame
+//   --ram-log FILE[:EVERY]             work RAM (64 KB, as the 68000 sees it) after every frame, one after another:
+//                                      the format of the FPGA core's harness (docs/ACCURACY.md), to compare frame by
+//                                      frame (EVERY: after every EVERY-th frame only, for long runs searched by hand)
 //   --dump-program FILE                the program as the CPU sees it (what tools/m68k/recomp.py translates)
 //   --press FRAME:COUNT:BITS[:PLAYER]  a player's inputs (machine/inputs.h's kIn bits) held for COUNT frames
 //   --system FRAME:COUNT:BITS          the coin, start and service switches (kSys bits)
@@ -120,6 +121,7 @@ int main(int argc, char **argv) {
     std::map<uint64_t, std::string> shots, dumps, z80Dumps, saveStates;
     std::vector<Held> held;
     std::string frameLog, ramLog;
+    unsigned long long ramEvery = 1;
     double frameLines = 0, blankLines = 0;
     uint64_t startCycle = 0;
     std::string ymzTicks;
@@ -189,6 +191,11 @@ int main(int argc, char **argv) {
             frameLog = next();
         } else if (a == "--ram-log") {
             ramLog = next();
+            if (const size_t colon = ramLog.rfind(':'); colon != std::string::npos && colon > 0 &&
+                ramLog.find_first_not_of("0123456789", colon + 1) == std::string::npos && colon + 1 < ramLog.size()) {
+                ramEvery = std::max(1ull, strtoull(ramLog.c_str() + colon + 1, nullptr, 10));
+                ramLog.resize(colon);
+            }
         } else if (a == "--ram-follow") {
             const std::string v = next();
             const size_t colon = v.find(':');
@@ -532,7 +539,7 @@ int main(int argc, char **argv) {
                     static_cast<unsigned long long>(board->cpu.spins - spinsBefore));
             spinsBefore = board->cpu.spins;
         }
-        if (ramOut) {
+        if (ramOut && done % ramEvery == 0) {
             // (as the bus had it at the blank: an instruction it fell inside has not made its late writes yet)
             const std::vector<uint8_t> ram = board->cpu.RamAt(done * board->frameCycles);
             fwrite(ram.data(), 1, ram.size(), ramOut);

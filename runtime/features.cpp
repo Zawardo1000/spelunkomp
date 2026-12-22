@@ -87,7 +87,7 @@ namespace {
              0, {}},
             // (one_frame_less: machine/cave68k.cpp, sprites latched and layers drawn at the end of the frame;
             // machine/igs023.h, the list just latched drawn; machine/blitter.h, the window just drawn shown)
-#if !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI)
+#if !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
             // (not on Psikyo's SH-2 boards: their picture is the frame's own already, nothing to take off)
             {"one_frame_less", kInputLatencyPage, "One frame less (experimental)",
 #if defined(SPELUNK_PGM)
@@ -259,7 +259,7 @@ namespace {
              "are run unseen and unheard, as fast as the machine goes, and the picture comes with the title. Nothing of the "
              "game is changed, only not shown. The whole boot: shown as the board does it.",
              0, {"Straight to the title", "The whole boot"}},
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
             {"soundtrack", "Sound", "Music",
              "Your MP3s: in the music folder beside this game's settings.ini, name each file tune-N.mp3. "
              "For just one stage use tune-N-stage-S.mp3. A missing track plays the original music.",
@@ -424,7 +424,7 @@ const std::vector<recomp::FeatureInfo> &AllFeatures() {
             // (Follow the stage: where the game's facts say the stage played and it has pictures of two stages or more.
             // There it is the first choice, the default, and the choices are kept by name (side_art_picture_id): the
             // numbers of before are read as they were, but for 0, which was the default and is read as the default now)
-            if (stages >= 2 && ThisGame().stage) {
+            if (stages >= 2 && ThisGame().stage && ThisGame().stageFollowed) {
                 pick.choices.insert(pick.choices.begin(), "Follow the stage");
                 pick.description = "Which picture: Follow the stage, the stage's own picture while it is played (the game's "
                                    "order between them); as the game has them (the first on the left, the second on the "

@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Tommy McLeroy and Japhei. Part of spelunkomp.
+// Storm Blade: the game's own features (free play and the training features, from its facts: runtime/shmup.h; and
+// Japhei's continue in the final stage, from his Storm Blade port).
+#include "../../../runtime/shmup.h"
+#include "stmblade.h"
+
+#include <algorithm>
+
+namespace spelunk {
+
+namespace {
+    using namespace stmblade;
+
+    uint8_t Byte(const Board &board, uint32_t address) {
+        return board.ram[address & (board.ram.size() - 1)];
+    }
+    int16_t Signed(const Board &board, uint32_t address) {
+        return static_cast<int16_t>(Byte(board, address) | Byte(board, address + 1) << 8);
+    }
+    uint32_t Dword(const Board &board, uint32_t address) {
+        return Byte(board, address) | Byte(board, address + 1) << 8 | Byte(board, address + 2) << 16 |
+               static_cast<uint32_t>(Byte(board, address + 3)) << 24;
+    }
+    // (the program's, as the V60 sees it from C00000)
+    uint32_t ProgramDword(const Board &board, uint32_t address) {
+        const size_t at = (address - board.romBase) & (board.program.size() - 1);
+        return board.program[at] | board.program[at + 1] << 8 | board.program[at + 2] << 16 |
+               static_cast<uint32_t>(board.program[at + 3]) << 24;
+    }
+    int16_t ProgramSigned(const Board &board, uint32_t address) {
+        const size_t at = (address - board.romBase) & (board.program.size() - 1);
+        return static_cast<int16_t>(board.program[at] | board.program[at + 1] << 8);
+    }
+
+    // --- In play: a player's ship flies (the attract show's records say so too, with no player in the game) ---
+    bool Flown(const Board &board) {
+        const uint8_t playing = Byte(board, kPlaying);
+        return ((playing & 1) && Byte(board, kPlayer1 + kStateOffset) == kFlying) ||
+               ((playing & 2) && Byte(board, kPlayer1 + kPlayerSize + kStateOffset) == kFlying);
+    }
+
+    // --- A game begun at a later stage ---
+    // As a new game's first stage begins (its place 0, the game played) its place is put at the stage chosen: the
+    // game takes the stage from its order there, as at the end of the stage before
+    bool ToStage(Board &board, int stage) {
+        if (Byte(board, kPosition) != 0 || !(Byte(board, kPlaying) & 3)) {
+            return false;
+        }
+        board.ram[kPosition] = static_cast<uint8_t>(stage);
+        return true;
+    }
+
+    // --- The boss: its tune playing, or the carrier there ---
+    bool BossOn(const Board &board) {
+        const uint32_t tune = Dword(board, kTune);
+        for (uint32_t boss : kBossTunes) {
+            if (tune == kTunes + ProgramDword(board, kTunes + boss * 8 + 4)) {
+                return true;
+            }
+        }
+        return Byte(board, kStage) == kCarrierStage && static_cast<uint16_t>(Signed(board, kStageTime)) >= kCarrierTime;
+    }
+
+    // --- Out of harm: the game's collisions with the ship let through, as a ship just come in has them ---
+    bool g_safe = false;
+    void OutOfHarm(Board &, bool on) {
+        g_safe = on;
+    }
+
+    // --- Japhei's continue in the final stage ---
+    bool g_finalContinue = false;
+
+    void InstallHooks(Board &board) {
+        board.cpu.SetHook(kBodiesTest, [](V60 &cpu, void *) {
+            if (g_safe) {
+                cpu.SetPc(kBodiesDone);
+            }
+        }, nullptr);
+        board.cpu.SetHook(kBulletHit, [](V60 &cpu, void *) {
+            if (g_safe) {
+                cpu.SetPc(kBulletMissed);
+            }
+        }, nullptr);
+        board.cpu.SetHook(kNoContinue, [](V60 &cpu, void *) {
+            if (g_finalContinue) {
+                cpu.SetPc(kNoContinueNext);
+            }
+        }, nullptr);
+    }
+
+    // --- The hit boxes ---
+    // As the collisions see them (kCollisions): the ships' boxes for bullets (F399DD), the bullets' and the enemies'
+    // bodies'. The game's places are the board's picture's (352 x 240, before it is stood up: x along, y down), the
+    // picture 40 lines up from them (the sprites' offset the game sets, kPictureY)
+    constexpr int kPictureY = -40;
+    void HitBoxes(const Board &board, std::vector<HitBox> &out) {
+        auto box = [&](int x, int y, int left, int top, int right, int bottom, HitBox::Kind kind) {
+            y += kPictureY;
+            out.push_back({static_cast<float>(x + left), static_cast<float>(y + top), static_cast<float>(x + right + 1),
+                           static_cast<float>(y + bottom + 1), kind});
+        };
+        const uint8_t playing = Byte(board, kPlaying);
+        for (uint32_t p = 0; p < 2; p++) {
+            const uint32_t record = kPlayer1 + p * kPlayerSize;
+            if ((playing & (1u << p)) && Byte(board, record + kStateOffset) != 3) {
+                box(Signed(board, record + kX), Signed(board, record + kY), -10, -6, 5, 6, HitBox::Ship);
+            }
+        }
+        for (uint32_t i = 0; i < kBulletCount; i++) {
+            const uint32_t bullet = kBullets + i * 16;
+            const uint8_t kind = Byte(board, bullet + 8);
+            if (kind == 0 || kind >= 0x80 || kind == 0x54 || kind == 0x58 || kind == 0x5C || kind == 0x60) {
+                continue;
+            }
+            const uint32_t at = ProgramDword(board, kBulletBoxes + kind);
+            box(Signed(board, bullet + 2), Signed(board, bullet + 6), ProgramSigned(board, at), ProgramSigned(board, at + 2),
+                ProgramSigned(board, at + 4), ProgramSigned(board, at + 6), HitBox::Bullet);
+        }
+        const uint32_t count = std::min<uint32_t>(Dword(board, kEnemyCount), 128);
+        for (uint32_t i = 0; i < count; i++) {
+            const uint32_t object = Dword(board, kEnemyList + i * 4);
+            if (object < kObjects || object + 0x40 > board.ramSize) {
+                continue;
+            }
+            const uint32_t boxes = ProgramDword(board, kEnemyBoxes + Byte(board, object + 8));
+            if (boxes == kNoBoxes || boxes < board.romBase) {
+                continue;
+            }
+            const uint32_t n = std::min<uint32_t>(ProgramDword(board, boxes), 16);
+            for (uint32_t k = 0; k < n; k++) {
+                const uint32_t at = boxes + 4 + k * 16;
+                box(Signed(board, object + 2), Signed(board, object + 6), ProgramSigned(board, at), ProgramSigned(board, at + 2),
+                    ProgramSigned(board, at + 4), ProgramSigned(board, at + 6), HitBox::Body);
+            }
+        }
+    }
+} // namespace
+
+const Game &ThisGame() {
+    static const Game game = [] {
+        shmup::Facts f;
+        for (int stage = 1; stage <= 6; stage++) {
+            f.stages.push_back("Stage " + std::to_string(stage));
+        }
+        f.scriptStage = kStageBegins;
+        f.toStage = ToStage;
+        f.shipFlown = Flown;
+        f.bossOn = BossOn;
+        f.ships = kPlayer1 + kShipsOffset;
+        f.shipsKept = 2; // (the count has the ship flown in it: the game ends as it goes to 0)
+        f.bombs = kPlayer1 + kBombsOffset;
+        f.bombsHeld = 2;
+        f.safeSwitch = OutOfHarm;
+        f.hitTest = kCollisions;
+        f.hitBoxes = HitBoxes;
+        Game g = shmup::MakeGame(kCredits, f);
+        static const size_t continueAt = g.features.size();
+        g.features.push_back({"final_stage_continue", "Game", "Continue in the final stage",
+                              "The last ship lost in the sixth stage offers a continue, as in the other stages. Off: as the "
+                              "board, the game ends there. By Japhei.",
+                              0, {}});
+        static void (*const before)(Board &, const std::vector<int> &) = g.beforeFrame;
+        g.beforeFrame = [](Board &board, const std::vector<int> &values) {
+            g_finalContinue = continueAt < values.size() && values[continueAt] != 0;
+            before(board, values);
+        };
+        static void (*const install)(Board &) = g.start;
+        g.start = [](Board &board) {
+            install(board);
+            InstallHooks(board);
+        };
+        return g;
+    }();
+    return game;
+}
+
+} // namespace spelunk

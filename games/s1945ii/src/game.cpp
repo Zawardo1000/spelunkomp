@@ -33,8 +33,10 @@ void HitBoxes(const Board &board, std::vector<HitBox> &out) {
 const Game &ThisGame() {
     static const Game game = [] {
         using namespace s1945ii;
-        return shmup::MakeGame(kCredits, psikyosh::TrainingFacts({kCredits, kState, kBeginStage, kMode, kStage, kStagesPerLoop,
+        Game g = shmup::MakeGame(kCredits, psikyosh::TrainingFacts({kCredits, kState, kBeginStage, kMode, kStage, kStagesPerLoop,
                                                                   kShips, kBombs, kSafeFrames, kTune, {std::begin(kBossTunes), std::end(kBossTunes)}, 0, HitBoxes, kHitTest}));
+        psikyosh::AddScoreByStage(g);
+        return g;
     }();
     return game;
 }

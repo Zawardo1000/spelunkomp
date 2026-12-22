@@ -38,6 +38,9 @@ constexpr uint32_t kPilotLost = 0x02FA5E;
 // invulnerability switch on, the script's 0824 commands by its bytes
 constexpr uint32_t kMapCommand = 0x010B50, kStageBegins = 0x011BEA;
 constexpr uint32_t kRound = 0x20E6A9, kMap = 0x20E6AA, kDemo = 0x20E69D;
+// Player 1's score, a long in points in the player's record (+0xF4: found 2026-12-21, the long of a game played that
+// held the score shown; kept through the continue offer)
+constexpr uint32_t kScore1 = kPlayer1 + 0xF4;
 // The name at the top of the picture (eight text-layer words), written by 011BEA from the name table: the stage's at
 // its start, a boss's as it arrives (Straight to the boss's cue: runtime/batrider_boxes.h)
 constexpr uint32_t kNameShown = 0x203E66, kNames = 0x011C0C;

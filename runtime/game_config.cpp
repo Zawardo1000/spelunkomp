@@ -145,6 +145,47 @@ bool CheckSeibuSpiSet(const std::string &where, const GameConfig &config, std::s
     error = missing.empty() ? "no " + set + " set in " + where : "the " + set + " set in " + where + " has no " + missing + " with the checksum expected" + ParentsNeeded(value("rom_parent"));
     return false;
 }
+// (Seta's SSV set: the files named in game.cfg's program, program2, sprites, sound, sound2 and data, found by checksum,
+// as runtime/romset_ssv.cpp loads them)
+bool CheckSsvSet(const std::string &where, const GameConfig &config, std::string &error) {
+    using namespace romset;
+    auto value = [&](const char *key) {
+        const auto it = config.find(key);
+        return it == config.end() ? std::string() : it->second;
+    };
+    const std::string set = value("rom_set");
+    std::string missing, first;
+    for (const std::string &place : Places(where, set, value("rom_parent"))) {
+        Source source;
+        if (!source.Open(place)) {
+            continue;
+        }
+        source.OpenParents(place, where, value("rom_parent"));
+        if (first.empty()) {
+            first = missing;
+        }
+        missing.clear();
+        bool all = true;
+        for (const char *key : {"program", "program2", "sprites", "sound", "sound2", "data"}) {
+            std::istringstream list(value(key));
+            std::string one, name;
+            uint32_t crc = 0;
+            while (all && list >> one) {
+                std::vector<uint8_t> data;
+                if (!ParseFile(one, name, crc) || !source.FindAny(crc, data)) {
+                    missing = name.empty() ? key : name;
+                    all = false;
+                }
+            }
+        }
+        if (all) {
+            return true;
+        }
+    }
+    missing = first.empty() ? missing : first;
+    error = missing.empty() ? "no " + set + " set in " + where : "the " + set + " set in " + where + " has no " + missing + " with the checksum expected" + ParentsNeeded(value("rom_parent"));
+    return false;
+}
 bool CheckSknsSet(const std::string &where, const GameConfig &config, std::string &error) {
     using namespace romset;
     auto value = [&](const char *key) {
@@ -207,6 +248,9 @@ bool CheckSetFor(const char *text, const std::string &path, std::string &message
     }
     if (config["hardware"] == "seibuspi") {
         return CheckSeibuSpiSet(path, config, message);
+    }
+    if (config["hardware"] == "ssv") {
+        return CheckSsvSet(path, config, message);
     }
     if (config["hardware"] == "skns") {
         return CheckSknsSet(path, config, message);

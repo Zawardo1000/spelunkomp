@@ -138,6 +138,14 @@ if(HARDWARE STREQUAL seibuspi)
   target_sources(spelunk_machine PRIVATE machine/i386.cpp machine/i386_ops.cpp machine/i386_0f.cpp machine/seibuspi.cpp
                  machine/seibuspi_video.cpp machine/seibuspi_sound.cpp machine/ymf271.cpp runtime/romset_seibuspi.cpp)
 endif()
+# (Seta's SSV board: a V60 interpreter (there is no translated code for it yet), the ES5506 and the ST010; the three
+# cores are Japhei's standalone ports of MAME's, third_party/)
+if(HARDWARE STREQUAL ssv)
+  add_compile_definitions(SPELUNK_SSV)
+  target_sources(spelunk_machine PRIVATE machine/ssv.cpp machine/ssv_video.cpp third_party/v60/v60_core.cpp third_party/es5506.cpp
+                 third_party/upd96050.cpp runtime/romset_ssv.cpp)
+  set_source_files_properties(third_party/v60/v60_core.cpp third_party/es5506.cpp third_party/upd96050.cpp PROPERTIES COMPILE_OPTIONS "-w")
+endif()
 # (Kaneko Super Nova SH-2 board: SH-2 + YMZ280B + VIEWIII-A + SPCII-A/B)
 if(HARDWARE STREQUAL skns)
   add_compile_definitions(SPELUNK_SH2 SPELUNK_SKNS)
@@ -189,6 +197,8 @@ target_include_directories(spelunk_game_config PRIVATE ${CMAKE_BINARY_DIR}/gener
 
 if(HARDWARE STREQUAL seibuspi)
   add_executable(spelunk-headless port/headless_seibuspi.cpp)
+elseif(HARDWARE STREQUAL ssv)
+  add_executable(spelunk-headless port/headless_ssv.cpp)
 elseif(HARDWARE STREQUAL psikyosh)
   add_executable(spelunk-headless port/headless_psikyosh.cpp)
 elseif(HARDWARE STREQUAL skns)
@@ -228,6 +238,10 @@ target_link_libraries(sh3-test PRIVATE spelunk_machine)
 add_executable(auto-ahead-test EXCLUDE_FROM_ALL tests/auto_ahead_test.cpp)
 # A save written over the one before (tests/save_file_test.cpp, machine/read_file.h): built only when asked for
 add_executable(save-file-test EXCLUDE_FROM_ALL tests/save_file_test.cpp)
+# Save states written off the game's thread (tests/state_saver_test.cpp, port/state_saver.h): built only when asked for
+find_package(Threads REQUIRED)
+add_executable(state-saver-test EXCLUDE_FROM_ALL tests/state_saver_test.cpp)
+target_link_libraries(state-saver-test ZLIB::ZLIB Threads::Threads)
 # Early frame's chord and pacing rules (tests/early_frame_test.cpp, port/early_frame.h): built only when asked for
 add_executable(early-frame-test EXCLUDE_FROM_ALL tests/early_frame_test.cpp)
 # Which frames a game on Cave's 68000 boards was late with (tests/list_pace_test.cpp, machine/list_pace.h): built only
@@ -293,7 +307,7 @@ if(SDL3_FOUND)
 add_executable(rapid-shot-test EXCLUDE_FROM_ALL tests/rapid_shot_test.cpp)
 target_link_libraries(rapid-shot-test spelunk_game spelunk_machine spelunk_gen spelunk_game_config SDL3::SDL3)
 
-if(HARDWARE STREQUAL psikyosh OR HARDWARE STREQUAL skns OR HARDWARE STREQUAL psikyo OR HARDWARE STREQUAL seibuspi)
+if(HARDWARE STREQUAL psikyosh OR HARDWARE STREQUAL skns OR HARDWARE STREQUAL psikyo OR HARDWARE STREQUAL seibuspi OR HARDWARE STREQUAL ssv)
   set(GAME_GPU port/gpu_toaplan2.cpp)
 elseif(HARDWARE STREQUAL pgm)
   set(GAME_GPU port/gpu_pgm.cpp)
