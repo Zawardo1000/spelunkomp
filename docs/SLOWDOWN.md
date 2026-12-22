@@ -728,7 +728,8 @@ every event. A build with `-DSHADOW_TIMING=ON` runs the model in use beside its 
 That is the model as it was before its hot path was first worked on (4d3100e), kept unchanged, which tools/audit.sh
 checks by its hash.
 - At every data access and branch taken, the shadow build compares the cycles each model gives and the state's fields.
-- The cache's 1,024 ways are compared every 256 events and at each frame's end.
+- The cache sets an event may have used (its data's, its code's last lines) are compared at every event; all 1,024 ways
+  every 256 events and at each frame's end.
 - The first difference stops the run with both states and the last 64 events. A difference planted in the model
   (an on-chip register a cycle dearer) is caught at the third event of the run.
 - The shadow build is about half as fast as a plain one.
