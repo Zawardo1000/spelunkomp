@@ -24,7 +24,7 @@ namespace {
     }
 
     bool InGame(const Board &board, uint32_t record) {
-        return Byte(board, record + kInGameOffset) == 1;
+        return Byte(board, record + kLoopOffset) != 0;
     }
 
     // --- In play: a player's ship flies (the attract show's records say so too, with no player in the game) ---
@@ -40,10 +40,18 @@ namespace {
 
     // --- A game begun at a later stage ---
     // As a new game's first map is shown (the first stage's, its first area to come), the stage is put at the one
-    // chosen: the map is that stage's, its areas picked from as ever
+    // chosen: the map is that stage's, its areas picked from as ever. (The second loop's first map is not touched: the
+    // game starts it as it does a new game, the stage at 0, but its players' loop is 2.)
     bool ToStage(Board &board, int stage) {
-        if (Signed(board, kStage) != 0 || Signed(board, kArea) != 0 ||
-            !(InGame(board, kPlayer1) || InGame(board, kPlayer1 + kPlayerSize))) {
+        bool newGame = false;
+        for (uint32_t p = 0; p < 2; p++) {
+            const uint8_t loop = Byte(board, kPlayer1 + p * kPlayerSize + kLoopOffset);
+            if (loop > 1) {
+                return false;
+            }
+            newGame = newGame || loop == 1;
+        }
+        if (!newGame || Signed(board, kStage) != 0 || Signed(board, kArea) != 0) {
             return false;
         }
         SetWord(board, kStage, static_cast<uint16_t>(stage));

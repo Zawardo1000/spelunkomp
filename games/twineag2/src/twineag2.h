@@ -35,7 +35,8 @@ constexpr uint32_t kShipsOffset = 0x1C;    // (a 16-bit word: the ships besides 
 constexpr uint32_t kSafeOffset = 0x1E;     // (a 16-bit word: the frames the ship is out of harm for, 120 as it comes in)
 constexpr uint32_t kStateOffset = 0x43;    // (a byte: 2 while the ship is flown, 1 as it comes in or blows up)
 constexpr uint32_t kBombsOffset = 0x5F;    // (a 16-bit word: 3 with each ship)
-constexpr uint32_t kInGameOffset = 0x85;   // (a byte: 1 from the player's new game on; 0 in the attract show)
+constexpr uint32_t kLoopOffset = 0x85;     // (a byte: the player's loop, 1 from a new game, 2 after the third stage;
+                                           // 0 in the attract show, whose ships fly too)
 constexpr uint8_t kFlying = 2;
 
 // --- The collisions with the ships ---
