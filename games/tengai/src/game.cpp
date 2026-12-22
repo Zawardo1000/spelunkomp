@@ -138,7 +138,19 @@ const Game &ThisGame() {
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         // (Straight to the boss needs no steering: the stage script runs by the clock, not on shots, and the ship stands
         // firing; every stage reaches its boss that way)
-        return shmup::MakeGame(tengai::kCredits, f);
+        Game g = shmup::MakeGame(tengai::kCredits, f);
+        // (the score by stage, while the scene is a stage's, its continue and its end among it; the stage is the place in
+        // the game: the first stages come in a shuffled order)
+        g.score = [](const Board &board) -> long long {
+            return Word(board, tengai::kSceneWord) == tengai::kScenePlay ? static_cast<long long>(Long(board, tengai::kScore1)) : -1;
+        };
+        g.stage = [](const Board &board) {
+            const int stage = Word(board, tengai::kStage);
+            return Word(board, tengai::kSceneWord) == tengai::kScenePlay && stage < 14 ? stage : -1;
+        };
+        g.stageFollowed = false;
+        g.stageNames = f.stages;
+        return g;
     }();
     return game;
 }

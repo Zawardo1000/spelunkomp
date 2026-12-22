@@ -46,6 +46,8 @@ constexpr uint32_t kPlayer1 = 0xFE1AF4, kPlayer2 = 0xFE1C20;
 // takes one: 06CEDC; the game ends when that takes it to 0). Found: the word watched through a game played to its end:
 // 3, 2, 1, 0, then 3 again as a coin continued it
 constexpr uint32_t kShips = kPlayer1 + 0x10;
+// Player 1's score: a long in points (found 2026-12-21: the long of a game played that held the score shown)
+constexpr uint32_t kScore1 = kPlayer1 + 0x14;
 // The bombs (a word at +0xEA: 2 for a new game, 06DA38; the bomb button takes one). Found: the word that went 2, 1 as
 // the bomb button was pressed, in two RAM dumps either side of it (a byte: the low half of the word)
 constexpr uint32_t kBombs = kPlayer1 + 0xEB;

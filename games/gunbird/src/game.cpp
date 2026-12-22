@@ -117,6 +117,14 @@ const Game &ThisGame() {
         f.bombsHeld = 2;
         f.safeSwitch = [](Board &, bool on) { g_outOfHarm = on; };
         Game g = shmup::MakeGame(kCredits, f);
+        // (the score by stage, while a player's game is on; the stage is the place in the game: the first stages come
+        // in a shuffled order)
+        g.score = [](const Board &board) -> long long {
+            return Word(board, kFlow) == kFlowGame ? static_cast<long long>(static_cast<uint32_t>(Word(board, kScore1)) << 16 | Word(board, kScore1 + 2)) : -1;
+        };
+        g.stage = [](const Board &board) { return Word(board, kFlow) == kFlowGame && Signed(board, kStage) >= 0 ? static_cast<int>(Word(board, kStage)) : -1; };
+        g.stageFollowed = false;
+        g.stageNames = f.stages;
         static void (*const install)(Board &) = g.start;
         g.start = [](Board &board) {
             install(board);

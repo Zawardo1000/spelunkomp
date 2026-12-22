@@ -112,6 +112,15 @@ const Game &ThisGame() {
         f.hitBoxes = HitBoxes;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(kCredits, f);
+        // (the score by stage, while a stage is played (kState FFFF) or the game goes on to the next (FFFD to FFFB); the
+        // attract show and the title have FFFA, the choice of character DD)
+        static constexpr auto playing = [](const Board &board) {
+            const uint16_t state = static_cast<uint16_t>(Word(board, kState));
+            return state >= 0xFFFB && state != 0xFFFE && Word(board, kStage) >= 1;
+        };
+        g.score = [](const Board &board) -> long long { return playing(board) ? static_cast<long long>(Long(board, kScore1)) : -1; };
+        g.stage = [](const Board &board) { return playing(board) ? Word(board, kStage) - 1 : -1; };
+        g.stageNames = f.stages;
         static void (*const shared)(Board &) = g.start;
         g.start = [](Board &board) {
             shared(board);
