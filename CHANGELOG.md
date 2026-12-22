@@ -49,6 +49,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
   less. Kept for each game, and for each mode of Mushihimesama and Futari. A game counts when it begins at the first
   stage and is played without a continue, the training features that make it easier, rewind, the practice point, a
   loaded state or slow motion; not in replays or online. Display > Gadgets > Best scores clears them.
+- **Score by stage and best scores in 16 more games**: Battle Garegga (each mode its own bests), Air Gallet, Batrider,
+  Batsugun and its Special Version, Battle Bakraid, Cyvern, DoDonPachi II (Practice apart), Samurai Aces, Gunbird,
+  Gunbird 2, Strikers 1945, II and III, Tengai and Dragon Blaze. Where a game shuffles its stages, the panel counts them
+  in the order played. Batrider and Battle Bakraid's side art now follows the stage played.
 
 ### Fixed
 
