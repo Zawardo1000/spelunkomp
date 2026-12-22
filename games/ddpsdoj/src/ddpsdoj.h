@@ -30,6 +30,9 @@ constexpr uint32_t kEachFrame = 0x0C1E7610u;
 constexpr uint32_t kGameRecord = 0x0C4CA60Cu;    // a pointer to the game's record
 constexpr uint32_t kNextStage = 0xA4;            // (in the record: the stage to go on to, 32 bits)
 constexpr uint32_t kStage = 0x0C5F7DB0u;         // the stage being played, from 0 (32 bits)
+// Player 1's score: ten digit bytes, the lowest first (as Dai-Fukkatsu's; found 2026-12-22 by RAM dumps of a game)
+constexpr uint32_t kScore1 = 0x0C5F99CCu;
+constexpr int kScoreDigits = 10;
 // 1 (32 bits) while player 1's ship is on its way in (and before it is made), 0 once it is the player's: found
 // 2026-11-12 by RAM dumps every 50 frames across a game's start, the stick moving the ship once it turned 0 (the word at
 // +0xE4 of the ship's block, used before, stays 0x100 all through)

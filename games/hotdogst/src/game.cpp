@@ -138,6 +138,12 @@ const Game &ThisGame() {
         // (in play: mode 3, a game; not set as the facts' mode word, which would leave the new game's routine, mode
         // 3's own first frame, alone)
         g.playing = [](Board &board) { return Word(board, kMode) == kModeGame; };
+        // (the score by stage: a game, its continue too)
+        g.score = [](const Board &board) -> long long {
+            return Word(board, kMode) == kModeGame ? FromBcd(static_cast<uint32_t>(Word(board, kScore1)) << 16 | static_cast<uint32_t>(Word(board, kScore1 + 2))) : -1;
+        };
+        g.stage = [](const Board &board) { return Word(board, kMode) == kModeGame && Word(board, kStage) < kStages ? Word(board, kStage) : -1; };
+        g.stageNames = f.stages;
         return g;
     }();
     return game;

@@ -42,6 +42,10 @@ constexpr uint32_t kBeginStage = 0x0C061550u;
 constexpr uint32_t kScript = 0x0C2859A0u;
 constexpr uint32_t kStagesBegun = 0x0C392B08u; // (a byte)
 constexpr uint32_t kStageScript = 0x0C22486Eu; // the stage script being played (a byte)
+// (between games, 10 and 11: the scripts of the title and the attract show's screens; found 2026-12-22 by RAM dumps)
+constexpr int kScriptTitle = 0x0A, kScriptRanking = 0x0B;
+// Player 1's score (a long, in points; found 2026-12-22 by RAM dumps of a game: it read as the picture showed it)
+constexpr uint32_t kScore1 = 0x0C283A04u;
 constexpr int kBeginStageSize = 6;              // (one "begin stage" command, with its arguments)
 // The sound chip's sequences a boss comes on to: 9 as it arrives and 10 its theme in stages 1 to 5, 7 and 8 the last
 // stage's (found by listing the sequences started through stages 1 to 4 played with the ship out of harm, and stages 4

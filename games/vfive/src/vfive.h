@@ -81,7 +81,9 @@ constexpr uint32_t kFillTiles = 0x005898, kStartTask = 0x006038, kSetUpShip = 0x
 constexpr uint32_t kCountdownText = 0x1056, kCreditText = 0x1182;
 // The game's state (a word: 4, playing; 5, the attract show's demonstration; 7, the countdown, and play after it), the
 // stage's task's flags (task 1: bit 6, held) and the player's task's slot (task 2)
-constexpr uint32_t kGameState = 0x1005DC, kStatePlaying = 4, kStateDemo = 5;
+constexpr uint32_t kGameState = 0x1005DC, kStatePlaying = 4, kStateDemo = 5, kStateCountdown = 7;
+// Player 1's score (a BCD long; found 2026-12-22 by RAM dumps of a game; the attract show keeps 70000 there)
+constexpr uint32_t kScore1 = 0x10042E;
 constexpr uint32_t kStageTaskFlags = 0x100012, kPlayerTask = 0x100022, kPlayerTaskNumber = 2;
 // The ship's blinking after a shield is lost (a byte: frames), and "player down" (a word: the HUD's bar hidden,
 // enemies and bosses waiting), cleared on the board by the restart's RAM wipe

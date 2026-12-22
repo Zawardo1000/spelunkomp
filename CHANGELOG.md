@@ -81,6 +81,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
   Batsugun and its Special Version, Battle Bakraid, Cyvern, DoDonPachi II (Practice apart), Samurai Aces, Gunbird,
   Gunbird 2, Strikers 1945, II and III, Tengai and Dragon Blaze. Where a game shuffles its stages, the panel counts them
   in the order played. Batrider and Battle Bakraid's side art now follows the stage played.
+- **Score by stage and best scores in more games:** Ibara and Ibara Kuro Black Label, Muchi Muchi Pork, Pink Sweets
+  and its Suicide Club, Mushihimesama Matsuri Ver 1.5, DoDonPachi SaiDaiOuJou, Mazinger Z, Hotdog Storm, Truxton II and
+  V-Five. The attract show's demonstrations, which score too, are left out.
 - **Score by stage and best scores in Dogyuun, FixEight and DoDonPachi Dai-Fukkatsu** (1.5, 1.0 and Black Label). The
   attract show's demonstrations, which score too, are left out.
 

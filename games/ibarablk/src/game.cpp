@@ -4,6 +4,7 @@
 #include "../../../runtime/shmup.h"
 #include "ibarablk.h"
 
+#include <algorithm>
 #include <iterator>
 
 namespace spelunk {
@@ -117,7 +118,18 @@ const Game &ThisGame() {
         f.bossTunes.assign(std::begin(ibarablk::kBossTunes), std::end(ibarablk::kBossTunes));
         f.hitBoxes = HitBoxes;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
-        return shmup::MakeGame(ibarablk::kCredits, f);
+        Game g = shmup::MakeGame(ibarablk::kCredits, f);
+        // (the score by stage, as Ibara's: a real game's, its stages counted from the ship's arrival; the attract show's
+        // demonstrations, which score too, leave kStagesBegun 0, and between games the title's scripts play)
+        static constexpr auto stagePlayed = [](const Board &board) {
+            const int begun = board.ram[ibarablk::kStagesBegun & (SH3::kRamSize - 1)];
+            const int script = board.ram[ibarablk::kStageScript & (SH3::kRamSize - 1)];
+            return begun >= 1 && begun <= 7 && script != ibarablk::kScriptTitle && script != ibarablk::kScriptRanking ? std::max(begun - 2, 0) : -1;
+        };
+        g.score = [](const Board &board) -> long long { return stagePlayed(board) >= 0 ? static_cast<long long>(Long(board, ibarablk::kScore1)) : -1; };
+        g.stage = [](const Board &board) { return stagePlayed(board); };
+        g.stageNames = f.stages;
+        return g;
     }();
     return game;
 }
