@@ -805,6 +805,25 @@
 		<rom name="ra-ma-01_02.u66" size="65536" crc="eabfa46d" sha1="402c99ebf88f9025f74f0a28ced22b7882a65eb3"/>
 		<rom name="ra-ma-01_05.u81" size="32768" crc="88b58841" sha1="1d16b538c11a291bd1f46a510bfbd6259b45a0b5"/>
 	</game>
+	<game name="stmblade">
+		<description>Storm Blade (US)</description>
+		<year>1996</year>
+		<manufacturer>Visco</manufacturer>
+		<rom name="sb-pd0.u26" size="1048576" crc="91c4fbf7" sha1="68e57ea2a9756a95a81c6688905352d631e9f2de"/>
+		<rom name="s-blade.u37" size="524288" crc="a6a42cc7" sha1="4bff79ff03b81a7ed96d3ad285242580146976be"/>
+		<rom name="s-blade.u33" size="524288" crc="16104ca6" sha1="63835051c358dce33d92974d1de911b98835a3d9"/>
+		<rom name="sb-snd0.u22" size="2097152" crc="4efd605b" sha1="9c97be105c923c7db847d9b9aea37025edb685a0"/>
+		<rom name="sb-a0.u41" size="2097152" crc="2a327b51" sha1="fb1e92b7f740a80cb0c977e106d0c4bfee092dad"/>
+		<rom name="sb-a1.u35" size="2097152" crc="246f6f28" sha1="09171f04452fbcf9e3333c135288fd6e5b8244f7"/>
+		<rom name="sb-a2.u32" size="524288" crc="2049acf3" sha1="3982b4650921da0563336060887767627f8679ab"/>
+		<rom name="sb-b0.u25" size="2097152" crc="b3aa3e68" sha1="990be5925b6c8c0d0e83ca9064425d93853fe206"/>
+		<rom name="sb-b1.u21" size="2097152" crc="e95b38e7" sha1="9256f027e4c496e3bf96ecb65c0f3e69791e2755"/>
+		<rom name="sb-b2.u18" size="524288" crc="d080e620" sha1="a262b42214c09fccb8f4878d8566e2acd87dbd23"/>
+		<rom name="sb-c0.u11" size="2097152" crc="825dd8f1" sha1="39d32f54c97e21f92598442f05fd91ae2403a0d2"/>
+		<rom name="sb-c1.u7" size="2097152" crc="744afcd7" sha1="db716a1a2ad5864ebdb4865430cb637fb94ed34f"/>
+		<rom name="sb-c2.u4" size="524288" crc="fd1d2a92" sha1="957a8a52b79e252c7f1a4b6383107ae609dce5ef"/>
+		<rom name="st010.bin" size="69632" crc="aa11ee2d" sha1="cc1984e989cb94e3dcbb5f99e085b5414e18a017"/>
+	</game>
 	<game name="tengai">
 		<description>Tengai (World)</description>
 		<year>1996</year>

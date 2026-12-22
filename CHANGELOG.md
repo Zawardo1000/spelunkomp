@@ -10,6 +10,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
   played since, the two are joined: nothing is written over, and a file both have is kept in `earlier/`.
 ### Added
 
+- **Seta's SSV board, with Storm Blade**, from Japhei's Storm Blade PC port: its V60, ES5506 and ST010 cores and its
+  picture. Free play, straight to the title, the board's settings, and the training features: Start at stage, Straight
+  to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes; and Japhei's Continue in the final stage
+  ([docs/SSV.md](docs/SSV.md)).
 - **Seibu's SPI board, with Raiden Fighters.** A 386 of its own (tested against SingleStepTests' recordings of a real
   chip), the YMF271 sound chip, and the board's decryption of its graphics. The samples the game takes
   minutes to copy into the board's flash at its first start are put there as it loads. Free play, straight to the

@@ -2,8 +2,8 @@
 
 Unofficial native ports of 26 of Cave's arcade shooting games (32 versions), from three of the boards they ran on (the
 CV1000, Cave's 68000 board and IGS's PGM), of Raizing's and Toaplan's on Toaplan's second board, of Psikyo's on its
-68EC020 and SH-2 boards, of Kaneko's on the Super Kaneko Nova System, and of Seibu's on its SPI board, in one collection with one launcher, for macOS, Linux (the Steam Deck included), Windows and Android. Each
-game's code is translated to C++ ahead of time (Raiden Fighters' is interpreted for now) and runs on the board's hardware written fresh, with its board's speed
+68EC020 and SH-2 boards, of Kaneko's on the Super Kaneko Nova System, of Seibu's on its SPI board, and of Visco's on Seta's SSV board, in one collection with one launcher, for macOS, Linux (the Steam Deck included), Windows and Android. Each
+game's code is translated to C++ ahead of time (Raiden Fighters' and Storm Blade's are interpreted for now) and runs on the board's hardware written fresh, with its board's speed
 and slowdown, and training tools on top. You supply the games.
 
 **[Join me on Discord](https://discord.gg/cyVJBEgvbE)**
@@ -91,6 +91,7 @@ The games' names are their owners' trademarks.
 | Psikyo's 68EC020 boards | Samurai Aces, Gunbird, Strikers 1945 and Tengai ([docs/PSIKYO.md](docs/PSIKYO.md)) |
 | Psikyo's SH-2 board | Strikers 1945 II, Sol Divide, Space Bomber, Gunbird 2, Strikers 1945 III and Dragon Blaze ([docs/PSIKYOSH.md](docs/PSIKYOSH.md)) |
 | Seibu's SPI board | Raiden Fighters ([docs/SEIBUSPI.md](docs/SEIBUSPI.md)) |
+| Seta's SSV board | Storm Blade, from Japhei's port ([docs/SSV.md](docs/SSV.md)) |
 | Kaneko Super Nova | Cyvern: The Dragon Weapons and Sengeki Striker ([docs/SKNS.md](docs/SKNS.md)) |
 
 <p align="center"><img src="docs/screenshots/bosses.jpg" width="100%" alt="Eight boss fights from the collection, as the port draws them, the screen full of bullets"></p>

@@ -119,6 +119,18 @@ partial-carry sums) follow MAME's closely: the two tables in machine/seibuspi_vi
 copyright line and licence text above, MAME's contributors). The YMF271 (machine/ymf271.*) follows MAME's `src/devices/sound/ymf271.cpp`
 (superctr and others) as its own header says. The 386 (machine/i386.*) is the project's own.
 
+## MAME: Seta's SSV board, by way of Japhei's Storm Blade port (BSD-3-Clause, as above)
+
+The NEC V60 (`third_party/v60/`: `v60_core.*`, `optable.hxx`, `am.*`, `am1.*`, `am2.*`, `am3.*`, `op12.*`,
+`op2.*`, `op3.*`, `op4.*`, `op5.*`, `op6.*`, `op7a.*`; MAME's `src/devices/cpu/v60/`, Farfetch'd and R. Belmont), the Ensoniq
+ES5506 (`third_party/es5506.cpp` and `.h`: `src/devices/sound/es5506.cpp`, Aaron Giles) and the ST010, an NEC uPD96050
+(`third_party/upd96050.cpp` and `.h`: `src/devices/cpu/upd7725/upd7725.cpp`, R. Belmont and byuu), are MAME's, as
+Japhei's Storm Blade and Twin Eagle II PC ports made them stand alone, with one change each here: the cores' state is
+public (it was private), for the save states. The board's memory map, interrupts and frame (machine/ssv.*) and its
+picture (machine/ssv_video.cpp: the tiles, the sprite list's sprites and tile-layer rows, the shadows, the clipping) are
+ported from Japhei's port's board and renderer, which follow MAME's `src/mame/seta/ssv.cpp` and `ssv_v.cpp` (Luca Elia,
+David Haywood and others). Storm Blade's continue in the final stage is Japhei's.
+
 ## MAME: Kaneko Super Nova (BSD-3-Clause, as above)
 
 The memory map, interrupts, inputs, HIT collision/region-protection chip and frame of Kaneko's Super Kaneko Nova

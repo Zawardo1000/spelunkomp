@@ -269,6 +269,7 @@ const launcher::Collection &launcher::describe_collection() {
                 {"psikyosh", "Psikyo SH-2"},
                 {"skns", "Kaneko Super Nova"},
                 {"seibuspi", "Seibu SPI"},
+                {"ssv", "Seta SSV"},
             };
             one.hardware = nullptr;
             for (const auto &board : kBoards) {

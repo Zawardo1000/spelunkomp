@@ -7,7 +7,12 @@
 // defined for it.)
 #pragma once
 
-#if defined(SPELUNK_SEIBUSPI)
+#if defined(SPELUNK_SSV)
+#include "ssv.h"
+namespace spelunk {
+using Board = Ssv;
+}
+#elif defined(SPELUNK_SEIBUSPI)
 #include "seibuspi.h"
 namespace spelunk {
 using Board = SeibuSpi;

@@ -19,6 +19,7 @@ class Psikyo;
 class PsikyoSh;
 class Skns;
 class SeibuSpi;
+class Ssv;
 
 // game.cfg: key = value lines
 using GameConfig = std::map<std::string, std::string>;
@@ -53,6 +54,8 @@ bool LoadSet(const std::string &where, const GameConfig &config, Psikyo &board, 
 bool LoadSet(const std::string &where, const GameConfig &config, PsikyoSh &board, std::string &error);
 // (runtime/romset_seibuspi.cpp)
 bool LoadSet(const std::string &where, const GameConfig &config, SeibuSpi &board, std::string &error);
+// (runtime/romset_ssv.cpp)
+bool LoadSet(const std::string &where, const GameConfig &config, Ssv &board, std::string &error);
 // (runtime/romset_skns.cpp)
 bool LoadSet(const std::string &where, const GameConfig &config, Skns &board, std::string &error);
 
