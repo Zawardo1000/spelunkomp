@@ -5966,6 +5966,16 @@ int main(int argc, char **argv) {
                 snprintf(words, sizeof words, "%.0f FPS", fpsRate);
                 hud.Text(0.985f, 0.015f, 1, words);
             }
+            // (a picture of the game's own over the board's: a mode's counter)
+            if (ThisGame().drawOver) {
+                static std::vector<uint32_t> over, overTurned;
+                over.assign(static_cast<size_t>(Hw::kWidth) * Hw::kHeight, 0);
+                if (ThisGame().drawOver(*board, over)) {
+                    int w = 0, h = 0;
+                    Turn(over.data(), turnNow(), 1, overTurned, w, h);
+                    hud.Under(overTurned, w, h);
+                }
+            }
             if (hitBoxesAt < features.size() && features[hitBoxesAt] && ThisGame().hitBoxes) {
                 MarkHitBoxes(hud, *board, turnNow(), features);
             }

@@ -10,6 +10,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
   played since, the two are joined: nothing is written over, and a file both have is kept in `earlier/`.
 ### Added
 
+- **Pink Sweets: Japhei Label**, Japhei's own arrangement of the game, as one switch on its Game page (off unless
+  chosen): bombs on Button 4, 40 pieces to a bomb and pieces from every item taken, with a counter over the status bar
+  for each player; the rank held at its easiest; shots twice as strong; an item from every carrier, extends about four
+  times as often; and its lettering on the title. It works online, where the host's choice is the match's.
 - **Seta's SSV board, with Storm Blade**, from Japhei's Storm Blade PC port: its V60, ES5506 and ST010 cores and its
   picture. Free play, straight to the title, the board's settings, and the training features: Start at stage, Straight
   to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes; and Japhei's Continue in the final stage
