@@ -17,6 +17,7 @@ class Pgm;
 class Toaplan2;
 class Psikyo;
 class PsikyoSh;
+class TaitoF2;
 class Skns;
 class SeibuSpi;
 class Ssv;
@@ -50,6 +51,8 @@ bool LoadSet(const std::string &where, const GameConfig &config, Pgm &board, std
 bool LoadSet(const std::string &where, const GameConfig &config, Toaplan2 &board, std::string &error);
 // (runtime/romset_psikyo.cpp)
 bool LoadSet(const std::string &where, const GameConfig &config, Psikyo &board, std::string &error);
+// (runtime/romset_taitof2.cpp)
+bool LoadSet(const std::string &where, const GameConfig &config, TaitoF2 &board, std::string &error);
 // (runtime/romset_psikyosh.cpp)
 bool LoadSet(const std::string &where, const GameConfig &config, PsikyoSh &board, std::string &error);
 // (runtime/romset_seibuspi.cpp)

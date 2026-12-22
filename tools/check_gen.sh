@@ -36,7 +36,7 @@ for game in $missing; do
     hw=$(sed -n 's/^hardware = //p' "$cfg" | head -1)
     zip="$ROMS/${set:-$game}.zip"
     case "$hw" in
-        cave68k|pgm|toaplan2|psikyo)
+        cave68k|pgm|toaplan2|psikyo|taitof2)
             cmd="GAME=$game tools/translate68k.sh $zip"
             # (a PGM game's sound driver, and the Cave 68000 games whose driver is in a ROM: tools/translatez80.sh)
             if [ "$hw" = pgm ] || grep -q '^z80 = ' "$cfg"; then

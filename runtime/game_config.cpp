@@ -8,6 +8,7 @@
 #include "../machine/cv1000.h"
 #include "../machine/pgm.h"
 #include "../machine/psikyo.h"
+#include "../machine/taitof2.h"
 #include "../machine/toaplan2.h"
 
 #include <memory>
@@ -257,6 +258,10 @@ bool CheckSetFor(const char *text, const std::string &path, std::string &message
     }
     if (config["hardware"] == "psikyo") {
         auto board = std::make_unique<Psikyo>();
+        return LoadSet(path, config, *board, message);
+    }
+    if (config["hardware"] == "taitof2") {
+        auto board = std::make_unique<TaitoF2>();
         return LoadSet(path, config, *board, message);
     }
     if (config["hardware"] == "toaplan2") {

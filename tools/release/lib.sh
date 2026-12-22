@@ -207,7 +207,7 @@ translate_games() {
             }
             continue
         fi
-        grep -qE '^hardware = (cave68k|pgm|toaplan2|psikyo) *$' "$ROOT/games/$game/game.cfg" || continue
+        grep -qE '^hardware = (cave68k|pgm|toaplan2|psikyo|taitof2) *$' "$ROOT/games/$game/game.cfg" || continue
         if [ ! -f "$w/program.bin" ] || [ ! -f "$w/entries.txt" ]; then
             echo "error: no work/$game/program.bin and entries.txt to translate $game from: tools/translate68k.sh first" >&2
             exit 1
