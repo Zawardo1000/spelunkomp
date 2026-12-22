@@ -151,7 +151,7 @@ const Game &ThisGame() {
         // (free play is the board's switch: shmup's own, by the credits, is not used)
         Game g = shmup::MakeGame(0, f);
         // (the score by stage: a game, its continue too; the attract show's demonstrations, which score, leave kMode 0)
-        static constexpr auto playing = [](const Board &board) { return Byte(board, kMode) == kModeGame; };
+        static constexpr auto playing = [](const Board &board) { const uint8_t mode = Byte(board, kMode); return mode == kModeGame || mode == kModeGameToo; };
         g.score = [](const Board &board) -> long long {
             const uint32_t score = static_cast<uint32_t>(Byte(board, kScore1)) | static_cast<uint32_t>(Byte(board, kScore1 + 1)) << 8 |
                                    static_cast<uint32_t>(Byte(board, kScore1 + 2)) << 16 | static_cast<uint32_t>(Byte(board, kScore1 + 3)) << 24;
