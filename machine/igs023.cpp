@@ -5,6 +5,7 @@
 
 #include "../runtime/state.h"
 
+#include <algorithm>
 #include <cstring>
 
 namespace spelunk {
