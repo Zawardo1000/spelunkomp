@@ -260,7 +260,11 @@ Espgaluda II). `SPELUNK_SCORE_LOG=1` prints each change of the score and the sta
 end with it, look at the picture, and leave the attract show running for a few minutes (its demonstration must give -1),
 before giving it the gadget (where the score is not known yet: `--dump-ram` every 150 frames of a game played, of
 the attract show and of a game left to end; the score is the long that held the number the picture showed, and the
-test for a game the word that is the same all through a game and never that in the attract show).
+test for a game the word that is the same all through a game and never that in the attract show). Where the attract
+show's demonstration scores as a game does (Dai-Fukkatsu), the player's record looks the same in both: the byte that says a game is
+on is among its globals, far from that record (CV1000: 0x0C1D0000 on), and the ten digit bytes of a score are found by the
+digits the picture shows, lowest first. A score of -1 for 300 frames ends the run: every scene of a game, a stage's
+end and its tally among them, must count as one.
 Where the stage's number is the place in the game, the first stages shuffled (the Psikyo games), `Game::stageFollowed`
 is false: no side art follows it. The bests are port/stage_bests.h's: `stage-bests.txt` in the saves folder, for each
 `Game::mode`. A game counts when it was begun at the first stage and nothing helped it: a continue begins the score at 0
