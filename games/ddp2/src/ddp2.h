@@ -37,6 +37,12 @@ constexpr uint32_t kStageOrder = 0x815622; // the stage's place in the mode's or
 constexpr uint32_t kStage = 0x815624;      // the stage itself (a word: the tables above)
 constexpr uint32_t kMode = 0x815A98;       // 0: Practice (four stages); not 0: all seven (a word, set at the mode select)
 constexpr int kPracticeStages = 4;
+// (the attract show's demonstration has kMode 2)
+constexpr int kModeDemo = 2;
+// Player 1's score (a long in BCD points) and a byte that is 1 from a game's beginning, through its continue offer,
+// and 0 in the attract show. Found 2026-12-21: the long of a game played that held the score shown; the bytes the same
+// all through two games and never that in the attract show
+constexpr uint32_t kScore1 = 0x815A38, kInGame = 0x80385C;
 
 // A stage's boss arrives with its warning (the boss's name across the picture), which the routine at 16AD8C begins,
 // once for each boss. (The words it works with, 81598A to 815990, are the stage's title card's and the results' too:

@@ -139,6 +139,17 @@ const Game &ThisGame() {
         f.hitKinds |= 1u << HitBox::Shot | 1u << HitBox::Ground;
         f.hitTest = shmup::HookAt(kHitTest);
         Game g = shmup::MakeGame(kCredits, f);
+        // (the score by stage, while a stage is begun, played or ended: kMode 2, 1, or 0x40, 0x100, 0x200; not the
+        // attract show's 4 and 8, nor the ship's choice, 0x10 and 0x20, where a continue waits too. The stage is the
+        // place in the game: the first stages come in a shuffled order)
+        static constexpr auto playing = [](const Board &board) {
+            const uint16_t mode = Word(board, kMode);
+            return mode == 1 || mode == 2 || mode == 0x40 || mode == 0x100 || mode == 0x200;
+        };
+        g.score = [](const Board &board) -> long long { return playing(board) ? static_cast<long long>(static_cast<uint32_t>(Long(board, kScore1))) : -1; };
+        g.stage = [](const Board &board) { return playing(board) && Word(board, kStage) < 16 ? static_cast<int>(Word(board, kStage)) : -1; };
+        g.stageFollowed = false;
+        g.stageNames = f.stages;
         static void (*const install)(Board &) = g.start;
         g.start = [](Board &board) {
             install(board);

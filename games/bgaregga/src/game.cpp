@@ -222,6 +222,18 @@ const Game &ThisGame() {
         f.hitBoxes = HitBoxes;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(bgaregga::kCredits, f);
+        // (the score by stage: while kStage is a stage of the seven, a player's game; the attract show's is 0x8F, and
+        // the title's 0. Each mode, Harder, Extended..., keeps its own bests)
+        g.score = [](const Board &board) -> long long {
+            const uint8_t stage = board.ram[bgaregga::kStage & 0xFFFF];
+            return stage >= 1 && stage <= bgaregga::kStages ? static_cast<long long>(Long(board, bgaregga::kScore)) : -1;
+        };
+        g.stage = [](const Board &board) {
+            const uint8_t stage = board.ram[bgaregga::kStage & 0xFFFF];
+            return stage >= 1 && stage <= bgaregga::kStages ? stage - 1 : -1;
+        };
+        g.mode = [](const Board &board) { return static_cast<int>(board.ram[bgaregga::kMode & 0xFFFF]); };
+        g.stageNames = f.stages;
         // (the bullets drawn in another colour: only the picture, each player's own online, as M2's Rev.2016 has it)
         static const size_t bulletColourAt = g.features.size();
         g.features.push_back({"bullet_colour", "Display", "Bullet colour",

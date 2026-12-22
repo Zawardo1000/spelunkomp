@@ -104,7 +104,20 @@ const Game &ThisGame() {
         };
         f.hitBoxes = HitBoxes;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
-        return shmup::MakeGame(agallet::kCredits, f);
+        Game g = shmup::MakeGame(agallet::kCredits, f);
+        // (the score by stage, while a player's game is played: a stage's tally is its own, kStage moving on as it ends)
+        g.score = [](const Board &board) -> long long {
+            if (Word(board, agallet::kMode) != agallet::kModePlay) {
+                return -1;
+            }
+            return FromBcd(static_cast<uint32_t>(Word(board, agallet::kScore1)) << 16 | static_cast<uint32_t>(Word(board, agallet::kScore1 + 2)));
+        };
+        g.stage = [](const Board &board) {
+            const int stage = Word(board, agallet::kStage);
+            return Word(board, agallet::kMode) == agallet::kModePlay && stage < 6 ? stage : -1;
+        };
+        g.stageNames = f.stages;
+        return g;
     }();
     return game;
 }

@@ -35,6 +35,9 @@ constexpr uint32_t kNewGame = 0x003DC2;
 // The stage (a word: 0 to 5; 6 after the last, the ending), one more as a stage's tally ends (003634). The stage's task
 // copies it to 1002FC as it sets a stage up (00ACD2), which the rest of the game reads
 constexpr uint32_t kStage = 0x1001C0;
+// Player 1's score, a long in BCD points (found 2026-12-21: the long of a game played that held the score shown; the
+// high score shown in play follows it, 100292)
+constexpr uint32_t kScore1 = 0x10028A;
 // The stage's task setting a stage up (its first run: bit 5 of its record not yet set, 00AC7E)
 constexpr uint32_t kBeginStage = 0x00AC86;
 // The stage's task copies the stage to this word as it sets a stage up (00ACD2); the rest of the game reads it here

@@ -13,6 +13,13 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Korean**: the features' names and descriptions, the boards' options, the launcher's pages and the notices over the
   picture, beside Spanish and Brazilian Portuguese; and the shared menu's and launcher's Korean corrected. The games'
   own words are as they were.
+- **Seta's SSV board, with Storm Blade**, from Japhei's Storm Blade PC port: its V60, ES5506 and ST010 cores and its
+  picture. Free play, straight to the title, the board's settings, and the training features: Start at stage, Straight
+  to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes; and Japhei's Continue in the final stage
+  ([docs/SSV.md](docs/SSV.md)).
+- **Twin Eagle II** on the SSV board, from Japhei's port: free play (the board's own switch), straight to the title, the
+  board's settings, and the training features: Start at stage, Straight to the boss, Out of harm, Bombs and Ships never
+  run out, and Hit boxes.
 - **Seibu's SPI board, with Raiden Fighters.** A 386 of its own (tested against SingleStepTests' recordings of a real
   chip), the YMF271 sound chip, and the board's decryption of its graphics. The samples the game takes
   minutes to copy into the board's flash at its first start are put there as it loads. Free play, straight to the
@@ -22,6 +29,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   (its own instructions, operands, stack frames and times, from its manual), interpreted and translated; the two tile
   layers and zooming sprites, and the YM2610 and YMF278B sound sides, are new. Free play, straight to the title, the
   board's switches on the Board page, and the tools every board has ([docs/PSIKYO.md](docs/PSIKYO.md)).
+- **Training features for Hotdog Storm**: Start at stage, Straight to the boss, Out of harm (no blinking), Bombs and
+  Ships never run out, and Hit boxes (the ship, bullets, enemies, shots and ground enemies).
 - **Training features for Samurai Aces, Gunbird, Strikers 1945 and Tengai**: Start at stage (both loops), Straight to
   the boss, Out of harm, Bombs and Ships never run out, and Hit boxes.
 - **Show side art folder**: a row on Display > Side art that opens the folder your own left.png, right.png and
@@ -52,9 +61,16 @@ Versions follow [Semantic Versioning](https://semver.org/).
   less. Kept for each game, and for each mode of Mushihimesama and Futari. A game counts when it begins at the first
   stage and is played without a continue, the training features that make it easier, rewind, the practice point, a
   loaded state or slow motion; not in replays or online. Display > Gadgets > Best scores clears them.
+- **Score by stage and best scores in 16 more games**: Battle Garegga (each mode its own bests), Air Gallet, Batrider,
+  Batsugun and its Special Version, Battle Bakraid, Cyvern, DoDonPachi II (Practice apart), Samurai Aces, Gunbird,
+  Gunbird 2, Strikers 1945, II and III, Tengai and Dragon Blaze. Where a game shuffles its stages, the panel counts them
+  in the order played. Batrider and Battle Bakraid's side art now follows the stage played.
 
 ### Fixed
 
+- **Sound with run-ahead on, on the Seibu SPI, Psikyo SH-2, Kaneko Super Nova and SSV boards**: in play, the input
+  lag readout's frames were heard as well as the game's own, so the sound ran about twice as long, and at a change of
+  run-ahead's frames a sample was lost. Only the game's own frames are heard now.
 - **Gadgets beside a wide picture**: Deathsmiles, MegaBlack Label and Akai Katana filling a 16:9 screen left less than a
   panel's width at the sides and showed none. The panels are drawn smaller there, so they fit; the picture is as it was.
 - **Score by stage** counts the bonus of a stage's end in the stage it was made in, also in Mushihimesama and

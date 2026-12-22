@@ -37,6 +37,9 @@ constexpr uint32_t kPilotLost = 0x030970;
 // bytes
 constexpr uint32_t kMapCommand = 0x00D2CA, kStageBegins = 0x00D2FC;
 constexpr uint32_t kRound = 0x20DFCB, kMap = 0x20DFCC, kDemo = 0x20DFBF;
+// Player 1's score, a long in points in the player's record (+0x13C: found 2026-12-21, the long of a game played that
+// rose with the score shown)
+constexpr uint32_t kScore1 = kPlayer1 + 0x13C;
 // The name at the top of the picture (eight text-layer words), written by 00DF7A from the name table: the stage's at
 // its start, a boss's as it arrives (Straight to the boss's cue: runtime/batrider_boxes.h)
 constexpr uint32_t kNameShown = 0x203E72, kNames = 0x00DF9E;

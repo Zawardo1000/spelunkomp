@@ -14,8 +14,10 @@ void HitBoxes(const Board &board, std::vector<HitBox> &out) {
 const Game &ThisGame() {
     static const Game game = [] {
         using namespace dragnblz;
-        return shmup::MakeGame(kCredits, psikyosh::TrainingFacts({kCredits, kState, kBeginStage, kMode, kStage, kStagesPerLoop,
+        Game g = shmup::MakeGame(kCredits, psikyosh::TrainingFacts({kCredits, kState, kBeginStage, kMode, kStage, kStagesPerLoop,
                                                                   kShips, kBombs, kSafeFrames, 0, {}, kBossOn, HitBoxes}));
+        psikyosh::AddScoreByStage(g);
+        return g;
     }();
     return game;
 }
