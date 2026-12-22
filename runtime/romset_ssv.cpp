@@ -9,6 +9,7 @@
 #include "romset.h"
 #include "romset_source.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <sstream>
 #include <utility>
