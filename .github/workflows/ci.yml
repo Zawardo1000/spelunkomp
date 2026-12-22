@@ -34,6 +34,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: tools/audit.sh
       - run: tools/sync-common.sh --check
+      - run: make check-catalog # (every game's catalog entry, games/<id>/game.toml)
       - run: tools/romdat.py --check # (dat/spelunkomp.dat, for ROM managers, is as the games' game.cfg list their sets)
 
   build-unix:
