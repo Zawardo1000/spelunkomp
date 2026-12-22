@@ -5,6 +5,7 @@ id = "rdft"
 title = "Raiden Fighters"
 released = "1996"
 developer = ["Seibu Kaihatsu"]
+publisher = ["Tuning"]
 board = "seibuspi"
 genre = "shmup"
 subgenre = ["vertical"]
