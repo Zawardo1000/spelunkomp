@@ -45,6 +45,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # (the base branch too: tools/affected_games.sh)
       - name: Packages (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -79,10 +81,17 @@ jobs:
           path: ${{ runner.os == 'macOS' && '~/Library/Caches/ccache' || '~/.cache/ccache' }}
           key: ccache-${{ matrix.os }}-${{ github.run_id }}
           restore-keys: ccache-${{ matrix.os }}-
-      - name: Build every game's program (no translated code) and the launcher
+      # (a pull request: the games it touches, tools/affected_games.sh; a push to main: every game)
+      - name: Build the games' programs (no translated code) and the launcher
         run: |
           export CMAKE_PREFIX_PATH="$HOME/sdl3"
-          make games GAME=ddp2
+          if [ -n "${GITHUB_BASE_REF:-}" ]; then
+            games=$(tools/affected_games.sh "origin/$GITHUB_BASE_REF")
+            echo "the games this change touches: $games"
+            make games GAME=ddp2 GAMES="$games"
+          else
+            make games GAME=ddp2
+          fi
           make launcher
       - name: Start them
         run: tools/ci_smoke.sh
@@ -121,11 +130,14 @@ jobs:
         shell: msys2 {0}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # (the base branch too: tools/affected_games.sh)
+      # (git: tools/affected_games.sh, below)
       - uses: msys2/setup-msys2@v2
         with:
           msystem: MINGW64
           install: >-
-            make mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-ccache
+            git make mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja mingw-w64-x86_64-ccache
             mingw-w64-x86_64-python mingw-w64-x86_64-sdl3 mingw-w64-x86_64-zlib
       # (the compiler's objects, kept between runs as the other systems keep theirs: without them every run compiled
       # every game's boards from nothing, nearly three hours)
@@ -134,9 +146,17 @@ jobs:
           path: .ccache
           key: ccache-windows-${{ github.run_id }}
           restore-keys: ccache-windows-
-      - name: Build every game's program (no translated code) and the launcher
+      # (a pull request: the games it touches, tools/affected_games.sh; a push to main: every game)
+      - name: Build the games' programs (no translated code) and the launcher
         run: |
-          make games GAME=ddp2
+          if [ -n "${GITHUB_BASE_REF:-}" ]; then
+            git config --global --add safe.directory "$PWD" # (MSYS2's git and the runner's checkout)
+            games=$(tools/affected_games.sh "origin/$GITHUB_BASE_REF")
+            echo "the games this change touches: $games"
+            make games GAME=ddp2 GAMES="$games"
+          else
+            make games GAME=ddp2
+          fi
           make launcher
       - name: Start them
         run: tools/ci_smoke.sh
