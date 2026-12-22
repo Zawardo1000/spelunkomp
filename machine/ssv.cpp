@@ -592,7 +592,6 @@ void Ssv::Serialize(Archive &ar) {
 }
 
 void Ssv::KeepNow(bool, int which) {
-    m_keptSound[which] = soundOut.size();
     m_kept[which].clear();
     Archive ar(m_kept[which], true);
     Serialize(ar);
@@ -604,9 +603,6 @@ void Ssv::PutBack(int which, bool) {
     }
     Archive ar(m_kept[which], false);
     Serialize(ar);
-    if (soundOut.size() > m_keptSound[which]) {
-        soundOut.resize(m_keptSound[which]);
-    }
 }
 
 void Ssv::SetAside(Aside &to) {

@@ -184,7 +184,6 @@ private:
     void SoundFrame();
 
     std::vector<uint8_t> m_kept[kKept];
-    size_t m_keptSound[kKept] = {};
 
     // the picture (machine/ssv_video.cpp)
     std::vector<uint8_t> m_tiles; // decoded 16 x 8 tiles, a byte a pixel
