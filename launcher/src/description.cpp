@@ -259,7 +259,26 @@ const launcher::Collection &launcher::describe_collection() {
             const std::string released = spelunk::GameConfigValueIn(game.config, "released");
             one.released = released.empty() ? nullptr : words.emplace_back(released).c_str();
             const std::string hardware = spelunk::GameConfigValueIn(game.config, "hardware");
-            one.hardware = hardware == "cave68k" ? "Cave 68000" : hardware == "pgm" ? "IGS PGM" : hardware == "toaplan2" ? "Toaplan 2" : "CV1000";
+            // (no hardware line means the CV1000; a board missing here shows its own key rather than a wrong name)
+            static const struct { const char *key, *label; } kBoards[] = {
+                {"", "CV1000"},
+                {"cave68k", "Cave 68000"},
+                {"pgm", "IGS PGM"},
+                {"toaplan2", "Toaplan 2"},
+                {"psikyo", "Psikyo 68EC020"},
+                {"psikyosh", "Psikyo SH-2"},
+                {"skns", "Kaneko Super Nova"},
+                {"seibuspi", "Seibu SPI"},
+            };
+            one.hardware = nullptr;
+            for (const auto &board : kBoards) {
+                if (hardware == board.key) {
+                    one.hardware = board.label;
+                }
+            }
+            if (!one.hardware) {
+                one.hardware = words.emplace_back(hardware).c_str();
+            }
             // (the Screen filter: Tate, the monitor stood on its side, or Yoko, as game.cfg's rotate says)
             const std::string rotate = spelunk::GameConfigValueIn(game.config, "rotate");
             one.orientation = rotate == "90" || rotate == "270" ? "Tate" : "Yoko";
