@@ -21,6 +21,7 @@ constexpr uint32_t kCredits = 0xFE58A7;
 // place) from the coin to the second stage: 4, 0x10, 0x20, 2, 1, then 2 and 1 again as the next stage began
 constexpr uint32_t kMode = 0xFE2226;
 constexpr uint32_t kModePlay = 1;
+// Player 1's score: a long in points, +0x1C of the player's record (found 2026-12-21: the long that held the score shown)
 // The stage being played (a word: 0 to 7 the first time round, 8 to 15 the second; found as the one word of RAM that
 // was 0 through stage 1 and 1 from the stage's end: written at 003120 (a ship being chosen) and 006434 (the game
 // begins) to 0, and one more at 005CCC as a stage is cleared; at 15 the game ends, 00658C). A new game's routine
@@ -40,6 +41,7 @@ constexpr uint32_t kStageBegan = 0x002B82;
 
 // --- Player 1's record: a record of 0x8C bytes from here (player 2's 0x8C after it), found by the dumps ---
 constexpr uint32_t kPlayers = 0xFE1118, kPlayerSize = 0x8C;
+constexpr uint32_t kScore1 = kPlayers + 0x1C; // (player 1's score: above)
 // +0x3C: the ships, the one flown among them (a word: 3 for a new game, 3, 2, 1, 0 as ships were lost; the hit takes a
 // ship at 00BBB2 when its countdown is out, and from 1 to 0 at once, 00A750, with the game's end)
 constexpr uint32_t kShips = 0xFE1154;

@@ -14,8 +14,10 @@ void HitBoxes(const Board &board, std::vector<HitBox> &out) {
 const Game &ThisGame() {
     static const Game game = [] {
         using namespace gunbird2;
-        return shmup::MakeGame(kCredits, psikyosh::TrainingFacts({kCredits, kState, kBeginStage, kMode, kStage, kStagesPerLoop,
+        Game g = shmup::MakeGame(kCredits, psikyosh::TrainingFacts({kCredits, kState, kBeginStage, kMode, kStage, kStagesPerLoop,
                                                                   kShips, kBombs, kSafeFrames, kTune, {std::begin(kBossTunes), std::end(kBossTunes)}, 0, HitBoxes}));
+        psikyosh::AddScoreByStage(g);
+        return g;
     }();
     return game;
 }

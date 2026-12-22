@@ -430,6 +430,10 @@ private:
             if (s.rfind("Stage ", 0) == 0) {
                 s = s.substr(6);
             }
+            // ("1 (Valley)": the number alone, the panel being narrow)
+            if (const size_t named = s.find(" ("); named != std::string::npos) {
+                s.resize(named);
+            }
             return loop ? std::to_string(loop + 1) + "-" + s : s;
         };
         auto loopOf = [&](int place) {

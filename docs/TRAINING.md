@@ -258,7 +258,11 @@ run put the lines back as they were then. A stage's bonus counts in that stage: 
 number moves on, and `Game::stagePaying` says while the results are up in those that pay it after (Mushihimesama,
 Espgaluda II). `SPELUNK_SCORE_LOG=1` prints each change of the score and the stage: play a new game through a stage's
 end with it, look at the picture, and leave the attract show running for a few minutes (its demonstration must give -1),
-before giving it the gadget. The bests are port/stage_bests.h's: `stage-bests.txt` in the saves folder, for each
+before giving it the gadget (where the score is not known yet: `--dump-ram` every 150 frames of a game played, of
+the attract show and of a game left to end; the score is the long that held the number the picture showed, and the
+test for a game the word that is the same all through a game and never that in the attract show).
+Where the stage's number is the place in the game, the first stages shuffled (the Psikyo games), `Game::stageFollowed`
+is false: no side art follows it. The bests are port/stage_bests.h's: `stage-bests.txt` in the saves folder, for each
 `Game::mode`. A game counts when it was begun at the first stage and nothing helped it: a continue begins the score at 0
 again in a later stage, so what follows does not count, nor does a game with `Game::easier`'s features or the toolkit's
 (Out of harm, Bombs and Ships never run out, Start at stage, Straight to the boss) on, one rewound, put back to the

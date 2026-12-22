@@ -167,7 +167,17 @@ const Game &ThisGame() {
         f.hitTest = kHitTest;
         f.hitBoxes = HitBoxes;
         f.hitKinds |= (1u << HitBox::Ground) | (1u << HitBox::Shot);
-        return shmup::MakeGame(kCredits, f);
+        Game g = shmup::MakeGame(kCredits, f);
+        // (the score by stage: while player 1's state is not the title's 0, a stage of the five begun; the attract show's
+        // demonstration has it 0)
+        static constexpr auto playing = [](const Board &board) {
+            const uint32_t stage = Ram32(board, kStage);
+            return Ram32(board, kStateP1) != 0 && stage >= 1 && stage <= 5;
+        };
+        g.score = [](const Board &board) -> long long { return playing(board) ? FromBcd(Ram32(board, kScore1)) : -1; };
+        g.stage = [](const Board &board) { return playing(board) ? static_cast<int>(Ram32(board, kStage)) - 1 : -1; };
+        g.stageNames = f.stages;
+        return g;
     }();
     return game;
 }

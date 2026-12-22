@@ -79,6 +79,24 @@ const Game &ThisGame() {
         f.hitBoxes = HitBoxes;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(bbakraid::kCredits, f);
+        // (the score by stage: while kRound is a stage of the eight and kDemo's bit 7 is clear, a player's game; the
+        // attract show's demonstration has it set)
+        static constexpr auto playing = [](const Board &board) {
+            const uint8_t round = board.ram[bbakraid::kRound & 0xFFFF];
+            return !(board.ram[bbakraid::kDemo & 0xFFFF] & 0x80) && round >= 1 && round <= bbakraid::kStages;
+        };
+        g.score = [](const Board &board) -> long long {
+            const uint8_t *r = &board.ram[bbakraid::kScore1 & 0xFFFF];
+            return playing(board) ? static_cast<long long>(static_cast<uint32_t>(r[0] << 24 | r[1] << 16 | r[2] << 8 | r[3])) : -1;
+        };
+        g.stage = [](const Board &board) { return playing(board) ? board.ram[bbakraid::kRound & 0xFFFF] - 1 : -1; };
+        // (Side art's Follow the stage: the map's picture, the course choosing which map a round plays)
+        g.stagePicture = [](const Board &board) {
+            const uint8_t map = board.ram[bbakraid::kMap & 0xFFFF];
+            return map >= 1 && map <= bbakraid::kStages ? map - 1 : -1;
+        };
+        // (by round: the maps after the second come in an order of the player's choosing, so a round's name is not its map's)
+        g.stageNames = {"Stage 1", "Stage 2", "Stage 3", "Stage 4", "Stage 5", "Stage 6", "Stage 7", "Stage 8"};
         for (size_t i = 0; i < g.features.size(); i++) {
             if (std::string(g.features[i].name) == "out_of_harm") {
                 g_harmAt = i;

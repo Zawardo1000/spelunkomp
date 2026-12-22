@@ -28,6 +28,12 @@ constexpr uint32_t kStageBegins = 0x00136C;
 // 000EAA tests it against 6, and 00FA0E, which chooses the stage's data, changes how it reads it at 3, 7 and 10; 14 is
 // past the game's end)
 constexpr uint32_t kStage = 0xFE026C;
+// What the game is doing (a word): 4 the title and the attract show's pictures, 8 its demonstrations, 1 a player's game
+// (the ship chosen, the stages and what is between them), 0x10 the continue offer. Player 1's score: a long in points,
+// +0x1C of the player's record. Found 2026-12-21: the words of RAM through a game played, the attract show and a game
+// lost; the long that held the score shown
+constexpr uint32_t kFlow = 0xFE0274;
+constexpr uint32_t kFlowGame = 1;
 constexpr int kStages = 7;
 // The stage's data (00FA0E: stage number to a number from 0 to 15, a table of the game's at 0167C0 and the stage's
 // script and graphics from it): the first three stages of the first loop are three of the first four in an order that
@@ -36,6 +42,7 @@ constexpr int kStages = 7;
 
 // --- Player 1's record (FE02D8, 0x80 bytes: the second player's is the next) ---
 constexpr uint32_t kPlayers = 0xFE02D8;
+constexpr uint32_t kScore1 = kPlayers + 0x1C; // (player 1's score: above)
 constexpr uint32_t kPlayerSize = 0x80;
 // The ships, a word, the one flown counted: 3 with the board's DIP switches as they leave the factory (found: it went 3,
 // 2, 1 as ships were lost in made-up play; 004872 makes the number from the lives switches); the game ends when a ship

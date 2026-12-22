@@ -424,7 +424,7 @@ const std::vector<recomp::FeatureInfo> &AllFeatures() {
             // (Follow the stage: where the game's facts say the stage played and it has pictures of two stages or more.
             // There it is the first choice, the default, and the choices are kept by name (side_art_picture_id): the
             // numbers of before are read as they were, but for 0, which was the default and is read as the default now)
-            if (stages >= 2 && ThisGame().stage) {
+            if (stages >= 2 && ThisGame().stage && ThisGame().stageFollowed) {
                 pick.choices.insert(pick.choices.begin(), "Follow the stage");
                 pick.description = "Which picture: Follow the stage, the stage's own picture while it is played (the game's "
                                    "order between them); as the game has them (the first on the left, the second on the "

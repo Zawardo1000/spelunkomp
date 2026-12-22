@@ -19,6 +19,8 @@ constexpr uint32_t kStateP1 = 0x0604D4E8u;
 constexpr uint32_t kStateP2 = 0x0604D4ECu;
 // Current stage (long, 1-indexed: 1..5; incremented at 0x0402E5B6, ending at 6)
 constexpr uint32_t kStage = 0x0604D464u;
+// Player 1's score (long, BCD points; found 2026-12-21: the long of a game played that held the score shown)
+constexpr uint32_t kScore1 = 0x06053FBCu;
 // Stage loader routine (called at 0x0402E4D8 after new game sets kStage = 1)
 constexpr uint32_t kBeginStage = 0x04030854u;
 

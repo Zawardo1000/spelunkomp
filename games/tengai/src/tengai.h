@@ -40,6 +40,9 @@ constexpr uint32_t kBeginStage = 0x00829C;
 // (07B... the title is 7C76, the choice of character 7CBC; the continue 7BF4)
 constexpr uint32_t kSceneWord = 0xFE45BA;
 constexpr uint32_t kScenePlay = 0x7A64;
+// (the attract show's demonstrations run another scene, 7BF4: found 2026-12-21, the scene word through the attract
+// show. Player 1's score: a long in points, +0x1C of the ship's record, found the same day as the long that held the
+// score shown)
 // What a stage is doing (a word, from 07EEA): 1 play, 0x80 the continue's countdown, 0x400 a stage's end, 0x800 the tally
 constexpr uint32_t kSubstate = 0xFE45BC;
 
@@ -56,6 +59,7 @@ constexpr uint32_t kBossLists[] = {0x829F0, 0x8B1E0, 0x87248, 0x8F496, 0x90854, 
 
 // --- Player 1 (a record of 0x80 bytes from FE3430; player 2's is the next, FE34B0) ---
 constexpr uint32_t kShip1 = 0xFE3430, kShip2 = 0xFE34B0;
+constexpr uint32_t kScore1 = kShip1 + 0x1C;
 // The ships left (a word at +0x40, 3 for a new game from the board's setting; the routine at 00FC06 that a player joins
 // with sets it from 00FD52). A ship's death counts down the word at +0x18 and takes one from this at 00FA50
 constexpr uint32_t kShips = kShip1 + 0x40;
