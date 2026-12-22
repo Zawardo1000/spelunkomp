@@ -9,8 +9,9 @@
 #   make launcher      the collection's launcher, build/collection/build/spelunkomp-launcher
 #   make audit         nothing from a game, no keys, no personal paths, the license lines (tools/audit.sh)
 #   make check-common  the copy of recomp-common is as recomp-common gave it (tools/sync-common.sh --check)
+#   make check-catalog every game has a catalog entry (games/<id>/game.toml) and it is right
 #   make smoke         the programs built start, with no game and no window (tools/ci_smoke.sh)
-#   make check         the three above (no game needed)
+#   make check         the four above (no game needed)
 #   make collection    every game and the launcher together in build/collection (tools/collection.sh)
 #   make app           the macOS app with every game (tools/make_app.sh --collection)
 # These two stop unless every game has its translated code (tools/check_gen.sh names those that have none and the
@@ -22,7 +23,7 @@ BUILD_TYPE ?= Release
 CMAKE_FLAGS ?=
 GAMES := $(notdir $(patsubst %/game.cfg,%,$(wildcard games/*/game.cfg)))
 
-.PHONY: all game games launcher audit check-common smoke check collection app android
+.PHONY: all game games launcher audit check-common check-catalog smoke check collection app android
 
 all: game
 
@@ -43,10 +44,13 @@ audit:
 check-common:
 	@tools/sync-common.sh --check
 
+check-catalog:
+	@python3 recomp-common/launcher/catalog/check_manifest.py --require .
+
 smoke:
 	@tools/ci_smoke.sh
 
-check: audit check-common smoke
+check: audit check-common check-catalog smoke
 
 collection:
 	tools/collection.sh

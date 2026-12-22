@@ -204,7 +204,6 @@ private:
 
     uint32_t m_irqPending = 0;
     std::vector<uint8_t> m_kept[kKept];
-    size_t m_keptSound[kKept] = {};
 
     // the picture (machine/seibuspi_video.cpp)
     std::vector<uint8_t> m_spritePix;   // 65536 sprites of 16 x 16, a pixel a byte (0 to 63)

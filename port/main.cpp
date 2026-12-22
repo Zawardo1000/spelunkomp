@@ -2959,6 +2959,8 @@ int main(int argc, char **argv) {
         const uint32_t heldBefore[3] = {board->inputs[0], board->inputs[1], board->system};
         const uint32_t *forcedBefore = controls.forced;
         controls.forced = these;
+        // (the look's frame unheard: boards that hold their sound in a trade make none; the others' is taken off)
+        const size_t lookSound = hw.Sound().size();
         hw.LookIn(way);
         board->inputs[0] = these[0];
         board->inputs[1] = these[1];
@@ -2967,6 +2969,9 @@ int main(int argc, char **argv) {
         beforeFrame();
         hw.LookFrame(step % 2);
         hw.LookOut(way);
+        if (hw.Sound().size() > lookSound) {
+            hw.Sound().resize(lookSound);
+        }
         controls.forced = forcedBefore;
         controls.readThisFrame = false;
         board->inputs[0] = heldBefore[0];
@@ -5870,6 +5875,7 @@ int main(int argc, char **argv) {
             aheadForget();
         }
         bool aheadBegun = false;
+        size_t aheadSound = 0; // (the sound before the frames ahead: theirs is never heard)
         if (keepAhead) {
             // (the frames ahead run as the game's own, each kept before it is run, and the board left at the last:
             // aheadKept. Those still ahead from the last frame are kept as they are: their controls are these)
@@ -5879,6 +5885,7 @@ int main(int argc, char **argv) {
         } else if (ahead > 0) {
             uint16_t netShown[2] = {};
             if (!netOn || net->ShownFrame(netShown)) {
+                aheadSound = hw.Sound().size();
                 hw.BeginAhead();
                 aheadBegun = true;
                 for (int i = 0; i < ahead; i++) {
@@ -6118,6 +6125,9 @@ int main(int argc, char **argv) {
         }
         if (aheadBegun) {
             hw.EndAhead();
+            if (hw.Sound().size() > aheadSound) {
+                hw.Sound().resize(aheadSound);
+            }
         }
         // (run-ahead's Auto: its level for the frames from the next on, from this frame's time, port/auto_ahead.h. Only
         // here, between frames: the frames still ahead are kept or put back at the next as at a change in the menu)
@@ -6478,9 +6488,11 @@ int main(int argc, char **argv) {
                                     }
                                 }
                                 bool amendAheadBegun = false;
+                                size_t amendSound = 0;
                                 if (ahead > 0) {
                                     uint16_t netShown[2] = {};
                                     if (!netOn || net->ShownFrame(netShown)) {
+                                        amendSound = hw.Sound().size();
                                         hw.BeginAhead();
                                         amendAheadBegun = true;
                                         for (int i = 0; i < ahead; i++) {
@@ -6508,6 +6520,9 @@ int main(int argc, char **argv) {
                                 presentPicture();
                                 if (amendAheadBegun) {
                                     hw.EndAhead();
+                                    if (hw.Sound().size() > amendSound) {
+                                        hw.Sound().resize(amendSound);
+                                    }
                                 }
                                 boardNsSeen = boardTime.ns;
                                 boardCountSeen = boardTime.count;

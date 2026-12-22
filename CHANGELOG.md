@@ -56,6 +56,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Sound with run-ahead on, on the Seibu SPI, Psikyo SH-2, Kaneko Super Nova and SSV boards**: in play, the input
+  lag readout's frames were heard as well as the game's own, so the sound ran about twice as long, and at a change of
+  run-ahead's frames a sample was lost. Only the game's own frames are heard now.
 - **Gadgets beside a wide picture**: Deathsmiles, MegaBlack Label and Akai Katana filling a 16:9 screen left less than a
   panel's width at the sides and showed none. The panels are drawn smaller there, so they fit; the picture is as it was.
 - **Score by stage** counts the bonus of a stage's end in the stage it was made in, also in Mushihimesama and
