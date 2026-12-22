@@ -110,6 +110,25 @@ const Game &ThisGame() {
         f.bombsHeld = 3;
         f.safeSwitch = [](Board &, bool on) { g_outOfHarm = on; };
         Game g = shmup::MakeGame(kCredits, f);
+        // (the score by stage: in a game, from its start through the continue's countdown; the attract show's state
+        // has 0x80 set, and the board's start leaves it 0)
+        static constexpr auto playing = [](const Board &board) {
+            const uint8_t state = board.ram[kGameState & 0xFFFF];
+            return state != 0 && !(state & kStateAttract);
+        };
+        g.score = [](const Board &board) -> long long { return playing(board) ? FromBcd(Long(board, kScore1)) * 10 : -1; };
+        g.stage = [](const Board &board) {
+            if (!playing(board)) {
+                return -1;
+            }
+            const uint32_t scroll = Long(board, kScroll);
+            int stage = 0;
+            while (stage + 1 < kStages && scroll >= kStageScrolls[stage + 1]) {
+                stage++;
+            }
+            return stage;
+        };
+        g.stageNames = f.stages;
         static const size_t respawnAt = g.features.size();
         g.features.push_back(RespawnFeature());
         static void (*const shared)(Board &, const std::vector<int> &) = g.beforeFrame;

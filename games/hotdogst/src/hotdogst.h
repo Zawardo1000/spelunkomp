@@ -18,6 +18,8 @@ constexpr uint32_t kCredits = 0x3010A9;
 // (its continue too), 4 the attract show, 5 the game over
 constexpr uint32_t kMode = 0x30119C;
 constexpr uint32_t kModeGame = 0x8003;
+// Player 1's score (a BCD long; found 2026-12-22 by RAM dumps of a game, as the picture showed it)
+constexpr uint32_t kScore1 = 0x301180;
 
 // --- A game's beginning and its stages ---
 // Mode 3's first frame (0039AC) is a real game's beginning, and nothing else's: the stage set to 0 (here, just

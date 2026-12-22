@@ -126,6 +126,18 @@ const Game &ThisGame() {
         f.hitBoxes = HitBoxes;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(mazinger::kCredits, f);
+        // (the score by stage: player 1 in the game and not the attract show's demonstration)
+        static constexpr auto playing = [](const Board &board) {
+            return (board.ram[mazinger::kFlags & 0xFFFF] & (mazinger::kFlagPlayer1 | mazinger::kFlagDemo)) == mazinger::kFlagPlayer1;
+        };
+        g.score = [](const Board &board) -> long long {
+            return playing(board) ? FromBcd(static_cast<uint32_t>(Word(board, mazinger::kScore1)) << 16 | static_cast<uint32_t>(Word(board, mazinger::kScore1 + 2))) : -1;
+        };
+        g.stage = [](const Board &board) {
+            const int stage = Word(board, mazinger::kStage);
+            return playing(board) && stage < mazinger::kStages ? stage + mazinger::kStages * (board.ram[mazinger::kLoop & 0xFFFF] ? 1 : 0) : -1;
+        };
+        g.stageNames = f.stages;
         // (the shared hooks, then the game's own: the boxes are read where its hit test begins)
         static void (*const shared)(Board &) = g.start;
         g.start = [](Board &board) {

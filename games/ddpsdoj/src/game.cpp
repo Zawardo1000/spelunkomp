@@ -363,6 +363,17 @@ const Game &ThisGame() {
             }
             return g_realGame && g_shipSeen ? static_cast<int>(Long(board, ddpsdoj::kStage)) : -1;
         };
+        // (the score by stage: player 1's score while the stage above is known)
+        g.score = [](const Board &board) -> long long {
+            if (ThisGame().stage(board) < 0) {
+                return -1;
+            }
+            long long n = 0;
+            for (int i = ddpsdoj::kScoreDigits - 1; i >= 0; i--) {
+                n = n * 10 + board.ram[(ddpsdoj::kScore1 + static_cast<uint32_t>(i)) & (SH3::kRamSize - 1)] % 10;
+            }
+            return n;
+        };
         g.beforeFrame = BeforeFrame;
         g.start = Install;
         g.unseen = Unseen;

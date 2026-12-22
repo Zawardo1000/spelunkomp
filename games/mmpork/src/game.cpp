@@ -206,6 +206,14 @@ const Game &ThisGame() {
         f.unlocks = {{mmpork::kManpukuUnlocked}, {mmpork::kHaraharaUnlocked}};
         f.unlockWords = "Manpuku mode (hold up as Start is pressed) and Harahara mode (hold down)";
         Game g = shmup::MakeGame(mmpork::kCredits, f);
+        // (the score by stage: a real game's stages begun, which the attract show's demonstrations leave 0)
+        static constexpr auto stagePlayed = [](const Board &board) {
+            const int begun = board.ram[mmpork::kStagesBegun & (SH3::kRamSize - 1)];
+            return begun >= 1 && begun <= mmpork::kStages ? begun - 1 : -1;
+        };
+        g.score = [](const Board &board) -> long long { return stagePlayed(board) >= 0 ? static_cast<long long>(Long(board, mmpork::kScore1)) : -1; };
+        g.stage = [](const Board &board) { return stagePlayed(board); };
+        g.stageNames = f.stages;
         // (the scoring readouts: the lard meter as a number, which the game shows only as its bar)
         g.readouts = {{"LARD", [](const Board &board) {
                            const uint32_t a = mmpork::kLard & (SH3::kRamSize - 1);
