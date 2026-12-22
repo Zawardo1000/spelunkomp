@@ -76,6 +76,12 @@ Not done: turning the picture over (the cabinet switch for a table), and the ser
 - **Hit boxes:** the hit test's own records (0x10833E on, 16 bytes each: a place, and how far it reaches each way). The
   ship is one point.
 
+### Japhei's options
+
+From Japhei's Gun Frontier PC, each off unless chosen (`games/gunfront/src/japhei.cpp`, in the menu under Game): **Respawn
+in place** (the game's own way with a boss on, taken always; after the last ship the stage goes on for 600 frames, in which
+Start carries on there), **Full power**, **Damage to enemies** (up to 8 times), **Faster shots** and **More from items**.
+
 ## Adding a game
 
 Other F2 games need what their boards have besides this one's: the TC0280GRD or TC0430GRW (a turning layer), the

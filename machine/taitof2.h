@@ -52,7 +52,7 @@ public:
     uint32_t inputs[2] = {0, 0};
     uint32_t system = 0;
     uint32_t systemHeld = 0;
-    uint32_t featureWords[4] = {};
+    uint32_t featureWords[5] = {}; // (the fifth: the game's own)
     // Called when the game reads the players' port (the port's frontend polls the host's devices then)
     void (*onInputRead)(void *context) = nullptr;
     void *onInputReadContext = nullptr;

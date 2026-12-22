@@ -4,6 +4,7 @@
 #include "../../../runtime/native68k.h"
 #include "../../../runtime/shmup.h"
 #include "gunfront.h"
+#include "japhei.h"
 
 namespace spelunk {
 
@@ -98,12 +99,25 @@ const Game &ThisGame() {
         f.hitBoxes = HitBoxes;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(kCredits, f);
+        // Japhei's options, after the game's own
+        static const size_t japheis = g.features.size();
+        const std::vector<recomp::FeatureInfo> options = JapheisFeatures();
+        g.features.insert(g.features.end(), options.begin(), options.end());
+        for (const recomp::FeatureInfo &option : options) {
+            g.easier.push_back(option.name);
+        }
+        static void (*const before)(Board &, const std::vector<int> &) = g.beforeFrame;
+        g.beforeFrame = [](Board &board, const std::vector<int> &values) {
+            before(board, values);
+            JapheisFrame(board, &values[japheis]);
+        };
         static void (*const install)(Board &) = g.start;
         g.start = [](Board &board) {
             install(board);
             g_board = &board;
             AddHook(shmup::HookAt(kShipHitTaken), "gunfront: a hit", ForgetHit);
             AddHook(shmup::HookAt(kDuelHitTaken), "gunfront: a hit in the duel", ForgetHit);
+            InstallJapheis(board);
         };
         g.playing = [](Board &board) { return Playing(board); };
         g.score = [](const Board &board) {

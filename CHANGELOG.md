@@ -15,6 +15,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   them. Free play, straight to the title, the board's switches on the Board page, and the training features: Start at
   stage, Straight to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes
   ([docs/TAITOF2.md](docs/TAITOF2.md)).
+- **Gun Frontier: Japhei's options**, from their Gun Frontier PC (the Game page, each off unless chosen): Respawn in
+  place, Full power, Damage to enemies, Faster shots and More from items.
 - **Seta's SSV board, with Storm Blade**, from Japhei's Storm Blade PC port: its V60, ES5506 and ST010 cores and its
   picture. Free play, straight to the title, the board's settings, and the training features: Start at stage, Straight
   to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes; and Japhei's Continue in the final stage
