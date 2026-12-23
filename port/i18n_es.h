@@ -100,6 +100,7 @@ inline constexpr recomp::i18n::Entry kSpanish[] = {
     {"The controls: which button does what (Set up buttons), autofire for each of the game's buttons, and Rapid shot's frames.", "Los controles: qué hace cada botón (Configurar botones), el autodisparo de cada botón del juego y los frames del disparo rápido."},
     {"Your buttons are set.", "Tus botones están configurados."},
     {"Your buttons are as they were.", "Tus botones siguen como estaban."},
+    {"Loading", "Cargando"},
 };
 
 } // namespace port
