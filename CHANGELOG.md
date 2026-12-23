@@ -7,6 +7,13 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **The sticks can be given to any action**: each way of the right stick, and of the left one, in the launcher's
+  Controllers page and in the game's own Set up buttons. The right stick was not heard at all. A way of the left stick
+  given to something does that alone, so a stick can be turned a quarter for a screen held upright.
+- **A controller's layout set up in the launcher works in the game**: Set up buttons (Controllers) was kept for the
+  launcher alone, so the game played the controller as if it had not been set up. The layout keeps the right stick now
+  too (one saved before has none: Reset to default, or set it up again). An arcade stick the system knows only as a
+  joystick plays as well, as it did in the launcher.
 - **A red close button in the launcher**, always at its top right: with a gamepad, Right along the tabs gets to it. It was
   there only in full screen, and not in Steam's game mode, so a gamepad alone could not close the launcher.
 - **Pink Sweets Japhei Label in the Version list**: Japhei's arrangement is a mod of its own beside Suicide Club, always

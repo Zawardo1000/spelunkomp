@@ -29,6 +29,7 @@
 #include "../recomp-common/borderless.h"
 #include "../recomp-common/button_panel.h"
 #include "../recomp-common/crt_picture.h"
+#include "../recomp-common/gamepads.h"
 #include "../recomp-common/hotkey.h"
 #include "../recomp-common/idle_cursor.h"
 #include "../recomp-common/menu.h"
@@ -2830,6 +2831,28 @@ int main(int argc, char **argv) {
         }
         recomp::AssignPads(padChoices, seats, count, 2, controls.pads);
     };
+    // A gamepad into the first empty seat, once: one given its mapping after it came can be told of twice
+    auto seatPad = [&](SDL_JoystickID id) {
+        SDL_Gamepad **empty = nullptr;
+        for (auto &p : seats) {
+            if (p && SDL_GetGamepadID(p) == id) {
+                return;
+            }
+            empty = !empty && !p ? &p : empty;
+        }
+        if (empty && (*empty = SDL_OpenGamepad(id))) {
+            // (which pads the game has, in game.log: Steam Input's, or SDL's own driver's)
+            const char *name = SDL_GetGamepadName(*empty);
+            printf("gamepad: %s\n", name ? name : "(no name)");
+        }
+        seated();
+    };
+    // The controllers as the launcher has them: a layout set there (Controllers, Set up buttons), and a generic one for
+    // what SDL knows only as a joystick (recomp-common's gamepads.h)
+    if (!settingsPath.empty()) {
+        recomp::AddGamepadMappings(recomp::GamepadMappingFolders(settingsPath));
+        recomp::MapUnknownJoysticks();
+    }
     // A key a control has been given (the launcher's Controllers page): it does only that, not a hotkey's work
     auto keyBound = [&](SDL_Scancode key) {
         for (int p = 0; p < 2; p++) {
@@ -4831,7 +4854,8 @@ int main(int argc, char **argv) {
                 continue;
             }
             idleMouse.Event(e);
-            if (net && e.type != SDL_EVENT_QUIT && e.type != SDL_EVENT_GAMEPAD_ADDED && e.type != SDL_EVENT_GAMEPAD_REMOVED) {
+            if (net && e.type != SDL_EVENT_QUIT && e.type != SDL_EVENT_GAMEPAD_ADDED && e.type != SDL_EVENT_GAMEPAD_REMOVED &&
+                e.type != SDL_EVENT_JOYSTICK_ADDED) {
                 // (online: the chat and Esc's "Leave the match?" in a match; Esc gives up the wait, or closes after it)
                 if (netOn) {
                     bool leave = false;
@@ -4950,18 +4974,12 @@ int main(int argc, char **argv) {
                     toggleMenu();
                 }
             } else if (e.type == SDL_EVENT_GAMEPAD_ADDED) {
-                for (auto &p : seats) {
-                    if (!p) {
-                        p = SDL_OpenGamepad(e.gdevice.which);
-                        if (p) {
-                            // (which pads the game has, in game.log: Steam Input's, or SDL's own driver's)
-                            const char *name = SDL_GetGamepadName(p);
-                            printf("gamepad: %s\n", name ? name : "(no name)");
-                        }
-                        break;
-                    }
+                seatPad(e.gdevice.which);
+            } else if (e.type == SDL_EVENT_JOYSTICK_ADDED) {
+                // (one SDL has no mapping for, given a generic one: a gamepad from now on, SDL may not say so itself)
+                if (recomp::MapUnknownJoystick(e.jdevice.which) || SDL_IsGamepad(e.jdevice.which)) {
+                    seatPad(e.jdevice.which);
                 }
-                seated();
             } else if (e.type == SDL_EVENT_GAMEPAD_REMOVED) {
                 for (auto &p : seats) {
                     if (p && SDL_GetGamepadID(p) == e.gdevice.which) {
