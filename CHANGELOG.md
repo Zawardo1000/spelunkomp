@@ -3,6 +3,25 @@
 All notable changes are written here, in the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- **Pink Sweets Japhei Label in the Version list**: Japhei's arrangement is a mod of its own beside Suicide Club, always
+  on there, with its own settings, saves and best scores. It takes the ROM set Pink Sweets has. The switch in the game's
+  own menu stays.
+
+### Changed
+
+- **A Mods tab in the in-game menu** for the options by Japhei, which were on the Game page.
+
+### Fixed
+
+- **Date added** in the launcher's Filter & Sort sorts by the day each game came to Spelunkomp; it did nothing.
+- **Covers for ten games** that had none.
+- **Storm Blade's hit boxes** are on the ships, enemies and bullets wherever the ship is: they were off sideways by as much
+  as the picture had moved with it.
+
 ## 0.14.0-beta.1
 
 Eleven more games on five more boards: Gun Frontier (Taito F2), Storm Blade and Twin Eagle II (Seta SSV), Raiden
