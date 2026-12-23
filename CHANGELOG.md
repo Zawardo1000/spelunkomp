@@ -7,9 +7,16 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 - **A red close button in the launcher**, always at its top right: with a gamepad, Right along the tabs gets to it. It was
   there only in full screen, and not in Steam's game mode, so a gamepad alone could not close the launcher.
-- **Saves and settings from before are back**: a launcher update in December kept each game's things in a new folder and
-  began with an empty one, leaving the old folder unused. The old folder is now moved in, and where the game has been
-  played since, the two are joined: nothing is written over, and a file both have is kept in `earlier/`.
+
+## 0.14.0-beta.1
+
+Eleven more games on five more boards: Gun Frontier (Taito F2), Storm Blade and Twin Eagle II (Seta SSV), Raiden
+Fighters (Seibu SPI), Cyvern and Sengeki Striker (Kaneko Super Nova), and Samurai Aces, Gunbird, Strikers 1945, Tengai
+and Space Bomber (Psikyo), all with training features. The CV1000 games' exact slowdown costs about half of what it
+did, saving a state no longer holds the game, and Score by stage keeps your best scores in nearly every game. The port
+speaks Korean, touch movement 1:1 comes to 34 more games on Android, and saves and settings left behind by a December
+launcher update are back.
+
 ### Added
 
 - **Korean**: the features' names and descriptions, the boards' options, the launcher's pages and the notices over the
@@ -67,6 +74,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Dogyuun: Respawn in place**, by Japhei, from their Dogyuun port (the Game page, off unless chosen): a ship lost
   is replaced where it was lost and the stage goes on, as the game already does with two players, instead of from the
   last checkpoint; a continue goes on from there too.
+- **VSync** (the Display page, off by default): each picture waits for the screen's refresh, so it never tears. Off, a
+  frame is shown the moment it is done, as before.
+- **The launcher's text and UI scale**: 75% to 300%, at the top of Settings, shown as you choose it.
+- **Date released** in the launcher's Filter & Sort.
 - **Touch movement 1:1 in more games** (Android, Controls): the rest of the CV1000 games (Espgaluda II, Ibara and
   Ibara Kuro, Pink Sweets and Pink Sweets Suicide Club, Muchi Muchi Pork!, Deathsmiles and its MegaBlack Label, Akai
   Katana), Ketsui and its IKD 2007 Special, Espgaluda, ESP Ra.De. and Dangun Feveron; Psikyo's games (Strikers 1945 II
@@ -84,6 +95,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Saving a state no longer holds the game for half a second**: a CV1000 game's state is 75 MB, and compressing it
   took that long. It is compressed and written in the background now, while the game goes on; one loaded straight
   after it was saved is that one. The files are the same as before, and older ones, compressed or not, still load.
+- **The launcher shows covers by default**, and downloads the missing ones as it starts. Reset filters is first beside
+  Search games, in pink, and the button "ROM set, board and more" is now "Game settings".
 - Frame advance is no longer a row in the menu: P stops the game and O goes on a frame at a time, as before.
 - **Your best scores in the gadget Score by stage**: the best total you have made (PB), every stage of the loop with
   the ones still to come, and under each stage finished how it stands against your best there: yellow for more, red for
@@ -112,6 +125,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Saves and settings from before are back**: a launcher update in December kept each game's things in a new folder and
+  began with an empty one, leaving the old folder unused. The old folder is now moved in, and where the game has been
+  played since, the two are joined: nothing is written over, and a file both have is kept in `earlier/`.
 - **Sound with run-ahead on, on the Seibu SPI, Psikyo SH-2, Kaneko Super Nova and SSV boards**: in play, the input
   lag readout's frames were heard as well as the game's own, so the sound ran about twice as long, and at a change of
   run-ahead's frames a sample was lost. Only the game's own frames are heard now.
@@ -126,6 +142,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
   same run: a score that went down was always taken as a new game.
 - **Windows: scores, settings, save states and replays are kept every time.** Only the first save of each file was: a
   later one could not take its place. Saves in a folder with an accent in its name work too.
+- **The launcher names each game's board**: Psikyo's SH-2 games were shown, and filtered, as CV1000 games.
 - **Razer Panthera (PS4) on Linux, the Steam Deck and Steam Machine**: a game closes at once, and reads the stick from its
   first frame. SDL sent the stick a rumble packet it never takes, and waited 5 seconds on it.
 - **68000: CHK's N flag** is now set when its value is negative and cleared otherwise, as the manual says, whether or
