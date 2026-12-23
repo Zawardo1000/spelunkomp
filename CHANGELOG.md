@@ -69,6 +69,10 @@ launcher update are back.
 - **Dogyuun: Respawn in place**, by Japhei, from their Dogyuun port (the Game page, off unless chosen): a ship lost
   is replaced where it was lost and the stage goes on, as the game already does with two players, instead of from the
   last checkpoint; a continue goes on from there too.
+- **VSync** (the Display page, off by default): each picture waits for the screen's refresh, so it never tears. Off, a
+  frame is shown the moment it is done, as before.
+- **The launcher's text and UI scale**: 75% to 300%, at the top of Settings, shown as you choose it.
+- **Date released** in the launcher's Filter & Sort.
 - **Touch movement 1:1 in more games** (Android, Controls): the rest of the CV1000 games (Espgaluda II, Ibara and
   Ibara Kuro, Pink Sweets and Pink Sweets Suicide Club, Muchi Muchi Pork!, Deathsmiles and its MegaBlack Label, Akai
   Katana), Ketsui and its IKD 2007 Special, Espgaluda, ESP Ra.De. and Dangun Feveron; Psikyo's games (Strikers 1945 II
@@ -86,6 +90,8 @@ launcher update are back.
 - **Saving a state no longer holds the game for half a second**: a CV1000 game's state is 75 MB, and compressing it
   took that long. It is compressed and written in the background now, while the game goes on; one loaded straight
   after it was saved is that one. The files are the same as before, and older ones, compressed or not, still load.
+- **The launcher shows covers by default**, and downloads the missing ones as it starts. Reset filters is first beside
+  Search games, in pink, and the button "ROM set, board and more" is now "Game settings".
 - Frame advance is no longer a row in the menu: P stops the game and O goes on a frame at a time, as before.
 - **Your best scores in the gadget Score by stage**: the best total you have made (PB), every stage of the loop with
   the ones still to come, and under each stage finished how it stands against your best there: yellow for more, red for
@@ -131,6 +137,7 @@ launcher update are back.
   same run: a score that went down was always taken as a new game.
 - **Windows: scores, settings, save states and replays are kept every time.** Only the first save of each file was: a
   later one could not take its place. Saves in a folder with an accent in its name work too.
+- **The launcher names each game's board**: Psikyo's SH-2 games were shown, and filtered, as CV1000 games.
 - **Razer Panthera (PS4) on Linux, the Steam Deck and Steam Machine**: a game closes at once, and reads the stick from its
   first frame. SDL sent the stick a rumble packet it never takes, and waited 5 seconds on it.
 - **68000: CHK's N flag** is now set when its value is negative and cleared otherwise, as the manual says, whether or
