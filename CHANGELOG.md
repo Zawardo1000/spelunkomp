@@ -7,6 +7,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **A red close button in the launcher**, always at its top right: with a gamepad, Right along the tabs gets to it. It was
+  there only in full screen, and not in Steam's game mode, so a gamepad alone could not close the launcher.
 - **Pink Sweets Japhei Label in the Version list**: Japhei's arrangement is a mod of its own beside Suicide Club, always
   on there, with its own settings, saves and best scores. It takes the ROM set Pink Sweets has. The switch in the game's
   own menu stays.
