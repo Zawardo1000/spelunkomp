@@ -302,6 +302,45 @@ const launcher::Collection &launcher::describe_collection() {
             one.mod_url = value("mod_url");
             one.cover_name = value("cover"); // (its flyers at covers_url, below: Pictures > Cover)
             c.games.push_back(std::move(one));
+            // (with_N: the game with some of its features always on, as a mod of its own in its Version list: the same
+            // program and set, and a folder of its own)
+            for (int n = 1;; n++) {
+                const std::string line = spelunk::GameConfigValueIn(game.config, ("with_" + std::to_string(n)).c_str());
+                if (line.empty()) {
+                    break;
+                }
+                std::vector<const char *> part;
+                std::istringstream parts(line);
+                for (std::string text; std::getline(parts, text, '|');) {
+                    const size_t from = text.find_first_not_of(' ');
+                    part.push_back(words.emplace_back(from == std::string::npos ? "" : text.substr(from, text.find_last_not_of(' ') - from + 1)).c_str());
+                }
+                if (part.size() != 5) {
+                    continue;
+                }
+                std::string variable = std::string(part[0]) + "_HOME";
+                for (char &ch : variable) {
+                    ch = static_cast<char>(toupper(static_cast<unsigned char>(ch)));
+                }
+                launcher::CollectionGame with = c.games.back();
+                with.id = part[0];
+                with.name = part[1];
+                with.exe = game.id;
+                with.home_env = words.emplace_back(variable).c_str();
+                with.version_of = nullptr;
+                with.mod_of = game.id;
+                with.mod_author = part[3];
+                with.mod_url = nullptr;
+                with.cover_name = nullptr; // (its game's)
+                with.released = nullptr;
+                with.added = part[4];
+                with.description.arguments = [plain = with.description.arguments, features = std::string(part[2])](const launcher::Launch &launch) {
+                    std::vector<std::string> args = plain(launch);
+                    args.insert(args.end(), {"--features", features});
+                    return args;
+                };
+                c.games.push_back(std::move(with));
+            }
         }
         c.bindings = c.games.front().description.bindings;
         c.file_name = "ROM set";
