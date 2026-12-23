@@ -6176,7 +6176,8 @@ int main(int argc, char **argv) {
             const bool atPace = frameCounted && !fast && speed == recomp::layout::kFull && !unseen &&
                                 !((stopAfter && !realTime && !netOn && !waitingHost));
             const double targetMs = std::chrono::duration<double, std::milli>(frameTime).count();
-            gadgets.HostFrame(atPace && lastShownAt ? (static_cast<double>(shownAt) - static_cast<double>(lastShownAt)) / 1e6 : 0.0, targetMs, fpsRate);
+            gadgets.HostFrame(atPace && lastShownAt ? (static_cast<double>(shownAt) - static_cast<double>(lastShownAt)) / 1e6 : 0.0, targetMs, fpsRate,
+                              atPace ? static_cast<double>(frameWorkNs) / 1e6 : 0.0);
             lastShownAt = atPace ? shownAt : 0;
         }
         if (const uint64_t now = SDL_GetTicksNS(); now - fpsFrom >= 500000000ull) {

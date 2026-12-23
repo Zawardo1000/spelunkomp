@@ -250,7 +250,8 @@ same frames with them on, online too (they are each player's own).
 
 Every game has the toolkit's: CONTROLS (the stick and buttons held), SPEED (the game's speed as a graph: the Speed
 readout's number, the share of the last 60 refreshes the board gave a new picture in, so where it slows down shows as
-a dip; docs/plans/GADGETS-RESEARCH.md says why it is that and not the CPU's load) and, where its facts give player 1's
+a dip; docs/plans/GADGETS-RESEARCH.md says why it is that and not the CPU's load), FPS and FRAME TIME (this machine's:
+the frames shown, and the work each takes against the board's frame, recomp-common/frame_time.h) and, where its facts give player 1's
 score and the stage (Game::score, Game::stage), SCORE BY STAGE (the stage and the score now, the best total ever (PB),
 and the loop's stages: what each made, how a finished one stands against the best there before this game, and those to
 come in grey; begun again with a new game. port/stage_scores.h: a rewind, the practice point and a save state made in the same
