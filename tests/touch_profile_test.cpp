@@ -318,6 +318,65 @@ int main() {
                 }
             }
         }
+        // A shot each way (Deathsmiles' left and right, "Turn"): held from the start (UNLOCK, "Lock"), the right one
+        // first; TURN, the big one up from BOMB and in, the other way's from then on, held or fired by turns; POWER
+        // between, the two together a while from a tap ("Power 40"); BOMB the third
+        {
+            auto pad = std::make_unique<TouchControls>("Shot left|Shot right|Bomb", "", "Lock", "Power 40", "", "Turn");
+            pad->SetShip({[](float &x, float &y) { x = y = 100; return true; }, [](float dx, float dy, float &x, float &y) { x = dx; y = dy; },
+                          [] { return true; }});
+            pad->AutoShot(true);
+            pad->Follow(true);
+            pad->Layout(1000, 500, {300, 0, 400, 500});
+            pad->Scripted(SDL_EVENT_FINGER_DOWN, 500, 250);
+            pad->Scripted(SDL_EVENT_FINGER_UP, 500, 250);
+            for (int i = 0; i < 5; ++i) pad->Read(false);
+            const float turnX = 94.5f + big * 1.6f, turnY = bigAt - big * 1.6f;
+            assert(pad->TopLabel() == "UNLOCK");
+            assert(pad->Read(false) == shot << 1);
+            tap(*pad, turnX, turnY);
+            assert(pad->Read(false) == shot);
+            tap(*pad, column, raised);
+            assert(pad->TopLabel() == "LOCK");
+            assert(pad->Read(false) == kRapidBit);
+            tap(*pad, turnX, turnY);
+            assert(pad->Read(false) == kRapid2Bit);
+            tap(*pad, column, moreAt);
+            for (int i = 0; i < 2; ++i) assert(pad->Read(false) == 0);
+            for (int i = 0; i < 40; ++i) assert(pad->Read(false) == (shot | shot << 1));
+            assert(pad->Read(false) == kRapid2Bit);
+            tap(*pad, column, bigAt);
+            assert((pad->Read(false) & ~(kRapidBit | kRapid2Bit)) == third);
+        }
+        // BOMB's place a button pressing the shot alone ("Shot Rose": Pink Sweets' Rose Cracker, from the shot pressed
+        // with its gauge full), for a while from a tap, the Full auto let go meanwhile; the game's Bomb not shown
+        {
+            auto pad = std::make_unique<TouchControls>("Shot|Bomb|Option|Full auto", "Bomb", "", "", "Shot Rose");
+            pad->SetShip({[](float &x, float &y) { x = y = 100; return true; }, [](float dx, float dy, float &x, float &y) { x = dx; y = dy; },
+                          [] { return true; }});
+            pad->AutoShot(true);
+            pad->Follow(true);
+            pad->Layout(1000, 500, {300, 0, 400, 500});
+            pad->Scripted(SDL_EVENT_FINGER_DOWN, 500, 250);
+            pad->Scripted(SDL_EVENT_FINGER_UP, 500, 250);
+            for (int i = 0; i < 5; ++i) pad->Read(false);
+            constexpr unsigned fourth = shot << 3;
+            assert(pad->Read(false) == fourth);
+            tap(*pad, column, moreAt);
+            assert(pad->Read(false) == (fourth | third)); // (OPTION between)
+            for (int i = 0; i < 8; ++i) pad->Read(false);
+            tap(*pad, column, bigAt);
+            for (int i = 0; i < 6; ++i) assert(pad->Read(false) == shot);
+            assert(pad->Read(false) == fourth);
+            for (float x = 0; x <= 1000; x += 25) {
+                for (float y = 0; y <= 500; y += 25) {
+                    pad->Scripted(SDL_EVENT_FINGER_DOWN, x, y);
+                    assert(!(pad->Read(false) & (shot << 1)));
+                    pad->Scripted(SDL_EVENT_FINGER_UP, x, y);
+                    for (int i = 0; i < 8; ++i) pad->Read(false);
+                }
+            }
+        }
         // Not a game's button, or not its second: FOCUS as ever
         assert(make("Shot|Bomb", "Charge", "")->TopLabel() == "FOCUS");
         assert(make("Shot|Bomb|Charge", "Switch Charge", "")->TopLabel() == "FOCUS");

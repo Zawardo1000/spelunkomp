@@ -41,12 +41,18 @@ public:
     // touch_auto_shot_top: "NAME", one of the game's buttons (Gunbird 2's Charge); "Hold NAME FRAMES", the shot held
     // alone that long from a tap, and as long as the button is (Dragon Blaze's Magic, the Strikers' Charge); "Switch
     // NAME", the second of the game's buttons fired by turns in place of the shot until it is pressed again (Sol
-    // Divide's Sword); "Focus NAME", FOCUS as ever, holding that button instead of the shot (ESP Ra.De.'s Laser). autoShotBoth: the big button in place of BOMB pressing the first two together, game.cfg's
-    // touch_auto_shot_both (Sol Divide's Magic). autoShotBomb: the button in BOMB's place where the game has none of
-    // that name, game.cfg's touch_auto_shot_bomb (ESP Ra.De.'s Guard barrier); else the one named Bomb, wherever it is
-    // (Muchi Muchi Pork!'s third), else the second)
+    // Divide's Sword); "Focus NAME", FOCUS as ever, holding that button instead of the shot (ESP Ra.De.'s Laser); "Lock",
+    // FOCUS's place UNLOCK and LOCK, held from the start (Deathsmiles' lock shot). autoShotBoth: the big button in place of BOMB pressing the first two together, game.cfg's
+    // touch_auto_shot_both (Sol Divide's Magic; "NAME FRAMES", pressed that long from a tap), or, where the game has a
+    // bomb too, a button between FOCUS and BOMB (Deathsmiles' Power). autoShotBomb: the button in BOMB's place where the
+    // game has none of that name, game.cfg's touch_auto_shot_bomb (ESP Ra.De.'s Guard barrier), or "Shot NAME", a button
+    // of that name pressing the shot alone (Pink Sweets' Rose: its Rose Cracker); else the one named Bomb, wherever it
+    // is (Muchi Muchi Pork!'s third), else the second. autoShotTurn: where the first two buttons are a shot each way
+    // (Deathsmiles' left and right), a big button of that name, by BOMB, choosing which is fired (and held), game.cfg's
+    // touch_auto_shot_turn: the second first)
     explicit TouchControls(const std::string &buttons, const std::string &autoShotHides = "", const std::string &autoShotTop = "",
-                           const std::string &autoShotBoth = "", const std::string &autoShotBomb = "");
+                           const std::string &autoShotBoth = "", const std::string &autoShotBomb = "",
+                           const std::string &autoShotTurn = "");
     // The window's size in its pixels, and where the picture is in it
     void Layout(int width, int height, const SDL_FRect &picture);
     // An event of the window's: a finger's is the controls' (true); a gamepad's or a key's hides them
@@ -178,14 +184,21 @@ private:
     Top m_top = Top::kFocus;
     int m_topButton = 0, m_holdFrames = 0, m_holdLeft = 0;
     int m_focusButton = 0; // (what FOCUS holds: the shot, or touch_auto_shot_top's Focus NAME)
+    bool m_focusFirst = false; // (FOCUS chosen from the start, and again where it would be let go: Lock)
     std::string m_topName;
     bool m_switched = false;
     // (touch_auto_shot_both: the big button pressing the first two together, which control it is, and the frames still
     // to go of its press from a tap: both let go a moment first, then pressed together)
     std::string m_bothName;
-    int m_bothControl = -1, m_castLeft = 0;
-    // (the game's button in BOMB's place: its Bomb, or touch_auto_shot_bomb's, else the second)
-    int m_bomb = 1;
+    int m_bothControl = -1, m_castLeft = 0, m_castPress = 0;
+    bool m_bothBig = false; // (the big one: the game has no bomb)
+    // (the game's button in BOMB's place: its Bomb, or touch_auto_shot_bomb's, else the second; or a button pressing
+    // the shot alone, m_bombShot its name, m_bombShotLeft the frames still to go of its press from a tap)
+    int m_bomb = 1, m_bombControl = -1, m_bombShotLeft = 0;
+    std::string m_bombShot;
+    // (touch_auto_shot_turn: its name, which control it is, and which of the first two is fired now)
+    std::string m_turnName;
+    int m_turnControl = -1, m_side = 0;
     int m_playingFor = 0; // (frames the ship has been in play, or not, against m_playing)
     // (in play with the shot held, frames without the ship's shots: a second of them is a screen where it cannot fire,
     // m_quiet, the top button the shot until its shots are out again; then FOCUS, from the shot, as a game begins)
