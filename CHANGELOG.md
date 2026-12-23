@@ -12,6 +12,20 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Pink Sweets Japhei Label in the Version list**: Japhei's arrangement is a mod of its own beside Suicide Club, always
   on there, with its own settings, saves and best scores. It takes the ROM set Pink Sweets has. The switch in the game's
   own menu stays.
+- **Auto shot in more games** (Android, Controls → Touch profile): it was only offered where the game's buttons begin
+  with Shot and Bomb. BOMB is now the game's bomb wherever it is, so Muchi Muchi Pork!, Espgaluda II, Mazinger Z and
+  Twin Eagle II have it (their other button, as LARD or KAKUSEI, between FOCUS and BOMB); Espgaluda and ESP Ra.De.
+  with the guard barrier in BOMB's place (ESP Ra.De.'s FOCUS holding its laser, its own button), Space Bomber with
+  Capture, and Sol Divide with the MAGIC and SWORD/SHOT it was given (neither was ever seen). Deathsmiles and its
+  MegaBlack Label fire the way the character faces, the lock shot held from the start (UNLOCK, LOCK), with a big TURN
+  by BOMB and POWER for Power-up; Pink Sweets and its Suicide Club have ROSE for the Rose Cracker. Espgaluda's buttons
+  named as they are (Kakusei, Guard barrier, Full auto), and Cyvern's third (Full auto); Sengeki Striker's Rapid and
+  Guwange's Button C, which do nothing in play, are not shown.
+- **Touch movement 1:1 in eight more games** (Android, Controls): Hotdog Storm, Sengeki Striker and Cyvern, Raiden
+  Fighters, Truxton II, DoDonPachi II, Storm Blade and Twin Eagle II. In all eight the field is wider than the screen,
+  and the view follows the ship sideways as it does with the game's own steering; in Truxton II and DoDonPachi II,
+  whose view catches up a frame or more late, the ship stays under the finger while it does. In Twin Eagle II a shot's
+  push back does not move the ship off the finger, and a ship spinning after a hit is steered too.
 
 ### Changed
 
@@ -25,6 +39,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Covers for ten games** that had none.
 - **Storm Blade's hit boxes** are on the ships, enemies and bullets wherever the ship is: they were off sideways by as much
   as the picture had moved with it.
+- **Storm Blade: a ship flying is in play**, not only one coming in: Bombs and Ships never run out filled the count up
+  only as a new ship came in (a bomb used later stayed used), and the Auto shot touch profile (Android) saw no ship in
+  play for most of the game.
 
 ## 0.14.0-beta.1
 
