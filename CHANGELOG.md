@@ -25,6 +25,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Covers for ten games** that had none.
 - **Storm Blade's hit boxes** are on the ships, enemies and bullets wherever the ship is: they were off sideways by as much
   as the picture had moved with it.
+- **`tools/pgm_board.py` leaves no temporary folder behind**: every run copied the player's ROMs into the system's
+  temporary directory and never removed it.
 
 ## 0.14.0-beta.1
 
