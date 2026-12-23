@@ -89,6 +89,8 @@ check "files that name another project in their first lines are in the notices" 
 # recomp-common's tools/make_icons.sh, with its licence line only)
 check "every source file has its license and copyright lines" "$(grep -vE "$others" "$LIST" | grep -vx 'assets/icon/icon_png\.h' | grep -E '\.(h|c|cpp|inc|ipp|frag|vert|py|sh|mk|cmake|cfg|yml)$|CMakeLists\.txt$|(^|/)Makefile$|(^|/)Dockerfile$' | while read -r f; do \
     head -5 "$f" | grep -q 'SPDX-License-Identifier: GPL-3.0-only' && head -5 "$f" | grep -q 'Copyright (C) 20[0-9][0-9] ' || echo "$f"; done)"
+# (the launcher's Date added sort: a game without its date goes last)
+check "every game.cfg says the day the game was added" "$(for f in games/*/game.cfg; do grep -qE '^added = 20[0-9]{2}-[01][0-9]-[0-3][0-9]$' "$f" || echo "$f"; done)"
 check "the README and the notices are there" "$(for f in README.md LICENSE THIRD_PARTY_NOTICES.md CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md CHANGELOG.md VERSION; do [ -f "$f" ] || echo "missing: $f"; done)"
 [ "$fail" = 0 ] || { echo "audit failed"; exit 1; }
 echo "audit passed ($(wc -l < "$LIST" | tr -d ' ') files)"

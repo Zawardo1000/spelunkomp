@@ -58,7 +58,8 @@ a header with every place found), `games/sbomber` (Psikyo SH-2), `games/sengekis
 
 2. **`game.cfg`.** Copy the nearest game's and change it. Its first lines are the license and copyright lines every
    source file has (the audit fails without them). The keys every game has: `name`, `title`, `id` (the folder's name),
-   `app_id`, `disclaimer`, `buttons` (the launcher's Controllers page), `rom_set`, `rom_name`, `released`, `cover`
+   `app_id`, `disclaimer`, `buttons` (the launcher's Controllers page), `rom_set`, `rom_name`, `released`, `added`
+   (the day it goes into Spelunkomp, YYYY-MM-DD, for the launcher's Date added sort), `cover`
    (the file name of its flyer in libretro's MAME thumbnails, Named_Boxarts), `rotate` (degrees clockwise to stand a
    monitor on its side up) and `title_frame` (the frame of the board the title is up at: Start then goes straight to
    it). The files the loaders read are named as `file:crc` (some with `@offset`), found by checksum whatever the file
