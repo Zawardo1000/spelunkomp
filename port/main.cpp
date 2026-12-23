@@ -20,6 +20,7 @@
 //
 // Input lag (docs/LAG.md): the host's devices are read when the game reads its ports (once a frame, in its vertical
 // sync interrupt), not at the top of the host's loop, and each frame is shown as soon as it is done.
+#include "../recomp-common/start_launcher.h"
 #include "auto_ahead.h"
 #include "early_frame.h"
 #include "keep_awake.h"
@@ -813,6 +814,9 @@ int main(int argc, char **argv) {
     bool ok = true;
     if (configPath.empty()) {
         ParseGameConfig(BuiltInGameConfig(), config);
+        if (config.count("id") && recomp::StartLauncher(argc, config.at("id"), "spelunkomp-launcher")) {
+            return 0;
+        }
     } else {
         ok = ReadGameConfig(configPath, config, error);
     }
