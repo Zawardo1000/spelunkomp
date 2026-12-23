@@ -515,6 +515,22 @@
 		<rom name="u10102.bin" size="4194304" crc="e28d6855" sha1="7001a6e298c6a1fcceb79586bf5f4bf0f30027f6"/>
 		<rom name="u10103.bin" size="4194304" crc="0fe91b8e" sha1="8b71ebeef5e4d2b00fdaaab97776d74e1c96dc59"/>
 	</game>
+	<game name="guwangeo" cloneof="guwange" romof="guwange">
+		<description>Guwange: Omen v2.8, patched from Blue Label (Japan, 2000 7/7 Special Ver 13:22)</description>
+		<year>2026</year>
+		<manufacturer>Coin-Op Game Studio</manufacturer>
+		<rom name="gu-u0127b.bin" size="524288" crc="d45a2c5d" sha1="3a3e5ebc2b2158c3997dcb3682a9b32364c0f866"/>
+		<rom name="gu-u0129b.bin" size="524288" crc="628799fd" sha1="e77eba17ab188e44682381906432beb68ddc6e21"/>
+		<rom name="u0462.bin" merge="u0462.bin" size="4194304" crc="b3d75691" sha1="71d8dae92be1542a3cff50efeec0bf3c14ab59f5"/>
+		<rom name="u083.bin" merge="u083.bin" size="8388608" crc="adc4b9c4" sha1="3f9fb004e19187bbfa87ddfe8cfc69740656a1bd"/>
+		<rom name="u082.bin" merge="u082.bin" size="8388608" crc="3d75876c" sha1="705b8c2dbdc31e9516f429969f87988beec796d7"/>
+		<rom name="u086.bin" size="4194304" crc="e9f1203b" sha1="8ad4e487815351849d472fcf0fe0865d7f0339c1"/>
+		<rom name="u085.bin" size="4194304" crc="977d10ea" sha1="3c74f6da0bafc8e62118356aae2617a9d696dff8"/>
+		<rom name="eeprom-guwange.bin" merge="eeprom-guwange.bin" size="128" crc="c3174959" sha1="29b5c94722756481e4f84bfd75dee15fdb5c8cf7"/>
+		<rom name="u101.bin" merge="u101.bin" size="8388608" crc="0369491f" sha1="ca6b1345506f13a17c9bace01637d1f61a278644"/>
+		<rom name="u10102.bin" merge="u10102.bin" size="4194304" crc="e28d6855" sha1="7001a6e298c6a1fcceb79586bf5f4bf0f30027f6"/>
+		<rom name="u10103.bin" merge="u10103.bin" size="4194304" crc="0fe91b8e" sha1="8b71ebeef5e4d2b00fdaaab97776d74e1c96dc59"/>
+	</game>
 	<game name="guwanges" cloneof="guwange" romof="guwange">
 		<description>Guwange (Japan, 2000 7/ 7 Special Ver 13:22)</description>
 		<year>1999</year>

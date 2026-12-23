@@ -142,6 +142,7 @@ declarations: docs/TOOLKIT.md.
 | Mushihimesama Futari Ver 1.5 (`futari15`) | Difficulty, Ship stock, Continue, Demo sound, Rank display |
 | Guwange (`guwange`) | Game difficulty, Damage level, C button, Continue, Advertise sound |
 | Guwange Blue Label (`guwanges`) | Game difficulty, Damage level, C button, Continue, Advertise sound |
+| Guwange: Omen (`guwangeo`) | Game difficulty, Damage level, C button, Continue, Advertise sound |
 | Ibara (`ibara`) | Difficulty 1, Difficulty 2, Extend, Player counts, Continue play, Demo sound |
 | Ibara Kuro Black Label (`ibarablk`) | Difficulty, Extend, Player counts, Continue play, Demo sound |
 | Ketsui (`ket`) | Difficulty, Extend, Ship stock, Rapid fire (shot C), Continue, Demo sound, Rank display |
