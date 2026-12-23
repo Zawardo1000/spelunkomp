@@ -2350,13 +2350,13 @@ int main(int argc, char **argv) {
 
     // ---- Attract mode (the Alternative modes' Attract mode page, as cps2recomp's): the board started again and left to
     // run its own show, over and over, as a cabinet nobody is playing: no coin in (free play off), the game given no
-    // controls, and the game's own features that change play (its Game and Training mode pages': free play, a start at
+    // controls, and the game's own features that change play (its Game, Mods and Training mode pages': free play, a start at
     // another stage, the cheats) off for it. Start or a coin ends it (the coin goes in), and those features are the
     // player's again. Nothing else is touched: the show is the board's, frame for frame. Not in an online match.
     bool attract = false;
     std::vector<int> attractOwn; // (the player's own values of the features attract mode turns off, given back at its end)
     auto attractOff = [&](size_t i) {
-        return i < ThisGame().features.size() && (AllFeatures()[i].category == "Game" || AllFeatures()[i].category == kTrainingPage);
+        return i < ThisGame().features.size() && (AllFeatures()[i].category == "Game" || AllFeatures()[i].category == kModsPage || AllFeatures()[i].category == kTrainingPage);
     };
     auto beginAttract = [&]() {
         attractOwn = features;
@@ -2766,6 +2766,13 @@ int main(int argc, char **argv) {
         rows.resetDescription = "Starts the board again from power on.";
         // (as tabs: layout::Tabbed, which lays out the pages as Standard does as well)
         recomp::layout::Tabbed(mc, rows);
+        // (Spelunkomp's own tab, after Modes: Mods, there only in a game that has some. Tabbed knows no such tab and
+        // makes the page a row of the Game tab: taken out)
+        for (recomp::MenuTab &tab : mc.tabs) {
+            std::erase_if(tab.rows, [](const recomp::MenuRow &row) { return row.kind == recomp::MenuRow::Page && row.title == kModsPage; });
+        }
+        const auto modes = std::find_if(mc.tabs.begin(), mc.tabs.end(), [](const recomp::MenuTab &tab) { return tab.name == recomp::layout::kTabModes; });
+        mc.tabs.insert(modes == mc.tabs.end() ? modes : modes + 1, recomp::MenuTab{kModsPage, {kModsPage}, {}});
         for (recomp::MenuTab &tab : mc.tabs) {
             if (tab.name == recomp::layout::kTabCapture) {
                 tab.pages.insert(tab.pages.begin(), kReplaysPage); // (recomp-common's Capture tab has no Replays page of its own)

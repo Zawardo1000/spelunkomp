@@ -27,7 +27,7 @@ Each game's own page has the same in its **Online** card. Nothing needs setting 
 menu, the training tools, save states), with "HOSTING  CODE K7Q-M2X" at the bottom of the picture: the code to give the
 other player (and "IN THE LOBBY" when you have a name on the launcher's Online page, so it's listed there too). When
 someone joins, the game starts over for the match, as a match hosted from the launcher does: from the board's power-on
-(straight to the title if you have that), with your EEPROM and Game page; your training tools are off for it. The same
+(straight to the title if you have that), with your EEPROM, Game page and Mods tab; your training tools are off for it. The same
 row, now **Stop hosting**, takes the code back. After the match (Esc's **Leave the match?**, or the other player
 leaving), your game goes on alone from where the match was, with your own features again; if the other player left or
 dropped, you're still hosting with the same code.

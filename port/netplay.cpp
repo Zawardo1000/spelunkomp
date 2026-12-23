@@ -137,7 +137,7 @@ namespace {
         if (name.rfind("side_art", 0) == 0) {
             return Share::Own; // (on the Gadgets page, but only pictures beside the game's: port/side_art.h)
         }
-        if (category == "Game" || category == "Board") {
+        if (category == "Game" || category == kModsPage || category == "Board") {
             return Share::Host; // (the Board page's settings: the host's board, its EEPROM, is the match's)
         }
         if (Netplay::PlayersOwn(name)) {

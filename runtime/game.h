@@ -35,6 +35,9 @@ struct HitBox {
 // The menu's page of modes (every game's: the training tools' page is under it, and a game's other modes' pages), and
 // the training tools' page (the features' category)
 constexpr const char *kModesPage = "Alternative modes", *kTrainingPage = "Training mode";
+// The Mods tab: what changes the game itself, by someone other than its makers (Japhei's options), each off unless chosen.
+// As the Game page's: the host's online (port/netplay.cpp), and off in attract mode (port/main.cpp)
+constexpr const char *kModsPage = "Mods";
 // The gadgets' page, under the Display page (their features' category): for play of every kind, not only training
 constexpr const char *kGadgetsPage = "Gadgets";
 // Side art's page, under the Display page: what fills the space beside the picture (port/side_art.h, port/backdrop.h)

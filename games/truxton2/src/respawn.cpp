@@ -120,7 +120,7 @@ namespace {
 } // namespace
 
 recomp::FeatureInfo RespawnFeature() {
-    return {"respawn_in_place", "Game", "Respawn in place",
+    return {"respawn_in_place", spelunk::kModsPage, "Respawn in place",
             "A ship lost is replaced where it was lost and the stage goes on, bosses and all, as Batsugun has it and as this "
             "game itself has it for two players; a continue too. Off: as the board, back to the last checkpoint. By Japhei.",
             0, {}};

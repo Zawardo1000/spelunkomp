@@ -134,7 +134,7 @@ namespace {
 } // namespace
 
 recomp::FeatureInfo JapheiFeature() {
-    return {"japhei_label", "Game", "Japhei Label",
+    return {"japhei_label", spelunk::kModsPage, "Japhei Label",
             "An arrangement by Japhei: bombs on Button 4 (Full auto on the Controllers page), earned by taking items, "
             "with a counter over the status bar; the rank held at its easiest; shots twice as strong; an item from "
             "every carrier, and extends four times as often. Off: the game as the board has it.",

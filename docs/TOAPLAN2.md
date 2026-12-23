@@ -232,7 +232,7 @@ driver), so the board is as MAME's vfive.cpp describes it, read as documentation
   bit 13: the shots hurt them) and the shots, as the game tests them (1F532).
 - **Checked**: the translated program against the interpreter over 7,000 frames of the recipe's play; each stage's
   start and its boss reached, on pictures; free play from the attract show and from the title.
-- **Respawn in place** (games/vfive/src/respawn.cpp, by Japhei, from their port of Grind Stormer; the Game page, off
+- **Respawn in place** (games/vfive/src/respawn.cpp, by Japhei, from their port of Grind Stormer; the Mods tab, off
   unless chosen): a ship lost, or a game continued, goes on where it is instead of from the last checkpoint. Japhei's
   places in Grind Stormer's program, found again in V-Five's (the same code, moved; its RAM 6 bytes lower from 1005DC
   on). At a death's end (2C74), with ships left (10063A), the player's task is set up again (21E2) instead of the
@@ -268,7 +268,7 @@ documentation.
   at 000C46), Out of harm (clearing the ship's hit bit at 0017D4 so SW2 bit 6's pause and infinite bombs side effects
   stay off), Bombs never run out (10042D: 3) and Ships never run out (100429: kept at 2), and Hit boxes: read at the
   game's own hit test (025792) for ships, enemy bullets, enemies (body vs ground), player shots, and bombs.
-- **Respawn in place** (games/truxton2/src/respawn.cpp, by Japhei; the Game page, off unless chosen): a ship lost, or a
+- **Respawn in place** (games/truxton2/src/respawn.cpp, by Japhei; the Mods tab, off unless chosen): a ship lost, or a
   game continued, goes on where it is instead of from the last checkpoint. The game has the way for it already, for
   two players: while the other flies, a ship lost is given back at once. Hooks send a player alone that way too
   (023212, 02328E), and a continue (02343E) by the same way in place of the restart (state 0C), with the countdown's
@@ -321,7 +321,7 @@ describes it, read as documentation.
   (clearing the player hit bit at 006A30 without SW2 bit 6's debug shortcuts), Bombs never run out (`102A6F`: held at
   `0x0C` bomb item) and Ships never run out (`1003E9`: kept at 3), and Hit boxes: read at the game's own hit test
   (00431E) for ships, enemy bullets, enemies/bosses/ground targets, player shots, and active bombs.
-- **Respawn in place** (games/dogyuun/src/respawn.cpp, by Japhei, from their port of Dogyuun; the Game page, off unless
+- **Respawn in place** (games/dogyuun/src/respawn.cpp, by Japhei, from their port of Dogyuun; the Mods tab, off unless
   chosen): a ship lost, or a game continued, goes on where it is instead of from the last checkpoint. The game has the
   way for it already, for two players, and Japhei's four places send a player alone (1003CB bit 6) that way too: a
   ship lost with ships left (0650: to 067E), the last one (06C0: on at 06C2, CONTINUE? over the game going on), the hit

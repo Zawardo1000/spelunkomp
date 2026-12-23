@@ -176,7 +176,7 @@ launcher::Description describe_game(const char *config) {
     d.online = {"--host", "--join", port::Netplay::kDefaultPort, true,
                 "Two players, each on their own machine with the game, play its two-player game together: one hosts and gives "
                 "the other the code their game shows; the other joins with it. Each presses Start to come in. The match has "
-                "the host's board settings and the Game page's features; the training tools are off."};
+                "the host's board settings and the Game and Mods pages' features; the training tools are off."};
     d.online.lobby = keep(std::string(port::Netplay::kService) + "/v1/lobby/" + get("id") + "?protocol=" +
                           std::to_string(port::Netplay::kLobbyProtocol));
     d.online.list_argument = "--net-list";

@@ -165,7 +165,7 @@ const Game &ThisGame() {
         g.stage = [](const Board &board) { return playing(board) ? static_cast<int>(Byte(board, kPosition)) : -1; };
         g.stageNames = f.stages;
         static const size_t continueAt = g.features.size();
-        g.features.push_back({"final_stage_continue", "Game", "Continue in the final stage",
+        g.features.push_back({"final_stage_continue", spelunk::kModsPage, "Continue in the final stage",
                               "The last ship lost in the sixth stage offers a continue, as in the other stages. Off: as the "
                               "board, the game ends there. By Japhei.",
                               0, {}});

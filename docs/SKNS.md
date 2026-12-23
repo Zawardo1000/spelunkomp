@@ -58,6 +58,6 @@ Both games have full training features (`games/cyvern/src/` and `games/sengekis/
   - **Straight to the boss**: advances until any of the 8 sound driver channels (`0x060DADE0`, stride `0x40`) switches to the boss theme (`0x8006`).
   - **Out of harm, Bombs and Ships never run out**: P1 ship HP (`0x060C9F68`), bombs (`0x060B1E91`) and ships (`0x060B1E88`).
   - **Hit boxes**: read from the unified 512-slot `0x70`-stride object table (`0x060BC02C`) — ship core, bullets (point hitboxes drawn with a 2x2 minimum), enemies/bosses and player shots.
-  - **Respawn in place** (Japhei's, on the Game page, off unless chosen): from stage 3 on the play loop leaves `0x060B1EBC`
+  - **Respawn in place** (Japhei's, on the Mods tab, off unless chosen): from stage 3 on the play loop leaves `0x060B1EBC`
     at 0, which sends a lost ship back to the start of the section; a hook at `0x0600CB04` sets it to 1, as the game does
     in stages 1 and 2 and at each boss.
