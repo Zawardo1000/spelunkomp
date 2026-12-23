@@ -46,15 +46,17 @@ Versions follow [Semantic Versioning](https://semver.org/).
   with the guard barrier in BOMB's place (ESP Ra.De.'s FOCUS holding its laser, its own button), Space Bomber with
   Capture, and Sol Divide with the MAGIC and SWORD/SHOT it was given (neither was ever seen). Deathsmiles and its
   MegaBlack Label fire the way the character faces, the lock shot held from the start (UNLOCK, LOCK), with a big TURN
-  by BOMB and POWER for Power-up; Pink Sweets and its Suicide Club have ROSE for the Rose Cracker. Espgaluda's buttons
-  named as they are (Kakusei, Guard barrier, Full auto), and Cyvern's third (Full auto); Sengeki Striker's Rapid and
-  Guwange's Button C (its Blue Label's too), which do nothing in play, are not shown.
-- **Touch movement 1:1 in eight more games** (Android, Controls): Hotdog Storm, Sengeki Striker and Cyvern, Raiden
-  Fighters, Truxton II, DoDonPachi II, Storm Blade and Twin Eagle II. In all eight the field is wider than the screen,
-  and the view follows the ship sideways as it does with the game's own steering; in Truxton II and DoDonPachi II,
-  whose view catches up a frame or more late, the ship stays under the finger while it does. In Twin Eagle II a shot's
-  push back does not move the ship off the finger, and a ship spinning after a hit is steered too.
-
+  by BOMB and POWER for Power-up; Pink Sweets and its Suicide Club have ROSE for the Rose Cracker, which lets the shot go
+  while its gauge fills (a tap for as long as it takes, or as long as it is held), Pink Sweets FORM and SPEED too, for
+  the Rose Hips' formation and the ship's speed. Espgaluda's buttons named as they are (Kakusei, Guard barrier, Full
+  auto), and Cyvern's third (Full auto); Sengeki Striker's Rapid and Guwange's Button C (its Blue Label's and Omen's
+  too), which do nothing in play, are not shown.
+- **Touch movement 1:1 in twelve more games** (Android, Controls): Hotdog Storm, Sengeki Striker and Cyvern, Raiden, Raiden II,
+  Raiden DX and Raiden Fighters, Truxton II, DoDonPachi II, Storm Blade, Twin Eagle II and Gun Frontier. In all twelve
+  the field is wider than the screen, and the view follows the ship sideways as it does with the game's own steering; in
+  Truxton II, DoDonPachi II and Gun Frontier, whose view catches up a frame or more late, the ship stays under the finger
+  while it does. In Twin Eagle II a shot's push back does not move the ship off the finger, and a ship spinning after a
+  hit is steered too.
 - **The game window remembers where it was and how large it was**, in windowed mode: each game's `settings.ini` keeps
   its place and size (`[window]`) and puts them back at the next start where its title bar can still be grabbed on a
   screen. The window's shape (`shape`) is kept too: when the picture's shape, or the side art or gadgets widen it,
@@ -68,6 +70,13 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **A loading screen** while the game is run unseen to where something begins (the title, a stage, a boss, a training
   session, a jump in a replay), in place of the glimpses of the game racing there.
 - **A Mods tab in the in-game menu** for the options by Japhei, which were on the Game page.
+- **Auto shot's top button says what the shot held does in each game** (Android), every button having been measured in all
+  of them. It is not always a focused shot: CHARGE in Mazinger Z and Raiden Fighters, BOOST in Kingdom Grandprix (the
+  speed booster), LOCK in Ibara and Air Gallet (the options stay at their angle, or where they are). In Batrider and
+  Battle Bakraid, where it is the shot let go that charges, AURA lets it go for the aura and the stronger attack after
+  it. Where the shot held does nothing more than the shot by turns there is no button: Battle Garegga, Dogyuun, FixEight,
+  Gun Frontier, Hotdog Storm, Raiden, Raiden II, Raiden DX, Sengeki Striker, Sorcer Striker, Storm Blade, Truxton II,
+  Twin Eagle II and V-Five.
 
 ### Fixed
 
@@ -90,6 +99,17 @@ Versions follow [Semantic Versioning](https://semver.org/).
   Formation; they were the other way round.
 - **`tools/pgm_board.py` leaves no temporary folder behind**: every run copied the player's ROMs into the system's
   temporary directory and never removed it.
+- **Auto shot fires** (Android) **in Muchi Muchi Pork!, Pink Sweets, its Suicide Club and Ibara**, where it pressed a Full
+  auto button the games never read; in DoDonPachi, whose board comes with Full auto off; and in Kingdom Grandprix and
+  FixEight, where Touch movement did not follow the finger either (the ship was looked for at a moment when the game's
+  lists are empty). V-Five's shot is held, which fires nearly twice as fast as pressing it again and again,
+  and so is Raiden DX's own rapid shot.
+- **Touch controls with run-ahead on** (Android): in Mushihimesama, Matsuri and Space Bomber the ship was not found, so that
+  it did not follow the finger and Auto shot did not fire.
+- **Buttons named as what they do**: Ibara has three, the third its Formation; Muchi Muchi Pork! has three and Storm Blade
+  two; V-Five's second takes a power-up from its bar, it is no bomb; Pink Sweets' second is the Rose Hips' formation, and
+  Suicide Club's third is its shot, the first slowing the ship.
+- **Touch buttons with a long name** have it in letters as large as fit, no longer half the size of the others'.
 
 ## 0.14.0-beta.1
 
