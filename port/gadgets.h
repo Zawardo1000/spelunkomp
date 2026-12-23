@@ -71,9 +71,10 @@ public:
     // Speed readout has it (the share of the last 60 refreshes the board gave a new picture in, 0 to 100). `features`:
     // every feature's value (AllFeatures' order), for which gadgets are on; `opacity`: the Overlay opacity's; `helped`:
     // the game is not the player's alone just now (rewound, slowed, a replay's, a match's: port/main.cpp), so it does not
-    // count towards the bests. True if the picture differs from the last (to be handed on again); none to show: pixels empty
+    // count towards the bests. `turn` is the menu orientation in clockwise degrees. True if the picture differs
+    // from the last (to be handed on again); none to show: pixels empty
     bool Frame(const spelunk::Game &game, const spelunk::Board &board, uint32_t inputs, int speed, const SDL_FRect &picture, int ow,
-               int oh, const std::vector<int> &features, const OverlayOpacity &opacity, bool helped = false) {
+               int oh, const std::vector<int> &features, const OverlayOpacity &opacity, int turn, bool helped = false) {
         m_words.clear();
         // (each gadget's feature: the game's own in their order, then the toolkit's by name)
         if (m_featureAt.empty()) {
@@ -103,7 +104,13 @@ public:
         const int px0 = static_cast<int>(std::floor(picture.x / s)), px1 = static_cast<int>(std::ceil((picture.x + picture.w) / s));
         const int leftRoom = px0 - 2 * kMargin, rightRoom = lw - px1 - 2 * kMargin;
         const int leftW = std::min(kMostWidth, leftRoom), rightW = std::min(kMostWidth, rightRoom);
-        const bool left = leftW >= kLeastWidth, right = rightW >= kLeastWidth;
+        // On a monitor on its side the two strips run across the top and bottom. Divide each into columns
+        // wide enough for a score, stacking short panels within each column when there is room.
+        const bool quarter = turn == 90 || turn == 270;
+        const int columns = std::max(1, (lh - 2 * kMargin + kGap) / (kGoodWidth + kGap));
+        const int columnW = std::min(kMostWidth, (lh - 2 * kMargin + kGap) / columns - kGap);
+        const bool left = quarter ? columnW >= kLeastWidth && leftRoom > 0 : leftW >= kLeastWidth;
+        const bool right = quarter ? columnW >= kLeastWidth && rightRoom > 0 : rightW >= kLeastWidth;
 
         // (what each gadget shows now: kept, for the graphs and the score by stage, whether or not there is room)
         m_items.clear();
@@ -230,8 +237,9 @@ public:
         }
 
         // (the signature of what is drawn: the same as the last frame's, nothing drawn again)
-        m_words = std::to_string(lw) + "x" + std::to_string(lh) + "@" + std::to_string(px0) + "," + std::to_string(px1) + (left ? "L" : "") +
-                  (right ? "R" : "") + "/" + std::to_string(opacity.panel) + "," + std::to_string(opacity.ink) + "\n";
+        m_words = std::to_string(turn) + ":" + std::to_string(s) + ":" + std::to_string(lw) + "x" + std::to_string(lh) + "@" +
+                  std::to_string(px0) + "," + std::to_string(px1) + (left ? "L" : "") + (right ? "R" : "") + "/" +
+                  std::to_string(opacity.panel) + "," + std::to_string(opacity.ink) + "\n";
         if (left || right) {
             for (const Item &item : m_items) {
                 m_words += item.title + "|" + std::to_string(static_cast<int>(item.kind)) + "|" + item.words + "|" + std::to_string(item.value) +
@@ -251,12 +259,13 @@ public:
             bottom[0] = bottom[1] = 0;
             return had;
         }
-        width = lw;
-        height = lh;
+        recomp::turn::TurnedSize(turn, lw, lh, width, height);
         scale = s;
         pixels.assign(static_cast<size_t>(lw) * lh, 0u);
         // (a side too narrow: its gadgets go to the other)
         int y[2] = {kMargin, kMargin};
+        int column[2] = {};
+        bottom[0] = bottom[1] = 0;
         for (const Item &item : m_items) {
             const int side = (item.right && right) || !left ? 1 : 0;
             // (no room left on its side: the other side's, if it has some)
@@ -264,17 +273,45 @@ public:
                 if (!(at ? right : left)) {
                     continue;
                 }
-                const int w = at ? rightW : leftW;
-                const int x = at ? px1 + kMargin : px0 - kMargin - w;
-                if (const int h = Draw(item, x, y[at], w, lh)) {
+                // Draw upright, keeping track of the occupied part of each physical strip for side art.
+                const int room = at ? rightRoom : leftRoom;
+                const int w = quarter ? columnW : (at ? rightW : leftW);
+                // A right strip becomes the top at 90 degrees, a left strip at 270.
+                const int top = quarter && (turn == 90 ? at == 0 : at == 1) ? height - room - 2 * kMargin : 0;
+                const int limit = quarter ? top + room + kMargin : lh;
+                auto draw = [&](int col, int offset) {
+                    int x = at ? px1 + kMargin : px0 - kMargin - w;
+                    if (quarter) {
+                        x = kMargin + col * (w + kGap);
+                    }
+                    // Pack from the window's top edge even when it is the player's right or bottom edge.
+                    if (turn == 180 || turn == 270) {
+                        x = width - x - w;
+                    }
+                    return Draw(item, x, top + offset, w, limit, turn == 180);
+                };
+                int h = draw(column[at], y[at]);
+                if (!h && quarter && y[at] > kMargin && column[at] + 1 < columns) {
+                    h = draw(column[at] + 1, kMargin);
+                    if (h) {
+                        column[at]++;
+                        y[at] = kMargin;
+                    }
+                }
+                if (h) {
                     y[at] += h + kGap;
+                    const int end = quarter ? kMargin + column[at] * (w + kGap) + w + kMargin : y[at] - kGap + kMargin;
+                    bottom[at] = end * s;
                     break;
                 }
             }
         }
-        // (how far down each side the panels reach, in window pixels: side art fits below them, port/side_art.h)
-        for (int at = 0; at < 2; at++) {
-            bottom[at] = y[at] > kMargin ? (y[at] - kGap + kMargin) * s : 0;
+        if (turn) {
+            m_turned.resize(pixels.size());
+            recomp::turn::TurnPixels(pixels.data(), width, height, turn, m_turned.data());
+            pixels.swap(m_turned);
+            width = lw;
+            height = lh;
         }
         // (the panels as solid as the Overlay opacity has them: Soft as they were drawn)
         FadePixels(pixels, opacity, true);
@@ -336,6 +373,7 @@ public:
     }
 
 private:
+    std::vector<uint32_t> m_turned;
     static constexpr int kMargin = 6, kGap = 5, kMostWidth = 156, kLeastWidth = 84;
     static constexpr int kGoodWidth = 94; // (what smaller dots are to give: a stage's name and nine digits on a line)
     static constexpr int kHeader = 11, kPad = 4;
@@ -524,10 +562,10 @@ private:
         return out;
     }
     // One gadget at x, y, w wide; its height
-    int Draw(const Item &item, int x, int y, int w, int most) {
+    int Draw(const Item &item, int x, int y, int w, int most, bool fromBottom) {
         using Kind = spelunk::Gadget::Kind;
         int body = 0;
-        const int bx = x + kPad, by = y + kHeader + kPad, bw = w - 2 * kPad;
+        const int bx = x + kPad, bw = w - 2 * kPad;
         // (a meter's or a graph's one line, cut to the panel)
         auto fit = [&](std::string s) {
             s.resize(std::min(s.size(), static_cast<size_t>(bw / recomp::text::kCharWidth)));
@@ -547,6 +585,10 @@ private:
         if (y + h > most) {
             return 0; // (no room left on this side)
         }
+        if (fromBottom) {
+            y = most - y - h;
+        }
+        const int by = y + kHeader + kPad;
         // (the frame: a dark panel, its title on a band)
         Box(x - 1, y - 1, w + 2, h + 2, 0xFF6A5A48u);
         Box(x, y, w, h, 0xD8180F0Au);
