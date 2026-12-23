@@ -28,10 +28,10 @@ constexpr uint32_t kStageBegins = 0xF0DBEE;
 constexpr uint32_t kPlayer1 = 0x16C, kPlayerSize = 0x40;
 constexpr uint32_t kX = 0x02, kY = 0x06;  // (16-bit words, the ship's place)
 constexpr uint32_t kShipsOffset = 0x0A;   // (a byte: the ship flown counted in it; 0, the game is over)
-constexpr uint32_t kStateOffset = 0x0F;   // (a byte: 2 while the ship flies, 1 hit, 3 lost)
+constexpr uint32_t kStateOffset = 0x0F;   // (a byte: 2 as the ship comes in, 1 while it flies, 3 lost; 0 none)
 constexpr uint32_t kSafeOffset = 0x10;    // (a byte: the frames the ship is out of harm for, 179 as it comes in)
 constexpr uint32_t kBombsOffset = 0x1C;   // (a byte: 2 with each ship)
-constexpr uint8_t kFlying = 2;
+constexpr uint8_t kFlying = 1, kComingIn = 2;
 
 // The collisions with the ship (F3974D or F3976C, a frame): each player's, F397B1 player 1's and F397FC player 2's,
 // tests the ship against the enemies (F39847: their boxes; a ship out of harm skips it, F39931) and the bullets and

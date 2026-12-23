@@ -33,11 +33,15 @@ namespace {
         return static_cast<int16_t>(board.program[at] | board.program[at + 1] << 8);
     }
 
-    // --- In play: a player's ship flies (the attract show's records say so too, with no player in the game) ---
+    // --- In play: a player's ship flies, or comes in (the attract show's records say so too, with no player in the
+    // game) ---
     bool Flown(const Board &board) {
         const uint8_t playing = Byte(board, kPlaying);
-        return ((playing & 1) && Byte(board, kPlayer1 + kStateOffset) == kFlying) ||
-               ((playing & 2) && Byte(board, kPlayer1 + kPlayerSize + kStateOffset) == kFlying);
+        const auto flown = [&board](uint32_t record) {
+            const uint8_t state = Byte(board, record + kStateOffset);
+            return state == kFlying || state == kComingIn;
+        };
+        return ((playing & 1) && flown(kPlayer1)) || ((playing & 2) && flown(kPlayer1 + kPlayerSize));
     }
 
     // --- A game begun at a later stage ---
