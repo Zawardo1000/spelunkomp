@@ -91,12 +91,12 @@ namespace {
 
     // --- The hit boxes ---
     // As the collisions see them (kCollisions): the ships' boxes for bullets (F399DD), the bullets' and the enemies'
-    // bodies'. The game's places are the board's picture's (352 x 240, before it is stood up: x along, y down), the
-    // picture 40 lines up from them (the sprites' offset the game sets, kPictureY)
-    constexpr int kPictureY = -40;
+    // bodies'. The game's places are the field's (x along the board's picture of 352 x 240, before it is stood
+    // up, y down it), the picture kCamera lines down it
     void HitBoxes(const Board &board, std::vector<HitBox> &out) {
+        const int camera = Signed(board, kCamera);
         auto box = [&](int x, int y, int left, int top, int right, int bottom, HitBox::Kind kind) {
-            y += kPictureY;
+            y -= camera;
             out.push_back({static_cast<float>(x + left), static_cast<float>(y + top), static_cast<float>(x + right + 1),
                            static_cast<float>(y + bottom + 1), kind});
         };
