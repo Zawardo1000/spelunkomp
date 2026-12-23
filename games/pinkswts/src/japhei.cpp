@@ -138,7 +138,9 @@ recomp::FeatureInfo JapheiFeature() {
             "An arrangement by Japhei: bombs on Button 4 (Full auto on the Controllers page), earned by taking items, "
             "with a counter over the status bar; the rank held at its easiest; shots twice as strong; an item from "
             "every carrier, and extends four times as often. Off: the game as the board has it.",
-            0, {}};
+            // (kept to the game it is chosen in: the launcher's Japhei Label, this program too, must not turn the
+            // plain game's on or off)
+            recomp::kFeatureOwn, {}};
 }
 
 void JapheiFrame(Board &board, bool on) {

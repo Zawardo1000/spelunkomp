@@ -5,8 +5,24 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+
 - **A red close button in the launcher**, always at its top right: with a gamepad, Right along the tabs gets to it. It was
   there only in full screen, and not in Steam's game mode, so a gamepad alone could not close the launcher.
+- **Pink Sweets Japhei Label in the Version list**: Japhei's arrangement is a mod of its own beside Suicide Club, always
+  on there, with its own settings, saves and best scores. It takes the ROM set Pink Sweets has. The switch in the game's
+  own menu stays.
+
+### Changed
+
+- **A Mods tab in the in-game menu** for the options by Japhei, which were on the Game page.
+
+### Fixed
+
+- **Date added** in the launcher's Filter & Sort sorts by the day each game came to Spelunkomp; it did nothing.
+- **Covers for ten games** that had none.
+- **Storm Blade's hit boxes** are on the ships, enemies and bullets wherever the ship is: they were off sideways by as much
+  as the picture had moved with it.
 
 ## 0.14.0-beta.1
 
