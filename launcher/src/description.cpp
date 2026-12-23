@@ -260,6 +260,9 @@ const launcher::Collection &launcher::describe_collection() {
             // (for the Games page's sort and its choice of hardware: when it came out, and the board it ran on)
             const std::string released = spelunk::GameConfigValueIn(game.config, "released");
             one.released = released.empty() ? nullptr : words.emplace_back(released).c_str();
+            // (for the Date added sort: the day it went into Spelunkomp)
+            const std::string added = spelunk::GameConfigValueIn(game.config, "added");
+            one.added = added.empty() ? nullptr : words.emplace_back(added).c_str();
             const std::string hardware = spelunk::GameConfigValueIn(game.config, "hardware");
             // (no hardware line means the CV1000; a board missing here shows its own key rather than a wrong name)
             static const struct { const char *key, *label; } kBoards[] = {
