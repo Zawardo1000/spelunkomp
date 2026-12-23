@@ -9,6 +9,7 @@
 // feature of its own (runtime/game.h's GadgetFeatures), on or off by itself.
 #pragma once
 
+#include "../recomp-common/frame_time.h"
 #include "../recomp-common/text.h"
 #include "hud.h"
 #include "stage_bests.h"
@@ -40,8 +41,11 @@ public:
     // drop. (A frame Early frame started before its turn counts as shown at its turn, or the one after it, on the
     // board's clock, would look late: port/main.cpp.) It is the host's, wall-clock between presents: the game's own slowdown (the Speed gadget's) paces the
     // same and shows nothing here.
-    void HostFrame(double ms, double targetMs, double fps) {
+    // `workMs`: this machine's work on the frame, without its waits (port/host_time.h): the Frame time gadget's
+    // (recomp-common/frame_time.h)
+    void HostFrame(double ms, double targetMs, double fps, double workMs) {
         m_hostFps = fps;
+        m_frameTime.Frame(workMs, targetMs, ms);
         if (ms <= 0 || ms >= 1000 || targetMs <= 0) {
             m_hostCount = 0;
             m_hostWorst = 0;
@@ -207,6 +211,15 @@ public:
                 m_items.push_back(std::move(item));
             }
         }
+        if (on("gadget_frame_time")) {
+            // (the time this machine takes on each frame, against the board's: how near it is to dropping frames)
+            Item item;
+            item.title = "FRAME TIME";
+            item.kind = kFrameTime;
+            item.words = std::to_string(m_frameTime.Made()); // (another bar: drawn again)
+            item.right = true;
+            m_items.push_back(std::move(item));
+        }
         if (on("gadget_controls")) {
             Item item;
             item.title = "CONTROLS";
@@ -308,6 +321,7 @@ public:
         m_speedHistory.clear();
         m_fpsHistory.clear();
         m_fpsDrops.clear();
+        m_frameTime.Clear();
         m_hostCount = 0;
         m_hostWorst = 0;
         Over();
@@ -327,7 +341,8 @@ private:
     static constexpr int kHeader = 11, kPad = 4;
     static constexpr size_t kGraphSamples = 240; // (one every kGraphEvery frames shown: the last 32 seconds)
     static constexpr uint64_t kGraphEvery = 8;
-    static constexpr auto kControls = static_cast<spelunk::Gadget::Kind>(100), kScoreRows = static_cast<spelunk::Gadget::Kind>(101);
+    static constexpr auto kControls = static_cast<spelunk::Gadget::Kind>(100), kScoreRows = static_cast<spelunk::Gadget::Kind>(101),
+                          kFrameTime = static_cast<spelunk::Gadget::Kind>(102);
 
     struct Item {
         std::string title, words;
@@ -343,6 +358,7 @@ private:
     std::vector<std::vector<float>> m_history;
     std::vector<float> m_speedHistory, m_fpsHistory;
     std::vector<uint8_t> m_fpsDrops;
+    recomp::FrameTimeGraph m_frameTime;
     double m_hostFps = 0, m_hostWorst = 0;
     uint64_t m_hostCount = 0;
     std::string m_words, m_wordsBefore;
@@ -523,7 +539,8 @@ private:
         case Kind::Words: body = static_cast<int>(lines.size()) * recomp::text::kLineHeight; break;
         case kScoreRows: body = (static_cast<int>(m_scoreRows.size()) - 1) * recomp::text::kLineHeight + kRule; break;
         case Kind::Meter: body = recomp::text::kLineHeight + 9; break;
-        case Kind::Graph: body = kGraphHeight + 2 + recomp::text::kLineHeight; break;
+        case Kind::Graph:
+        case kFrameTime: body = kGraphHeight + 2 + recomp::text::kLineHeight; break;
         default: body = 3 * 8 + 2; break; // (the controls)
         }
         const int h = kHeader + 2 * kPad + body;
@@ -598,6 +615,11 @@ private:
             }
             // (the share of its most, unless the words give one)
             Words(bx, by + kGraphHeight + 2, fit(item.words.find('%') == std::string::npos ? item.words + pct : item.words), 0xFFFFFFFFu);
+            break;
+        }
+        case kFrameTime: {
+            m_frameTime.Draw(pixels.data(), width, height, bx, by, bw, kGraphHeight);
+            Words(bx, by + kGraphHeight + 2, m_frameTime.Words(bw / recomp::text::kCharWidth, bw), 0xFFFFFFFFu);
             break;
         }
         default: {
