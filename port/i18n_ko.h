@@ -687,11 +687,9 @@ inline constexpr recomp::i18n::Entry kKorean[] = {
     {"STOPPED HOSTING: {}", "방을 닫음: {}"},
     {"RESUMING IN {}", "{}초 뒤 재개"},
     {"STOPPED  FRAME {}", "정지  프레임 {}"},
-    {"ON THE WAY THERE...", "이동하는 중..."},
     {"FAST FORWARD", "빨리 감기"},
     {"REPLAY  LEFT, RIGHT: 10 S   START: TAKE OVER", "리플레이  좌우: 10초   START: 이어서 플레이"},
     {"NOT AS RECORDED FROM {}", "{}부터 기록과 다름"},
-    {"STRAIGHT TO THE TITLE...", "바로 타이틀로 이동..."},
     {"HOSTING  UDP PORT {}", "방 열림  UDP 포트 {}"},
     {"HOSTING  CODE {}  IN THE LOBBY", "방 열림  코드 {}  로비에 표시 중"},
     {"HOSTING  CODE {}", "방 열림  코드 {}"},
@@ -1441,6 +1439,7 @@ inline constexpr recomp::i18n::Entry kKoreanShared[] = {
     {"LB and RB go to the tab before or after, here and in the in-game menu. Switch it off if your stick or cabinet has game buttons wired as LB and RB. Q and E on the keyboard always do.", "여기와 게임 메뉴에서 LB와 RB로 이전 또는 다음 탭으로 갑니다. 스틱이나 캐비닛의 게임 버튼이 LB와 RB로 연결되어 있으면 끄세요. 키보드의 Q와 E는 항상 작동합니다."},
     {"In the game the pointer stays hidden even when the mouse moves, and shows only while the in-game menu is open. Off: it hides after two seconds still and comes back when the mouse moves.", "게임 중에는 마우스를 움직여도 포인터를 숨기고 게임 메뉴가 열려 있을 때만 표시합니다. 꺼짐: 2초 동안 움직이지 않으면 숨고, 마우스를 움직이면 다시 나타납니다."},
     {"No game matches. Clear the search or the filters above.", "조건에 맞는 게임이 없습니다. 위의 검색이나 필터를 지우세요."},
+    {"Loading", "불러오는 중"},
 };
 
 } // namespace port
