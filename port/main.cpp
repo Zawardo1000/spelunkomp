@@ -87,6 +87,7 @@
 #include "hw_skns.h"
 #elif defined(SPELUNK_PGM)
 #include "hw_pgm.h"
+#define SPELUNK_VOICE_VOLUMES // (Music and Effects volume by the sound chip's voices: the board's SetVolumes)
 #elif defined(SPELUNK_TOAPLAN2)
 #include "hw_toaplan2.h"
 #elif defined(SPELUNK_PSIKYO)
@@ -95,6 +96,7 @@
 #include "hw_taitof2.h"
 #elif defined(SPELUNK_CAVE68K)
 #include "hw_cave68k.h"
+#define SPELUNK_VOICE_VOLUMES
 #else
 #include "hw_cv1000.h"
 #endif
@@ -2050,6 +2052,14 @@ int main(int argc, char **argv) {
             soundtrack = {};
         }
     };
+#elif defined(SPELUNK_VOICE_VOLUMES)
+    // (the games whose music has voices of its own: game.cfg's music_voices; the rest have no such rows)
+    const size_t musicAt = FeatureIndex("music_volume"), effectsAt = FeatureIndex("effects_volume");
+    auto setMusic = [&]() {
+        if (musicAt < features.size() && effectsAt < features.size()) {
+            board->SetVolumes(MusicVoices(), 100 - 10 * std::clamp(features[musicAt], 0, 10), 100 - 10 * std::clamp(features[effectsAt], 0, 10));
+        }
+    };
 #endif
     port::SoundFilter soundFilter;
     const size_t soundFilterAt = FeatureIndex("sound_filter");
@@ -2610,6 +2620,10 @@ int main(int argc, char **argv) {
             (attract && attractOff(i) ? attractOwn[i] : features[i]) = v;
 #if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
             if (i == soundtrackAt || i == musicAt || i == effectsAt) {
+                setMusic();
+            }
+#elif defined(SPELUNK_VOICE_VOLUMES)
+            if (i == musicAt || i == effectsAt) {
                 setMusic();
             }
 #endif
@@ -5571,7 +5585,7 @@ int main(int argc, char **argv) {
             }
         }
 
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
+#if (!defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)) || defined(SPELUNK_VOICE_VOLUMES)
         setMusic(); // also picks up Reset all options and the player's settings after a match
 #endif
         setTiming();

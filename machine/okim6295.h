@@ -51,6 +51,9 @@ public:
     // Makes samples up to `cycles` (CPU cycles of `cpuHz`) into `out`: 16 bits, one channel, at `sampleRate`
     void RunTo(uint64_t cycles, uint64_t cpuHz);
     bool held = false; // (run-ahead: no samples, writes dropped)
+    // Playback only (the Sound page's Music and Effects volume), for RunTo's mix: the first chip is the music, the second
+    // the effects. Nothing the game can read, and in no saved state.
+    int musicPercent = 100, effectsPercent = 100;
     std::vector<int16_t> out;
     static constexpr uint32_t sampleRate = 44100;
 

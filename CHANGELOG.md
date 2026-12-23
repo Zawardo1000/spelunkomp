@@ -13,6 +13,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   local cancels chain, OMEN X2 at a full meter, a hit box marker, a crimson palette. Made from your Guwange and Blue Label
   sets with the arrangement's kit; in the Library it is in Guwange's tile (its Version list). Blue Label's training,
   board settings and side art all hold.
+- **Music volume and Effects volume** (Sound) in the PGM games and in DonPachi, DoDonPachi, Dangun Feveron, ESP Ra.De. and
+  Guwange, as the CV1000 games have them.
 - **The sticks can be given to any action**: each way of the right stick, and of the left one, in the launcher's
   Controllers page and in the game's own Set up buttons. The right stick was not heard at all. A way of the left stick
   given to something does that alone, so a stick can be turned a quarter for a screen held upright.

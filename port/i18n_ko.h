@@ -185,6 +185,7 @@ inline constexpr recomp::i18n::Entry kKorean[] = {
     {"Your MP3s", "내 MP3"},
     {"Music volume", "음악 음량"},
     {"The board's music or your MP3s.", "기판의 음악 또는 내 MP3의 음량입니다."},
+    {"The board's music.", "기판의 음악 음량입니다."},
     {"Effects volume", "효과음 음량"},
     {"Sound effects and voices.", "효과음과 음성의 음량입니다."},
     {"Sound filter", "사운드 필터"},

@@ -44,6 +44,12 @@ public:
     CaveVideo video;
     Ymz280b sound;
     OkiPair oki; // (DonPachi's board, in place of the YMZ280B)
+    // How loud the music and the effects are heard, in hundredths; `musicVoices`: game.cfg's music_voices, a bit each
+    void SetVolumes(uint32_t musicVoices, int music, int effects) {
+        sound.musicVoices = musicVoices;
+        sound.musicPercent = oki.musicPercent = music;
+        sound.effectsPercent = oki.effectsPercent = effects;
+    }
     Eeprom93c46 eeprom;
     std::vector<uint8_t> ram;      // 64 KB, big-endian as the board holds it
     std::vector<uint8_t> extraRam; // (Dangun Feveron's board: 64 KB more, at Map::extraRam)

@@ -248,3 +248,14 @@ original tune in place. The game reads files up to 32 MiB each, keeping up to 19
 Loading a saved game restarts its replacement track. The original sound chip keeps running, so you can switch
 back at any time. Music volume controls channel 0, and Effects volume controls the remaining channels, including
 voices. A sound a game puts on a different channel follows that channel's level.
+
+## Music and effects volume
+
+**Sound → Music volume** and **Effects volume** set the two apart, from 100% to Off, in the CV1000 games, the PGM games
+(Ketsui, DoDonPachi II, DoDonPachi DaiOuJou, Espgaluda) and Cave's own first games (DonPachi, DoDonPachi, Dangun
+Feveron, ESP Ra.De., Guwange). Only what is heard changes: the game, its replays and online play are the same at any
+setting.
+
+These boards mix music and effects in one sound chip, but each game keeps its music on voices of its own: the
+`music_voices` line of its `game.cfg` (DonPachi has a chip for each). A game without the line has no such rows.
+`tests/check_volumes.py` checks a game's two halves against the whole.
