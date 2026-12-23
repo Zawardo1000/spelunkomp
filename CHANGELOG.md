@@ -5,6 +5,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+- Opening a game executable without arguments uses the launcher’s saved ROM path and settings. If the set is missing, the launcher opens that game’s setup page.
+
 ### Added
 
 - **Guwange: Omen** (`guwangeo`), Coin-Op Game Studio's arrangement of Guwange Blue Label: grazing fills the skull meter,
