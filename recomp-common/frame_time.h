@@ -115,8 +115,7 @@ public:
     void Draw(uint32_t *pixels, int width, int height, int x, int y, int w, int h) const {
         const Picture to{pixels, width, height};
         to.Box(x, y, w, h, 0xFF301E14u);
-        // (rows up from the bottom that `share` of the frame's time takes)
-        const auto rows = [h](double share) { return std::clamp(static_cast<int>(std::lround(share / kTop * h)), 0, h); };
+        const auto rows = [h](double share) { return Rows(share, h); };
         const int line = y + h - rows(1);
         to.Box(x, y + h - rows(0.5), w, 1, 0xFF4A3426u);
         const int n = static_cast<int>(m_bars.size());
@@ -149,7 +148,40 @@ public:
         canvas.Chars(static_cast<float>(x + kPanelPad), static_cast<float>(top + kPanelGraph + 2), 1, words.c_str(), words.size(), {255, 255, 255, 255});
     }
 
+    // The small one, kSmallWidth x kSmallHeight, for a corner of the game's own picture (240 lines or so), under an FPS
+    // counter: the graph and the words in the small letters, no title. `panel`, `ink`: how solid the box behind and what
+    // is on it are (a port's overlay opacity)
+    static constexpr int kSmallWidth = 64, kSmallHeight = 28;
+    void DrawSmall(const text::Canvas &canvas, float x, float y, uint8_t panel = 220, uint8_t ink = 255) const {
+        constexpr int kWide = kSmallWidth - 4, kHigh = 18;
+        const auto colour = [ink](uint32_t c) {
+            return text::Color{static_cast<uint8_t>(c), static_cast<uint8_t>(c >> 8), static_cast<uint8_t>(c >> 16), ink};
+        };
+        canvas.Fill(x, y, kSmallWidth, kSmallHeight, {20, 22, 30, panel});
+        const float foot = y + 2 + kHigh;
+        const int line = Rows(1, kHigh), n = static_cast<int>(m_bars.size());
+        for (int col = std::max(kWide - n, 0); col < kWide; col++) {
+            const Bar &bar = m_bars[static_cast<size_t>(n - kWide + col)];
+            const int high = std::max(Rows(bar.ms / m_frameMs, kHigh), 1);
+            for (int row = 0; row < high; row++) {
+                if (row != line - 1) {
+                    canvas.Fill(x + 2 + col, foot - 1 - row, 1, 1, colour(Colour((row + 0.5) / kHigh * kTop)));
+                }
+            }
+            if (bar.late && high < kHigh) {
+                const int from = std::max(high, line);
+                canvas.Fill(x + 2 + col, y + 2, 1, static_cast<float>(kHigh - from), colour(0xFF2828F0u));
+            }
+        }
+        canvas.Fill(x + 2, foot - line, kWide, 1, colour(0xFFE8E0D8u));
+        canvas.SmallText(x + 2, foot + 1, 1, colour(0xFFFFFFFFu), Words(kWide / text::kSmallCharWidth, kWide).c_str());
+    }
+
 private:
+    // The rows `share` of the frame's time takes in a graph h high
+    static int Rows(double share, int h) {
+        return std::clamp(static_cast<int>(std::lround(share / kTop * h)), 0, h);
+    }
     static constexpr int kMeanOf = 30;
     struct Bar {
         float ms;
