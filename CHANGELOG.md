@@ -12,6 +12,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Pink Sweets Japhei Label in the Version list**: Japhei's arrangement is a mod of its own beside Suicide Club, always
   on there, with its own settings, saves and best scores. It takes the ROM set Pink Sweets has. The switch in the game's
   own menu stays.
+- **The game window remembers where it was and how large it was**, in windowed mode: each game's `settings.ini` keeps
+  its place and size (`[window]`) and puts them back at the next start where its title bar can still be grabbed on a
+  screen. Full screen and maximised windows are not kept.
 
 ### Changed
 

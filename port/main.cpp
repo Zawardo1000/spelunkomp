@@ -63,6 +63,7 @@
 #include "sound_filter.h"
 #include "state_file.h"
 #include "state_saver.h"
+#include "window_geometry.h"
 #if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
 #include "soundtrack.h"
 #endif
@@ -1455,6 +1456,52 @@ int main(int argc, char **argv) {
 #ifndef __ANDROID__
     if (const int screen = arcadeChoices().screen; screen != 0) { // (Auto, kAutoScreen, is -1)
         startX = startY = static_cast<int>(SDL_WINDOWPOS_CENTERED_DISPLAY(recomp::sdl::ChosenDisplay(screen)));
+    }
+#endif
+    // Whether the window's place and size are kept in settings.ini's [window]: not for a phone (one screen, always
+    // full), nor when the settings file is not the player's (preview, side art), for checks (--window-size, --frames,
+    // a hidden window), which must start the same every time
+#ifdef __ANDROID__
+    const bool keepWindow = false;
+#else
+    const bool keepWindow = !settingsPath.empty() && !(windowSizeW > 0 && windowSizeH > 0) && !stopAfter &&
+                            !hiddenWindow && !getenv("SPELUNK_HIDDEN_WINDOW");
+#endif
+#ifndef __ANDROID__
+    // (the window where it was last quit, as large as it was; kept only where its title bar can still be grabbed on
+    // a screen, of those the largest overlap winning; the CRT screen's place comes first)
+    if (keepWindow) {
+        std::vector<port::ScreenArea> screens;
+        auto addScreen = [&](SDL_DisplayID display) {
+            SDL_Rect usable{};
+            if (SDL_GetDisplayUsableBounds(display, &usable)) {
+                screens.push_back({usable.x, usable.y, usable.w, usable.h});
+            }
+        };
+        const SDL_DisplayID primary = SDL_GetPrimaryDisplay();
+        addScreen(primary);
+        int displayCount = 0;
+        if (SDL_DisplayID *displays = SDL_GetDisplays(&displayCount)) {
+            for (int i = 0; i < displayCount; i++) {
+                if (displays[i] != primary) {
+                    addScreen(displays[i]);
+                }
+            }
+            SDL_free(displays);
+        }
+        recomp::Ini ini(settingsPath);
+        ini.load();
+        port::WindowGeometry saved, fit;
+        if (port::WindowGeometryFromText(ini.get("window", "x"), ini.get("window", "y"), ini.get("window", "width"),
+                                         ini.get("window", "height"), saved) &&
+            port::FitWindowGeometry(saved, screens, fit)) {
+            startW = fit.width;
+            startH = fit.height;
+            if (fit.placed && arcadeChoices().screen == 0) {
+                startX = fit.x;
+                startY = fit.y;
+            }
+        }
     }
 #endif
     SDL_Window *window = makeWindow(!preset.empty(), startX, startY, startW, startH, fullscreen);
@@ -6673,6 +6720,30 @@ int main(int argc, char **argv) {
     }
     if (replayRun.playing) {
         replayStop(false); // (quitting in a replay: the player's board back first, so what is kept is the player's)
+    }
+    // The window's place and size for the next start: only from a window (not full screen, maximised, minimised or
+    // hidden, where its rectangle is not the player's own), and written only when one of them changed
+    if (keepWindow && window) {
+        const SDL_WindowFlags flags = SDL_GetWindowFlags(window);
+        if (!isFullScreen(window) && !(flags & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN))) {
+            int x = 0, y = 0, w = 0, h = 0;
+            SDL_GetWindowPosition(window, &x, &y);
+            SDL_GetWindowSize(window, &w, &h);
+            if (w >= port::kWindowLeast && h >= port::kWindowLeast) {
+                recomp::Ini ini(settingsPath);
+                ini.load();
+                const std::string xs = std::to_string(x), ys = std::to_string(y);
+                const std::string ws = std::to_string(w), hs = std::to_string(h);
+                if (ini.get("window", "x") != xs || ini.get("window", "y") != ys || ini.get("window", "width") != ws ||
+                    ini.get("window", "height") != hs) {
+                    ini.set("window", "x", xs);
+                    ini.set("window", "y", ys);
+                    ini.set("window", "width", ws);
+                    ini.set("window", "height", hs);
+                    ini.save();
+                }
+            }
+        }
     }
     saveKept();
     saveFlash(true);
