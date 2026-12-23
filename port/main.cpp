@@ -67,6 +67,7 @@
 #include "soundtrack.h"
 #endif
 #include "gadgets.h"
+#include "loading.h"
 #include "../runtime/dodge_custom.h"
 #include "backdrop.h"
 #include "side_art.h"
@@ -2133,6 +2134,7 @@ int main(int argc, char **argv) {
     int replayWanted = 0;            // (1: recording begun or ended, 2: played, 3: recorded from power-on; at the next frame the game runs)
     std::string replayWantedPath;
     uint32_t unseenFrames = 0;
+    std::chrono::steady_clock::time_point jumpSince{}; // (when a replay's jump forward under way began)
     uint8_t late[60] = {};
     uint32_t lateFrames = 0, lateAt = 0;
     FrameControls unseenControls{};
@@ -3869,6 +3871,36 @@ int main(int argc, char **argv) {
         replayRun.own.clear();
         replayRun.lost = false;
     };
+    // The loading screen, while the game is run unseen to where something begins: drawn a few times a second whatever the
+    // speed the frames go at (called after any of them)
+    auto loadingShown = std::chrono::steady_clock::time_point{};
+    int loadingStep = 0;
+    auto loading = [&]() {
+        const auto now = std::chrono::steady_clock::now();
+        const auto since = now - loadingShown;
+        if (since < std::chrono::milliseconds(66)) {
+            return;
+        }
+        loadingStep = since > std::chrono::seconds(1) ? 3 : loadingStep + 1; // (a new one: from its beginning)
+        loadingShown = now;
+        int w = 0, h = 0;
+        canvasSize(w, h);
+        // (upright on a monitor turned on its side, as the words over the picture are)
+        const int turn = recomp::turn::Normal(menuTurnNow());
+        int uw = w, uh = h;
+        if (turn) {
+            recomp::turn::TurnedSize(turn, w, h, uw, uh);
+        }
+        std::vector<uint32_t> upright(static_cast<size_t>(uw) * uh, 0xFF000000u);
+        port::DrawLoading(upright.data(), uw, uh, compactMenu(), loadingStep, recomp::i18n::Tr("Loading"));
+        shown.resize(static_cast<size_t>(w) * h);
+        if (turn) {
+            recomp::turn::TurnPixels(upright.data(), uw, uh, turn, shown.data());
+        } else {
+            shown = upright;
+        }
+        show(shown, w, h);
+    };
     // (an online match: the boot run here and now on both sides, from the power-on both have, before the match's first
     // frame; the other side kept told this one is still here)
     auto bootUnseen = [&](port::Netplay *keepAlive) {
@@ -3892,6 +3924,7 @@ int main(int argc, char **argv) {
             if (keepAlive && board->frame % 30 == 0) {
                 keepAlive->KeepAlive();
             }
+            loading();
         }
         controls.forced = forcedBefore;
         booting = false;
@@ -5403,8 +5436,8 @@ int main(int argc, char **argv) {
         const uint32_t toolsAll = tools;
         tools &= (pointOn ? port::kPointBackBit | port::kPointSetBit : 0) | (rewindOn ? port::kRewindBit : 0) | (fastOn ? port::kFastBit : 0);
         tools |= pointOn ? toolsAll & port::kReplayBit : 0;
-        // A game being run unseen to where a mode begins (the game says so, and with what controls): no picture but
-        // a few a second, no sound, as fast as the machine goes
+        // A game being run unseen to where a mode begins (the game says so, and with what controls): the loading
+        // screen in its place, no sound, as fast as the machine goes
         const int unseenBits = ThisGame().unseen ? ThisGame().unseen(*board, features) : -1;
         const bool unseen = unseenBits >= 0;
         if (unseen) {
@@ -5413,8 +5446,6 @@ int main(int argc, char **argv) {
             if (unseenFrames++ == 0 && audio) {
                 SDL_ClearAudioStream(audio);
             }
-            note = recomp::i18n::Tr("ON THE WAY THERE...");
-            noteFrames = 2;
         } else if (unseenFrames) {
             // (there: this is where practice begins)
             unseenFrames = 0;
@@ -5867,10 +5898,20 @@ int main(int argc, char **argv) {
 
         // Run-ahead: the game run on unseen for the picture a few frames from now (the controls as they are), then put
         // back as it was
-        if (((unseen && unseenFrames % 20 != 1) || (replayRun.skipTo && board->frame % 20 != 0)) && !sideArtAt.count(frameCount)) {
-            // (a side art moment is made even in a frame not shown)
+        // (a replay's jump forward: the last picture kept, and the loading screen only once it has been a while)
+        if (!replayRun.skipTo) {
+            jumpSince = {};
+        } else if (jumpSince == std::chrono::steady_clock::time_point{}) {
+            jumpSince = std::chrono::steady_clock::now();
+        }
+        if ((unseen || replayRun.skipTo) && !sideArtAt.count(frameCount) && !shots.count(frameCount) && !windowShots.count(frameCount) &&
+            !gpuWindowShots.count(frameCount) && !(pictures && (unseen ? unseenFrames : board->frame) % 20 == 1)) {
+            // (a side art moment is made even in a frame not shown, and a check's picture of one)
             hw.Sound().clear();
-            continue; // (not shown; a replay's jump forward likewise)
+            if (unseen || std::chrono::steady_clock::now() - jumpSince > std::chrono::milliseconds(200)) {
+                loading();
+            }
+            continue;
         }
         if (booting && !pictures && !shots.count(frameCount) && !sideArtAt.count(frameCount) && !windowShots.count(frameCount) && !ramDumps.count(frameCount) &&
             std::none_of(menuTests.begin(), menuTests.end(), [&](const MenuTest &t) { return t.frame == frameCount; })) {
@@ -5878,18 +5919,7 @@ int main(int argc, char **argv) {
             if (stopAfter && frameCount >= stopAfter && !waitingHost) {
                 running = false;
             }
-            if (frameCount % 15 == 1) {
-                // (a CV1000's boot takes a few seconds even so: said, on black, a few times a second)
-                int w = 0, h = 0;
-                canvasSize(w, h);
-                hud.Begin(w, h, menuTurnNow(), compactMenu());
-                hud.Opacity(overlayOpacity());
-                hud.Text(0.5f, 0.5f, 0, recomp::i18n::Tr("STRAIGHT TO THE TITLE..."), 0xFFB0B0B0u);
-                hud.Changed();
-                shown.assign(static_cast<size_t>(w) * h, 0xFF000000u);
-                hud.Over(shown.data());
-                show(shown, w, h);
-            }
+            loading(); // (the boot takes a few seconds even so)
             continue; // (straight to the title: the boot not shown; a check's picture of a frame of it still is)
         }
         // (nor stopped, a frame on at a time, slowed or faster: there the frame shown is the game's own, as cps2recomp's)

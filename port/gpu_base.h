@@ -94,7 +94,7 @@ protected:
     // cycling the texture (what is not written keeps its texels)
     void UploadRows(SDL_GPUCopyPass *copy, SDL_GPUTexture *to, int x, int y, int width, int rows, uint32_t offset = 0);
     // A frame's drawing submitted (the CV1000's lists, the 68000 boards' and the PGM's sprites and layers: not a
-    // present). Frames run unseen (a game run on to where a mode begins shows one picture in 20) had nothing to hold
+    // present). Frames run unseen (a game run on to where a mode begins) had nothing to hold
     // them, and queued 20 frames of GPU work before each present: now every kFramesInFlight-th submit since the last
     // present leaves a fence, and the next such submit waits for the one before, so at most about twice
     // kFramesInFlight frames are queued

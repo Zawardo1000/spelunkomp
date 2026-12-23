@@ -3,6 +3,13 @@
 All notable changes are written here, in the form of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- **A loading screen** while the game is run unseen to where something begins (the title, a stage, a boss, a training
+  session, a jump in a replay), in place of the glimpses of the game racing there.
+
 ## 0.14.0-beta.1
 
 Eleven more games on five more boards: Gun Frontier (Taito F2), Storm Blade and Twin Eagle II (Seta SSV), Raiden
