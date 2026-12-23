@@ -41,10 +41,12 @@ public:
     // touch_auto_shot_top: "NAME", one of the game's buttons (Gunbird 2's Charge); "Hold NAME FRAMES", the shot held
     // alone that long from a tap, and as long as the button is (Dragon Blaze's Magic, the Strikers' Charge); "Switch
     // NAME", the second of the game's buttons fired by turns in place of the shot until it is pressed again (Sol
-    // Divide's Sword). autoShotBoth: the big button in place of BOMB pressing the first two together, game.cfg's
-    // touch_auto_shot_both (Sol Divide's Magic))
+    // Divide's Sword); "Focus NAME", FOCUS as ever, holding that button instead of the shot (ESP Ra.De.'s Laser). autoShotBoth: the big button in place of BOMB pressing the first two together, game.cfg's
+    // touch_auto_shot_both (Sol Divide's Magic). autoShotBomb: the button in BOMB's place where the game has none of
+    // that name, game.cfg's touch_auto_shot_bomb (ESP Ra.De.'s Guard barrier); else the one named Bomb, wherever it is
+    // (Muchi Muchi Pork!'s third), else the second)
     explicit TouchControls(const std::string &buttons, const std::string &autoShotHides = "", const std::string &autoShotTop = "",
-                           const std::string &autoShotBoth = "");
+                           const std::string &autoShotBoth = "", const std::string &autoShotBomb = "");
     // The window's size in its pixels, and where the picture is in it
     void Layout(int width, int height, const SDL_FRect &picture);
     // An event of the window's: a finger's is the controls' (true); a gamepad's or a key's hides them
@@ -175,18 +177,21 @@ private:
     enum class Top { kFocus, kButton, kHold, kSwitch };
     Top m_top = Top::kFocus;
     int m_topButton = 0, m_holdFrames = 0, m_holdLeft = 0;
+    int m_focusButton = 0; // (what FOCUS holds: the shot, or touch_auto_shot_top's Focus NAME)
     std::string m_topName;
     bool m_switched = false;
     // (touch_auto_shot_both: the big button pressing the first two together, which control it is, and the frames still
     // to go of its press from a tap: both let go a moment first, then pressed together)
     std::string m_bothName;
     int m_bothControl = -1, m_castLeft = 0;
+    // (the game's button in BOMB's place: its Bomb, or touch_auto_shot_bomb's, else the second)
+    int m_bomb = 1;
     int m_playingFor = 0; // (frames the ship has been in play, or not, against m_playing)
     // (in play with the shot held, frames without the ship's shots: a second of them is a screen where it cannot fire,
     // m_quiet, the top button the shot until its shots are out again; then FOCUS, from the shot, as a game begins)
     int m_quietFor = 0;
     bool m_quiet = false;
-    // (frames since BOMB, the game's second button, was last held: a bomb's own time is not such a screen. Dai-Ou-Jou's
+    // (frames since BOMB, the game's button there, was last held: a bomb's own time is not such a screen. Dai-Ou-Jou's
     // laser bomb, from the shot held, has none of the ship's shots out for more than two seconds)
     int m_sinceBomb = 1 << 16;
     bool m_relayout = false; // (laid out again at the next Layout, the window the same)

@@ -136,7 +136,7 @@ float RowButton(float radius, float dot) {
 } // namespace
 
 TouchControls::TouchControls(const std::string &buttons, const std::string &autoShotHides, const std::string &autoShotTop,
-                             const std::string &autoShotBoth) {
+                             const std::string &autoShotBoth, const std::string &autoShotBomb) {
 #ifdef __ANDROID__
     m_shown = !SDL_HasGamepad(); // (a phone's own controls, unless a gamepad is there from the start)
     m_touched = SDL_GetTicks();
@@ -199,6 +199,8 @@ TouchControls::TouchControls(const std::string &buttons, const std::string &auto
     } else if (first == "SWITCH" && named(rest) == 1) {
         m_top = Top::kSwitch;
         m_topButton = 1;
+    } else if (first == "FOCUS" && named(rest) > 0) {
+        m_focusButton = named(rest); // (FOCUS as ever, holding it: ESP Ra.De.'s laser, its own button)
     } else if (named(top) > 0) {
         m_top = Top::kButton;
         m_topButton = named(top);
@@ -206,6 +208,10 @@ TouchControls::TouchControls(const std::string &buttons, const std::string &auto
     if (!upper(autoShotBoth).empty() && m_names.size() >= 2) {
         m_bothName = upper(autoShotBoth).substr(0, 7);
     }
+    // (BOMB's: where the game's bomb is not its second button, Muchi Muchi Pork!'s, or has another name, ESP Ra.De.'s
+    // Guard barrier; the big button presses the first two together instead where touch_auto_shot_both says)
+    const int bomb = !upper(autoShotBomb).empty() ? named(upper(autoShotBomb)) : named("BOMB");
+    m_bomb = m_bothName.empty() && bomb > 0 ? bomb : 1;
 }
 
 void TouchControls::Allow(bool allowed) {
@@ -352,8 +358,9 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
             const float column = m_buttonsRight ? w - edge : edge, others = m_buttonsRight ? w - bx : bx;
             // (and not the one the top button is in play, nor the one fired by turns in place of the shot)
             std::vector<int> rest;
-            for (int i = 2; i < count; i++) {
-                if ((1u << (kFirstButton + i)) != m_fullAuto && !((1u << (kFirstButton + i)) & m_autoShotHidden) &&
+            for (int i = 1; i < count; i++) {
+                if (i != m_bomb && i != m_focusButton && (1u << (kFirstButton + i)) != m_fullAuto &&
+                    !((1u << (kFirstButton + i)) & m_autoShotHidden) &&
                     !(m_top != Top::kFocus && m_top != Top::kHold && i == m_topButton)) {
                     rest.push_back(i);
                 }
@@ -366,8 +373,8 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
             const float above = rest.size() == 1 ? 2.0f : 1.0f;
             const float first = std::min(middle - apart * 0.5f, h - bomb * 1.4f - lower - apart * above);
             // (the big one the first two together where the game has it: touch_auto_shot_both, Sol Divide's MAGIC)
-            const uint32_t big = m_bothName.empty() ? 1u << (kFirstButton + 1) : (1u << kFirstButton) | (1u << (kFirstButton + 1));
-            const std::string bigLabel = m_bothName.empty() ? label(1) : m_bothName;
+            const uint32_t big = m_bothName.empty() ? 1u << (kFirstButton + m_bomb) : (1u << kFirstButton) | (1u << (kFirstButton + 1));
+            const std::string bigLabel = m_bothName.empty() ? label(m_bomb) : m_bothName;
             m_controls.push_back({column, first, button, 1u << kFirstButton, label(0)});
             if (rest.size() == 1) {
                 m_controls.push_back({column, first + apart, button, 1u << (kFirstButton + rest[0]), label(rest[0])});
@@ -643,7 +650,7 @@ uint32_t TouchControls::Steer(bool menuOpen) {
     }
     // (Ship::firing: m_quiet)
     constexpr int kQuietFrames = 60, kBombFrames = 240;
-    m_sinceBomb = (m_read & (1u << (kFirstButton + 1))) ? 0 : std::min(m_sinceBomb + 1, kBombFrames);
+    m_sinceBomb = (m_read & (1u << (kFirstButton + m_bomb))) ? 0 : std::min(m_sinceBomb + 1, kBombFrames);
     // (nor the shot held alone from the top button: the Strikers' charge has none of the ship's shots out)
     const bool quiet = m_playing && m_ship.firing && !m_ship.firing() && m_sinceBomb >= kBombFrames && m_holdLeft <= 0;
     m_quietFor = quiet ? m_quietFor + 1 : 0;
@@ -840,7 +847,7 @@ uint32_t TouchControls::Read(bool menuOpen) {
         } else if (m_top == Top::kSwitch && m_switched) {
             bits = (bits & ~second) | kRapid2Bit;
         } else {
-            bits |= m_focused ? shot : (m_fullAuto ? m_fullAuto : kRapidBit);
+            bits |= m_focused ? 1u << (kFirstButton + m_focusButton) : (m_fullAuto ? m_fullAuto : kRapidBit);
         }
     }
     m_read = Shown() ? bits : 0;
