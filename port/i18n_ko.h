@@ -730,6 +730,7 @@ inline constexpr recomp::i18n::Entry kKorean[] = {
     {"{} and {}", "{} 및 {}"},
     {"Not usable: {}. This port needs the set {} ({}){}. Other versions of the game will not work.", "사용할 수 없습니다: {}. 이 포트에는 {} 세트({})가 필요합니다{}. 다른 버전의 게임은 작동하지 않습니다."},
     {"Make it from your ddpdojblk.zip with retromeister's Blue Label patcher, then name the zip it gives ddpdojblue.zip.", "보유한 ddpdojblk.zip에 retromeister의 Blue Label 패처를 적용한 뒤, 만들어진 zip의 이름을 ddpdojblue.zip으로 바꾸세요."},
+    {"Make it from your guwange.zip and guwanges.zip with Coin-Op Game Studio's Guwange: Omen kit, and keep guwange.zip beside the guwangeo.zip it gives.", "보유한 guwange.zip과 guwanges.zip에 Coin-Op Game Studio의 Guwange: Omen 키트를 적용해 만든 뒤, 만들어진 guwangeo.zip과 같은 폴더에 guwange.zip을 두세요."},
     {"Difficulty", "난이도"},
     {"Very easy", "매우 쉬움"},
     {"Easy", "쉬움"},

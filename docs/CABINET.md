@@ -89,6 +89,7 @@ in-game menu.
 | FixEight | `fixeight` |
 | Guwange | `guwange` |
 | Guwange Blue Label | `guwanges` |
+| Guwange: Omen | `guwangeo` |
 | Hotdog Storm | `hotdogst` |
 | Ibara | `ibara` |
 | Ibara Kuro | `ibarablk` |
