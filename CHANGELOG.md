@@ -5,6 +5,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+- **A red close button in the launcher**, always at its top right: with a gamepad, Right along the tabs gets to it. It was
+  there only in full screen, and not in Steam's game mode, so a gamepad alone could not close the launcher.
 - **Saves and settings from before are back**: a launcher update in December kept each game's things in a new folder and
   began with an empty one, leaving the old folder unused. The old folder is now moved in, and where the game has been
   played since, the two are joined: nothing is written over, and a file both have is kept in `earlier/`.
