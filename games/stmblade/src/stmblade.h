@@ -15,6 +15,9 @@ constexpr uint32_t kPosition = 0xCE; // (a byte: the stage's place in the game, 
 constexpr uint32_t kDemo = 0xCC;     // (a byte: 0 in a real game, 1 through the attract show; found 2026-12-22 by RAM dumps)
 constexpr uint32_t kScore1 = 0x184;  // (player 1's score in tens, a long, the low byte first; found the same way)
 constexpr uint32_t kStage = 0xD0;    // (a byte: the stage, 0-5, from the game's order of them)
+// Where the picture is across the field (a word: the field's Y at its left edge, 0-79, 40 in the middle): the field is
+// wider than the picture, which follows the ship across it (found 2026-12-23 by RAM dumps)
+constexpr uint32_t kCamera = 0xE0;
 
 // The stages' order (C59630: one of six, a new game the next): the first three stages are played in that game's
 // order, then the fourth, fifth and sixth. At F0DBEE a stage begins: the stage is taken from the order at kPosition

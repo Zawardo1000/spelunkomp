@@ -67,7 +67,9 @@ a header with every place found), `games/sbomber` (Psikyo SH-2), `games/sengekis
    `runtime/romset*.cpp` and its document. A CV1000 game has `board = b` or `d`; a PGM game its `cipher` and
    `protection`; a Seta game its `ssv_*`, `dips` and `screen_width`. Keep every comment the model has.
    Versions and hacks of a game have a folder of their own: `version_of = <id>` (or `mod_of = <id>`) names the game
-   they are of, and the series is `series = <name>`.
+   they are of, and the series is `series = <name>`. An arrangement that is only features of a game's own program needs
+   none: `with_1 = id | name | features | maker | added` in that game's game.cfg puts it in the launcher's Version list
+   (Pink Sweets Japhei Label), with settings, saves and scores of its own.
 
 3. **Free play, the title, the board's settings.** A game is put into free play by the board (the credit counter, a DIP
    switch or its settings memory; your board's document and a game on it show which). `title_frame` is found by
