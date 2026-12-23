@@ -121,7 +121,7 @@ bool BossOn(const Board &b) {
 bool g_respawn = false;
 
 recomp::FeatureInfo RespawnFeature() {
-    return {"respawn_in_place", "Game", "Respawn in place",
+    return {"respawn_in_place", spelunk::kModsPage, "Respawn in place",
             "From stage 3 on, a ship lost is replaced where it was lost and the stage goes on, as the game does in "
             "stages 1 and 2 and against the bosses; a continue too. Off: as the board, back to the start of the section. By "
             "Japhei.",

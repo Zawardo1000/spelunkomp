@@ -123,21 +123,21 @@ namespace {
 
 std::vector<recomp::FeatureInfo> JapheisFeatures() {
     return {
-        {"respawn_in_place", "Game", "Respawn in place",
+        {"respawn_in_place", spelunk::kModsPage, "Respawn in place",
          "A ship lost is replaced where the stage is and the stage goes on, as the game has it against a boss or with two "
          "players; after the last ship it goes on for 10 seconds, and Start carries on there. Off: as the board, back to the "
          "last checkpoint. By Japhei.",
          0, {}},
-        {"full_power", "Game", "Full power",
+        {"full_power", spelunk::kModsPage, "Full power",
          "The shot is always at its highest level, as after every coin is taken. Off: as the board. By Japhei.", 0, {}},
-        {"shot_damage", "Game", "Damage to enemies",
+        {"shot_damage", spelunk::kModsPage, "Damage to enemies",
          "How many times the board's damage your shots and bombs do. By Japhei.", 0,
          {"As the board", "2 times", "3 times", "4 times", "5 times", "6 times", "7 times", "8 times"}},
-        {"rapid_shot", "Game", "Faster shots",
+        {"rapid_shot", spelunk::kModsPage, "Faster shots",
          "Holding the shot fires every 7 frames, not every 14, and one player alone can have 8 shots out, not 4. Off: as the "
          "board. By Japhei.",
          0, {}},
-        {"more_items", "Game", "More from items",
+        {"more_items", spelunk::kModsPage, "More from items",
          "A coin counts for two, a bomb part for three and a half, and a carrier drops 12 parts, not 8. Off: as the board. "
          "By Japhei.",
          0, {}},

@@ -50,7 +50,7 @@ kept with the board (Japhei's port used the C library's), so that a run is the s
   has the ship flown in it, and the game ends at 0).
 - **Hit boxes:** the ship's box for bullets, the bullets' and the enemies' bodies', as the collisions (0xF397B1) see them,
   40 lines below where the picture draws them.
-- **Continue in the final stage** (the Game page, Japhei's): a one-player continue in the sixth stage carries on where the
+- **Continue in the final stage** (the Mods tab, Japhei's): a one-player continue in the sixth stage carries on where the
   ship was lost, as in the other five, where the board restarts the stage from its beginning (the branch at 0xF3DE6D).
 
 ## Twin Eagle II
