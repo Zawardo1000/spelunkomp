@@ -25,6 +25,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Covers for ten games** that had none.
 - **Storm Blade's hit boxes** are on the ships, enemies and bullets wherever the ship is: they were off sideways by as much
   as the picture had moved with it.
+- **Z80: the block I/O instructions' flags** (INI/IND/INIR/INDR and OUTI/OUTD/OTIR/OTDR) follow the chip: S, Z and
+  X/Y from B after its decrement, N from the byte moved, H and C together when its sum with C + 1 (INI), C - 1 (IND)
+  or L after HL's step (OUTI/OUTD) carries out of bit 7, and P/V from the parity of the sum's low three bits and B.
+  Only C had been kept, N set and Z set at B = 0. Translated Z80 code needs no translating again: block I/O always
+  runs in the interpreter.
 
 ## 0.14.0-beta.1
 
