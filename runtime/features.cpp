@@ -15,7 +15,8 @@ namespace spelunk {
 
 namespace {
     const std::vector<recomp::FeatureInfo> &ToolkitFeatures() {
-        static const std::vector<recomp::FeatureInfo> features = {
+        static const std::vector<recomp::FeatureInfo> features = [] {
+        std::vector<recomp::FeatureInfo> all = {
             {"screen", "Display", "Screen",
              "These games were made for a monitor on its side. Stood up: the picture turned to stand upright on an ordinary "
              "screen. As the cabinet: the picture as the board sends it, for a screen you have turned on its side (its top to "
@@ -273,6 +274,12 @@ namespace {
              {"100%", "90%", "80%", "70%", "60%", "50%", "40%", "30%", "20%", "10%", "Off"}},
             {"effects_volume", "Sound", "Effects volume", "Sound effects and voices.", 0,
              {"100%", "90%", "80%", "70%", "60%", "50%", "40%", "30%", "20%", "10%", "Off"}},
+#elif defined(SPELUNK_CAVE68K)
+            // (only the games whose music has voices of its own: game.cfg's music_voices; taken out of the rest below)
+            {"music_volume", "Sound", "Music volume", "The board's music.", 0,
+             {"100%", "90%", "80%", "70%", "60%", "50%", "40%", "30%", "20%", "10%", "Off"}},
+            {"effects_volume", "Sound", "Effects volume", "Sound effects and voices.", 0,
+             {"100%", "90%", "80%", "70%", "60%", "50%", "40%", "30%", "20%", "10%", "Off"}},
 #endif
             // (sound_filter: port/sound_filter.h, in the frontend; only what is heard, so it is each player's own online)
             {"sound_filter", "Sound", "Sound filter",
@@ -305,6 +312,13 @@ namespace {
              "left corner, or not shown. That it began and that it ended are shown either way.",
              0, {"Top", "Corner", "Off"}},
         };
+#ifdef SPELUNK_CAVE68K
+        if (!MusicVoices()) {
+            std::erase_if(all, [](const recomp::FeatureInfo &f) { return f.name == "music_volume" || f.name == "effects_volume"; });
+        }
+#endif
+        return all;
+        }();
         return features;
     }
 } // namespace

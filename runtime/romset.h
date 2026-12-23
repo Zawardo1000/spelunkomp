@@ -29,6 +29,10 @@ void ParseGameConfig(const std::string &text, GameConfig &config);
 // The game.cfg the program was built for (the build puts it in)
 const char *BuiltInGameConfig();
 std::string GameConfigValue(const char *key);
+// The game's music_voices (game.cfg: "0-7", "6-7", "0"), the sound chip's voices its music plays on, a bit each; 0: not
+// told apart from the effects, so the game has no Music volume and Effects volume
+uint32_t MusicVoices();
+uint32_t VoiceBits(const std::string &text); // ("0-7" as bits)
 // Every game's id and game.cfg (the collection's launcher)
 struct GameEntry {
     const char *id;

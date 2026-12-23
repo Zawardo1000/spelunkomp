@@ -11,6 +11,7 @@
 #include "../machine/taitof2.h"
 #include "../machine/toaplan2.h"
 
+#include <cstdio>
 #include <memory>
 #include <sstream>
 
@@ -30,6 +31,24 @@ std::string GameConfigValue(const char *key) {
     }();
     const auto it = config.find(key);
     return it == config.end() ? std::string() : it->second;
+}
+
+uint32_t VoiceBits(const std::string &text) {
+    unsigned first = 0, last = 0;
+    const int got = sscanf(text.c_str(), "%u-%u", &first, &last);
+    if (got == 1) {
+        last = first;
+    }
+    uint32_t bits = 0;
+    for (unsigned n = first; got >= 1 && n <= last && n < 32; n++) {
+        bits |= 1u << n;
+    }
+    return bits;
+}
+
+uint32_t MusicVoices() {
+    static const uint32_t voices = VoiceBits(GameConfigValue("music_voices"));
+    return voices;
 }
 
 const char *BuiltInGameConfigText() {

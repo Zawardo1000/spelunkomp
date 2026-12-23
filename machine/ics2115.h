@@ -43,6 +43,10 @@ public:
     bool held = false;
     // Key-ons written to stderr (finding which sound is which)
     bool trace = false;
+    // Playback only (the Sound page's Music and Effects volume): what is heard of the voices in `musicVoices` and of
+    // the others. Nothing the game can read, and in no saved state.
+    uint32_t musicVoices = 0;
+    int musicPercent = 100, effectsPercent = 100;
     std::vector<int16_t> out;
     void Serialize(Archive &ar);
 
