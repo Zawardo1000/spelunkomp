@@ -42,6 +42,8 @@ for file in $changed; do
             picked="$picked $(on_board psikyosh) $(on_board skns)" ;;
         machine/i386*|machine/seibuspi*|machine/ymf271*|runtime/romset_seibuspi.cpp|port/headless_seibuspi.cpp)
             picked="$picked $(on_board seibuspi)" ;;
+        machine/v30*|machine/seibuv30*|runtime/romset_seibuv30.cpp|port/headless_seibuv30.cpp|port/hw_seibuv30.h)
+            picked="$picked $(on_board seibuv30)" ;;
         machine/taitof2*|runtime/romset_taitof2.cpp|port/headless_taitof2.cpp|port/hw_taitof2.h)
             picked="$picked $(on_board taitof2)" ;;
         *)

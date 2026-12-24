@@ -12,6 +12,7 @@
 #include "../machine/toaplan2.h"
 
 #include <cstdio>
+#include <initializer_list>
 #include <memory>
 #include <sstream>
 
@@ -165,9 +166,9 @@ bool CheckSeibuSpiSet(const std::string &where, const GameConfig &config, std::s
     error = missing.empty() ? "no " + set + " set in " + where : "the " + set + " set in " + where + " has no " + missing + " with the checksum expected" + ParentsNeeded(value("rom_parent"));
     return false;
 }
-// (Seta's SSV set: the files named in game.cfg's program, program2, sprites, sound, sound2 and data, found by checksum,
-// as runtime/romset_ssv.cpp loads them)
-bool CheckSsvSet(const std::string &where, const GameConfig &config, std::string &error) {
+// (A set of files named under these keys of game.cfg, found by checksum: Seta's SSV sets, as runtime/romset_ssv.cpp loads
+// them, and those of Seibu's two-V30 board, as romset_seibuv30.cpp does)
+bool CheckFiles(const std::string &where, const GameConfig &config, std::initializer_list<const char *> keys, std::string &error) {
     using namespace romset;
     auto value = [&](const char *key) {
         const auto it = config.find(key);
@@ -186,7 +187,7 @@ bool CheckSsvSet(const std::string &where, const GameConfig &config, std::string
         }
         missing.clear();
         bool all = true;
-        for (const char *key : {"program", "program2", "sprites", "sound", "sound2", "data"}) {
+        for (const char *key : keys) {
             std::istringstream list(value(key));
             std::string one, name;
             uint32_t crc = 0;
@@ -269,8 +270,11 @@ bool CheckSetFor(const char *text, const std::string &path, std::string &message
     if (config["hardware"] == "seibuspi") {
         return CheckSeibuSpiSet(path, config, message);
     }
+    if (config["hardware"] == "seibuv30") {
+        return CheckFiles(path, config, {"program", "program2", "chars", "tiles", "sprites", "z80", "sound"}, message);
+    }
     if (config["hardware"] == "ssv") {
-        return CheckSsvSet(path, config, message);
+        return CheckFiles(path, config, {"program", "program2", "sprites", "sound", "sound2", "data"}, message);
     }
     if (config["hardware"] == "skns") {
         return CheckSknsSet(path, config, message);

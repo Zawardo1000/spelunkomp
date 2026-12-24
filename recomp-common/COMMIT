@@ -1,5 +1,5 @@
 # A copy of recomp-common's src/ and launcher/, made by tools/sync-common.sh. Do not change it here.
-commit 12fa32f43bbc4f3aafbdc9b4ca4acbaa97646bf0
+commit dd05e6b1ef1bb90c972253fa89017cb36260185a
 86a3ee9495f942f0243f18c103da9faca27adb88142613edb8bb852e56c892c1  Galmuri-OFL.txt
 1643b2ddb384a04bb4f1bdeb616bf7f2c15d35a3625acdf99ab8ab72207f7f60  arcade_screen.cpp
 426a2534e7c94590e4653c2f288149074ff1849b9c48c2f8c2741905cad90a61  arcade_screen.h
@@ -33,7 +33,7 @@ df4f51b43b3e49f877cf036831ceb3aad388a365ce2c6d0063af650ebd1aa964  launcher/catal
 4b7f83b4d1c2b649af163e29b08c148990dd790302ffdd93b37f68249ec3b49d  launcher/catalog/tests/good/games/shooter/game.cfg
 9fd91d83af6feb1ea2973bb4ceb817e3781f93795b039e4363893194ff474dc1  launcher/catalog/tests/good/games/shooter/game.toml
 4b88d810278399305608a81681991e3e17f8f33fdb648c07197610862935a2c4  launcher/catalog/tests/good/games/shooter_b/game.toml
-62b2339768e3401745d2206f488ea2447b5a5ad21f65e76f89ee496f205a7611  launcher/catalog/vocab.toml
+8c4e47b7904f8fba012cafb188eab4b8001b415a0633763c977a87d3679ebdd3  launcher/catalog/vocab.toml
 013733ea8a1b174a978cf5926c436aec1ea14feab8cbcda1eb0a7b18afe42125  launcher/embed_fonts.cmake
 ae0873922a56a820ab1733209ff42b164a2f1aa30e03a13f56813b058af20c96  launcher/example/CMakeLists.txt
 f5cb5ed67a2aeadc3749ddf39bd8ce34f2d985e5158db4a1926089e224d49038  launcher/example/description.cpp

@@ -19,8 +19,8 @@ WORK=${WORK:-$ROOT/work}
 ROMS=${ROMS:-path/to}
 missing=""
 for game in $GAMES; do
-    # (Seibu's SPI and Seta's SSV games have none to make: their 386 and V60 are interpreted, docs/SEIBUSPI.md, docs/SSV.md)
-    grep -Eq "^hardware *= *(seibuspi|ssv)" "$ROOT/games/$game/game.cfg" && continue
+    # (Seibu's and Seta's games have none to make: their V30s, 386 and V60 are interpreted, docs/SEIBUV30.md, SEIBUSPI.md, SSV.md)
+    grep -Eq "^hardware *= *(seibuspi|seibuv30|ssv)" "$ROOT/games/$game/game.cfg" && continue
     ls "$WORK/$game/gen/"*.cpp > /dev/null 2>&1 || missing="$missing $game"
 done
 if [ "$missing_only" = 1 ]; then
