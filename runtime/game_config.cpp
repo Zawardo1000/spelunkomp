@@ -11,6 +11,8 @@
 #include "../machine/taitof2.h"
 #include "../machine/toaplan2.h"
 
+#include <cstdio>
+#include <initializer_list>
 #include <memory>
 #include <sstream>
 
@@ -30,6 +32,24 @@ std::string GameConfigValue(const char *key) {
     }();
     const auto it = config.find(key);
     return it == config.end() ? std::string() : it->second;
+}
+
+uint32_t VoiceBits(const std::string &text) {
+    unsigned first = 0, last = 0;
+    const int got = sscanf(text.c_str(), "%u-%u", &first, &last);
+    if (got == 1) {
+        last = first;
+    }
+    uint32_t bits = 0;
+    for (unsigned n = first; got >= 1 && n <= last && n < 32; n++) {
+        bits |= 1u << n;
+    }
+    return bits;
+}
+
+uint32_t MusicVoices() {
+    static const uint32_t voices = VoiceBits(GameConfigValue("music_voices"));
+    return voices;
 }
 
 const char *BuiltInGameConfigText() {
@@ -146,9 +166,9 @@ bool CheckSeibuSpiSet(const std::string &where, const GameConfig &config, std::s
     error = missing.empty() ? "no " + set + " set in " + where : "the " + set + " set in " + where + " has no " + missing + " with the checksum expected" + ParentsNeeded(value("rom_parent"));
     return false;
 }
-// (Seta's SSV set: the files named in game.cfg's program, program2, sprites, sound, sound2 and data, found by checksum,
-// as runtime/romset_ssv.cpp loads them)
-bool CheckSsvSet(const std::string &where, const GameConfig &config, std::string &error) {
+// (A set of files named under these keys of game.cfg, found by checksum: Seta's SSV sets, as runtime/romset_ssv.cpp loads
+// them, and those of Seibu's V30 boards, as romset_seibuv30.cpp and romset_seibucop.cpp do)
+bool CheckFiles(const std::string &where, const GameConfig &config, std::initializer_list<const char *> keys, std::string &error) {
     using namespace romset;
     auto value = [&](const char *key) {
         const auto it = config.find(key);
@@ -167,7 +187,7 @@ bool CheckSsvSet(const std::string &where, const GameConfig &config, std::string
         }
         missing.clear();
         bool all = true;
-        for (const char *key : {"program", "program2", "sprites", "sound", "sound2", "data"}) {
+        for (const char *key : keys) {
             std::istringstream list(value(key));
             std::string one, name;
             uint32_t crc = 0;
@@ -250,8 +270,14 @@ bool CheckSetFor(const char *text, const std::string &path, std::string &message
     if (config["hardware"] == "seibuspi") {
         return CheckSeibuSpiSet(path, config, message);
     }
+    if (config["hardware"] == "seibuv30") {
+        return CheckFiles(path, config, {"program", "program2", "chars", "tiles", "sprites", "z80", "sound"}, message);
+    }
+    if (config["hardware"] == "seibucop") {
+        return CheckFiles(path, config, {"program", "chars", "tiles", "sprites", "z80", "sound"}, message);
+    }
     if (config["hardware"] == "ssv") {
-        return CheckSsvSet(path, config, message);
+        return CheckFiles(path, config, {"program", "program2", "sprites", "sound", "sound2", "data"}, message);
     }
     if (config["hardware"] == "skns") {
         return CheckSknsSet(path, config, message);

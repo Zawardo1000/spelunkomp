@@ -8,7 +8,7 @@
 // Usual layout. Keyboard, player 1: arrows; Z X C V the four buttons; Enter Start; 5 a coin. Player 2, for two on
 // one keyboard: I K J L the stick; Q W E A the four buttons; 2 Start; 6 a coin (MAME's 2 and 6; none of them a key
 // the game has otherwise: Q, E and A are the in-game menu's only while it is open). A gamepad: buttons 1-4 on South, East, West and North; Start; Back a coin. The left stick
-// always works as the stick. Rapid shot (hold): S (and D for the second, in games with two such as Deathsmiles), and no gamepad button until one is chosen. The training tools: R (the left trigger) held rewinds, Backspace (the left shoulder)
+// works as the stick, but for a way of it given to something else. Rapid shot (hold): S (and D for the second, in games with two such as Deathsmiles), and no gamepad button until one is chosen. The training tools: R (the left trigger) held rewinds, Backspace (the left shoulder)
 // goes back to the practice point, \ (the right shoulder) sets it.
 // (Kept to C++17: the launcher builds with it.)
 #pragma once
@@ -164,7 +164,8 @@ inline const BoundTable &MakeBoundTable(int players, const std::string &buttons,
     return t;
 }
 
-// A player's controls now: the bits of every bound key and gamepad input held, and the left stick as the stick
+// A player's controls now: the bits of every bound key and gamepad input held, and the left stick as the stick (but
+// for a way of it given to something: recomp-common's bindings.h)
 inline uint32_t BoundBits(const BoundTable &t, const recomp::Bindings &b, int player, const bool *keys, SDL_Gamepad *pad) {
     uint32_t bits = 0;
     for (int i = 0; i < t.table.count; i++) {
@@ -172,15 +173,13 @@ inline uint32_t BoundBits(const BoundTable &t, const recomp::Bindings &b, int pl
         if (key != SDL_SCANCODE_UNKNOWN && keys[key]) {
             bits |= t.bits[i];
         }
-        const recomp::PadInput in = b.pad[player][i];
-        if (pad && ((in.button >= 0 && SDL_GetGamepadButton(pad, static_cast<SDL_GamepadButton>(in.button))) ||
-                    (in.axis >= 0 && SDL_GetGamepadAxis(pad, static_cast<SDL_GamepadAxis>(in.axis)) > 16000))) {
+        if (recomp::PadInputHeld(pad, b.pad[player][i])) {
             bits |= t.bits[i];
         }
     }
     if (pad) {
-        const int x = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX), y = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY);
-        bits |= (x < -16000 ? 0x04u : 0) | (x > 16000 ? 0x08u : 0) | (y < -16000 ? 0x01u : 0) | (y > 16000 ? 0x02u : 0);
+        const recomp::StickHeld stick = recomp::LeftStickHeld(pad, b, t.table, player);
+        bits |= (stick.left ? 0x04u : 0) | (stick.right ? 0x08u : 0) | (stick.up ? 0x01u : 0) | (stick.down ? 0x02u : 0);
     }
     return bits;
 }

@@ -20,6 +20,8 @@ class PsikyoSh;
 class TaitoF2;
 class Skns;
 class SeibuSpi;
+class SeibuV30;
+class SeibuCop;
 class Ssv;
 
 // game.cfg: key = value lines
@@ -29,6 +31,10 @@ void ParseGameConfig(const std::string &text, GameConfig &config);
 // The game.cfg the program was built for (the build puts it in)
 const char *BuiltInGameConfig();
 std::string GameConfigValue(const char *key);
+// The game's music_voices (game.cfg: "0-7", "6-7", "0"), the sound chip's voices its music plays on, a bit each; 0: not
+// told apart from the effects, so the game has no Music volume and Effects volume
+uint32_t MusicVoices();
+uint32_t VoiceBits(const std::string &text); // ("0-7" as bits)
 // Every game's id and game.cfg (the collection's launcher)
 struct GameEntry {
     const char *id;
@@ -55,6 +61,10 @@ bool LoadSet(const std::string &where, const GameConfig &config, Psikyo &board, 
 bool LoadSet(const std::string &where, const GameConfig &config, TaitoF2 &board, std::string &error);
 // (runtime/romset_psikyosh.cpp)
 bool LoadSet(const std::string &where, const GameConfig &config, PsikyoSh &board, std::string &error);
+// (runtime/romset_seibuv30.cpp)
+bool LoadSet(const std::string &where, const GameConfig &config, SeibuV30 &board, std::string &error);
+// (runtime/romset_seibucop.cpp)
+bool LoadSet(const std::string &where, const GameConfig &config, SeibuCop &board, std::string &error);
 // (runtime/romset_seibuspi.cpp)
 bool LoadSet(const std::string &where, const GameConfig &config, SeibuSpi &board, std::string &error);
 // (runtime/romset_ssv.cpp)

@@ -199,7 +199,8 @@ void OkiPair::RunTo(uint64_t cycles, uint64_t cpuHz) {
             }
         }
         // (the board mixes the music at 1.6 times the effects; a voice at full volume is the whole range)
-        const int32_t mixed = (m_chips[0].last * 128 + m_chips[1].last * 80) / 5;
+        const int32_t music = m_chips[0].last * 128 * musicPercent / 100, effects = m_chips[1].last * 80 * effectsPercent / 100;
+        const int32_t mixed = (music + effects) / 5;
         out.push_back(static_cast<int16_t>(std::clamp(mixed, -32768, 32767)));
     }
 }
