@@ -61,6 +61,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Big Picture flashed on Windows**: a console window opened and closed behind it over and over, bringing up the task
+  bar, when a game without a video was shown. The game now plays in Big Picture with no window of its own.
+- **Big Picture plays a game never started before**: its live picture did not come until the game had been played once.
 - **Date added** in the launcher's Filter & Sort sorts by the day each game came to Spelunkomp; it did nothing.
 - **Covers for ten games** that had none.
 - **Storm Blade's hit boxes** are on the ships, enemies and bullets wherever the ship is: they were off sideways by as much
