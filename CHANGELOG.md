@@ -5,8 +5,25 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+- Opening a game executable without arguments uses the launcher’s saved ROM path and settings. If the set is missing, the launcher opens that game’s setup page.
+
 ### Added
 
+- **Seibu's board with the COP, with Raiden II** (issue #399). One V30 and Seibu's own chip for the game's sums, its sprites
+  unscrambled as the set is read. Free play, straight to the title, the board's settings, and the training features:
+  Start at stage, Straight to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes. How long the COP takes on a
+  board is not known, so a busy scene may slow down less than a board's ([docs/SEIBUCOP.md](docs/SEIBUCOP.md)).
+- **Seibu's two-V30 board, with Raiden** (issue #399). A V30 of its own, its clocks those of the chip (tested against nuV30's
+  recordings of a real one), the board's sound chips and its own decryption of the sound program. Free play (the
+  board's own switches), straight to the title, the board's settings, and the training features: Start at stage,
+  Straight to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes
+  ([docs/SEIBUV30.md](docs/SEIBUV30.md)).
+- **Guwange: Omen** (`guwangeo`), Coin-Op Game Studio's arrangement of Guwange Blue Label: grazing fills the skull meter,
+  local cancels chain, OMEN X2 at a full meter, a hit box marker, a crimson palette. Made from your Guwange and Blue Label
+  sets with the arrangement's kit; in the Library it is in Guwange's tile (its Version list). Blue Label's training,
+  board settings and side art all hold.
+- **Music volume and Effects volume** (Sound) in the PGM games and in DonPachi, DoDonPachi, Dangun Feveron, ESP Ra.De. and
+  Guwange, as the CV1000 games have them.
 - **The sticks can be given to any action**: each way of the right stick, and of the left one, in the launcher's
   Controllers page and in the game's own Set up buttons. The right stick was not heard at all. A way of the left stick
   given to something does that alone, so a stick can be turned a quarter for a screen held upright.
