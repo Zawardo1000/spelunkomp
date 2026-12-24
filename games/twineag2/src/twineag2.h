@@ -36,7 +36,8 @@ constexpr uint32_t kPlayer1 = 0xE2DF, kPlayerSize = 0xA5;
 constexpr uint32_t kX = 0x0A, kY = 0x0E;
 constexpr uint32_t kShipsOffset = 0x1C;    // (a 16-bit word: the ships besides the one flown; one lost at 0 ends it)
 constexpr uint32_t kSafeOffset = 0x1E;     // (a 16-bit word: the frames the ship is out of harm for, 120 as it comes in)
-constexpr uint32_t kStateOffset = 0x43;    // (a byte: 2 while the ship is flown, 1 as it comes in or blows up)
+constexpr uint32_t kStateOffset = 0x43;    // (a byte: 2 while the ship is flown, 1 as it comes in or blows up, 6
+                                           // as it spins, hit by an aircraft)
 constexpr uint32_t kBombsOffset = 0x5F;    // (a 16-bit word: 3 with each ship)
 constexpr uint32_t kLoopOffset = 0x85;     // (a byte: the player's loop, 1 from a new game, 2 after the third stage;
                                            // 0 in the attract show, whose ships fly too)
@@ -54,6 +55,30 @@ constexpr uint16_t kHarmful = 0x81;
 constexpr int kBulletMost = 12; // (the objects' test's bullets: 8 across; its aircraft, 24 and more)
 // Where the picture is across the field (a 16-bit word: the field's Y at its left edge)
 constexpr uint32_t kCamera = 0xE463;
+
+// --- Touch movement 1:1 (game.cpp) ---
+// The ship's place is two 16.16 numbers, at kAlongOffset (kX its whole pixels) and kAcrossOffset (kY's). Each frame
+// (kShipMoves, the record in r8; none while kStillOffset's byte is not 0) the ship takes the stick's step, read as the
+// frame before ended: kSpeedOffset's 16.16 number straight, 181/256 of it each way aslant (E0E5FB); then (E0E532) a
+// place past the edges, rounded to whole pixels, is put at them: along kAlongEdges, across kAcrossEdges from the
+// camera's whole pixels. Then the camera (kCameraPlace, a 16.16 number: kCamera its whole pixels) moves a sixteenth of
+// the way (at least 1/65536) to its goal (E1A3BC): the ship's place across, its whole pixels, kCameraTurn - 1 from
+// kCameraTurn on, less kCameraBehind, kCameraLeast at least
+constexpr uint32_t kAlongOffset = 0x08, kAcrossOffset = 0x0C, kSpeedOffset = 0x10, kStillOffset = 0x32;
+constexpr uint32_t kShipMoves = 0xE0E5AD;
+constexpr int kAlongEdges[2] = {48, 312}, kAcrossEdges[2] = {16, 224};
+constexpr uint32_t kCameraPlace = 0xE461;
+constexpr int kCameraTurn = 296, kCameraBehind = 120, kCameraLeast = 96;
+// A shot fired shakes the ship as it goes (E0B7C0, after the step): kShakeOffset's byte is counted down from 18, and
+// while the count is even (not 0) as a frame begins the edges see the ship kShake pixels back along, so that one
+// rounded to less than kAlongEdges[0] + kShake is put at the edge; now and then a pixel is taken off X (kRecoil)
+constexpr uint32_t kShakeOffset = 0x38, kRecoil = 0xE0B7E5;
+constexpr int kShake = 2;
+// A ship hit by an aircraft spins for a while (kSpinning), moved by another routine (slower, and drifting; not at all
+// in the first frames), which puts it within the same edges. The camera's routine follows the players' (kCameraFollows:
+// before it reads the ships' places)
+constexpr uint8_t kSpinning = 6;
+constexpr uint32_t kCameraFollows = 0xE1A2E3;
 // The board's picture (before it is stood up) from the game's places: its x the game's X less this, its y the game's
 // Y less kCamera
 constexpr int kPictureX = 18;
