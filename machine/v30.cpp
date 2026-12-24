@@ -1019,7 +1019,7 @@ void V30::StringStep(uint8_t op, bool repeated) {
 }
 
 // repKind: 0 none, 2 REPNE, 3 REPE, 4 REPNC, 5 REPC
-void V30::StringOp(uint8_t op, int repKind) {
+void V30::StringOp(uint8_t op, int repKind, bool resumed) {
     if (!repKind) {
         Form(op, 0, 0);
         StringStep(op, false);
@@ -1036,7 +1036,14 @@ void V30::StringOp(uint8_t op, int repKind) {
     const uint8_t kind = op & 0xFE;
     const bool compares = kind == 0xA6 || kind == 0xAE;
     const uint8_t next = kind == 0xAC ? 9 : compares ? 10 : 4;
-    for (unsigned n = 0;; n++) {
+    for (unsigned n = resumed ? 1 : 0;; n++) {
+        if (n && m_t.at >= m_until) {
+            m_s.repOp = op;
+            m_s.repKind = static_cast<uint8_t>(repKind);
+            m_s.repSeg = static_cast<uint8_t>(m_segOverride + 1);
+            m_s.repIp = m_startIp;
+            return;
+        }
         SetGaps({static_cast<uint8_t>(n ? next : 7), 4});
         StringStep(op, true);
         SetW(CW, --c);
@@ -1676,7 +1683,8 @@ void V30::RunHooks() {
     }
 }
 
-void V30::GoTo(uint16_t ip) {
+void V30::GoTo(uint32_t pc) {
+    const uint16_t ip = static_cast<uint16_t>(pc - (static_cast<uint32_t>(m_s.seg[PS]) << 4));
     m_s.ip = ip;
     m_t.head = m_t.count = 0;
     m_t.fetch = ip;
@@ -1686,6 +1694,17 @@ unsigned V30::Step() {
     const uint64_t start = cycles;
     m_more = 0;
     m_jumped = false;
+    if (m_s.repOp) {
+        // (a repeat goes on: the interrupts are its own to see, as when it is run whole)
+        const uint8_t op = m_s.repOp;
+        m_s.repOp = 0;
+        m_segOverride = m_s.repSeg - 1;
+        m_startIp = m_s.repIp;
+        m_irqStop = false;
+        StringOp(op, m_s.repKind, true);
+        Finish(m_s.tf);
+        return static_cast<unsigned>(cycles - start);
+    }
     if (m_s.halted && m_s.irq) {
         // (HALT ends for one that is masked too: the program goes on after it)
         cycles = std::max(cycles, m_s.irqAt + kIrqLead + 1);
@@ -1714,6 +1733,16 @@ unsigned V30::Step() {
     const bool trap = m_s.tf;
     m_irqStop = false;
     Execute();
+    Finish(trap);
+    return static_cast<unsigned>(cycles - start);
+}
+
+// The instruction's end: when the next one can begin
+void V30::Finish(bool trap) {
+    if (m_s.repOp) {
+        cycles = m_t.at;
+        return;
+    }
     if (trap && m_s.tf && !m_irqStop) {
         if (m_jumped) {
             Flush();
@@ -1732,7 +1761,6 @@ unsigned V30::Step() {
             m_t.fetch = m_s.ip;
         }
     }
-    return static_cast<unsigned>(cycles - start);
 }
 
 void V30::Serialize(Archive &ar) {

@@ -52,13 +52,15 @@ public:
     }
     unsigned Step();
     void RunTo(uint64_t until) {
+        m_until = until;
         while (cycles < until) {
             if (m_s.halted && !m_s.irq) {
                 Idle(until);
-                return;
+                break;
             }
             Step();
         }
+        m_until = ~uint64_t{0};
     }
     // The INT pin (held until the board lets it go: at the acknowledge, on most)
     void SetIrq(bool on) {
@@ -84,8 +86,8 @@ public:
         m_hooks.clear();
         m_hookBits = 0;
     }
-    // (in a hook) The program goes on at `ip`, in the same segment, as after a jump
-    void GoTo(uint16_t ip);
+    // (in a hook) The program goes on at `pc` (20 bits; within 64 KB of its segment's start), as after a jump
+    void GoTo(uint32_t pc);
 
     void Serialize(Archive &ar);
 
@@ -126,7 +128,11 @@ private:
         uint8_t cf, pf, af, zf, sf, of, ie, df, tf;
         uint8_t halted, shadow; // (shadow: the interrupt is held off for this many more instructions)
         uint8_t irq;
-        uint8_t pad;
+        // A repeated string instruction stopped part of the way (RunTo's time reached): its opcode (0: none), its prefixes
+        // and where it began
+        uint8_t repOp, repKind, repSeg; // (repSeg: the segment prefix's register and 1; 0 none)
+        uint16_t repIp;
+        uint8_t pad[4];
         uint64_t irqAt;
     } m_s;
 
@@ -224,12 +230,13 @@ private:
     bool Condition(int cc) const;
 
     void Execute();
+    void Finish(bool trap);
     void ExecuteGroup0F();
     void Group80(uint8_t opcode);
     void GroupF6(bool word);
     void GroupFE();
     void GroupFF();
-    void StringOp(uint8_t op, int repKind);
+    void StringOp(uint8_t op, int repKind, bool resumed = false);
     void StringStep(uint8_t op, bool repeated);
     void DivideError();
     void Div8(const Rm &m, bool isSigned);
@@ -259,6 +266,7 @@ private:
     int m_segOverride = -1;
     uint16_t m_startIp = 0;
     bool m_irqStop = false;
+    uint64_t m_until = ~uint64_t{0}; // (RunTo's: a repeat stops there, for the other CPU to come up to it)
 };
 
 } // namespace spelunk

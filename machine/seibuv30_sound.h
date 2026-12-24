@@ -61,6 +61,10 @@ public:
         mix(&z80.cycles, sizeof z80.cycles);
         mix(&m_link, sizeof m_link);
     }
+    // The Z80's RAM (2000 to 27FF), for a game's features: what its program is playing
+    const std::vector<uint8_t> &Ram() const {
+        return m_ram;
+    }
     // (for the tools)
     uint64_t commands = 0, chipWrites = 0;
     int32_t peak = 0;
