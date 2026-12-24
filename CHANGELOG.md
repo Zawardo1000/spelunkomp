@@ -9,6 +9,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **CRT DOS shaders** (Shader): three of Retro Crisis' presets, a sharp computer monitor made for a 4K screen: clean, dirty
+  (softer, the colours bleeding) and with scanlines.
 - **Raiden DX** (issue #399), on Raiden II's board with its own banks and third button (a faster shot). All three missions, with
   free play, straight to the title, the board's settings, and the training features: Start at stage (each stage of Bravo and
   Charlie, the extra stage too), Straight to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes. The COP's time is
