@@ -15,6 +15,7 @@
 #include "hud.h"
 #include "png_write.h"
 #include "scene.h"
+#include "scene_split.h"
 
 #include <SDL3/SDL.h>
 
@@ -155,9 +156,38 @@ struct Hw {
         board->Picture(m_pixels.data());
         gpu.Render(m_pixels.data());
     }
-    // (the scene export takes the picture apart: not yet for this board)
-    bool TakeScene(Scene &, int) {
-        return false;
+    // ---- The scene export (port/scene.h): run only when a scene is asked for (port/scene_split.h). Back to front.
+    // The two-V30 board: the back layer, the sprites under the front one, the front one, the sprites over it, the
+    // text. The COP board: the sprites of each priority among its three layers, the text
+    void WantScene(bool on) { // (a clip begun or ended)
+        m_scene.Want(board->tap, on);
+    }
+    bool TakeScene(Scene &scene, int) {
+        scene.width = kWidth;
+        scene.height = kHeight;
+        scene.frame = board->frame;
+        scene.picture.resize(static_cast<size_t>(kWidth) * kHeight);
+        const SceneTap &tap = m_scene.Take<false>(*board, scene.picture.data());
+        SplitScene(
+            scene, tap,
+            [](int n) {
+                if constexpr (kIsTwoV30) {
+                    static const SplitLayer kLayers[] = {
+                        {"back", "scroll", 16, ""}, {"sprites-behind", "objects", 16, ""}, {"front", "scroll", 16, ""},
+                        {"sprites", "objects", 16, ""}, {"text", "scroll", 8, ""},
+                    };
+                    return kLayers[n];
+                } else {
+                    static const SplitLayer kLayers[] = {
+                        {"sprites-p0", "objects", 16, ""}, {"back", "scroll", 16, ""}, {"sprites-p1", "objects", 16, ""},
+                        {"middle", "scroll", 16, ""}, {"sprites-p2", "objects", 16, ""}, {"front", "scroll", 16, ""},
+                        {"sprites-p3", "objects", 16, ""}, {"text", "scroll", 8, ""},
+                    };
+                    return kLayers[n];
+                }
+            },
+            [](uint32_t c) { return c; });
+        return true;
     }
 
     // ---- The training tools: the practice point and rewind, each moment the whole board ----
@@ -325,6 +355,7 @@ struct Hw {
     }
 
 private:
+    SceneCapture m_scene;
     uint32_t picturesBefore = 0;
     bool m_pointSet = false, m_changed = false;
     std::vector<uint8_t> m_point, m_now;
