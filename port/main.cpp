@@ -2151,6 +2151,24 @@ int main(int argc, char **argv) {
 #endif
     port::SoundFilter soundFilter;
     const size_t soundFilterAt = FeatureIndex("sound_filter");
+    auto openStream = [](const SDL_AudioSpec &spec) -> SDL_AudioStream * {
+#ifdef __ANDROID__
+        // (the device opened at the phone's own rate, SDL making the game's sound into it. At the game's, Android makes it
+        // itself, off its fast path, and the blocks asked for (AudioFrames: a whole number of the device's own) are none
+        // of its: a crackle, in the games at 55.6 and 55.9 kHz)
+        const char *rateText = getenv("RECOMP_AUDIO_RATE");
+        const SDL_AudioSpec own{SDL_AUDIO_S16, 2, rateText && atoi(rateText) > 0 ? atoi(rateText) : 48000};
+        if (const SDL_AudioDeviceID device = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &own)) {
+            SDL_AudioStream *stream = SDL_CreateAudioStream(&spec, nullptr);
+            if (stream && SDL_BindAudioStream(device, stream)) {
+                return stream;
+            }
+            SDL_DestroyAudioStream(stream);
+            SDL_CloseAudioDevice(device);
+        }
+#endif
+        return SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+    };
     auto openAudio = [&]() {
         if (mute || (stopAfter && !realTime)) {
             return;
@@ -2159,7 +2177,7 @@ int main(int argc, char **argv) {
         const SDL_AudioSpec spec{SDL_AUDIO_S16, 1, static_cast<int>(audioRate)};
         if (audio) {
             SDL_SetAudioStreamFormat(audio, &spec, nullptr);
-        } else if ((audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr))) {
+        } else if ((audio = openStream(spec))) {
             SDL_ResumeAudioStreamDevice(audio);
             if (audioLog) {
                 SDL_AudioSpec device{};
