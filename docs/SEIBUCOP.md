@@ -1,0 +1,81 @@
+# Seibu's board with the COP
+
+The board of Raiden II (Seibu Kaihatsu, 1993): one NEC V30 at 16 MHz, 128 KB of RAM, Seibu's "COP", which does the game's
+sums and copies its memory, the SEI252's sprites, three scrolling layers of 16 x 16 tiles and a text layer of 8 x 8 ones, and
+a Z80 at 3.58 MHz with a Yamaha YM2151 and two OKI M6295s for sound. The picture is 320 x 240 at 55.49 Hz, on a monitor on
+its side.
+
+It is a hardware family of its own: `hardware = seibucop` and `board = seibucop` in game.cfg. The build defines
+`SPELUNK_SEIBUCOP`, and `Board` is `SeibuCop` (machine/board.h). **There is no translated code**: the V30 is interpreted
+(machine/v30.*, [SEIBUV30.md](SEIBUV30.md)), so a game here has no work/ folder and no translator step. The one game is
+Raiden II (`raiden2`, MAME's set 1, the one Fabtek sold).
+
+## What is where
+
+| Piece | File |
+|---|---|
+| The V30, shared with the two-V30 board | machine/v30.h, v30.cpp, v30_times.h |
+| The board: the memory map, the registers, the controls, the frame and its interrupt | machine/seibucop.* |
+| The COP: what each command, copy and sort does | machine/seibucop_ops.cpp |
+| The picture, drawn a line at a time | machine/seibucop_video.cpp |
+| The sound side, shared with the two-V30 board (`Kind::Ym2151`) | machine/seibuv30_sound.* |
+| The set, and the sprites' unscrambling | runtime/romset_seibucop.cpp |
+| What the game program does, and the runner with no window, shared with the two-V30 board | port/hw_seibuv30.h, port/headless_seibuv30.cpp |
+
+## The COP
+
+The game writes up to seven addresses to registers 0 to 6 (04A0 to 04AC the high words, 04C0 to 04CC the low) and a command to
+0500: the thing at register 0 moved, aimed, turned, or its box tested against the one of register 1. Copies are begun at
+06FC (the layers and the colours to the picture, a fade of the colours), sorts at 06FE, and a word written to 06DE puts a
+thing's sprite in the list if it is on the screen. machine/seibucop_ops.cpp says what each does. In 20,000 frames of play and
+through every stage, no command came that it does not have.
+
+The angles are worked out in whole numbers, and not with the machine's arctangent, so two players online (on different
+systems) get the same. The sines and square roots are the machine's: the results are cut to whole numbers, and no sine of these
+256 angles lies near enough to one for a last place to matter, but at the four quarter turns, where they are exact.
+
+## The clocks, and what is not known of the speed
+
+- The V30's clocks are the chip's ([SEIBUV30.md](SEIBUV30.md)), at 16 MHz. Its RAM and ROM are taken to add no waits.
+- The frame is 288,354 of them: the board's syncs were measured at 55.4859 Hz and 15.5586 kHz (the times MAME's raiden2.cpp
+  gives).
+- **How long the COP takes is not known, and here it takes no time.** Nothing published has it from a board: MAME gives it
+  none, and the FPGA cores of August 2026 (MiSTer-devel's and spacestate1's Arcade-Raiden2_MiSTer) stop the CPU while it works,
+  but for as long as their own logic needs, which neither says is the board's.
+- So this is the board's speed at its quickest. In play the game waits for the next frame for 55 to 71% of its time (stages 1,
+  3, 5 and 8, made-up play), and is hardly ever late. A board that slows down in a busy scene would do so where this does not.
+  A recording of a board, with its controls or its attract show, is what would settle it.
+
+## The features
+
+`games/raiden2/src/raiden2.h` has each address and how it was found.
+
+- **Free play**: the board's own, its coinage switches read as set.
+- **Straight to the title**: `title_frame = 1040`.
+- **The board's settings**: difficulty, lives, extra lives and demonstration sound, on its switches.
+- **Start at stage** (8) and **Straight to the boss**: the part of the game is put in after a new game's routine puts 0 in. The
+  boss is its tune (sound command 801A), read in the Z80's record of the third music channel.
+- **Out of harm**: the game has a test of its own for a ship that nothing can hurt but that can still pick things up; the
+  ship's usual test is passed on to it.
+- **Bombs and ships never run out**, **Hit boxes** (the lists the game gives the COP; a bullet is a single dot) and the score by
+  stage.
+
+## What is not done
+
+- The COP's times, above.
+- The SEI252's limit on the sprites of a line is not known, and there is none here.
+- Which colours are half seen through is MAME's list, found by eye: no ROM has it.
+- The sound chips' levels against each other are MAME's.
+- The other sets of Raiden II are not taken, nor Raiden DX, whose board is this one with more ROM and a few registers moved.
+
+## Checks
+
+    ./build/raiden2/spelunk-headless --game games/raiden2/game.cfg --roms ../cv1k-roms --frames 3000 --shot 1040:a.png
+    ... --system 850:5:4 --system 900:5:0x10     (a coin, then Start 1)
+    ... --features free_play,start_stage=3,out_of_harm --boxes --system 850:5:0x10 --auto 7:1000
+    ... --hash-log FILE                          (two runs' logs must match)
+    SPELUNK_WATCH=9ED0-9F0D ...                  (each write to player 1's record)
+    GAME=raiden2 PRESS=4700 tools/lag.sh ROMS    (at its usual frame the ship is lost)
+
+The runner says at its end how many sprite lists the game gave (one a frame when it keeps up) and how many commands the COP
+did not know. Headless, on a Mac mini M4: 600 to 850 frames a second in play (the board's 55).

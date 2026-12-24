@@ -294,7 +294,10 @@ void Ymz280b::Tick() {
             v.last = v.current;
             v.current = next;
         }
-        const int32_t between = (static_cast<int32_t>(v.last) * (kFracOne - v.outputPosition) + static_cast<int32_t>(v.current) * v.outputPosition) >> kFracBits;
+        int32_t between = (static_cast<int32_t>(v.last) * (kFracOne - v.outputPosition) + static_cast<int32_t>(v.current) * v.outputPosition) >> kFracBits;
+        if (const int percent = musicVoices >> n & 1 ? musicPercent : effectsPercent; percent != 100) {
+            between = between * percent / 100;
+        }
         left += between * v.left / 2;
         right += between * v.right / 2;
         v.outputPosition += v.outputStep;

@@ -30,15 +30,15 @@ namespace {
     constexpr uint32_t kBeginGivesUp = 20000;
 
     uint8_t &Byte(Board &board, uint32_t address) {
-#if defined(SPELUNK_CAVE68K) || (defined(SPELUNK_SEIBUSPI) || defined(SPELUNK_SSV))
+#if defined(SPELUNK_CAVE68K) || defined(SPELUNK_INTERPRETED_ONLY)
         return board.ram[address & (board.ram.size() - 1)];
 #else
         board.cpu.NoteRamWrite(address); // (a write, or maybe one: the reference is kept)
         return board.ram[address & (SH3::kRamSize - 1)];
 #endif
     }
-#if defined(SPELUNK_SEIBUSPI) || defined(SPELUNK_SSV)
-    // (the 386 keeps its words low byte first)
+#if defined(SPELUNK_INTERPRETED_ONLY)
+    // (the 386, the V60 and the V30 keep their words low byte first)
     uint32_t Read(Board &board, uint32_t address, int bytes) {
         uint32_t value = 0;
         for (int i = 0; i < bytes; i++) {
@@ -92,7 +92,7 @@ namespace {
     // (a CV1000's: kept here)
     bool g_toBoss = false, g_toBossPending = false;
     uint32_t g_toBossFrames = 0;
-#if !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
+#if !defined(SPELUNK_INTERPRETED_ONLY)
     struct Hook {
         int reg;
         uint32_t caller;
@@ -122,7 +122,7 @@ namespace {
     bool HasBossCue(const Facts &facts) {
 #ifdef SPELUNK_CAVE68K
         return facts.bossWord != 0 || facts.bossOn;
-#elif (defined(SPELUNK_SEIBUSPI) || defined(SPELUNK_SSV))
+#elif defined(SPELUNK_INTERPRETED_ONLY)
         return facts.bossOn && (facts.shipState || facts.shipFlown);
 #else
 #ifdef SPELUNK_SH2
@@ -255,7 +255,7 @@ void Install(Board &board, const Facts &facts) {
     }
 }
 
-#elif (defined(SPELUNK_SEIBUSPI) || defined(SPELUNK_SSV))
+#elif defined(SPELUNK_INTERPRETED_ONLY)
 
 void Install(Board &board, const Facts &facts) {
     g_toBoss = g_toBossPending = g_beginning = false;
@@ -352,7 +352,7 @@ void BeforeFrame(Board &board, const Facts &facts, const int *values) {
         gaugesFull.push_back(values[at++] != 0);
     }
     g_stage = startStage;
-#if defined(SPELUNK_SEIBUSPI) || defined(SPELUNK_SSV)
+#if defined(SPELUNK_INTERPRETED_ONLY)
     constexpr uint64_t kStartUp = 60; // (the 386's program clears RAM and has the game's records by the frame after 20)
 #else
     constexpr uint64_t kStartUp = 1200;
@@ -459,7 +459,7 @@ namespace {
             g_begin = false;
             return -1;
         }
-#if defined(SPELUNK_SEIBUSPI) || defined(SPELUNK_SSV)
+#if defined(SPELUNK_INTERPRETED_ONLY)
         if (board.frame < 60) {
 #else
         if (board.frame < 1200) {
@@ -504,7 +504,7 @@ int Unseen(Board &board, const Facts &facts, const int *values) {
         return -1;
     }
     // (there, or it has taken longer than any stage is: something is not as expected, and the game is the player's)
-#if defined(SPELUNK_SH2) || (defined(SPELUNK_SEIBUSPI) || defined(SPELUNK_SSV))
+#if defined(SPELUNK_SH2) || defined(SPELUNK_INTERPRETED_ONLY)
     const int tune = facts.tuneByte ? Byte(board, facts.tuneByte) : -1;
 #else
     const int tune = board.sound.SequencePlaying(0);
@@ -513,7 +513,7 @@ int Unseen(Board &board, const Facts &facts, const int *values) {
     for (int boss : facts.bossTunes) {
         there = there || tune == boss;
     }
-#if defined(SPELUNK_SH2) || (defined(SPELUNK_SEIBUSPI) || defined(SPELUNK_SSV))
+#if defined(SPELUNK_SH2) || defined(SPELUNK_INTERPRETED_ONLY)
     there = there || (facts.bossWord && (Read(board, facts.bossWord, 2) & facts.bossBits) != 0);
     there = there || (facts.bossOn && facts.bossOn(board));
 #endif
@@ -525,7 +525,7 @@ int Unseen(Board &board, const Facts &facts, const int *values) {
         return -1;
     }
 #endif
-#if defined(SPELUNK_SH2) || (defined(SPELUNK_SEIBUSPI) || defined(SPELUNK_SSV))
+#if defined(SPELUNK_SH2) || defined(SPELUNK_INTERPRETED_ONLY)
     return board.frame % 10 < 5 ? static_cast<int>(kInButton1) : 0; // (tapped: held, the shot is charged and few are fired)
 #else
     return kInButton1; // (the shot, held)

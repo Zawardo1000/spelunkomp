@@ -160,7 +160,8 @@ const Game &ThisGame();
 
 // The gadgets' features, one each, on the Gadgets page (runtime/features.cpp): the game's own (Game::gadgets, named
 // gadget_ and its title's words: gadget_bullet_speed), then the toolkit's: gadget_counters (a game with readouts and
-// no gadgets of its own), gadget_score_by_stage (with Game::score and stage), gadget_speed, gadget_fps, gadget_controls.
+// no gadgets of its own), gadget_score_by_stage (with Game::score and stage), gadget_speed, gadget_fps,
+// gadget_frame_time, gadget_controls.
 // A settings file from before them, with one "gadgets" for all, has them all as it was (port/main.cpp)
 struct GadgetFeature {
     std::string name, title, description;
