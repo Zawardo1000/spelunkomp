@@ -65,6 +65,7 @@
 #include "sound_filter.h"
 #include "state_file.h"
 #include "state_saver.h"
+#include "window_geometry.h"
 #if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_INTERPRETED_ONLY)
 #include "soundtrack.h"
 #endif
@@ -1438,6 +1439,21 @@ int main(int argc, char **argv) {
     // (the panels beside the picture, gadgets or side art, on: the window wide, 16:9, as tall, or the most of the
     // display it may take, for the room beside the picture they are drawn in)
     auto featureOn = [&](const char *name) { return FeatureIndex(name) < features.size() && features[FeatureIndex(name)] != 0; };
+    // The shape the window opens with, as its simplest width:height: the picture's shape from Screen and Aspect, or
+    // 16:9 when the panels beside it widen the window over it (as above). Kept with the place and size, so a window
+    // whose shape has since changed (side art or gadgets turned on or off, or the screen's shape) keeps its place and
+    // height and takes the width the new shape asks for, rather than a width made for the old shape.
+    auto windowShape = [&]() {
+        float sw = 0, sh = 0;
+        shapeNow(sw, sh);
+        int swWhole = static_cast<int>(std::lround(sw)), shWhole = static_cast<int>(std::lround(sh));
+        if ((AnyGadget(features) || featureOn("side_art")) && static_cast<long long>(swWhole) * 9 < static_cast<long long>(shWhole) * 16) {
+            swWhole = 16;
+            shWhole = 9;
+        }
+        return port::WindowShapeText(swWhole, shWhole);
+    };
+    std::string windowShapeNow = windowShape();
     if ((AnyGadget(features) || featureOn("side_art")) && startW * 9 < startH * 16) {
         SDL_Rect usable{0, 0, 1280, 800};
         SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &usable);
@@ -1464,6 +1480,69 @@ int main(int argc, char **argv) {
 #ifndef __ANDROID__
     if (const int screen = arcadeChoices().screen; screen != 0) { // (Auto, kAutoScreen, is -1)
         startX = startY = static_cast<int>(SDL_WINDOWPOS_CENTERED_DISPLAY(recomp::sdl::ChosenDisplay(screen)));
+    }
+#endif
+    // Whether the window's place and size are kept in settings.ini's [window]: not for a phone (one screen, always
+    // full), nor when the settings file is not the player's (preview, side art), for checks (--window-size, --frames,
+    // a hidden window), which must start the same every time
+#ifdef __ANDROID__
+    const bool keepWindow = false;
+#else
+    const bool keepWindow = !settingsPath.empty() && !(windowSizeW > 0 && windowSizeH > 0) && !stopAfter &&
+                            !hiddenWindow && !getenv("SPELUNK_HIDDEN_WINDOW");
+#endif
+#ifndef __ANDROID__
+    // (the window where it was last quit, as large as it was; kept only where its title bar can still be grabbed on
+    // a screen, of those the largest overlap winning; the CRT screen's place comes first)
+    if (keepWindow) {
+        std::vector<port::ScreenArea> screens;
+        auto addScreen = [&](SDL_DisplayID display) {
+            SDL_Rect usable{};
+            if (SDL_GetDisplayUsableBounds(display, &usable)) {
+                screens.push_back({usable.x, usable.y, usable.w, usable.h});
+            }
+        };
+        const SDL_DisplayID primary = SDL_GetPrimaryDisplay();
+        addScreen(primary);
+        int displayCount = 0;
+        if (SDL_DisplayID *displays = SDL_GetDisplays(&displayCount)) {
+            for (int i = 0; i < displayCount; i++) {
+                if (displays[i] != primary) {
+                    addScreen(displays[i]);
+                }
+            }
+            SDL_free(displays);
+        }
+        recomp::Ini ini(settingsPath);
+        ini.load();
+        port::WindowGeometry saved, fit;
+        if (port::WindowGeometryFromText(ini.get("window", "x"), ini.get("window", "y"), ini.get("window", "width"),
+                                         ini.get("window", "height"), saved) &&
+            port::FitWindowGeometry(saved, screens, fit)) {
+            // (the shape it was kept with: a saved width made for another shape, or a file from before the shape was
+            // kept, is not used; only the place and height are, and the width comes from the shape now)
+            const bool sameShape = ini.get("window", "shape") == windowShapeNow;
+            int width = 0;
+            if (sameShape) {
+                startW = fit.width;
+                startH = fit.height;
+            } else if (port::WindowWidthForShape(windowShapeNow, fit.height, width)) {
+                if (fit.placed) {
+                    port::WindowGeometry reshaped{fit.x, fit.y, width, fit.height, true}, refit;
+                    if (port::FitWindowGeometry(reshaped, screens, refit)) {
+                        fit = refit;
+                    }
+                } else {
+                    fit.width = std::min(width, screens[0].width);
+                }
+                startW = fit.width;
+                startH = fit.height;
+            }
+            if (fit.placed && arcadeChoices().screen == 0) {
+                startX = fit.x;
+                startY = fit.y;
+            }
+        }
     }
 #endif
     SDL_Window *window = makeWindow(!preset.empty(), startX, startY, startW, startH, fullscreen);
@@ -1916,6 +1995,7 @@ int main(int argc, char **argv) {
         if (nw != w || nh != h) {
             SDL_SetWindowSize(window, nw, nh);
             SDL_SetWindowPosition(window, x + (w - nw) / 2, y);
+            windowShapeNow = port::WindowShapeText(nw, nh);
         }
     };
     // (--window-shot with a shader: the window as it was shown, read back)
@@ -6713,6 +6793,31 @@ int main(int argc, char **argv) {
     }
     if (replayRun.playing) {
         replayStop(false); // (quitting in a replay: the player's board back first, so what is kept is the player's)
+    }
+    // The window's place and size for the next start: only from a window (not full screen, maximised, minimised or
+    // hidden, where its rectangle is not the player's own), and written only when one of them changed
+    if (keepWindow && window) {
+        const SDL_WindowFlags flags = SDL_GetWindowFlags(window);
+        if (!isFullScreen(window) && !(flags & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN))) {
+            int x = 0, y = 0, w = 0, h = 0;
+            SDL_GetWindowPosition(window, &x, &y);
+            SDL_GetWindowSize(window, &w, &h);
+            if (w >= port::kWindowLeast && h >= port::kWindowLeast) {
+                recomp::Ini ini(settingsPath);
+                ini.load();
+                const std::string xs = std::to_string(x), ys = std::to_string(y);
+                const std::string ws = std::to_string(w), hs = std::to_string(h);
+                if (ini.get("window", "x") != xs || ini.get("window", "y") != ys || ini.get("window", "width") != ws ||
+                    ini.get("window", "height") != hs || ini.get("window", "shape") != windowShapeNow) {
+                    ini.set("window", "x", xs);
+                    ini.set("window", "y", ys);
+                    ini.set("window", "width", ws);
+                    ini.set("window", "height", hs);
+                    ini.set("window", "shape", windowShapeNow);
+                    ini.save();
+                }
+            }
+        }
     }
     saveKept();
     saveFlash(true);

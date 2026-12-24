@@ -51,6 +51,12 @@ Versions follow [Semantic Versioning](https://semver.org/).
   whose view catches up a frame or more late, the ship stays under the finger while it does. In Twin Eagle II a shot's
   push back does not move the ship off the finger, and a ship spinning after a hit is steered too.
 
+- **The game window remembers where it was and how large it was**, in windowed mode: each game's `settings.ini` keeps
+  its place and size (`[window]`) and puts them back at the next start where its title bar can still be grabbed on a
+  screen. The window's shape (`shape`) is kept too: when the picture's shape, or the side art or gadgets widen it,
+  changed since, only its place and height are put back and the width fits the new shape. Full screen and maximised
+  windows are not kept.
+
 ### Changed
 
 - **Battle Garegga's tinted bullets** cost less each frame: their shades now come from a table of the 256 brightness

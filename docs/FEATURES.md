@@ -65,6 +65,10 @@ Each needs its own arcade ROM set, one version of it: the launcher's page for th
 Always there: save states (F5 / F9, and the menu), pause (P) and a frame on (O; stopped, Tab or the right trigger too),
 the speed from 1/8 to 8x (the menu, - and =; not in an online match),
 the board's test switch (F2, or the menu's Test menu: a tap is held five seconds, as the games look for it held) and service (F3), full screen (F11), screenshots (F12).
+In a window, its place and size are kept in the game's `settings.ini` (`[window]`) and put back at the next start
+where its title bar can still be grabbed on a screen; not full screen or maximised. Its shape is kept too (`shape`):
+when the picture's shape, or the side art or gadgets widen it, changed since, only the place and height are put back
+and the width fits the new shape.
 
 ## Scene export
 
