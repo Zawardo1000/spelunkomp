@@ -2,8 +2,8 @@
 
 Unofficial native ports of 26 of Cave's arcade shooting games (32 versions), from three of the boards they ran on (the
 CV1000, Cave's 68000 board and IGS's PGM), of Raizing's and Toaplan's on Toaplan's second board, of Psikyo's on its
-68EC020 and SH-2 boards, of Kaneko's on the Super Kaneko Nova System, of Seibu's on its SPI board, of Visco's on Seta's SSV board, and of Taito's on its F2 system, in one collection with one launcher, for macOS, Linux (the Steam Deck included), Windows and Android. Each
-game's code is translated to C++ ahead of time (Raiden Fighters' and the SSV games' are interpreted for now) and runs on the board's hardware written fresh, with its board's speed
+68EC020 and SH-2 boards, of Kaneko's on the Super Kaneko Nova System, of Seibu's on its two-V30, COP and SPI boards, of Visco's on Seta's SSV board, and of Taito's on its F2 system, in one collection with one launcher, for macOS, Linux (the Steam Deck included), Windows and Android. Each
+game's code is translated to C++ ahead of time (Raiden's, Raiden II's, Raiden Fighters' and the SSV games' are interpreted for now) and runs on the board's hardware written fresh, with its board's speed
 and slowdown, and training tools on top. You supply the games.
 
 **[Join me on Discord](https://discord.gg/cyVJBEgvbE)**
@@ -85,11 +85,13 @@ The games' names are their owners' trademarks.
 | Board | Games |
 | --- | --- |
 | CV1000 | Mushihimesama (and its 2011 Cave Matsuri Ver 1.5), Ibara, Ibara Kuro Black Label, Espgaluda II, Pink Sweets (and Four Horsemen's Suicide Club hack of it, MAME's pinkswtssc), Mushihimesama Futari (Ver 1.0, Ver 1.5, Black Label and its 2009 Another Ver), Muchi Muchi Pork!, Deathsmiles and MegaBlack Label, DoDonPachi Dai-Fukkatsu (Ver 1.0, Ver 1.5 and Black Label), Akai Katana, DoDonPachi SaiDaiOuJou |
-| Cave's 68000 board | DonPachi (Japan Ver 1.01 and US Ver 1.12), DoDonPachi, Dangun Feveron, ESP Ra.De., Guwange (and its Blue Label / 2000 7/7 Special Ver.); Mazinger Z, Air Gallet and Hotdog Storm, which other companies made for it |
+| Cave's 68000 board | DonPachi (Japan Ver 1.01 and US Ver 1.12), DoDonPachi, Dangun Feveron, ESP Ra.De., Guwange (and its Blue Label / 2000 7/7 Special Ver., and Coin-Op Game Studio's Guwange: Omen, an arrangement of that made with its kit from your sets); Mazinger Z, Air Gallet and Hotdog Storm, which other companies made for it |
 | IGS's PGM | DoDonPachi Dai-Ou-Jou and Black Label (and retromeister's Blue Label hack of it, made with its patcher from your Black Label set), Ketsui (and its IKD 2007 Special, Tsuneki Ikeda's version for the 2007 Cave Matsuri), Espgaluda; DoDonPachi II: Bee Storm, which IGS made under licence from Cave |
 | Toaplan's second board | Battle Garegga, Armed Police Batrider, Battle Bakraid, Sorcer Striker and Kingdom Grandprix (Raizing / Eighting); Toaplan's own Truxton II, FixEight, Dogyuun, Batsugun (and its Special Version) and V-Five; the first of the Raizing and Toaplan games to come (issue #240) |
 | Psikyo's 68EC020 boards | Samurai Aces, Gunbird, Strikers 1945 and Tengai ([docs/PSIKYO.md](docs/PSIKYO.md)) |
 | Psikyo's SH-2 board | Strikers 1945 II, Sol Divide, Space Bomber, Gunbird 2, Strikers 1945 III and Dragon Blaze ([docs/PSIKYOSH.md](docs/PSIKYOSH.md)) |
+| Seibu's two-V30 board | Raiden ([docs/SEIBUV30.md](docs/SEIBUV30.md)) |
+| Seibu's board with the COP | Raiden II ([docs/SEIBUCOP.md](docs/SEIBUCOP.md)) |
 | Seibu's SPI board | Raiden Fighters ([docs/SEIBUSPI.md](docs/SEIBUSPI.md)) |
 | Seta's SSV board | Storm Blade and Twin Eagle II, from Japhei's ports ([docs/SSV.md](docs/SSV.md)) |
 | Taito's F2 system | Gun Frontier ([docs/TAITOF2.md](docs/TAITOF2.md)) |

@@ -37,6 +37,7 @@
 //                                      interpreter: translated code is not counted)
 //   --record-entries FILE              the places the code reached by computed jumps, added to FILE
 //   --wav FILE                         the sound, as the chip makes it
+//   --volumes MUSIC:EFFECTS            how loud each is heard, 0 to 100 (the Sound page's, by game.cfg's music_voices)
 //   --dump-z80 FRAME:file              the Z80's RAM after that frame
 //   --dump-arm FRAME:file              (a game with the ARM run) after that frame: the RAM the 68000 and the ARM share
 //                                      (64 KB, the 68000's D00000; low byte first, as the ARM has it), then the ARM's
@@ -120,6 +121,7 @@ std::vector<uint32_t> Turned(const uint32_t *in, int w, int h, int degrees, int 
 int main(int argc, char **argv) {
     std::string configPath, romFolder = "rom", cpuMode = "native", z80Mode = "native", z80EntriesPath, hashLog, entriesPath, loadState, batteryPath, scoresPath, wavPath, programPath;
     std::vector<int16_t> wav;
+    int musicVolume = 100, effectsVolume = 100;
     uint64_t frames = 600, autoSeed = 0, autoFrom = 400, z80EntriesFrom = 0;
     bool autoPlay = false, rawShots = false;
     bool oneFrameLess = false; // (--one-frame-less)
@@ -218,6 +220,11 @@ int main(int argc, char **argv) {
             spinAt = static_cast<uint32_t>(strtoul(next().c_str(), nullptr, 16));
         } else if (a == "--wav") {
             wavPath = next();
+        } else if (a == "--volumes") {
+            if (sscanf(next().c_str(), "%d:%d", &musicVolume, &effectsVolume) != 2) {
+                fprintf(stderr, "--volumes wants MUSIC:EFFECTS\n");
+                return 2;
+            }
         } else if (a == "--record-entries") {
             entriesPath = next();
         } else if (a == "--z80") {
@@ -408,6 +415,7 @@ int main(int argc, char **argv) {
     FrameDump frameDump; // (SPELUNK_FRAME_DUMP: every frame, small and grey; port/frame_dump.h)
     const auto began = std::chrono::steady_clock::now();
     const uint64_t first = board->frame;
+    board->SetVolumes(VoiceBits(config["music_voices"]), musicVolume, effectsVolume);
     board->sound.trace = getenv("SPELUNK_TRACE_SOUND") != nullptr;
     uint64_t random = autoSeed * 0x9E3779B97F4A7C15ull + 0x1234567;
     uint32_t autoStick = 0, autoLeft = 0;

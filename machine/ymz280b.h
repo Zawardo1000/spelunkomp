@@ -43,6 +43,10 @@ public:
     uint64_t NextIrq(uint64_t limit, uint64_t cpuHz) const;
     // Run-ahead: while set, the chip stands still (no samples, writes dropped)
     bool held = false;
+    // Playback only (the Sound page's Music and Effects volume): what is heard of the voices in `musicVoices` and of
+    // the others. Nothing the game can read, and in no saved state.
+    uint32_t musicVoices = 0;
+    int musicPercent = 100, effectsPercent = 100;
     std::vector<int16_t> out;
     static constexpr uint32_t sampleRate = 44100; // (the chip's clock, 16.9344 MHz, / 384)
     // (measurement: the chip's ticks as `tickCycles` CPU cycles each, from `tickOffset`, in place of its own crystal's
