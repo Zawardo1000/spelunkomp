@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
-// Seibu's two-V30 board (machine/seibuv30.h) with no window: runs a game for a number of frames with scripted input, and writes
+// Seibu's V30 boards (machine/seibuv30.h, machine/seibucop.h) with no window: runs a game for a number of frames with scripted input, and writes
 // screenshots, RAM dumps, per-frame hashes and its sound.
 //
 //   --game games/<id>/game.cfg   --roms FOLDER   --frames N
-//   --shot FRAME:file.png   (--raw-shots: as the board draws it, 256 x 224)
+//   --shot FRAME:file.png   (--raw-shots: as the board draws it, 256 x 224 or 320 x 240)
 //   --ram-log FILE[:EVERY]   the work RAM after every frame (or every EVERY), one after another
-//   --dump-ram FRAME:file   --hash-log FILE   --wav FILE
+//   --dump-ram FRAME:file   --dump-sound-ram FRAME:file (the Z80's)   --hash-log FILE   --wav FILE
 //   --auto SEED[:FROM]   made-up play from frame FROM: a coin and Start now and then, the stick about, the shot mostly held
 //   --press FRAME:COUNT:BITS[:PLAYER]   --system FRAME:COUNT:BITS   --poke FROM:ADDRESS:VALUE[:BYTES]
 //   --dips VALUE   the DIP switches as the port reads them (hex: SW2 in the high byte; game.cfg's dips otherwise)
@@ -17,7 +17,7 @@
 //   --state-out FILE   the board's state at the end
 //   environment SPELUNK_BREAK=PC,... and SPELUNK_BREAK_SUB (hex)   prints a CPU's registers each time it is there
 //   environment SPELUNK_WATCH=LO-HI (hex, RAM addresses)   prints each write there with the frame, the CPU, its pc and the value
-#include "../machine/seibuv30.h"
+#include "../machine/board.h"
 #include "../runtime/game.h"
 #include "../runtime/romset.h"
 #include "png_write.h"
@@ -93,6 +93,15 @@ void WriteFileBytes(const std::string &path, const uint8_t *data, size_t size) {
 }
 } // namespace
 
+// (the board with the COP has one CPU)
+static V30 &SubOf(Board &board) {
+#ifdef SPELUNK_SEIBUCOP
+    return board.cpu;
+#else
+    return board.sub;
+#endif
+}
+
 int main(int argc, char **argv) {
     std::string configPath, romFolder = "rom", hashLog, wavPath, dipList;
     uint64_t frames = 600, tracePc = 0;
@@ -102,7 +111,7 @@ int main(int argc, char **argv) {
     uint32_t autoStick = 0;
     std::string stateOut, programOut, ramLog;
     bool rawShots = false;
-    std::map<uint64_t, std::string> shots, dumps;
+    std::map<uint64_t, std::string> shots, dumps, soundDumps;
     std::vector<Held> held;
     struct Poke {
         uint64_t from;
@@ -132,6 +141,8 @@ int main(int argc, char **argv) {
             rawShots = true;
         } else if (a == "--dump-ram") {
             frameAnd(dumps);
+        } else if (a == "--dump-sound-ram") {
+            frameAnd(soundDumps);
         } else if (a == "--hash-log") {
             hashLog = next();
         } else if (a == "--wav") {
@@ -204,7 +215,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "%s\n", error.c_str());
         return 1;
     }
-    auto board = std::make_unique<SeibuV30>();
+    auto board = std::make_unique<Board>();
     if (const char *watch = getenv("SPELUNK_WATCH")) {
         board->watchLo = static_cast<uint32_t>(strtoul(watch, nullptr, 16));
         const char *dash = strchr(watch, '-');
@@ -219,7 +230,9 @@ int main(int argc, char **argv) {
     }
     if (!programOut.empty()) {
         std::vector<uint8_t> both = board->program;
+        #ifndef SPELUNK_SEIBUCOP
         both.insert(both.end(), board->subProgram.begin(), board->subProgram.end());
+#endif
         WriteFileBytes(programOut, both.data(), both.size());
     }
     const bool withGame = !featureList.empty() || boxesShown;
@@ -252,10 +265,10 @@ int main(int argc, char **argv) {
         for (const char *p = list ? list : ""; *p;) {
             char *end = nullptr;
             const uint32_t pc = static_cast<uint32_t>(strtoul(p, &end, 16));
-            V30 &which = strcmp(name, "SPELUNK_BREAK") ? board->sub : board->cpu;
+            V30 &which = strcmp(name, "SPELUNK_BREAK") ? SubOf(*board) : board->cpu;
             which.SetHook(pc, [](V30 &cpu, void *context) {
-                const SeibuV30 &b = *static_cast<const SeibuV30 *>(context);
-                const uint32_t stack = (cpu.Seg(V30::SS) * 16u + cpu.Reg(V30::SP)) + (&cpu == &b.sub ? SeibuV30::kSub : 0);
+                const Board &b = *static_cast<const Board *>(context);
+                const uint32_t stack = (cpu.Seg(V30::SS) * 16u + cpu.Reg(V30::SP)) + (&cpu != &b.cpu ? 0x10000 : 0);
                 fprintf(stderr, "break frame %llu pc %05X ret %02X%02X", static_cast<unsigned long long>(b.frame),
                         (cpu.Seg(V30::PS) * 16u + cpu.Ip()) & 0xFFFFF, b.ram[(stack + 1) & 0xFFFF], b.ram[stack & 0xFFFF]);
                 static const char *const kNames[] = {"aw", "cw", "dw", "bw", "sp", "bp", "ix", "iy"};
@@ -338,7 +351,7 @@ int main(int argc, char **argv) {
         }
         if (tracePc && f % tracePc == 0) {
             fprintf(stderr, "frame %llu main %05X at %llu, sub %05X at %llu\n", static_cast<unsigned long long>(f), board->cpu.Pc(),
-                    static_cast<unsigned long long>(board->cpu.cycles), board->sub.Pc(), static_cast<unsigned long long>(board->sub.cycles));
+                    static_cast<unsigned long long>(board->cpu.cycles), SubOf(*board).Pc(), static_cast<unsigned long long>(SubOf(*board).cycles));
         }
         if (!wavPath.empty()) {
             wav.insert(wav.end(), board->SoundOut().begin(), board->SoundOut().end());
@@ -351,7 +364,7 @@ int main(int argc, char **argv) {
             fprintf(hashes, "%llu %016llx\n", static_cast<unsigned long long>(f), static_cast<unsigned long long>(board->StateHash()));
         }
         if (auto it = shots.find(f); it != shots.end()) {
-            std::vector<uint32_t> pixels(SeibuV30::kWidth * SeibuV30::kHeight);
+            std::vector<uint32_t> pixels(Board::kWidth * Board::kHeight);
             board->Picture(pixels.data());
             if (boxesShown && ThisGame().hitBoxes) {
                 std::vector<HitBox> boxes;
@@ -360,20 +373,23 @@ int main(int argc, char **argv) {
                     static const uint32_t kColours[HitBox::kKinds] = {0xFF00FF00u, 0xFF0000FFu, 0xFFFF00FFu, 0xFFFFFF00u, 0xFF00FFFFu, 0xFFFFFFFFu};
                     const int x0 = static_cast<int>(b.x0), y0 = static_cast<int>(b.y0);
                     const int x1 = std::max(x0 + 1, static_cast<int>(b.x1)), y1 = std::max(y0 + 1, static_cast<int>(b.y1));
-                    for (int y = std::max(y0, 0); y < std::min(y1, static_cast<int>(SeibuV30::kHeight)); y++) {
-                        for (int x = std::max(x0, 0); x < std::min(x1, static_cast<int>(SeibuV30::kWidth)); x++) {
+                    for (int y = std::max(y0, 0); y < std::min(y1, static_cast<int>(Board::kHeight)); y++) {
+                        for (int x = std::max(x0, 0); x < std::min(x1, static_cast<int>(Board::kWidth)); x++) {
                             if (y == y0 || y == y1 - 1 || x == x0 || x == x1 - 1) {
-                                pixels[y * SeibuV30::kWidth + x] = kColours[b.kind];
+                                pixels[y * Board::kWidth + x] = kColours[b.kind];
                             }
                         }
                     }
                 }
             }
-            int w = SeibuV30::kWidth, h = SeibuV30::kHeight;
+            int w = Board::kWidth, h = Board::kHeight;
             if (!rawShots && rotate) {
-                pixels = Turned(pixels.data(), SeibuV30::kWidth, SeibuV30::kHeight, rotate, w, h);
+                pixels = Turned(pixels.data(), Board::kWidth, Board::kHeight, rotate, w, h);
             }
             WritePng(it->second.c_str(), pixels.data(), w, h);
+        }
+        if (auto it = soundDumps.find(f); it != soundDumps.end()) {
+            WriteFileBytes(it->second, board->sound.Ram().data(), board->sound.Ram().size());
         }
         if (auto it = dumps.find(f); it != dumps.end()) {
             WriteFileBytes(it->second, board->ram.data(), board->ram.size());
@@ -398,6 +414,10 @@ int main(int argc, char **argv) {
             fclose(f);
         }
     }
+#ifdef SPELUNK_SEIBUCOP
+    fprintf(stderr, "%u sprite lists, %u COP commands not known, %llu sound commands, the loudest sample %d\n", board->pictures,
+            board->unknownCommands, static_cast<unsigned long long>(board->sound.commands), board->sound.peak);
+#endif
     fprintf(stderr, "ran %llu frames in %.2f s (%.1f fps), pc %05X\n", static_cast<unsigned long long>(frames), seconds,
             seconds > 0 ? static_cast<double>(frames) / seconds : 0.0, board->cpu.Pc());
     return 0;

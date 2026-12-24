@@ -167,7 +167,7 @@ bool CheckSeibuSpiSet(const std::string &where, const GameConfig &config, std::s
     return false;
 }
 // (A set of files named under these keys of game.cfg, found by checksum: Seta's SSV sets, as runtime/romset_ssv.cpp loads
-// them, and those of Seibu's two-V30 board, as romset_seibuv30.cpp does)
+// them, and those of Seibu's V30 boards, as romset_seibuv30.cpp and romset_seibucop.cpp do)
 bool CheckFiles(const std::string &where, const GameConfig &config, std::initializer_list<const char *> keys, std::string &error) {
     using namespace romset;
     auto value = [&](const char *key) {
@@ -272,6 +272,9 @@ bool CheckSetFor(const char *text, const std::string &path, std::string &message
     }
     if (config["hardware"] == "seibuv30") {
         return CheckFiles(path, config, {"program", "program2", "chars", "tiles", "sprites", "z80", "sound"}, message);
+    }
+    if (config["hardware"] == "seibucop") {
+        return CheckFiles(path, config, {"program", "chars", "tiles", "sprites", "z80", "sound"}, message);
     }
     if (config["hardware"] == "ssv") {
         return CheckFiles(path, config, {"program", "program2", "sprites", "sound", "sound2", "data"}, message);

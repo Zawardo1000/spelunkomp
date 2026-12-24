@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
-// What the game program (port/main.cpp) does in the way of Seibu's two-V30 board: the picture (the software model's, shown
+// What the game program (port/main.cpp) does in the way of Seibu's V30 boards (the two-V30 one, and the one
+// with the COP): the picture (the software model's, shown
 // by the GPU as Toaplan 2's is: port/gpu_toaplan2.h), the training tools' memory of the game (runtime/moments.h: the
 // whole board), and the DIP switches as the board's settings.
 #pragma once
 
-#include "../machine/seibuv30.h"
+#include "../machine/board.h"
 #include "../runtime/board_settings.h"
 #include "../runtime/game.h"
 #include "../runtime/moments.h"
@@ -31,32 +32,37 @@ namespace port {
 using namespace spelunk;
 
 struct Hw {
-    static constexpr int kWidth = SeibuV30::kWidth, kHeight = SeibuV30::kHeight;
+#ifdef SPELUNK_SEIBUCOP
+    static constexpr bool kIsTwoV30 = false;
+#else
+    static constexpr bool kIsTwoV30 = true;
+#endif
+    static constexpr int kWidth = Board::kWidth, kHeight = Board::kHeight;
     // How many frames after its code ran a frame's picture is shown (the sprites a frame wrote are copied as
     // the next begins): hit boxes are drawn that late
     static constexpr uint64_t kPictureLag = 1;
     // (One frame less: the sprites as the frame leaves them)
-    static constexpr bool kHasOneFrameLess = true;
+    static constexpr bool kHasOneFrameLess = kIsTwoV30;
     void SetOneFrameLess(bool on) {
         board->oneFrameLess = on;
     }
     bool OneFrameLess() const {
         return board->oneFrameLess;
     }
-    // The board's frame: 59.637 Hz
-    static constexpr std::chrono::nanoseconds kFrameTime{SeibuV30::kFrameNanoseconds};
+    // The board's frame: 59.637 Hz (the COP one: 55.4875)
+    static constexpr std::chrono::nanoseconds kFrameTime{Board::kFrameNanoseconds};
     static constexpr int kNetMostAhead = 8;
-    static constexpr const char *kStateHeader = "spelunkomp seibuv30 state 1 ";
+    static constexpr const char *kStateHeader = kIsTwoV30 ? "spelunkomp seibuv30 state 1 " : "spelunkomp seibucop state 1 ";
 
-    std::unique_ptr<SeibuV30> &board; // (the program's: made anew at a reset)
-    GpuToaplan2 gpu{SeibuV30::kWidth, SeibuV30::kHeight};
+    std::unique_ptr<Board> &board; // (the program's: made anew at a reset)
+    GpuToaplan2 gpu{Board::kWidth, Board::kHeight};
     bool useGpu = false, checkVideo = false;
     uint64_t renderedFrame = ~0ull;
 
-    explicit Hw(std::unique_ptr<SeibuV30> &board)
+    explicit Hw(std::unique_ptr<Board> &board)
         : board(board) {}
 
-    static void StartCpu(SeibuV30 &b) {
+    static void StartCpu(Board &b) {
         // (the V30s are interpreted: there is no translated code for this board yet)
         if (ThisGame().start) {
             ThisGame().start(b);
@@ -78,7 +84,7 @@ struct Hw {
     bool &SavedChanged() {
         return m_changed;
     }
-    void CarryOver(SeibuV30 &fresh) {
+    void CarryOver(Board &fresh) {
         std::memcpy(fresh.dips, board->dips, sizeof fresh.dips);
     }
     // (the board keeps nothing the game writes)
@@ -287,7 +293,7 @@ struct Hw {
         m_looks[0] = {};
         m_looks[1] = {};
     }
-    SeibuV30::Aside m_looks[2];
+    Board::Aside m_looks[2];
     bool m_lookCopy = false;
     // Online play's rollback (port/netplay.h)
     void NetKeep(int which) {
