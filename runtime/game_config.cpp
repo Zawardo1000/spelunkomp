@@ -8,6 +8,7 @@
 #include "../machine/cv1000.h"
 #include "../machine/pgm.h"
 #include "../machine/psikyo.h"
+#include "../machine/seibuv30.h"
 #include "../machine/taitof2.h"
 #include "../machine/toaplan2.h"
 
@@ -268,6 +269,10 @@ bool CheckSetFor(const char *text, const std::string &path, std::string &message
     }
     if (config["hardware"] == "seibuspi") {
         return CheckSeibuSpiSet(path, config, message);
+    }
+    if (config["hardware"] == "seibuv30") {
+        auto board = std::make_unique<SeibuV30>();
+        return LoadSet(path, config, *board, message);
     }
     if (config["hardware"] == "ssv") {
         return CheckSsvSet(path, config, message);

@@ -15,6 +15,7 @@
 
 #include <cstdint>
 #include <initializer_list>
+#include <vector>
 
 namespace spelunk {
 
@@ -71,6 +72,20 @@ public:
     bool Halted() const {
         return m_s.halted != 0;
     }
+
+    // For a game's training features: `fn` is called just before the instruction at `pc` (20 bits) is run; it may move the
+    // program on (the instruction there is then not run)
+    using Hook = void (*)(V30 &cpu, void *context);
+    void SetHook(uint32_t pc, Hook fn, void *context) {
+        m_hooks.push_back({pc, fn, context});
+        m_hookBits |= uint64_t{1} << (pc & 63);
+    }
+    void ClearHooks() {
+        m_hooks.clear();
+        m_hookBits = 0;
+    }
+    // (in a hook) The program goes on at `ip`, in the same segment, as after a jump
+    void GoTo(uint16_t ip);
 
     void Serialize(Archive &ar);
 
@@ -223,6 +238,15 @@ private:
     void Bcd4s(int kind);
     void BitField(bool insert, bool immediate);
     void Interrupt(unsigned vector);
+
+    struct HookEntry {
+        uint32_t pc;
+        Hook fn;
+        void *context;
+    };
+    std::vector<HookEntry> m_hooks;
+    uint64_t m_hookBits = 0; // (bit n: some hook's address has n in its low six bits: a quick test before the list)
+    void RunHooks();
 
     V30Bus &m_bus;
     // For the instruction being run (not saved: an instruction runs in one step)

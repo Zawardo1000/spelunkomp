@@ -275,6 +275,7 @@ const launcher::Collection &launcher::describe_collection() {
                 {"taitof2", "Taito F2"},
                 {"skns", "Kaneko Super Nova"},
                 {"seibuspi", "Seibu SPI"},
+                {"seibuv30", "Seibu V30"},
                 {"ssv", "Seta SSV"},
             };
             one.hardware = nullptr;

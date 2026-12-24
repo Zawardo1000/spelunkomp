@@ -15,6 +15,7 @@
 //   --trace-pc N   the two CPUs' program counters each N frames
 //   --dump-program FILE   the main CPU's program, unscrambled, and the sub CPU's after it (for a disassembler)
 //   --state-out FILE   the board's state at the end
+//   environment SPELUNK_BREAK=PC,... and SPELUNK_BREAK_SUB (hex)   prints a CPU's registers each time it is there
 //   environment SPELUNK_WATCH=LO-HI (hex, RAM addresses)   prints each write there with the frame, the CPU, its pc and the value
 #include "../machine/seibuv30.h"
 #include "../runtime/game.h"
@@ -256,6 +257,27 @@ int main(int argc, char **argv) {
         }
         if (ThisGame().start) {
             ThisGame().start(*board);
+        }
+    }
+    // (SPELUNK_BREAK=PC,... (SPELUNK_BREAK_SUB: the sub CPU's): the registers printed each time the CPU is at one)
+    for (const char *name : {"SPELUNK_BREAK", "SPELUNK_BREAK_SUB"}) {
+        const char *list = getenv(name);
+        for (const char *p = list ? list : ""; *p;) {
+            char *end = nullptr;
+            const uint32_t pc = static_cast<uint32_t>(strtoul(p, &end, 16));
+            V30 &which = strcmp(name, "SPELUNK_BREAK") ? board->sub : board->cpu;
+            which.SetHook(pc, [](V30 &cpu, void *context) {
+                const SeibuV30 &b = *static_cast<const SeibuV30 *>(context);
+                const uint32_t stack = (cpu.Seg(V30::SS) * 16u + cpu.Reg(V30::SP)) + (&cpu == &b.sub ? SeibuV30::kSub : 0);
+                fprintf(stderr, "break frame %llu pc %05X ret %02X%02X", static_cast<unsigned long long>(b.frame),
+                        (cpu.Seg(V30::PS) * 16u + cpu.Ip()) & 0xFFFFF, b.ram[(stack + 1) & 0xFFFF], b.ram[stack & 0xFFFF]);
+                static const char *const kNames[] = {"aw", "cw", "dw", "bw", "sp", "bp", "ix", "iy"};
+                for (int r = 0; r < 8; r++) {
+                    fprintf(stderr, " %s=%04X", kNames[r], cpu.Reg(r));
+                }
+                fprintf(stderr, " ds1=%04X ds0=%04X\n", cpu.Seg(V30::DS1), cpu.Seg(V30::DS0));
+            }, board.get());
+            p = *end ? end + 1 : end;
         }
     }
     const int rotate = atoi(config["rotate"].c_str());

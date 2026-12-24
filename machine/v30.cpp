@@ -1661,6 +1661,27 @@ void V30::Execute() {
     }
 }
 
+void V30::RunHooks() {
+    const uint32_t pc = Lin(PS, m_s.ip);
+    if (!(m_hookBits >> (pc & 63) & 1)) {
+        return;
+    }
+    for (const HookEntry &hook : m_hooks) {
+        if (hook.pc == pc) {
+            hook.fn(*this, hook.context);
+            if (Lin(PS, m_s.ip) != pc) {
+                return; // (the instruction there now is the one run)
+            }
+        }
+    }
+}
+
+void V30::GoTo(uint16_t ip) {
+    m_s.ip = ip;
+    m_t.head = m_t.count = 0;
+    m_t.fetch = ip;
+}
+
 unsigned V30::Step() {
     const uint64_t start = cycles;
     m_more = 0;
@@ -1686,6 +1707,9 @@ unsigned V30::Step() {
     }
     if (m_s.shadow) {
         m_s.shadow--;
+    }
+    if (m_hookBits) {
+        RunHooks();
     }
     const bool trap = m_s.tf;
     m_irqStop = false;
