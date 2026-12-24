@@ -489,7 +489,7 @@ int Unseen(Board &board, const Facts &facts, const int *values) {
     if (getenv("SPELUNK_TRACE_MODES") && (there || frames % 2000 == 0)) {
         fprintf(stderr, "to boss: frame %llu, %u on the way\n", static_cast<unsigned long long>(board.frame), frames - 1);
     }
-    if (there || ++frames > 30000) {
+    if (there || ++frames > facts.bossTrip) {
         frames = 0;
         return -1;
     }
@@ -520,7 +520,7 @@ int Unseen(Board &board, const Facts &facts, const int *values) {
     if (getenv("SPELUNK_TRACE_MODES") && (there || g_toBossFrames % 2000 == 0)) {
         fprintf(stderr, "to boss: frame %llu, %u on the way, tune %d\n", static_cast<unsigned long long>(board.frame), g_toBossFrames, tune);
     }
-    if (there || ++g_toBossFrames > 30000) {
+    if (there || ++g_toBossFrames > facts.bossTrip) {
         g_toBoss = false;
         return -1;
     }
