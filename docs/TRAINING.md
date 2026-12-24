@@ -258,7 +258,7 @@ and the loop's stages: what each made, how a finished one stands against the bes
 come in grey; begun again with a new game. port/stage_scores.h: a rewind, the practice point and a save state made in the same
 run put the lines back as they were then. A stage's bonus counts in that stage: most games pay it before their stage
 number moves on, and `Game::stagePaying` says while the results are up in those that pay it after (Mushihimesama,
-Espgaluda II). `SPELUNK_SCORE_LOG=1` prints each change of the score and the stage: play a new game through a stage's
+Espgaluda II, Matsuri, SaiDaiOuJou, Raiden II and DX, Twin Eagle II). `SPELUNK_SCORE_LOG=1` prints each change of the score and the stage: play a new game through a stage's
 end with it, look at the picture, and leave the attract show running for a few minutes (its demonstration must give -1),
 before giving it the gadget (where the score is not known yet: `--dump-ram` every 150 frames of a game played, of
 the attract show and of a game left to end; the score is the long that held the number the picture showed, and the

@@ -71,6 +71,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Score by stage in SaiDaiOuJou, Mushihimesama Matsuri, Raiden II, Raiden DX and Twin Eagle II** counts a stage's
+  results (items, hits, no miss, bombs, medals) in the stage they were made in: these games pay them after moving on to
+  the next stage, and they were counted there. Best scores kept for a stage before this may be off by a bonus.
+- **Score by stage in Twin Eagle II** goes on through the second stage, where it stopped, and ends with the game.
 - **Big Picture flashed on Windows**: a console window opened and closed behind it over and over, bringing up the task
   bar, when a game without a video was shown. The game now plays in Big Picture with no window of its own.
 - **Big Picture plays a game never started before**: its live picture did not come until the game had been played once.

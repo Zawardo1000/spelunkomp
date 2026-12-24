@@ -124,6 +124,8 @@ const Game &ThisGame() {
             }
             return stage < 0 ? -1 : loop * kStages + stage;
         };
+        // (LEVEL CLEAR's bonus is paid on the way to the next stage, which the game has moved on to: the ships fly themselves)
+        g.stagePaying = [](const Board &board) { return playing(board) && Word(board, kControlsHeld) != 0; };
         g.stageNames = f.stages;
         for (const Start &start : kStarts) {
             g.stageNames.push_back(std::string("Loop 2, ") + start.name);

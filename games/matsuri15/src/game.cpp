@@ -133,6 +133,7 @@ const Game &ThisGame() {
         g.stage = [](const Board &board) {
             return board.ram[matsuri15::kInGame & (SH3::kRamSize - 1)] == 1 ? static_cast<int>(std::min<uint32_t>(Long(board, matsuri15::kStage), 4)) : -1;
         };
+        g.stagePaying = [](const Board &board) { return (Long(board, matsuri15::kResults) >> 16) == 1; };
         g.score = [](const Board &board) -> long long {
             if (board.ram[matsuri15::kInGame & (SH3::kRamSize - 1)] != 1) {
                 return -1;
