@@ -2,7 +2,7 @@
 
 - Adding a game: [docs/ADDING_A_GAME.md](docs/ADDING_A_GAME.md), every file a game has, what a new board needs, and the
   checks. Read the board's own document first: [CAVE68K](docs/CAVE68K.md), [PGM](docs/PGM.md),
-  [PSIKYO](docs/PSIKYO.md), [PSIKYOSH](docs/PSIKYOSH.md), [SEIBUSPI](docs/SEIBUSPI.md), [SEIBUV30](docs/SEIBUV30.md), [SKNS](docs/SKNS.md),
+  [PSIKYO](docs/PSIKYO.md), [PSIKYOSH](docs/PSIKYOSH.md), [SEIBUCOP](docs/SEIBUCOP.md), [SEIBUSPI](docs/SEIBUSPI.md), [SEIBUV30](docs/SEIBUV30.md), [SKNS](docs/SKNS.md),
   [SSV](docs/SSV.md), [TOAPLAN2](docs/TOAPLAN2.md).
 - The rules: [CONTRIBUTING.md](CONTRIBUTING.md). Nothing from a game goes in the repository (no ROM data, keys, dumps,
   translated code, recordings); never point to where ROM sets can be found; no emulator code beyond what

@@ -61,7 +61,7 @@ more or less.
   taken to add no waits.
 - The sound chips' levels against each other are MAME's.
 - The other sets (Raiden's other regions, whose programs are scrambled differently) are not taken.
-- Raiden II and Raiden DX are on a later board (one V30 and Seibu's COP).
+- Raiden II and Raiden DX are on a later board (one V30 and Seibu's COP): [SEIBUCOP.md](SEIBUCOP.md).
 
 ## Checks
 

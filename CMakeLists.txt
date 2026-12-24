@@ -215,6 +215,12 @@ function(spelunk_board cfg_text out)
     list(APPEND extra machine/v30.cpp machine/seibuv30.cpp machine/seibuv30_video.cpp machine/seibuv30_sound.cpp
          runtime/romset_seibuv30.cpp)
   endif()
+  # (Seibu's board with the COP: one V30, interpreted; the sound side is the two-V30 board's with other chips)
+  if(hardware STREQUAL seibucop)
+    list(APPEND defs SPELUNK_SEIBUCOP SPELUNK_INTERPRETED_ONLY)
+    list(APPEND extra machine/v30.cpp machine/seibucop.cpp machine/seibucop_ops.cpp machine/seibucop_video.cpp
+         machine/seibuv30_sound.cpp runtime/romset_seibucop.cpp)
+  endif()
   # (Seta's SSV board: a V60 interpreter (there is no translated code for it yet), the ES5506 and the ST010; the three
   # cores are Japhei's standalone ports of MAME's, third_party/)
   if(hardware STREQUAL ssv)
@@ -258,7 +264,7 @@ function(spelunk_board cfg_text out)
 
   if(SDL3_FOUND)
     if(hardware STREQUAL psikyosh OR hardware STREQUAL skns OR hardware STREQUAL psikyo OR hardware STREQUAL seibuspi OR hardware STREQUAL ssv OR
-       hardware STREQUAL seibuv30 OR
+       hardware STREQUAL seibuv30 OR hardware STREQUAL seibucop OR
        hardware STREQUAL taitof2)
       set(gpu port/gpu_toaplan2.cpp)
     elseif(hardware STREQUAL pgm)
@@ -412,7 +418,7 @@ set(HARDWARE ${HARDWARE_primary})
 
 if(HARDWARE STREQUAL seibuspi)
   add_executable(spelunk-headless port/headless_seibuspi.cpp)
-elseif(HARDWARE STREQUAL seibuv30)
+elseif(HARDWARE STREQUAL seibuv30 OR HARDWARE STREQUAL seibucop)
   add_executable(spelunk-headless port/headless_seibuv30.cpp)
 elseif(HARDWARE STREQUAL ssv)
   add_executable(spelunk-headless port/headless_ssv.cpp)

@@ -9,6 +9,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Seibu's board with the COP, with Raiden II** (issue #399). One V30 and Seibu's own chip for the game's sums, its sprites
+  unscrambled as the set is read. Free play, straight to the title, the board's settings, and the training features:
+  Start at stage, Straight to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes. How long the COP takes on a
+  board is not known, so a busy scene may slow down less than a board's ([docs/SEIBUCOP.md](docs/SEIBUCOP.md)).
 - **Seibu's two-V30 board, with Raiden** (issue #399). A V30 of its own, its clocks those of the chip (tested against nuV30's
   recordings of a real one), the board's sound chips and its own decryption of the sound program. Free play (the
   board's own switches), straight to the title, the board's settings, and the training features: Start at stage,

@@ -276,6 +276,7 @@ const launcher::Collection &launcher::describe_collection() {
                 {"skns", "Kaneko Super Nova"},
                 {"seibuspi", "Seibu SPI"},
                 {"seibuv30", "Seibu V30"},
+                {"seibucop", "Seibu COP"},
                 {"ssv", "Seta SSV"},
             };
             one.hardware = nullptr;

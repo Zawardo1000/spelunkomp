@@ -12,6 +12,11 @@
 namespace spelunk {
 using Board = Ssv;
 }
+#elif defined(SPELUNK_SEIBUCOP)
+#include "seibucop.h"
+namespace spelunk {
+using Board = SeibuCop;
+}
 #elif defined(SPELUNK_SEIBUV30)
 #include "seibuv30.h"
 namespace spelunk {

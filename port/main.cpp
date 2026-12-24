@@ -79,7 +79,7 @@
 #endif
 #if defined(SPELUNK_SSV)
 #include "hw_ssv.h"
-#elif defined(SPELUNK_SEIBUV30)
+#elif defined(SPELUNK_SEIBUV30) || defined(SPELUNK_SEIBUCOP)
 #include "hw_seibuv30.h"
 #elif defined(SPELUNK_SEIBUSPI)
 #include "hw_seibuspi.h"

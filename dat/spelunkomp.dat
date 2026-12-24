@@ -702,6 +702,23 @@
 		<rom name="10" size="32768" crc="5f90786a" sha1="4f63b07c6afbcf5196a433f3356bef984fe303ef"/>
 		<rom name="9" size="32768" crc="1922b25e" sha1="da27122dd1c43770e7385ad602ef397c64d2f754"/>
 	</game>
+	<game name="raiden2">
+		<description>Raiden II (US, set 1)</description>
+		<year>1993</year>
+		<manufacturer>Seibu Kaihatsu (Fabtek license)</manufacturer>
+		<rom name="prg0.u0211" size="524288" crc="09475ec4" sha1="05027f2d8f9e11fcbd485659eda68ada286dae32"/>
+		<rom name="prg1.u0212" size="524288" crc="4609b5f2" sha1="272d2aa75b8ea4d133daddf42c4fc9089093df2e"/>
+		<rom name="seibu6.u1017" size="262144" crc="fb0fca23" sha1="4b2217b121a66c5ab6015537609cf908ffedaf86"/>
+		<rom name="raiden_2_pcm.u1018" size="262144" crc="8cf0d17e" sha1="0fbe0b1e1ca5360c7c8329331408e3d799b4714c"/>
+		<rom name="raiden_2_seibu_obj-1.u0811" size="2097152" crc="ff08ef0b" sha1="a1858430e8171ca8bab785457ef60e151b5e5cf1"/>
+		<rom name="raiden_2_seibu_obj-2.u082" size="2097152" crc="638eb771" sha1="9774cc070e71668d7d1d20795502dccd21ca557b"/>
+		<rom name="raiden_2_seibu_obj-3.u0837" size="2097152" crc="897a0322" sha1="abb2737a2446da5b364fc2d96524b43d808f4126"/>
+		<rom name="raiden_2_seibu_obj-4.u0836" size="2097152" crc="b676e188" sha1="19cc838f1ccf9c4203cd0e5365e5d99ff3a4ff0f"/>
+		<rom name="raiden_2_seibu_bg-1.u075" size="2097152" crc="e61ad38e" sha1="63b06cd38db946ad3fc5c1482dc863ef80b58fec"/>
+		<rom name="raiden_2_seibu_bg-2.u0714" size="2097152" crc="a694a4bb" sha1="39c2614d0effc899fe58f735604283097769df77"/>
+		<rom name="snd.u1110" size="65536" crc="f51a28f9" sha1="7ae2e2ba0c8159a544a8fd2bb0c2c694ba849302"/>
+		<rom name="seibu7.u0724" size="131072" crc="c9ec9469" sha1="a29f480a1bee073be7a177096ef58e1887a5af24"/>
+	</game>
 	<game name="rdft">
 		<description>Raiden Fighters (Germany)</description>
 		<year>1996</year>

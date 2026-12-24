@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
-// The sound side of Seibu's two-V30 board (machine/seibuv30.h): a Z80 at 3.58 MHz with 2 KB of RAM, its program scrambled
+// The sound side of Seibu's V30 boards. The two-V30 board's (machine/seibuv30.h): a Z80 at 3.58 MHz with 2 KB of RAM, its program scrambled
 // by a SEI80BU (one way for an instruction's bytes and another for the rest), a YM3812 at the same clock, an OKI M6295 at
 // 1 MHz, and the link to the main CPU: two bytes each way, a flag each way for "there is something", and an interrupt.
-// The coin switches are the Z80's to read.
+// The coin switches are the Z80's to read. The COP board's (machine/seibucop.h) is the same but for a program that is not
+// scrambled, a YM2151 in the YM3812's place and two OKIs, at 1.0227 MHz.
 //
-// The two interrupts are RST instructions put on the bus: 18h the main CPU's (first), 10h the YM3812's timers'. Each is
+// The two interrupts are RST instructions put on the bus: 18h the main CPU's (first), 10h the FM chip's timers'. Each is
 // held off from its acknowledgement until the Z80 says it is done with it.
 //
-// The chip is ymfm's (third_party/ymfm*: BSD-3-Clause, Aaron Giles). The map, the link and the mix are as MAME's raiden.cpp
-// and seibusound.cpp have them (BSD-3-Clause; Oliver Bergmann, Bryan McPhail, Randy Mongenel, R. Belmont and others), the
+// The FM chips are ymfm's (third_party/ymfm*: BSD-3-Clause, Aaron Giles). The map, the link and the mix are as MAME's raiden.cpp,
+// raiden2.cpp and seibusound.cpp have them (BSD-3-Clause; Oliver Bergmann, Bryan McPhail, Randy Mongenel, R. Belmont and others), the
 // scrambling as sei80bu.cpp has it: see THIRD_PARTY_NOTICES.md.
 #pragma once
 
@@ -26,23 +27,25 @@ class Archive;
 
 class SeibuV30Sound : public Z80Bus {
 public:
-    SeibuV30Sound();
+    enum class Kind { Ym3812, Ym2151 }; // (the two-V30 board's; the COP board's)
+    explicit SeibuV30Sound(Kind kind = Kind::Ym3812);
     ~SeibuV30Sound() override;
 
     Z80 z80;
     std::vector<uint8_t> rom;     // the Z80's program as the ROM has it (64 KB)
     std::vector<uint8_t> samples; // the OKI's
-    // The sound made: 16 bits, one channel, as many a second as the YM3812 makes (3.579545 MHz / 72)
+    std::vector<uint8_t> samples2; // the second OKI's
+    // The sound made: 16 bits, one channel, as many a second as the FM chip makes (3.579545 MHz / 72, or / 64)
     std::vector<int16_t> out;
     uint32_t SampleRate() const {
-        return 49716;
+        return m_kind == Kind::Ym2151 ? 55930 : 49716;
     }
     // Run-ahead: everything runs as ever, but no samples are kept
     bool held = false;
     uint8_t coins = 0; // the switches held (bits 0 and 1), as the Z80 reads them
 
     void Reset(); // (after the ROMs are loaded)
-    // Brings the Z80 and the chips up to the main CPU's time (its 10 MHz cycles since reset)
+    // Brings the Z80 and the chips up to the main CPU's time (its cycles since reset: 10 MHz, or 16)
     void RunTo(uint64_t cpuCycles);
     // The main CPU's side of the link: a register of 7
     uint8_t LinkRead(unsigned which);
@@ -75,6 +78,7 @@ public:
     void Write(uint16_t address, uint8_t value) override;
 
 private:
+    const Kind m_kind;
     struct Chip;
     std::unique_ptr<Chip> m;
     OkiPair m_oki;
@@ -84,7 +88,7 @@ private:
         uint8_t toZ80[2] = {}, toMain[2] = {};
         uint8_t mainAsks = 0, z80Answers = 0; // (something for the Z80; something for the main CPU)
         uint8_t called = 0, inCall = 0;       // the main CPU's interrupt: asked for; being answered
-        uint8_t inTimer = 0;                  // the YM3812's: being answered
+        uint8_t inTimer = 0;                  // the FM chip's: being answered
         uint8_t bank = 0, pad[6] = {};
     } m_link;
     void Unscramble();
