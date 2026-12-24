@@ -68,6 +68,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Storm Blade: a ship flying is in play**, not only one coming in: Bombs and Ships never run out filled the count up
   only as a new ship came in (a bomb used later stayed used), and the Auto shot touch profile (Android) saw no ship in
   play for most of the game.
+- **Ibara Kuro's button labels** on the Controllers page and Set up buttons: button 3 is Full auto and button 4 is
+  Formation; they were the other way round.
 
 ## 0.14.0-beta.1
 
