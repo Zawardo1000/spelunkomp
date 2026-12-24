@@ -39,6 +39,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Battle Garegga's tinted bullets** cost less each frame: their shades now come from a table of the 256 brightness
+  values instead of a power worked out for each of the 2,048 palette entries; the picture is the same.
 - **A loading screen** while the game is run unseen to where something begins (the title, a stage, a boss, a training
   session, a jump in a replay), in place of the glimpses of the game racing there.
 - **A Mods tab in the in-game menu** for the options by Japhei, which were on the Game page.
