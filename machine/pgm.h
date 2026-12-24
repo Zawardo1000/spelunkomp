@@ -50,6 +50,12 @@ public:
     Z80::Mode z80Mode = Z80::Mode::Native;
     Igs023 video;
     Ics2115 sound;
+    // How loud the music and the effects are heard, in hundredths; `musicVoices`: game.cfg's music_voices, a bit each
+    void SetVolumes(uint32_t musicVoices, int music, int effects) {
+        sound.musicVoices = musicVoices;
+        sound.musicPercent = music;
+        sound.effectsPercent = effects;
+    }
     std::vector<uint8_t> ram;      // 128 KB, big-endian as the board holds it (kept by the battery: the settings, scores)
     std::vector<uint8_t> program;  // 4 MB, deciphered, as the CPU sees it (big-endian)
     std::vector<uint8_t> z80Ram;   // 64 KB

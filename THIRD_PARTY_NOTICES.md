@@ -119,6 +119,31 @@ partial-carry sums) follow MAME's closely: the two tables in machine/seibuspi_vi
 copyright line and licence text above, MAME's contributors). The YMF271 (machine/ymf271.*) follows MAME's `src/devices/sound/ymf271.cpp`
 (superctr and others) as its own header says. The 386 (machine/i386.*) is the project's own.
 
+## MAME: Seibu's two-V30 board (BSD-3-Clause, as above)
+
+The memory maps, switches, layer, text and sprite formats of Raiden's board (machine/seibuv30.*, machine/seibuv30_video.cpp), the
+sound link, the coins and the mix (machine/seibuv30_sound.*, which has Raiden II's sound side too), the scrambling of the two V30s' programs
+(runtime/romset_seibuv30.cpp) and that of the Z80's (SEI80BU) were written with
+MAME's `src/mame/seibu/raiden.cpp` (Oliver Bergmann, Bryan McPhail, Randy Mongenel), `seibusound.cpp` and `sei80bu.cpp` as the
+reference. The YM3812 is ymfm's (Aaron Giles, BSD-3-Clause).
+
+The V30 (machine/v30.*) is the project's own. Its clocks (machine/v30_times.h) are times measured in the recordings of a real
+uPD70116C-8 that Martin Donlon's nuV30 publishes (github.com/wickerwaka/nuV30); the frame's times are facts from rmonic79's
+Arcade-Raiden_MiSTer. No code of either is here.
+
+## MAME: Seibu's board with the COP (BSD-3-Clause, as above, and LGPL-2.1-or-later)
+
+The memory map, registers, switches, layers, colours and order of drawing of Raiden II's board, and the list of its colours that are
+seen through (machine/seibucop.cpp, machine/seibucop.h, machine/seibucop_video.cpp), were written with MAME's
+`src/mame/seibu/raiden2.cpp` and `raiden2_v.cpp` (Olivier Galibert, Angelo Salese, David Haywood, Tomasz Slanina), `seibu_crtc.cpp`
+(Angelo Salese) and `sei25x_rise1x_spr.cpp` as the reference, and what each command, copy and sort of the COP does
+(machine/seibucop_ops.cpp) with `seibucop.cpp`, `seibucop_cmd.ipp` and `seibucop_dma.ipp` (Olivier Galibert, Angelo Salese,
+David Haywood, Tomasz Slanina). raiden2.cpp, raiden2_v.cpp and the seibucop files are under the GNU Lesser General Public License,
+version 2.1 or later, whose terms allow their use under the GPL's version 3 (this project's LICENSE); the others are BSD-3-Clause.
+The sprites' unscrambling (runtime/romset_seibucop.cpp) and its three tables, copied (third_party/seibu_sprite_tables.h), are
+those of MAME's `r2crypt.cpp` (Andreas Naive,
+Olivier Galibert; BSD-3-Clause). The YM2151 is ymfm's (Aaron Giles, BSD-3-Clause).
+
 ## MAME: Seta's SSV board, by way of Japhei's Storm Blade port (BSD-3-Clause, as above)
 
 The NEC V60 (`third_party/v60/`: `v60_core.*`, `optable.hxx`, `am.*`, `am1.*`, `am2.*`, `am3.*`, `op12.*`,

@@ -15,7 +15,8 @@ namespace spelunk {
 
 namespace {
     const std::vector<recomp::FeatureInfo> &ToolkitFeatures() {
-        static const std::vector<recomp::FeatureInfo> features = {
+        static const std::vector<recomp::FeatureInfo> features = [] {
+        std::vector<recomp::FeatureInfo> all = {
             {"screen", "Display", "Screen",
              "These games were made for a monitor on its side. Stood up: the picture turned to stand upright on an ordinary "
              "screen. As the cabinet: the picture as the board sends it, for a screen you have turned on its side (its top to "
@@ -87,7 +88,7 @@ namespace {
              0, {}},
             // (one_frame_less: machine/cave68k.cpp, sprites latched and layers drawn at the end of the frame;
             // machine/igs023.h, the list just latched drawn; machine/blitter.h, the window just drawn shown)
-#if !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
+#if !defined(SPELUNK_SH2) && !defined(SPELUNK_INTERPRETED_ONLY)
             // (not on Psikyo's SH-2 boards: their picture is the frame's own already, nothing to take off)
             {"one_frame_less", kInputLatencyPage, "One frame less (experimental)",
 #if defined(SPELUNK_PGM)
@@ -264,12 +265,18 @@ namespace {
              "are run unseen and unheard, as fast as the machine goes, and the picture comes with the title. Nothing of the "
              "game is changed, only not shown. The whole boot: shown as the board does it.",
              0, {"Straight to the title", "The whole boot"}},
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_INTERPRETED_ONLY)
             {"soundtrack", "Sound", "Music",
              "Your MP3s: in the music folder beside this game's settings.ini, name each file tune-N.mp3. "
              "For just one stage use tune-N-stage-S.mp3. A missing track plays the original music.",
              0, {"Arcade", "Your MP3s"}},
             {"music_volume", "Sound", "Music volume", "The board's music or your MP3s.", 0,
+             {"100%", "90%", "80%", "70%", "60%", "50%", "40%", "30%", "20%", "10%", "Off"}},
+            {"effects_volume", "Sound", "Effects volume", "Sound effects and voices.", 0,
+             {"100%", "90%", "80%", "70%", "60%", "50%", "40%", "30%", "20%", "10%", "Off"}},
+#elif defined(SPELUNK_CAVE68K)
+            // (only the games whose music has voices of its own: game.cfg's music_voices; taken out of the rest below)
+            {"music_volume", "Sound", "Music volume", "The board's music.", 0,
              {"100%", "90%", "80%", "70%", "60%", "50%", "40%", "30%", "20%", "10%", "Off"}},
             {"effects_volume", "Sound", "Effects volume", "Sound effects and voices.", 0,
              {"100%", "90%", "80%", "70%", "60%", "50%", "40%", "30%", "20%", "10%", "Off"}},
@@ -305,6 +312,13 @@ namespace {
              "left corner, or not shown. That it began and that it ended are shown either way.",
              0, {"Top", "Corner", "Off"}},
         };
+#ifdef SPELUNK_CAVE68K
+        if (!MusicVoices()) {
+            std::erase_if(all, [](const recomp::FeatureInfo &f) { return f.name == "music_volume" || f.name == "effects_volume"; });
+        }
+#endif
+        return all;
+        }();
         return features;
     }
 } // namespace
@@ -345,6 +359,11 @@ const std::vector<GadgetFeature> &GadgetFeatures() {
                        "This machine's frame rate over the last half minute: the longest time between two frames shown in each "
                        "eight, against the board's frame, red where a frame came late, and the rate as a number. The game's own "
                        "slowdown is the Speed graph's, not this one's." + std::string(kAbout)});
+        out.push_back({"gadget_frame_time", "Frame time graph",
+                       "How long this machine works on each frame, in milliseconds, as bars against the time the board's "
+                       "screen gives one (the line): green with time to spare, yellow, then red where frames begin to drop. "
+                       "The FPS graph shows a frame once it is late; this shows how near it is. It is the processor's time: "
+                       "where the graphics chip is what falls behind, the late frame is marked red over the line." + std::string(kAbout)});
         out.push_back({"gadget_controls", "Controls", "Player 1's stick and buttons held." + std::string(kAbout)});
         return out;
     }();
