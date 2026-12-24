@@ -250,7 +250,7 @@ void TouchControls::AutoShot(bool on) {
     if (m_autoShot != on) {
         m_autoShot = on;
         m_playing = m_switched = m_quiet = false;
-    m_focused = m_focusFirst;
+        m_focused = m_focusFirst;
         m_playingFor = 0;
         m_fingers.clear();
         m_lingering.clear();
@@ -533,7 +533,7 @@ bool TouchControls::Event(const SDL_Event &event) {
         if (m_shown && !(event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_AC_BACK)) {
             m_shown = false;
             m_playing = m_switched = m_quiet = false;
-    m_focused = m_focusFirst;
+            m_focused = m_focusFirst;
             m_playingFor = 0;
             m_fingers.clear();
             m_lingering.clear();

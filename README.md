@@ -115,7 +115,7 @@ The games' names are their owners' trademarks.
 - A keyboard, or one or two gamepads; on Android the screen's own controls until a gamepad is used: the game's
   buttons, and the ship moving as your finger moves anywhere else on the screen, from where the ship is (so it stays
   in sight), as some of Cave's own phone ports played. An on-screen stick instead is a setting away.
-  In games with Shot and Bomb first, **Controls → Touch profile → Auto shot** fires for you. Tap Focus for held
+  In most games, **Controls → Touch profile → Auto shot** fires for you. Tap Focus for held
   Shot and Rapid to switch back, with Bomb under it on the left (**Auto shot buttons**: Right for the left hand); in
   Psikyo's games, where held Shot charges an attack, that button is Magic or Charge instead. In the CV1000 games,
   Ketsui, Espgaluda, ESP Ra.De., Dangun Feveron, Hotdog Storm, the DonPachi games, Psikyo's games, Air Gallet,

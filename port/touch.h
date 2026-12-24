@@ -41,15 +41,16 @@ public:
     // touch_auto_shot_top: "NAME", one of the game's buttons (Gunbird 2's Charge); "Hold NAME FRAMES", the shot held
     // alone that long from a tap, and as long as the button is (Dragon Blaze's Magic, the Strikers' Charge); "Switch
     // NAME", the second of the game's buttons fired by turns in place of the shot until it is pressed again (Sol
-    // Divide's Sword); "Focus NAME", FOCUS as ever, holding that button instead of the shot (ESP Ra.De.'s Laser); "Lock",
-    // FOCUS's place UNLOCK and LOCK, held from the start (Deathsmiles' lock shot). autoShotBoth: the big button in place of BOMB pressing the first two together, game.cfg's
-    // touch_auto_shot_both (Sol Divide's Magic; "NAME FRAMES", pressed that long from a tap), or, where the game has a
-    // bomb too, a button between FOCUS and BOMB (Deathsmiles' Power). autoShotBomb: the button in BOMB's place where the
-    // game has none of that name, game.cfg's touch_auto_shot_bomb (ESP Ra.De.'s Guard barrier), or "Shot NAME", a button
-    // of that name pressing the shot alone (Pink Sweets' Rose: its Rose Cracker); else the one named Bomb, wherever it
-    // is (Muchi Muchi Pork!'s third), else the second. autoShotTurn: where the first two buttons are a shot each way
-    // (Deathsmiles' left and right), a big button of that name, by BOMB, choosing which is fired (and held), game.cfg's
-    // touch_auto_shot_turn: the second first)
+    // Divide's Sword); "Focus NAME", FOCUS as ever, holding that button instead of the shot (ESP Ra.De.'s Laser);
+    // "Lock", FOCUS's place UNLOCK and LOCK, held from the start (Deathsmiles' lock shot). autoShotBoth: the big button
+    // in place of BOMB pressing the first two together, game.cfg's touch_auto_shot_both (Sol Divide's Magic; "NAME
+    // FRAMES", pressed that long from a tap), or, where the game has a bomb too, a button between FOCUS and BOMB
+    // (Deathsmiles' Power). autoShotBomb: the button in BOMB's place where the game has none of that name, game.cfg's
+    // touch_auto_shot_bomb (ESP Ra.De.'s Guard barrier), or "Shot NAME", a button of that name pressing the shot alone
+    // (Pink Sweets' Rose: its Rose Cracker); else the one named Bomb, wherever it is (Muchi Muchi Pork!'s third), else
+    // the second. autoShotTurn: where the first two buttons are a shot each way (Deathsmiles' left and right), a big
+    // button of that name, by BOMB, choosing which is fired (and held), game.cfg's touch_auto_shot_turn: the second
+    // first)
     explicit TouchControls(const std::string &buttons, const std::string &autoShotHides = "", const std::string &autoShotTop = "",
                            const std::string &autoShotBoth = "", const std::string &autoShotBomb = "",
                            const std::string &autoShotTurn = "");

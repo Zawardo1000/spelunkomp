@@ -225,9 +225,15 @@ namespace {
     // ship put back by the view's move to come, so that it stays where 1:1 left it on the screen; and the stick let go
     // is let go at once (the game would take a direction let go for one more frame, and step the ship past where 1:1
     // left it). If 1:1 puts the ship this frame, it is put anew
+    constexpr int kHeldWithin = 8;
     void HoldShip(Board &board) {
         using namespace ddp2;
         if (g_askedIn == 0 || board.frame < g_askedIn || board.frame > g_askedIn + 2 || !Steered(board)) {
+            return;
+        }
+        // (and only a ship about there, a step off at most: not another as that frame comes again after rewind, a save
+        // state or Reset)
+        if (std::abs(Signed(board, kShip1 + kShipX) - g_to[0]) > kHeldWithin || std::abs(Signed(board, kShip1 + kShipY) - g_to[1]) > kHeldWithin) {
             return;
         }
         const size_t mask = board.ram.size() - 1;

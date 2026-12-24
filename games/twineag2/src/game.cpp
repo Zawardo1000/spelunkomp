@@ -185,8 +185,21 @@ namespace {
         bool put = false, hold = false;
         double to[2] = {};
         int along = 0, across = 0;
+        uint64_t asked = 0;         // (the frame it was asked in ...
+        int32_t fromAlong = 0, fromAcross = 0; // ... and the ship's place then)
     };
     Pending g_pending;
+    // What 1:1 asked, for the step that begins now. The controls are read as a frame ends and the step is the next
+    // frame's, and frames are run in between that are then taken back (run-ahead's, the input lag readout's looks at an
+    // older one): so it is not used up, but holds for the first step from where the ship was as it was asked, a few
+    // frames on at most (the game's own late ones). Not that frame come again after rewind, a save state or Reset
+    constexpr uint64_t kAskedFor = 8;
+    Pending Asked(const Board &board) {
+        const bool now = board.frame >= g_pending.asked && board.frame <= g_pending.asked + kAskedFor &&
+                         Long(board, kPlayer1 + kAlongOffset) == g_pending.fromAlong &&
+                         Long(board, kPlayer1 + kAcrossOffset) == g_pending.fromAcross;
+        return now ? g_pending : Pending{};
+    }
     double g_to[2];
     bool g_asked = false;
     uint64_t g_heldIn = ~0ull; // (the frame in which 1:1 had the ship: put, or held where it was)
@@ -197,6 +210,7 @@ namespace {
             return false;
         }
         const int32_t camera = Long(board, kCameraPlace);
+        const int32_t fromAlong = Long(board, kPlayer1 + kAlongOffset), fromAcross = Long(board, kPlayer1 + kAcrossOffset);
         if (!put) {
             const int32_t across = AcrossFor(camera, y, Long(board, kPlayer1 + kAcrossOffset));
             double along = std::clamp(static_cast<double>(x) + kPictureX, Least(kAlongEdges[0]) / 65536.0,
@@ -212,20 +226,20 @@ namespace {
             x = static_cast<float>(g_to[0]);
             y = static_cast<float>(g_to[1]);
             g_asked = true;
-            g_pending = {false, true, {g_to[0], g_to[1]}, 0, 0};
+            g_pending = {false, true, {g_to[0], g_to[1]}, 0, 0, board.frame, fromAlong, fromAcross};
             return true;
         }
         const double to[2] = {g_asked ? g_to[0] : x, g_asked ? g_to[1] : y};
         g_asked = false;
         const auto way = [](double d) { return d > 1 / 16.0 ? 1 : d < -1 / 16.0 ? -1 : 0; };
-        g_pending = {true, false, {to[0], to[1]}, way(to[0] - x), way(to[1] - y)};
+        g_pending = {true, false, {to[0], to[1]}, way(to[0] - x), way(to[1] - y), board.frame, fromAlong, fromAcross};
         return true;
     }
     // As the ship's step begins: the ship put a step short of where 1:1 asked for it, or, held, where the camera's move
     // keeps it in the picture
     void PutShip(Board &board) {
-        const Pending pending = g_pending;
-        g_pending = {};
+        const Pending pending = Asked(board);
+        g_heldIn = ~0ull;
         if (!Steered(board) || Byte(board, kPlayer1 + kStateOffset) != kFlying || !(pending.put || pending.hold)) {
             return;
         }
@@ -247,8 +261,8 @@ namespace {
         if (!Steered(board) || Byte(board, kPlayer1 + kStateOffset) != kSpinning) {
             return;
         }
-        const Pending pending = g_pending;
-        g_pending = {};
+        // (its own move has been made by now: asked in this frame or the one before, wherever it is)
+        const Pending pending = board.frame >= g_pending.asked && board.frame <= g_pending.asked + 1 ? g_pending : Pending{};
         if (!(pending.put || pending.hold)) {
             return;
         }
