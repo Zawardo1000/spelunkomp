@@ -51,6 +51,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Covers for ten games** that had none.
 - **Storm Blade's hit boxes** are on the ships, enemies and bullets wherever the ship is: they were off sideways by as much
   as the picture had moved with it.
+- **Ibara Kuro's button labels** on the Controllers page and Set up buttons: button 3 is Full auto and button 4 is
+  Formation; they were the other way round.
 
 ## 0.14.0-beta.1
 
