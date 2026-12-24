@@ -105,8 +105,18 @@ struct Game {
     bool (*shipAt)(const Board &board, float &x, float &y) = nullptr;
     // The touch controls' buttons (port/touch.h: shown by what they do, as the game's `buttons` name them) as this game
     // wants them now: a game whose player chooses where its buttons are (Dai-Fukkatsu's control select, whose Type B
-    // swaps Full auto and Hyper) has them moved there. The keys' and a gamepad's are the player's own, as bound
+    // swaps Full auto and Hyper) has them moved there, or one pressing Start too on a screen that takes nothing else
+    // (kTouchStart: Raiden DX's missions). The keys' and a gamepad's are the player's own, as bound
+    static constexpr uint32_t kTouchStart = 1u << 8; // (Start among them, above the board's eight: port/bindings.h's)
     uint32_t (*touchButtons)(const Board &board, uint32_t bits) = nullptr;
+    // Whether the game is in what its second button brings, where the touch controls' top button keeps that one held in the
+    // shot's place (port/touch.h's Switch) and it ends by itself (Muchi Muchi Pork!'s Lard form, its gauge run out): the
+    // shot is fired again once it has ended
+    bool (*touchHolding)(const Board &board) = nullptr;
+    // Whether the shot held is charged, where the touch controls' top button holds it from a tap (port/touch.h's Hold) and
+    // each character takes a time of its own (Psikyo's: 30 to 165 frames): let go then, not after game.cfg's frames,
+    // which are the most
+    bool (*touchCharged)(const Board &board) = nullptr;
     // A touch button's name as what it does now, where the game changes that (Dai-Fukkatsu's Power style, whose bomb
     // button switches its shot to Boost and back): `button` its place in `buttons` (0 the first); nullptr its own name
     const char *(*touchLabel)(const Board &board, int button) = nullptr;

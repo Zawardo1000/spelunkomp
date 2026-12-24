@@ -513,6 +513,7 @@ struct Controls {
         if (touch) {
             touch->Feed(); // (the fingers as they are now, as the keys are: no frame later)
             const uint32_t fingers = touch->Read(false);
+            static_assert(Game::kTouchStart == port::kStartBit);
             p1 |= ThisGame().touchButtons ? ThisGame().touchButtons(*board, fingers) : fingers;
             if (ThisGame().touchLabel) {
                 for (int b = 0; b < port::kButtons; b++) {
@@ -1902,6 +1903,12 @@ int main(int argc, char **argv) {
         };
         ship.busy = [&boardBusy]() { return boardBusy; };
         ship.sides = (rotate % 180 != 0 ? Hw::kHeight < Hw::kWidth : Hw::kWidth < Hw::kHeight) ? 0 : 1; // (the picture upright, or not)
+        if (ThisGame().touchHolding) {
+            ship.holding = [&board]() { return ThisGame().touchHolding(*board); };
+        }
+        if (ThisGame().touchCharged) {
+            ship.charged = [&board]() { return ThisGame().touchCharged(*board); };
+        }
 #ifdef __ANDROID__
         ship.playing = [&board]() {
             const Game &game = ThisGame();

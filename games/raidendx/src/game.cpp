@@ -64,6 +64,13 @@ namespace {
         }, nullptr);
     }
 
+    // --- The touch controls' shot Start too where the mission is picked, which nothing else does (Game::touchButtons) ---
+    uint32_t TouchButtons(const Board &board, uint32_t bits) {
+        const bool picking = Word(board, kAttract) == 0 && Word(board, kPhase) == kPhaseShown && Word(board, kPlayer1) == 0 &&
+                             Word(board, kPlayer1 + kPlayerSize) == 0;
+        return picking && (bits & kInButton1) ? bits | Game::kTouchStart : bits;
+    }
+
     // --- Touch movement 1:1 (Game::moveShip, Game::shipAt) ---
     // Where the finger has player 1's ship is kept as the game reads its controls, as seen (its place less the view's), and
     // the ship put there as the game has taken the stick's step (kStepTaken): the view has moved by then, and the game's
@@ -224,6 +231,7 @@ const Game &ThisGame() {
         };
         g.moveShip = MoveShip;
         g.shipAt = ShipAt;
+        g.touchButtons = TouchButtons;
         return g;
     }();
     return game;
