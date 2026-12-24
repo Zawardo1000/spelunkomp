@@ -6109,7 +6109,7 @@ int main(int argc, char **argv) {
                                     on("endless_bombs") || on("to_boss") || on("start_stage") ||
                                     std::any_of(ThisGame().easier.begin(), ThisGame().easier.end(), [&](const std::string &name) { return on(name.c_str()); }));
                 if (gadgets.Frame(ThisGame(), *board, board->inputs[0], static_cast<int>((60 - lateFrames) * 100 / 60), place(), ow, oh, features,
-                                  overlayOpacity(), helped)) {
+                                  overlayOpacity(), menuTurnNow(), helped)) {
                     gadgetsStale = true;
                 }
                 saveBests();

@@ -242,7 +242,8 @@ reads each one's value now ("" hides it).
 ## Gadgets (runtime/game.h: Game::gadgets; port/gadgets.h)
 
 The gadgets (the Gadgets page under Display, every game: for any play, not only training; each a feature of its own, on or off by itself: runtime/game.h's GadgetFeatures): framed panels in the space a stood-up picture leaves
-at its sides in a wide window.
+at its sides in a wide window. They follow Display > Menu orientation. With Auto on a monitor turned on its side,
+the panels read upright in rows above and below the game wherever there is room.
 Drawn on a picture of their own a whole fraction of the window's size (about 360 lines, so each of its dots is a few
 of the window's pixels, sharp), laid over the window as the touch controls' layer is (those, while they show, come
 first: they want the same sides). Read from the board after each frame shown, never written to it: the game runs the
