@@ -12,6 +12,10 @@
 //          the controls and switches             0F800  the stack
 //   10000  work RAM, the last 4 KB the colours   20000  the program: a bank of 128 KB, then from 40000 as in the ROM
 //
+// Raiden DX's (`dx`) has 2 MB of program: the first as above but banked only from 20000 to 2FFFF, by 64 KB of the second, by
+// the register that picks the front layer's tiles too (0470). Two of the picture's registers change places on it (0610 to 061F
+// and 0620 to 062F), and each player has a third button.
+//
 // The layers and the colours the picture is made of are copies the COP makes when told to, as the sprites are the SEI252's.
 //
 // The memory map and the registers are as MAME's raiden2.cpp and seibu_crtc.cpp have them, and what the COP does as
@@ -42,7 +46,8 @@ public:
     SeibuV30Sound sound{SeibuV30Sound::Kind::Ym2151};
 
     // The set (runtime/romset_seibucop.cpp fills these, then Reset)
-    std::vector<uint8_t> program; // 1 MB, low byte first
+    std::vector<uint8_t> program; // 1 MB (2 on Raiden DX's), low byte first
+    bool dx = false;              // Raiden DX's board
     // One byte a pixel: 8 x 8 (text) and 16 x 16
     std::vector<uint8_t> text, tiles, sprites;
 
@@ -124,6 +129,15 @@ private:
     std::vector<uint8_t> m_kept[kKept], m_traded;
     int m_lines = 0; // of the picture drawn so far
 
+    const uint8_t &Rom(uint32_t address) const { // (from 20000)
+        if (dx) {
+            return program[address >= 0x30000 ? address : 0x100000 + m_bank.program * 0x10000u + (address & 0xFFFF)];
+        }
+        return program[address >= 0x40000 ? address : address - (m_bank.program ? 0x20000 : 0)];
+    }
+    uint16_t Crtc(uint32_t offset) const { // (from 0600; bits 4 and 5 of the place change over)
+        return Word(0x600 + (dx ? (offset & 0x0F) | (offset & 0x10) << 1 | (offset & 0x20) >> 1 : offset));
+    }
     static uint64_t FrameStart(uint64_t frame) {
         return frame * kFrameCycles;
     }

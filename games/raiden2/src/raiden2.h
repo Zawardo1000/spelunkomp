@@ -68,7 +68,7 @@ constexpr uint32_t kBoxes = 0x10000;
 constexpr uint32_t kCornerAcross = 0x6D8, kCornerDown = 0x6DA;
 
 // --- The boss ---
-// The tune playing, in the Z80's RAM (a byte: the low one of the sound command 80nn): the Z80's program keeps a record of 57
+// The tune playing, in the Z80's RAM (a byte: the low one of the sound command 80nn): the Z80's program keeps a record of 87
 // bytes for each channel with the command it plays, from 205E, and this is the third music channel's. Found: 1A is asked for
 // as each stage's boss comes and at no other time (the commands logged through all eight stages)
 constexpr uint32_t kTune = 0x210C;

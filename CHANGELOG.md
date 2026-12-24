@@ -9,6 +9,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Raiden DX** (issue #399), on Raiden II's board with its own banks and third button (a faster shot). All three missions, with
+  free play, straight to the title, the board's settings, and the training features: Start at stage (each stage of Bravo and
+  Charlie, the extra stage too), Straight to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes. The COP's time is
+  not known, as in Raiden II ([docs/SEIBUCOP.md](docs/SEIBUCOP.md)).
 - **Seibu's board with the COP, with Raiden II** (issue #399). One V30 and Seibu's own chip for the game's sums, its sprites
   unscrambled as the set is read. Free play, straight to the title, the board's settings, and the training features:
   Start at stage, Straight to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes. How long the COP takes on a

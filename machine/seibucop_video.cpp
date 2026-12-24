@@ -32,7 +32,7 @@ namespace {
 void SeibuCop::DrawLine(int y) {
     static const std::array<bool, 0x800> through = Through();
     uint32_t *out = m_picture.data() + static_cast<size_t>(y) * kWidth;
-    const uint16_t off = Word(0x61C); // (a bit for each layer, and the sprites: 1 is off)
+    const uint16_t off = Crtc(0x1C); // (a bit for each layer, and the sprites: 1 is off)
     std::fill_n(out, kWidth, 0xFF000000u);
     auto put = [&](int x, unsigned pen) {
         const unsigned c = m_colours[pen * 2] | m_colours[pen * 2 + 1] << 8; // (blue, green, red from the top, five bits each)
@@ -86,7 +86,7 @@ void SeibuCop::DrawLine(int y) {
         }
     };
     auto layer = [&](uint32_t map, unsigned bank, unsigned colours, uint32_t scroll) {
-        const unsigned ty = (static_cast<unsigned>(y) + Word(scroll + 2)) & 511, from = Word(scroll);
+        const unsigned ty = (static_cast<unsigned>(y) + Crtc(scroll + 2)) & 511, from = Crtc(scroll);
         for (int x = 0; x < kWidth;) {
             const unsigned tx = (static_cast<unsigned>(x) + from) & 511;
             const uint32_t at = map + ((ty >> 4) * 32 + (tx >> 4)) * 2;
@@ -101,15 +101,15 @@ void SeibuCop::DrawLine(int y) {
     };
     order(0);
     if (!(off & 1)) {
-        layer(0x0000, m_bank.back, 0x400, 0x620);
+        layer(0x0000, m_bank.back, 0x400, 0x20);
     }
     order(1);
     if (!(off & 2)) {
-        layer(0x1000, m_bank.middle, 0x600, 0x624);
+        layer(0x1000, m_bank.middle, 0x600, 0x24);
     }
     order(2);
     if (!(off & 4)) {
-        layer(0x0800, m_bank.front, 0x500, 0x628);
+        layer(0x0800, m_bank.front, 0x500, 0x28);
     }
     order(3);
     if (!(off & 8)) {

@@ -3,7 +3,7 @@
 Unofficial native ports of 26 of Cave's arcade shooting games (32 versions), from three of the boards they ran on (the
 CV1000, Cave's 68000 board and IGS's PGM), of Raizing's and Toaplan's on Toaplan's second board, of Psikyo's on its
 68EC020 and SH-2 boards, of Kaneko's on the Super Kaneko Nova System, of Seibu's on its two-V30, COP and SPI boards, of Visco's on Seta's SSV board, and of Taito's on its F2 system, in one collection with one launcher, for macOS, Linux (the Steam Deck included), Windows and Android. Each
-game's code is translated to C++ ahead of time (Raiden's, Raiden II's, Raiden Fighters' and the SSV games' are interpreted for now) and runs on the board's hardware written fresh, with its board's speed
+game's code is translated to C++ ahead of time (Raiden's, Raiden II's, Raiden DX's, Raiden Fighters' and the SSV games' are interpreted for now) and runs on the board's hardware written fresh, with its board's speed
 and slowdown, and training tools on top. You supply the games.
 
 **[Join me on Discord](https://discord.gg/cyVJBEgvbE)**
@@ -91,7 +91,7 @@ The games' names are their owners' trademarks.
 | Psikyo's 68EC020 boards | Samurai Aces, Gunbird, Strikers 1945 and Tengai ([docs/PSIKYO.md](docs/PSIKYO.md)) |
 | Psikyo's SH-2 board | Strikers 1945 II, Sol Divide, Space Bomber, Gunbird 2, Strikers 1945 III and Dragon Blaze ([docs/PSIKYOSH.md](docs/PSIKYOSH.md)) |
 | Seibu's two-V30 board | Raiden ([docs/SEIBUV30.md](docs/SEIBUV30.md)) |
-| Seibu's board with the COP | Raiden II ([docs/SEIBUCOP.md](docs/SEIBUCOP.md)) |
+| Seibu's board with the COP | Raiden II and Raiden DX ([docs/SEIBUCOP.md](docs/SEIBUCOP.md)) |
 | Seibu's SPI board | Raiden Fighters ([docs/SEIBUSPI.md](docs/SEIBUSPI.md)) |
 | Seta's SSV board | Storm Blade and Twin Eagle II, from Japhei's ports ([docs/SSV.md](docs/SSV.md)) |
 | Taito's F2 system | Gun Frontier ([docs/TAITOF2.md](docs/TAITOF2.md)) |

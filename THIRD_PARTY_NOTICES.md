@@ -133,7 +133,7 @@ Arcade-Raiden_MiSTer. No code of either is here.
 
 ## MAME: Seibu's board with the COP (BSD-3-Clause, as above, and LGPL-2.1-or-later)
 
-The memory map, registers, switches, layers, colours and order of drawing of Raiden II's board, and the list of its colours that are
+The memory map, registers, switches, layers, colours and order of drawing of Raiden II's and Raiden DX's boards, and the list of its colours that are
 seen through (machine/seibucop.cpp, machine/seibucop.h, machine/seibucop_video.cpp), were written with MAME's
 `src/mame/seibu/raiden2.cpp` and `raiden2_v.cpp` (Olivier Galibert, Angelo Salese, David Haywood, Tomasz Slanina), `seibu_crtc.cpp`
 (Angelo Salese) and `sei25x_rise1x_spr.cpp` as the reference, and what each command, copy and sort of the COP does
