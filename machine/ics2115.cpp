@@ -176,7 +176,10 @@ void Ics2115::MakeSample() {
         const int32_t volacc = (v.volAcc >> 14) & 0xFFF;
         const int32_t vlefti = volacc - m_panlaw[255 - v.pan], vrighti = volacc - m_panlaw[v.pan];
         const int32_t vleft = vlefti > 0 ? m_volume[vlefti] : 0, vright = vrighti > 0 ? m_volume[vrighti] : 0;
-        const int32_t sample = GetSample(v);
+        int32_t sample = GetSample(v);
+        if (const int percent = musicVoices >> n & 1 ? musicPercent : effectsPercent; percent != 100) {
+            sample = sample * percent / 100;
+        }
         left += (sample * vleft) >> 15;
         right += (sample * vright) >> 15;
         irq |= v.UpdateOscillator();

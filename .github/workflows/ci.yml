@@ -111,6 +111,8 @@ jobs:
         run: ninja -C build/games stage-scores-test && build/games/stage-scores-test
       - name: The bests kept from it, on made-up games
         run: ninja -C build/games stage-bests-test && build/games/stage-bests-test
+      - name: Gadget orientation and margins (no game data)
+        run: ninja -C build/games gadgets-test && build/games/gadgets-test
       - name: The window's place and size, kept and fitted to the screens (no game data)
         run: ninja -C build/games window-geometry-test && build/games/window-geometry-test
       - name: A save written over the one before (no game data)
@@ -178,6 +180,8 @@ jobs:
         run: ninja -C build/games stage-scores-test && build/games/stage-scores-test.exe
       - name: The bests kept from it, on made-up games
         run: ninja -C build/games stage-bests-test && build/games/stage-bests-test.exe
+      - name: Gadget orientation and margins (no game data)
+        run: ninja -C build/games gadgets-test && build/games/gadgets-test.exe
       - name: The window's place and size, kept and fitted to the screens (no game data)
         run: ninja -C build/games window-geometry-test && build/games/window-geometry-test.exe
       - name: A save written over the one before (no game data)

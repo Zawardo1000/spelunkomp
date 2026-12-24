@@ -143,4 +143,50 @@ inline bool FitWindowGeometry(const WindowGeometry &saved, const std::vector<Scr
     return true;
 }
 
+
+// The window's shape, as the width:height it opens with in its simplest whole numbers, e.g. "3:4" or "16:9". (the
+// picture's shape from Screen and Aspect; 16:9 when the panels beside it widen the window over an update)
+inline bool ParseWindowShape(const std::string &text, int &width, int &height) {
+    const size_t colon = text.find(':');
+    if (colon == std::string::npos || text.find(':', colon + 1) != std::string::npos) {
+        return false;
+    }
+    int w = 0, h = 0;
+    if (!window_geometry_detail::ParseInt(text.substr(0, colon), w) ||
+        !window_geometry_detail::ParseInt(text.substr(colon + 1), h) || w <= 0 || h <= 0) {
+        return false;
+    }
+    width = w;
+    height = h;
+    return true;
+}
+
+inline std::string WindowShapeText(int width, int height) {
+    if (width <= 0 || height <= 0) {
+        return "";
+    }
+    int a = width, b = height;
+    while (b != 0) {
+        const int next = a % b;
+        a = b;
+        b = next;
+    }
+    return std::to_string(width / a) + ":" + std::to_string(height / a);
+}
+
+// The width of a window of this shape at the given height in points (rounded down, as the startup's 16:9 width is),
+// or false if the shape is not a valid "W:H" or the width would be under kWindowLeast.
+inline bool WindowWidthForShape(const std::string &shape, int height, int &width) {
+    int sw = 0, sh = 0;
+    if (!ParseWindowShape(shape, sw, sh) || height < kWindowLeast) {
+        return false;
+    }
+    const long long w = static_cast<long long>(sw) * height / sh;
+    if (w < kWindowLeast || w > 2147483647LL) {
+        return false;
+    }
+    width = static_cast<int>(w);
+    return true;
+}
+
 } // namespace port

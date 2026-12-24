@@ -20,6 +20,7 @@
 //
 // Input lag (docs/LAG.md): the host's devices are read when the game reads its ports (once a frame, in its vertical
 // sync interrupt), not at the top of the host's loop, and each frame is shown as soon as it is done.
+#include "../recomp-common/start_launcher.h"
 #include "auto_ahead.h"
 #include "early_frame.h"
 #include "keep_awake.h"
@@ -29,6 +30,7 @@
 #include "../recomp-common/borderless.h"
 #include "../recomp-common/button_panel.h"
 #include "../recomp-common/crt_picture.h"
+#include "../recomp-common/gamepads.h"
 #include "../recomp-common/hotkey.h"
 #include "../recomp-common/idle_cursor.h"
 #include "../recomp-common/menu.h"
@@ -45,7 +47,7 @@
 #include "../runtime/hit_boxes.h"
 #include "../runtime/romset.h"
 #include "../runtime/score_table.h"
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_INTERPRETED_ONLY)
 #include "../runtime/todays_ranking.h"
 #endif
 #include "../runtime/state.h"
@@ -64,7 +66,7 @@
 #include "state_file.h"
 #include "state_saver.h"
 #include "window_geometry.h"
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_INTERPRETED_ONLY)
 #include "soundtrack.h"
 #endif
 #include "gadgets.h"
@@ -78,6 +80,8 @@
 #endif
 #if defined(SPELUNK_SSV)
 #include "hw_ssv.h"
+#elif defined(SPELUNK_SEIBUV30) || defined(SPELUNK_SEIBUCOP)
+#include "hw_seibuv30.h"
 #elif defined(SPELUNK_SEIBUSPI)
 #include "hw_seibuspi.h"
 #elif defined(SPELUNK_PSIKYOSH)
@@ -86,6 +90,7 @@
 #include "hw_skns.h"
 #elif defined(SPELUNK_PGM)
 #include "hw_pgm.h"
+#define SPELUNK_VOICE_VOLUMES // (Music and Effects volume by the sound chip's voices: the board's SetVolumes)
 #elif defined(SPELUNK_TOAPLAN2)
 #include "hw_toaplan2.h"
 #elif defined(SPELUNK_PSIKYO)
@@ -94,6 +99,7 @@
 #include "hw_taitof2.h"
 #elif defined(SPELUNK_CAVE68K)
 #include "hw_cave68k.h"
+#define SPELUNK_VOICE_VOLUMES
 #else
 #include "hw_cv1000.h"
 #endif
@@ -271,7 +277,7 @@ const std::vector<HitBox> &ShownHitBoxes(const Board &board) {
     now.frame = board.frame;
     now.boxes.clear();
     ThisGame().hitBoxes(board, now.boxes);
-#if defined(SPELUNK_SH2) || (defined(SPELUNK_SEIBUSPI) || defined(SPELUNK_SSV))
+#if defined(SPELUNK_SH2) || defined(SPELUNK_INTERPRETED_ONLY)
     const uint64_t picLag = Hw::kPictureLag;
 #elif defined(SPELUNK_PGM)
     const uint64_t picLag = Hw::kPictureLag; // (One frame less rests while the boxes are shown: beforeFrame)
@@ -811,6 +817,9 @@ int main(int argc, char **argv) {
     bool ok = true;
     if (configPath.empty()) {
         ParseGameConfig(BuiltInGameConfig(), config);
+        if (config.count("id") && recomp::StartLauncher(argc, config.at("id"), "spelunkomp-launcher")) {
+            return 0;
+        }
     } else {
         ok = ReadGameConfig(configPath, config, error);
     }
@@ -1091,7 +1100,7 @@ int main(int argc, char **argv) {
     }
     bool scoresOff = false; // (in an online match)
     bool replayShown = false; // (a replay playing: the board is the replay's, and nothing of it is kept)
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_INTERPRETED_ONLY)
     // ... and today's ranking made the kept one's (the Board page's choice: runtime/todays_ranking.h), not after a
     // save state is loaded until the next reset (todaysHeld)
     TodaysRanking todays;
@@ -1116,7 +1125,7 @@ int main(int argc, char **argv) {
         if (scores.Any() && !scoresOff) {
             scores.BeforeFrame(hw.ScoreRam(scoreBase), scoreBase);
         }
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_INTERPRETED_ONLY)
         if (todays.Any() && todaysAt < features.size() && features[todaysAt] && !scoresOff && !replayShown && !todaysHeld) {
             todays.BeforeFrame(*board);
         }
@@ -1430,6 +1439,21 @@ int main(int argc, char **argv) {
     // (the panels beside the picture, gadgets or side art, on: the window wide, 16:9, as tall, or the most of the
     // display it may take, for the room beside the picture they are drawn in)
     auto featureOn = [&](const char *name) { return FeatureIndex(name) < features.size() && features[FeatureIndex(name)] != 0; };
+    // The shape the window opens with, as its simplest width:height: the picture's shape from Screen and Aspect, or
+    // 16:9 when the panels beside it widen the window over it (as above). Kept with the place and size, so a window
+    // whose shape has since changed (side art or gadgets turned on or off, or the screen's shape) keeps its place and
+    // height and takes the width the new shape asks for, rather than a width made for the old shape.
+    auto windowShape = [&]() {
+        float sw = 0, sh = 0;
+        shapeNow(sw, sh);
+        int swWhole = static_cast<int>(std::lround(sw)), shWhole = static_cast<int>(std::lround(sh));
+        if ((AnyGadget(features) || featureOn("side_art")) && static_cast<long long>(swWhole) * 9 < static_cast<long long>(shWhole) * 16) {
+            swWhole = 16;
+            shWhole = 9;
+        }
+        return port::WindowShapeText(swWhole, shWhole);
+    };
+    std::string windowShapeNow = windowShape();
     if ((AnyGadget(features) || featureOn("side_art")) && startW * 9 < startH * 16) {
         SDL_Rect usable{0, 0, 1280, 800};
         SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &usable);
@@ -1495,8 +1519,25 @@ int main(int argc, char **argv) {
         if (port::WindowGeometryFromText(ini.get("window", "x"), ini.get("window", "y"), ini.get("window", "width"),
                                          ini.get("window", "height"), saved) &&
             port::FitWindowGeometry(saved, screens, fit)) {
-            startW = fit.width;
-            startH = fit.height;
+            // (the shape it was kept with: a saved width made for another shape, or a file from before the shape was
+            // kept, is not used; only the place and height are, and the width comes from the shape now)
+            const bool sameShape = ini.get("window", "shape") == windowShapeNow;
+            int width = 0;
+            if (sameShape) {
+                startW = fit.width;
+                startH = fit.height;
+            } else if (port::WindowWidthForShape(windowShapeNow, fit.height, width)) {
+                if (fit.placed) {
+                    port::WindowGeometry reshaped{fit.x, fit.y, width, fit.height, true}, refit;
+                    if (port::FitWindowGeometry(reshaped, screens, refit)) {
+                        fit = refit;
+                    }
+                } else {
+                    fit.width = std::min(width, screens[0].width);
+                }
+                startW = fit.width;
+                startH = fit.height;
+            }
             if (fit.placed && arcadeChoices().screen == 0) {
                 startX = fit.x;
                 startY = fit.y;
@@ -1953,6 +1994,7 @@ int main(int argc, char **argv) {
         if (nw != w || nh != h) {
             SDL_SetWindowSize(window, nw, nh);
             SDL_SetWindowPosition(window, x + (w - nw) / 2, y);
+            windowShapeNow = port::WindowShapeText(nw, nh);
         }
     };
     // (--window-shot with a shader: the window as it was shown, read back)
@@ -2070,7 +2112,7 @@ int main(int argc, char **argv) {
     uint32_t audioRate = 0;
     const bool audioLog = getenv("SPELUNK_AUDIO_LOG") != nullptr;
     // (the Sound page's Sound filter, port/sound_filter.h: on what is played only, as it is handed to SDL)
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_INTERPRETED_ONLY)
     static_assert(port::Soundtrack::kRate == Ymz770::kMusicRate);
     port::Soundtrack soundtrack;
     const size_t soundtrackAt = FeatureIndex("soundtrack");
@@ -2090,6 +2132,14 @@ int main(int argc, char **argv) {
         } else {
             chip.SetReplacement({});
             soundtrack = {};
+        }
+    };
+#elif defined(SPELUNK_VOICE_VOLUMES)
+    // (the games whose music has voices of its own: game.cfg's music_voices; the rest have no such rows)
+    const size_t musicAt = FeatureIndex("music_volume"), effectsAt = FeatureIndex("effects_volume");
+    auto setMusic = [&]() {
+        if (musicAt < features.size() && effectsAt < features.size()) {
+            board->SetVolumes(MusicVoices(), 100 - 10 * std::clamp(features[musicAt], 0, 10), 100 - 10 * std::clamp(features[effectsAt], 0, 10));
         }
     };
 #endif
@@ -2383,7 +2433,7 @@ int main(int argc, char **argv) {
         if (scores.Any()) {
             scores.PutOver(hw.ScoreRam(scoreBase), scoreBase);
         }
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_INTERPRETED_ONLY)
         todaysHeld = true; // (the state's ranking, as it was saved)
 #endif
         hw.AfterLoad();
@@ -2650,8 +2700,12 @@ int main(int argc, char **argv) {
                 return;
             }
             (attract && attractOff(i) ? attractOwn[i] : features[i]) = v;
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_INTERPRETED_ONLY)
             if (i == soundtrackAt || i == musicAt || i == effectsAt) {
+                setMusic();
+            }
+#elif defined(SPELUNK_VOICE_VOLUMES)
+            if (i == musicAt || i == effectsAt) {
                 setMusic();
             }
 #endif
@@ -2877,6 +2931,28 @@ int main(int argc, char **argv) {
         }
         recomp::AssignPads(padChoices, seats, count, 2, controls.pads);
     };
+    // A gamepad into the first empty seat, once: one given its mapping after it came can be told of twice
+    auto seatPad = [&](SDL_JoystickID id) {
+        SDL_Gamepad **empty = nullptr;
+        for (auto &p : seats) {
+            if (p && SDL_GetGamepadID(p) == id) {
+                return;
+            }
+            empty = !empty && !p ? &p : empty;
+        }
+        if (empty && (*empty = SDL_OpenGamepad(id))) {
+            // (which pads the game has, in game.log: Steam Input's, or SDL's own driver's)
+            const char *name = SDL_GetGamepadName(*empty);
+            printf("gamepad: %s\n", name ? name : "(no name)");
+        }
+        seated();
+    };
+    // The controllers as the launcher has them: a layout set there (Controllers, Set up buttons), and a generic one for
+    // what SDL knows only as a joystick (recomp-common's gamepads.h)
+    if (!settingsPath.empty()) {
+        recomp::AddGamepadMappings(recomp::GamepadMappingFolders(settingsPath));
+        recomp::MapUnknownJoysticks();
+    }
     // A key a control has been given (the launcher's Controllers page): it does only that, not a hotkey's work
     auto keyBound = [&](SDL_Scancode key) {
         for (int p = 0; p < 2; p++) {
@@ -3129,7 +3205,7 @@ int main(int argc, char **argv) {
         ownMenuRow(); // (the presets there now)
         shaderSettingsRows(); // (the preset drawing now's settings)
         replaySlotRow();
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_INTERPRETED_ONLY)
         for (size_t at = 0; at < rowFeature.size(); ++at) {
             if (rowFeature[at] == soundtrackAt) {
                 const int tune = board->sound.SequencePlaying(0), stage = musicStage();
@@ -3660,7 +3736,7 @@ int main(int argc, char **argv) {
         if (LoadSet(romFolder, config, *fresh, why)) {
             saveScores();
             scores.BoardMade();
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
+#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_INTERPRETED_ONLY)
             todaysHeld = false;
 #endif
             hw.CarryOver(*fresh);
@@ -4878,7 +4954,8 @@ int main(int argc, char **argv) {
                 continue;
             }
             idleMouse.Event(e);
-            if (net && e.type != SDL_EVENT_QUIT && e.type != SDL_EVENT_GAMEPAD_ADDED && e.type != SDL_EVENT_GAMEPAD_REMOVED) {
+            if (net && e.type != SDL_EVENT_QUIT && e.type != SDL_EVENT_GAMEPAD_ADDED && e.type != SDL_EVENT_GAMEPAD_REMOVED &&
+                e.type != SDL_EVENT_JOYSTICK_ADDED) {
                 // (online: the chat and Esc's "Leave the match?" in a match; Esc gives up the wait, or closes after it)
                 if (netOn) {
                     bool leave = false;
@@ -4997,18 +5074,12 @@ int main(int argc, char **argv) {
                     toggleMenu();
                 }
             } else if (e.type == SDL_EVENT_GAMEPAD_ADDED) {
-                for (auto &p : seats) {
-                    if (!p) {
-                        p = SDL_OpenGamepad(e.gdevice.which);
-                        if (p) {
-                            // (which pads the game has, in game.log: Steam Input's, or SDL's own driver's)
-                            const char *name = SDL_GetGamepadName(p);
-                            printf("gamepad: %s\n", name ? name : "(no name)");
-                        }
-                        break;
-                    }
+                seatPad(e.gdevice.which);
+            } else if (e.type == SDL_EVENT_JOYSTICK_ADDED) {
+                // (one SDL has no mapping for, given a generic one: a gamepad from now on, SDL may not say so itself)
+                if (recomp::MapUnknownJoystick(e.jdevice.which) || SDL_IsGamepad(e.jdevice.which)) {
+                    seatPad(e.jdevice.which);
                 }
-                seated();
             } else if (e.type == SDL_EVENT_GAMEPAD_REMOVED) {
                 for (auto &p : seats) {
                     if (p && SDL_GetGamepadID(p) == e.gdevice.which) {
@@ -5596,7 +5667,7 @@ int main(int argc, char **argv) {
             }
         }
 
-#if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_SEIBUSPI) && !defined(SPELUNK_SSV)
+#if (!defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_INTERPRETED_ONLY)) || defined(SPELUNK_VOICE_VOLUMES)
         setMusic(); // also picks up Reset all options and the player's settings after a match
 #endif
         setTiming();
@@ -6118,7 +6189,7 @@ int main(int argc, char **argv) {
                                     on("endless_bombs") || on("to_boss") || on("start_stage") ||
                                     std::any_of(ThisGame().easier.begin(), ThisGame().easier.end(), [&](const std::string &name) { return on(name.c_str()); }));
                 if (gadgets.Frame(ThisGame(), *board, board->inputs[0], static_cast<int>((60 - lateFrames) * 100 / 60), place(), ow, oh, features,
-                                  overlayOpacity(), helped)) {
+                                  overlayOpacity(), menuTurnNow(), helped)) {
                     gadgetsStale = true;
                 }
                 saveBests();
@@ -6223,7 +6294,8 @@ int main(int argc, char **argv) {
             const bool atPace = frameCounted && !fast && speed == recomp::layout::kFull && !unseen &&
                                 !((stopAfter && !realTime && !netOn && !waitingHost));
             const double targetMs = std::chrono::duration<double, std::milli>(frameTime).count();
-            gadgets.HostFrame(atPace && lastShownAt ? (static_cast<double>(shownAt) - static_cast<double>(lastShownAt)) / 1e6 : 0.0, targetMs, fpsRate);
+            gadgets.HostFrame(atPace && lastShownAt ? (static_cast<double>(shownAt) - static_cast<double>(lastShownAt)) / 1e6 : 0.0, targetMs, fpsRate,
+                              atPace ? static_cast<double>(frameWorkNs) / 1e6 : 0.0);
             lastShownAt = atPace ? shownAt : 0;
         }
         if (const uint64_t now = SDL_GetTicksNS(); now - fpsFrom >= 500000000ull) {
@@ -6735,11 +6807,12 @@ int main(int argc, char **argv) {
                 const std::string xs = std::to_string(x), ys = std::to_string(y);
                 const std::string ws = std::to_string(w), hs = std::to_string(h);
                 if (ini.get("window", "x") != xs || ini.get("window", "y") != ys || ini.get("window", "width") != ws ||
-                    ini.get("window", "height") != hs) {
+                    ini.get("window", "height") != hs || ini.get("window", "shape") != windowShapeNow) {
                     ini.set("window", "x", xs);
                     ini.set("window", "y", ys);
                     ini.set("window", "width", ws);
                     ini.set("window", "height", hs);
+                    ini.set("window", "shape", windowShapeNow);
                     ini.save();
                 }
             }

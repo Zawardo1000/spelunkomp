@@ -154,6 +154,27 @@ int main() {
     Expect(FitWindowGeometry(saved, around, fit) && fit.placed && fit.x == 100 && fit.y == -500,
            "a screen above the main one keeps its rectangle");
 
+    // The window's shape: a reduced width:height, and the width it asks for at a saved height
+    Expect(port::WindowShapeText(720, 960) == "3:4", "720x960 is 3:4");
+    Expect(port::WindowShapeText(1280, 720) == "16:9", "1280x720 is 16:9");
+    Expect(port::WindowShapeText(1706, 960) == "853:480", "an odd size is reduced by its greatest common divisor");
+    Expect(port::WindowShapeText(0, 960).empty() && port::WindowShapeText(720, 0).empty(),
+           "a zero side has no shape");
+    Expect(port::WindowWidthForShape("16:9", 960, g.width) && g.width == 1706,
+           "16:9 at 960 points is 1706 across (rounded down, as the startup's widening is)");
+    Expect(port::WindowWidthForShape("3:4", 960, g.width) && g.width == 720, "3:4 at 960 points is 720 across");
+    Expect(port::WindowWidthForShape("4:3", 720, g.width) && g.width == 960, "4:3 at 720 points is 960 across");
+    Expect(!port::WindowWidthForShape("", 960, g.width), "an empty shape fails");
+    Expect(!port::WindowWidthForShape("16", 960, g.width), "a shape without a colon fails");
+    Expect(!port::WindowWidthForShape("16:", 960, g.width), "an empty shape height fails");
+    Expect(!port::WindowWidthForShape(":9", 960, g.width), "an empty shape width fails");
+    Expect(!port::WindowWidthForShape("16:0", 960, g.width), "a zero shape side fails");
+    Expect(!port::WindowWidthForShape("-16:9", 960, g.width), "a negative shape side fails");
+    Expect(!port::WindowWidthForShape("16:9:1", 960, g.width), "a second colon fails");
+    Expect(!port::WindowWidthForShape("a:b", 960, g.width), "letters fail");
+    Expect(!port::WindowWidthForShape("16:9", kWindowLeast - 1, g.width), "a height under kWindowLeast fails");
+    Expect(!port::WindowWidthForShape("1:9", kWindowLeast, g.width), "a width under kWindowLeast fails");
+
     printf("window geometry: %d checks, %d failed\n", checks, failed);
     return failed ? 1 : 0;
 }

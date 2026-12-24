@@ -31,6 +31,7 @@ inline constexpr recomp::i18n::Entry kSpanish[] = {
     {"High contrast", "Alto contraste"},
     {"Speed graph", "Gráfico de velocidad"},
     {"FPS graph", "Gráfico de FPS"},
+    {"Frame time graph", "Gráfico de tiempo por fotograma"},
     {"Score by stage", "Puntuación por fase"},
     {"Softer", "Más suave"},
     {"Softens the board's sound: what the sound chips hand over can be harsh in the treble, a hiss and grit that headphones and good speakers bring out (the board's own amplifier took some of it away). Soft takes off the harshest of it; Softer, more, for a warmer sound. Off: the sound as the chips make it. The game plays exactly the same either way.", "Suaviza el sonido de la placa: lo que entregan los chips de sonido puede ser áspero en los agudos, un siseo y aspereza que los auriculares y los buenos altavoces hacen notar (el propio amplificador de la placa quitaba parte). Suave quita lo más áspero; Más suave, más, para un sonido más cálido. No: el sonido tal como lo hacen los chips. El juego se juega exactamente igual de las dos formas."},
