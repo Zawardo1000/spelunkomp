@@ -20,6 +20,7 @@ class PsikyoSh;
 class TaitoF2;
 class Skns;
 class SeibuSpi;
+class SeibuV30;
 class Ssv;
 
 // game.cfg: key = value lines
@@ -59,6 +60,8 @@ bool LoadSet(const std::string &where, const GameConfig &config, Psikyo &board, 
 bool LoadSet(const std::string &where, const GameConfig &config, TaitoF2 &board, std::string &error);
 // (runtime/romset_psikyosh.cpp)
 bool LoadSet(const std::string &where, const GameConfig &config, PsikyoSh &board, std::string &error);
+// (runtime/romset_seibuv30.cpp)
+bool LoadSet(const std::string &where, const GameConfig &config, SeibuV30 &board, std::string &error);
 // (runtime/romset_seibuspi.cpp)
 bool LoadSet(const std::string &where, const GameConfig &config, SeibuSpi &board, std::string &error);
 // (runtime/romset_ssv.cpp)
