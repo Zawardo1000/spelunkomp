@@ -1553,7 +1553,8 @@ int main(int argc, char **argv) {
     // The controls on a touch screen (port/touch.h), drawn over the whole window
     const auto configured = [&](const char *key) { return config.count(key) ? config[key] : std::string(); };
     port::TouchControls touch(configured("buttons"), configured("touch_auto_shot_hides"), configured("touch_auto_shot_top"),
-                              configured("touch_auto_shot_both"));
+                              configured("touch_auto_shot_both"), configured("touch_auto_shot_bomb"),
+                              configured("touch_auto_shot_turn"));
     // (Touch movement 1:1 let be: not while a replay is recorded, which keeps only the controls read, not where the
     // ship was put; the main loop says, each frame)
     bool touchDirectLet = true;
