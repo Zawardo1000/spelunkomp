@@ -503,6 +503,7 @@ inline constexpr recomp::i18n::Entry kKorean[] = {
     {"Kakusei", "각성"},
     {"Guard barrier", "가드 배리어"},
     {"Lard attack", "라드 어택"},
+    {"Rose Cracker", "로즈 크래커"},
     {"Shot left", "왼쪽 샷"},
     {"Shot right", "오른쪽 샷"},
     {"Rapid shot", "래피드 샷"},
