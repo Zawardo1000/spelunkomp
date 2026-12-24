@@ -40,19 +40,56 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Pink Sweets Japhei Label in the Version list**: Japhei's arrangement is a mod of its own beside Suicide Club, always
   on there, with its own settings, saves and best scores. It takes the ROM set Pink Sweets has. The switch in the game's
   own menu stays.
+- **Auto shot in more games** (Android, Controls → Touch profile): it was only offered where the game's buttons begin
+  with Shot and Bomb. BOMB is now the game's bomb wherever it is, so Muchi Muchi Pork!, Espgaluda II, Mazinger Z and
+  Twin Eagle II have it (their other button, as LARD or KAKUSEI, between FOCUS and BOMB); Espgaluda and ESP Ra.De.
+  with the guard barrier in BOMB's place (ESP Ra.De.'s FOCUS holding its laser, its own button), Space Bomber with
+  Capture, and Sol Divide with the MAGIC and SWORD/SHOT it was given (neither was ever seen). Deathsmiles and its
+  MegaBlack Label fire the way the character faces, the lock shot held from the start (UNLOCK, LOCK), with a big TURN
+  by BOMB and POWER for Power-up; Pink Sweets and its Suicide Club have ROSE for the Rose Cracker. Espgaluda's buttons
+  named as they are (Kakusei, Guard barrier, Full auto), and Cyvern's third (Full auto); Sengeki Striker's Rapid and
+  Guwange's Button C (its Blue Label's too), which do nothing in play, are not shown.
+- **Touch movement 1:1 in eight more games** (Android, Controls): Hotdog Storm, Sengeki Striker and Cyvern, Raiden
+  Fighters, Truxton II, DoDonPachi II, Storm Blade and Twin Eagle II. In all eight the field is wider than the screen,
+  and the view follows the ship sideways as it does with the game's own steering; in Truxton II and DoDonPachi II,
+  whose view catches up a frame or more late, the ship stays under the finger while it does. In Twin Eagle II a shot's
+  push back does not move the ship off the finger, and a ship spinning after a hit is steered too.
+
+- **The game window remembers where it was and how large it was**, in windowed mode: each game's `settings.ini` keeps
+  its place and size (`[window]`) and puts them back at the next start where its title bar can still be grabbed on a
+  screen. The window's shape (`shape`) is kept too: when the picture's shape, or the side art or gadgets widen it,
+  changed since, only its place and height are put back and the width fits the new shape. Full screen and maximised
+  windows are not kept.
 
 ### Changed
 
+- **Battle Garegga's tinted bullets** cost less each frame: their shades now come from a table of the 256 brightness
+  values instead of a power worked out for each of the 2,048 palette entries; the picture is the same.
 - **A loading screen** while the game is run unseen to where something begins (the title, a stage, a boss, a training
   session, a jump in a replay), in place of the glimpses of the game racing there.
 - **A Mods tab in the in-game menu** for the options by Japhei, which were on the Game page.
 
 ### Fixed
 
+- **Big Picture flashed on Windows**: a console window opened and closed behind it over and over, bringing up the task
+  bar, when a game without a video was shown. The game now plays in Big Picture with no window of its own.
+- **Big Picture plays a game never started before**: its live picture did not come until the game had been played once.
 - **Date added** in the launcher's Filter & Sort sorts by the day each game came to Spelunkomp; it did nothing.
 - **Covers for ten games** that had none.
 - **Storm Blade's hit boxes** are on the ships, enemies and bullets wherever the ship is: they were off sideways by as much
   as the picture had moved with it.
+- **Z80: the block I/O instructions' flags** (INI/IND/INIR/INDR and OUTI/OUTD/OTIR/OTDR) follow the chip: S, Z and
+  X/Y from B after its decrement, N from the byte moved, H and C together when its sum with C + 1 (INI), C - 1 (IND)
+  or L after HL's step (OUTI/OUTD) carries out of bit 7, and P/V from the parity of the sum's low three bits and B.
+  Only C had been kept, N set and Z set at B = 0. Translated Z80 code needs no translating again: block I/O always
+  runs in the interpreter.
+- **Storm Blade: a ship flying is in play**, not only one coming in: Bombs and Ships never run out filled the count up
+  only as a new ship came in (a bomb used later stayed used), and the Auto shot touch profile (Android) saw no ship in
+  play for most of the game.
+- **Ibara Kuro's button labels** on the Controllers page and Set up buttons: button 3 is Full auto and button 4 is
+  Formation; they were the other way round.
+- **`tools/pgm_board.py` leaves no temporary folder behind**: every run copied the player's ROMs into the system's
+  temporary directory and never removed it.
 
 ## 0.14.0-beta.1
 

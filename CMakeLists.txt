@@ -491,14 +491,18 @@ add_executable(side-preference-test EXCLUDE_FROM_ALL tests/side_preference_test.
 add_executable(stage-scores-test EXCLUDE_FROM_ALL tests/stage_scores_test.cpp)
 # The player's bests kept from them (tests/stage_bests_test.cpp, port/stage_bests.h): built only when asked for
 add_executable(stage-bests-test EXCLUDE_FROM_ALL tests/stage_bests_test.cpp)
+# Window place and size kept (tests/window_geometry_test.cpp, port/window_geometry.h): built only when asked for
+add_executable(window-geometry-test EXCLUDE_FROM_ALL tests/window_geometry_test.cpp)
 set(SPELUNK_TESTS spelunk-headless arm7-test bfi-test m68k-test z80-test sh3-test auto-ahead-test save-file-test
     early-frame-test list-pace-test ymz770-keep-test ymz770-clock-test romset-test run-ahead-settings-test
-    side-preference-test stage-scores-test stage-bests-test)
+    side-preference-test stage-scores-test stage-bests-test window-geometry-test)
 if(SDL3_FOUND)
   # Rapid shot controls and Autofire (tests/rapid_shot_test.cpp): built only when asked for
   add_executable(rapid-shot-test EXCLUDE_FROM_ALL tests/rapid_shot_test.cpp)
   target_link_libraries(rapid-shot-test ${P}game ${P}machine ${P}gen ${P}game_config SDL3::SDL3)
-  list(APPEND SPELUNK_TESTS rapid-shot-test)
+  add_executable(gadgets-test EXCLUDE_FROM_ALL tests/gadgets_test.cpp)
+  target_link_libraries(gadgets-test ${P}game ${P}machine ${P}gen ${P}game_config SDL3::SDL3)
+  list(APPEND SPELUNK_TESTS rapid-shot-test gadgets-test)
 endif()
 # (the runner and the self-tests compiled for GAME's board, as everything was when a folder had one game)
 foreach(test ${SPELUNK_TESTS})
