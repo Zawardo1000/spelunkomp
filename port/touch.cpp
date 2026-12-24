@@ -734,6 +734,16 @@ uint32_t TouchControls::Steer(bool menuOpen) {
     const Finger *following = nullptr;
     for (const auto &[finger, held] : m_fingers) {
         following = held.control == kFollowing ? &held : following;
+    return m_steered = SteerNow(menuOpen);
+}
+
+uint32_t TouchControls::SteerNow(bool menuOpen) {
+    if (!menuOpen && m_ship.busy && m_ship.busy()) {
+        // The game slowed down, its own frame taking two or more of the screen's: all as it was until it is done. The ship
+        // is seen where it is, and may be put, only between the game's frames
+        m_steering = "the game still at its frame";
+        return m_steered;
+    }
     }
     m_steering.clear();
     float sx = 0, sy = 0;
@@ -804,18 +814,20 @@ uint32_t TouchControls::Steer(bool menuOpen) {
         constexpr float kLean = 0.5f; // (a move of less than this in a frame is put, the stick not pushed)
         // In the game's slowdown its frame takes two or three of the screen's, and the ship moves, and is seen where it
         // is, only as one runs. A frame in which it was put somewhere new, or pushed, and it has not moved at all was
+        m_against = 0;
         // not the game's: it is not taken for the game moving it (the finger would be tied to it again, and its way
         // lost), and nothing new is put (a game putting it by its own place, copied to the one seen as its frame runs,
         // would have it put twice); the stick held as it was. A few such frames in a row (a game holding the ship
         // still, not slowed down): as ever
         constexpr int kLateMost = 4;
         char line[160];
-        if (m_put && m_late < kLateMost && now[0] == m_axis[0].last && now[1] == m_axis[1].last &&
-            (m_pushed[0] || m_pushed[1] || m_wrote[0] != now[0] || m_wrote[1] != now[1])) {
+        const auto at = [&](float x, float y) { return std::fabs(now[0] - x) < 1 / 64.0f && std::fabs(now[1] - y) < 1 / 64.0f; };
+        if (m_put && m_late < kLateMost && !at(m_putAt[0], m_putAt[1]) &&
+            (at(m_axis[0].last, m_axis[1].last) || at(m_wrote[0], m_wrote[1]))) {
             m_late++;
-            snprintf(line, sizeof line, "ship %.1f,%.1f late (the game's frame not run)", sx, sy);
+            snprintf(line, sizeof line, "ship %.1f,%.1f late (the game's step to come)", sx, sy);
             m_steering = line;
-            return (m_pushed[0] > 0 ? kRight : m_pushed[0] < 0 ? kLeft : 0) | (m_pushed[1] > 0 ? kDown : m_pushed[1] < 0 ? kUp : 0);
+            return m_steered;
         }
         m_late = 0;
         const bool acrossBefore = m_pushed[0] && m_pushed[1];
@@ -833,7 +845,9 @@ uint32_t TouchControls::Steer(bool menuOpen) {
                 m_went[a][acrossBefore] = went;
                 slack = std::max(slack, m_step[a][acrossBefore]);
             }
-            if (m_put && std::fabs(now[a] - m_putAt[a]) > slack) {
+            // (nor one held against the side, the view going on that way taking it back from there)
+            const float off = m_put ? std::fabs(now[a] - m_putAt[a]) : 0;
+            if (off > slack && !(a == m_ship.sides && m_against && off < 16.0f)) {
                 m_axis[a].anchor = now[a] - moved[a];
             }
             to[a] = m_axis[a].anchor + moved[a];
@@ -856,18 +870,29 @@ uint32_t TouchControls::Steer(bool menuOpen) {
             push[a] = to[a] - now[a] > kLean ? 1 : to[a] - now[a] < -kLean ? -1 : 0;
         }
         const bool across = push[0] && push[1];
-        float at[2] = {to[0] - static_cast<float>(push[0]) * m_step[0][across], to[1] - static_cast<float>(push[1]) * m_step[1][across]};
+        float place[2] = {to[0] - static_cast<float>(push[0]) * m_step[0][across], to[1] - static_cast<float>(push[1]) * m_step[1][across]};
         const bool still = !push[0] && !push[1] && std::fabs(to[0] - now[0]) < 1 / 64.0f && std::fabs(to[1] - now[1]) < 1 / 64.0f;
         uint32_t bits = 0;
-        if (still || m_ship.moveTo(at[0], at[1], true)) {
+        if (still || m_ship.moveTo(place[0], place[1], true)) {
             m_put = true;
             for (int a = 0; a < 2; a++) {
                 m_putAt[a] = to[a];
-                m_wrote[a] = still ? now[a] : at[a];
+                if (a == m_ship.sides) {
+                    m_against = wanted[a] > to[a] ? 1 : -1;
+                    m_edge = to[a];
+                }
+            } else if (a == m_ship.sides && std::fabs(to[a] - m_edge) > 1 / 64.0f) {
+                m_against = 0;
+                m_wrote[a] = still ? now[a] : place[a];
                 m_pushed[a] = push[a];
             }
+        // Held against the field's side, the stick still pushed that way, as a player's is: in a game whose field is wider
+        // than the picture the view goes on to the side only so
+        if (m_against && !push[m_ship.sides]) {
+            push[m_ship.sides] = m_against;
+        }
             bits = (push[0] > 0 ? kRight : push[0] < 0 ? kLeft : 0) | (push[1] > 0 ? kDown : push[1] < 0 ? kUp : 0);
-            snprintf(line, sizeof line, "ship %.1f,%.1f put %.1f,%.1f to %.1f,%.1f step %.2f,%.2f", sx, sy, at[0], at[1], to[0], to[1],
+            snprintf(line, sizeof line, "ship %.1f,%.1f put %.1f,%.1f to %.1f,%.1f step %.2f,%.2f", sx, sy, place[0], place[1], to[0], to[1],
                      m_step[0][across], m_step[1][across]);
         } else {
             m_tied = m_put = false;

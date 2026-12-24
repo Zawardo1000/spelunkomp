@@ -93,6 +93,12 @@ public:
         // the shot held is a screen where the game does not let the ship fire, a boss's end and a stage's tally: the
         // top button is the shot there, pressed to hurry it on, as before a game)
         std::function<bool()> firing;
+        // (Direct: which way the field's sides are, where it can be wider than the picture: 0 across, 1 up and down, in a
+        // game that scrolls sideways)
+        int sides = 0;
+        // (whether the game is still at its own frame, begun before the screen's last: slowed down, as on the board.
+        // Nothing is read or put until it is done)
+        std::function<bool()> busy;
     };
     void SetShip(Ship ship) {
         m_ship = std::move(ship);
@@ -154,7 +160,7 @@ private:
     bool TopChooses() const;
     std::string AutoTop() const;
     bool InStick(float x, float y) const;
-    uint32_t Steer(bool menuOpen);
+    uint32_t Steer(bool menuOpen), SteerNow(bool menuOpen);
     void Changed() {
         m_changed = true;
     }
@@ -244,8 +250,7 @@ private:
     float m_putAt[2] = {0, 0}, m_wrote[2] = {0, 0};
     int m_pushed[2] = {0, 0};
     float m_step[2][2] = {{2, 2}, {2, 2}}, m_went[2][2] = {{0, 0}, {0, 0}};
-    // (Direct, in the game's slowdown: frames of the screen in a row in which the game's own frame did not run, the
-    // ship not moved at all where it was put or pushed; the stick then held as it was, nothing put, until it runs)
+    // (Direct, in the game's slowdown: frames of the screen in a row in which the ship's step was still to come)
     int m_late = 0;
     float m_fingerX = 0, m_fingerY = 0;
     std::string m_steering;
@@ -256,5 +261,9 @@ private:
     std::vector<uint32_t> m_pixels;
     int m_pictureWidth = 0, m_pictureHeight = 0;
 };
+    // (the field's side the finger holds the ship against, -1, 0 or 1, and where it is)
+    int m_against = 0;
+    float m_edge = 0;
 
 } // namespace port
+    uint32_t m_steered = 0; // (the last frame's steering: held while the game is still at its frame, Ship::busy)

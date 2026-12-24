@@ -1801,6 +1801,7 @@ int main(int argc, char **argv) {
     const size_t touchButtonsAt = FeatureIndex("touch_buttons");
 #endif
     const size_t touchMovementAt = FeatureIndex("touch_movement");
+    bool boardBusy = false; // (the last frame brought no new picture: the game slowed down, still at its own frame)
     const size_t touchDirectAt = FeatureIndex("touch_direct");
     {
         // (a board pixel's place, or a step's, turned by `degrees` as Turn turns the picture: its middle kept if `step`)
@@ -1899,6 +1900,8 @@ int main(int argc, char **argv) {
             given = given || out;
             return out || !given;
         };
+        ship.busy = [&boardBusy]() { return boardBusy; };
+        ship.sides = (rotate % 180 != 0 ? Hw::kHeight < Hw::kWidth : Hw::kWidth < Hw::kHeight) ? 0 : 1; // (the picture upright, or not)
 #ifdef __ANDROID__
         ship.playing = [&board]() {
             const Game &game = ThisGame();
@@ -5955,6 +5958,7 @@ int main(int argc, char **argv) {
         // (the game's own speed: whether it had a new picture this frame, over the last second)
         lateFrames -= late[lateAt];
         late[lateAt] = lateFrame;
+        boardBusy = lateFrame;
         lateFrames += late[lateAt];
         lateAt = (lateAt + 1) % 60;
         if (inputs) {
