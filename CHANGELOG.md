@@ -75,6 +75,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   play for most of the game.
 - **Ibara Kuro's button labels** on the Controllers page and Set up buttons: button 3 is Full auto and button 4 is
   Formation; they were the other way round.
+- **`tools/pgm_board.py` leaves no temporary folder behind**: every run copied the player's ROMs into the system's
+  temporary directory and never removed it.
 
 ## 0.14.0-beta.1
 
