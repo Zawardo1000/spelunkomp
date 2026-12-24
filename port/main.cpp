@@ -3546,6 +3546,7 @@ int main(int argc, char **argv) {
     auto sceneClip = [&]() {
         if (sceneExport.Recording()) {
             sceneExport.StopClip();
+            hw.WantScene(false);
             say("SAVING SCENE CLIP...");
             return;
         }
@@ -3553,6 +3554,7 @@ int main(int argc, char **argv) {
         const int seconds = kSeconds[clipLengthAt < features.size() ? std::clamp(features[clipLengthAt], 0, 2) : 0];
         const double fps = 1e9 / static_cast<double>(std::chrono::duration_cast<std::chrono::nanoseconds>(Hw::kFrameTime).count());
         say(sceneExport.StartClip(scenesFolder(), sceneName() + " clip", static_cast<int>(std::lround(seconds * fps)), fps));
+        hw.WantScene(sceneExport.Recording());
     };
     // (Esc, F1, the gamepad's menu buttons, Start and Select: the menu opened, or closed at once from any page)
     auto toggleMenu = [&]() {
@@ -6219,6 +6221,7 @@ int main(int argc, char **argv) {
             } else {
                 sceneExport.Missed();
             }
+            hw.WantScene(sceneExport.Recording()); // (a new board at a reset told too; and its end)
         }
         if (std::string said; sceneExport.TakeSaid(said)) {
             say(said);

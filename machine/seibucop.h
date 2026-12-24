@@ -24,6 +24,7 @@
 #pragma once
 
 #include "inputs.h"
+#include "scene_tap.h"
 #include "seibuv30_sound.h"
 #include "v30.h"
 
@@ -84,6 +85,8 @@ public:
     }
     void Redraw();
     bool noPicture = false;
+    SceneTap *tap = nullptr; // (a scene wanted: the picture is told to it as it is drawn; scene_tap.h)
+    std::vector<uint32_t> &PictureKept() { return m_picture; } // (for the scene export's still, to leave it)
     bool oneFrameLess = false; // (not offered on this board)
     std::vector<int16_t> &SoundOut() {
         return sound.out;
@@ -179,6 +182,9 @@ private:
     // (seibucop_video.cpp)
     void DrawLinesTo(int line);
     void DrawLine(int y);
+    // (the picture's drawing is compiled twice: with and without telling `tap` of it, so that a game played runs none of
+    // the scene export's code)
+    template <bool kSplit> void ComposeLine(int y);
 };
 
 } // namespace spelunk
