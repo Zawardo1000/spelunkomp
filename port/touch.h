@@ -40,7 +40,8 @@ public:
     // hides: the game's buttons, by their names in buttons, not shown with Auto shot (and a Full auto not fired in the
     // shot's place either: a board that comes with it off, DoDonPachi's).
     // fires: what it fires, else the first button by turns, or the game's Full auto: "Held", the shot held, where the
-    // game's own fire is faster than presses (V-Five); "NAME", another button by turns (Suicide Club's third).
+    // game's own fire is faster than presses (V-Five); "Held NAME", another button held (Raiden DX's own rapid shot);
+    // "NAME", another by turns (Suicide Club's third).
     // top: the top button, FOCUS and RAPID where the shot held is a laser or the like, else
     //   "NAME", one of the game's buttons (Gunbird 2's Charge); "Alone NAME", the shot let go while it is pressed (Muchi
     //   Muchi Pork!'s Lard attack, which the shot ends); "Hold NAME FRAMES", the shot held alone that long from a tap,
@@ -199,7 +200,7 @@ private:
     int m_focusButton = 0; // (what FOCUS holds: the shot, or touch_auto_shot_top's Focus NAME)
     // (FOCUS chosen from the start, and again where it would be let go: Lock; named LOCK and UNLOCK)
     bool m_focusFirst = false, m_focusLocks = false;
-    // (touch_auto_shot_fires: the shot held, or which of the game's buttons is the shot, its turns counted)
+    // (touch_auto_shot_fires: the shot held, and which of the game's buttons is the shot, its turns counted)
     bool m_fireHeld = false;
     int m_shotButton = 0;
     uint32_t m_turns = 0;

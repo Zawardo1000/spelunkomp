@@ -224,8 +224,9 @@ TouchControls::TouchControls(const std::string &buttons, const std::string &auto
     };
     // (what Auto shot fires, where not the first button by turns: touch_auto_shot_fires)
     const std::string fires = upper(autoShotFires);
-    m_fireHeld = fires == "HELD";
-    m_shotButton = m_focusButton = std::max(named(fires), 0);
+    const bool other = fires.rfind("HELD ", 0) == 0; // ("Held NAME")
+    m_fireHeld = other || fires == "HELD";
+    m_shotButton = m_focusButton = std::max(named(other ? fires.substr(5) : fires), 0);
     if (first == "HOLD" || first == "REST") {
         // ("Hold NAME FRAMES", "Rest NAME FRAMES")
         if (const int frames = timed(rest, m_topName); frames > 0) {
@@ -962,9 +963,10 @@ uint32_t TouchControls::Read(bool menuOpen) {
     } else if (m_playing) {
         // Use the board's Full auto where present, otherwise the player's Rapid shot cadence (or, the top button
         // switched, the second button's: Sol Divide's sword; or the shot held, where the game's own is faster than
-        // presses, V-Five's; or another button by turns, as Rapid shot comes, Suicide Club's shot, its third)
+        // presses, V-Five's, or another button, Raiden DX's own rapid shot; or another by turns, as Rapid shot comes,
+        // Suicide Club's shot, its third)
         const uint32_t turns = m_fullAuto   ? m_fullAuto
-                               : m_fireHeld ? shot
+                               : m_fireHeld ? fired
                                : m_shotButton ? (m_turns++ % (kTurnOn + kTurnOff) < kTurnOn ? fired : 0u)
                                               : rapid;
         bits &= ~(shot | fired | m_fullAuto | (m_turnName.empty() ? 0u : second));

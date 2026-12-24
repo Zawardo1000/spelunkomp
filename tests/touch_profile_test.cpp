@@ -455,6 +455,13 @@ int main() {
             pad->Scripted(SDL_EVENT_FINGER_UP, column, topY);
             assert(pad->Read(false) == shot);
         }
+        // Another button held, the game's own rapid shot, not shown (Raiden DX's)
+        {
+            auto pad = with("Shot|Bomb|Rapid shot", "Rapid shot", "None", "", "", "Held Rapid shot");
+            for (int i = 0; i < 90; ++i) assert(pad->Read(false) == third);
+            tap(*pad, column, bigAt);
+            assert(pad->Read(false) == (third | shot << 1));
+        }
         // Another button the shot, by turns as Rapid shot comes, and FOCUS holding the first as well (Suicide Club's)
         {
             auto pad = with("Slow|Button B|Shot|Button 4", "Button B|Button 4", "Focus Slow", "", "Rest Rose 20", "Shot");
