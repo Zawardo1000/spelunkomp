@@ -9,6 +9,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Seibu's two-V30 board, with Raiden** (issue #399). A V30 of its own, its clocks those of the chip (tested against nuV30's
+  recordings of a real one), the board's sound chips and its own decryption of the sound program. Free play (the
+  board's own switches), straight to the title, the board's settings, and the training features: Start at stage,
+  Straight to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes
+  ([docs/SEIBUV30.md](docs/SEIBUV30.md)).
 - **Guwange: Omen** (`guwangeo`), Coin-Op Game Studio's arrangement of Guwange Blue Label: grazing fills the skull meter,
   local cancels chain, OMEN X2 at a full meter, a hit box marker, a crimson palette. Made from your Guwange and Blue Label
   sets with the arrangement's kit; in the Library it is in Guwange's tile (its Version list). Blue Label's training,

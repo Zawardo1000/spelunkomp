@@ -684,6 +684,24 @@
 		<rom name="u23" merge="u23" size="4194304" crc="4b82d250" sha1="ee98dbc3f791efb6d58f3945bcb2044667ae7978"/>
 		<rom name="u24" merge="u24" size="4194304" crc="e93f0627" sha1="6f5ec0ade87f7fc42a58a8f125557a4d1f3f187d"/>
 	</game>
+	<game name="raiden">
+		<description>Raiden (World set 1)</description>
+		<year>1990</year>
+		<manufacturer>Seibu Kaihatsu</manufacturer>
+		<rom name="1.u0253" size="65536" crc="a4b12785" sha1="446314e82ce01315cb3e3d1f323eaa2ad6fb48dd"/>
+		<rom name="2.u0252" size="65536" crc="17640bd5" sha1="5bbc99900426b1a072b52537ae9a50220c378a0d"/>
+		<rom name="3.u022" size="131072" crc="f6af09d0" sha1="ecd49f3351359ea2d5cbd140c9962d45c5544ecd"/>
+		<rom name="4.u023" size="131072" crc="6bdfd416" sha1="7c3692d0c46c0fd360b9b2b5a8dc55d9217be357"/>
+		<rom name="5.u042" size="131072" crc="ed03562e" sha1="bf6b44fb53fa2321cd52c00fcb43b8ceb6ceffff"/>
+		<rom name="6.u043" size="131072" crc="a19d5b5d" sha1="aa5e5be60b737913e5677f88ebc218302245e5af"/>
+		<rom name="7.u203" size="65536" crc="8f927822" sha1="592f2719f2c448c3b4b239eeaec078b411e12dbb"/>
+		<rom name="sei440" size="524288" crc="946d7bde" sha1="30e8755c2b1ca8bff6278710b8422b51f75eec10"/>
+		<rom name="sei420" size="524288" crc="da151f0b" sha1="02682497caf5f058331f18c652471829fa08d54f"/>
+		<rom name="sei430" size="524288" crc="ac1f57ac" sha1="1de926a0db73b99904ef119ac816c53d1551156a"/>
+		<rom name="8.u212" size="65536" crc="cbe055c7" sha1="34a06a541d059c621d87fdf41546c9d052a61963"/>
+		<rom name="10" size="32768" crc="5f90786a" sha1="4f63b07c6afbcf5196a433f3356bef984fe303ef"/>
+		<rom name="9" size="32768" crc="1922b25e" sha1="da27122dd1c43770e7385ad602ef397c64d2f754"/>
+	</game>
 	<game name="rdft">
 		<description>Raiden Fighters (Germany)</description>
 		<year>1996</year>

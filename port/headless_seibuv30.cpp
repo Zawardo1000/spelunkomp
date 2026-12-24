@@ -85,19 +85,6 @@ void WriteWav(const std::string &path, const std::vector<int16_t> &samples, uint
     fclose(f);
 }
 
-bool ReadFileBytes(const std::string &path, std::vector<uint8_t> &out) {
-    FILE *f = fopen(path.c_str(), "rb");
-    if (!f) {
-        return false;
-    }
-    fseek(f, 0, SEEK_END);
-    out.resize(static_cast<size_t>(ftell(f)));
-    fseek(f, 0, SEEK_SET);
-    const size_t got = fread(out.data(), 1, out.size(), f);
-    fclose(f);
-    return got == out.size();
-}
-
 void WriteFileBytes(const std::string &path, const uint8_t *data, size_t size) {
     if (FILE *f = fopen(path.c_str(), "wb")) {
         fwrite(data, 1, size, f);

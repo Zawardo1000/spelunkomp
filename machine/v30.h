@@ -71,6 +71,10 @@ public:
         m_s.irq = on;
         m_s.irqAt = at;
     }
+    // Stopped part of the way through a repeated string instruction (RunTo)
+    bool InRepeat() const {
+        return m_s.repOp != 0;
+    }
     bool Halted() const {
         return m_s.halted != 0;
     }

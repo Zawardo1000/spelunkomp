@@ -19,6 +19,19 @@ namespace {
 
 const char *const kNames[] = {"ax", "cx", "dx", "bx", "sp", "bp", "si", "di", "es", "cs", "ss", "ds", "ip", "flags"};
 
+// (-p) A repeated instruction stopped at every word and gone on with, as when two CPUs take turns: the same result, on
+// the same clocks
+bool g_stopped = false;
+void StepOne(V30 &cpu) {
+    if (!g_stopped) {
+        cpu.Step();
+        return;
+    }
+    do {
+        cpu.RunTo(cpu.cycles + 1);
+    } while (cpu.InRepeat());
+}
+
 struct Cycle {
     int at;
     char kind; // R, W, I(n), O(ut), A(cknowledge)
@@ -175,10 +188,10 @@ Score Run(const Form &f, int verbose) {
             // (the recordings that begin with an empty queue count the pin's clocks from two before the first byte's)
             cpu.SetIrq(true, 1000 + static_cast<uint64_t>(c.pin) - (c.queue ? 0 : 2));
             for (int n = 0; n < 40 && std::none_of(bus.cycles.begin(), bus.cycles.end(), [](const Cycle &y) { return y.kind == 'A'; }); n++) {
-                cpu.Step();
+                StepOne(cpu);
             }
         } else {
-            cpu.Step();
+            StepOne(cpu);
         }
         s.total++;
         std::string why;
@@ -252,7 +265,7 @@ void Parallel(size_t n, F f) {
 
 int main(int argc, char **argv) {
     if (argc < 2) {
-        fprintf(stderr, "v30test FOLDER [-v N] [-t] [FORM...]\n");
+        fprintf(stderr, "v30test FOLDER [-v N] [-t] [-p] [FORM...]\n");
         return 2;
     }
     const std::string folder = argv[1];
@@ -263,6 +276,8 @@ int main(int argc, char **argv) {
         const std::string a = argv[i];
         if (a == "-v" && i + 1 < argc) {
             verbose = atoi(argv[++i]);
+        } else if (a == "-p") {
+            g_stopped = true;
         } else if (a == "-t") {
             tune = true;
         } else {
