@@ -419,6 +419,16 @@ std::string ResolvedPreset(const std::string &file, const std::string &settingsP
     return recomp::shaders::Utf8(made);
 }
 
+// What Touch movement 1:1 asked of Game::moveShip in a frame, as the game read its controls: where the ship may go, then
+// (where it moves) the ship put. Kept with the frame's controls, so that a replay asks the same at the same moment
+struct ShipAsks {
+    struct Ask {
+        float x, y;
+        bool put;
+    } asked[2];
+    int count = 0;
+};
+
 // What the frontend reads the host's devices into, when the game asks
 struct Controls {
     Board *board = nullptr;
@@ -463,6 +473,15 @@ struct Controls {
 
     // The controls given instead of the host's (a replay, a game run unseen): players 1 and 2, then the switches
     const uint32_t *forced = nullptr;
+    // This frame's asks of the ship, and those given instead (a replay's)
+    ShipAsks asks;
+    const ShipAsks *forcedAsks = nullptr;
+    bool MoveShip(float &x, float &y, bool put) {
+        if (asks.count < static_cast<int>(std::size(asks.asked))) {
+            asks.asked[asks.count++] = {x, y, put};
+        }
+        return ThisGame().moveShip(*board, x, y, put);
+    }
     // The features (autofire's, the Controls page: runtime/board_settings.h)
     const std::vector<int> *features = nullptr;
     // (forced controls as held: autofire put in as the frame reads them, as for the host's own. Run-ahead's kept frames)
@@ -493,7 +512,12 @@ struct Controls {
         }
         readThisFrame = true;
         reads++;
+        asks.count = 0;
         if (forced) {
+            for (int i = 0; forcedAsks && ThisGame().moveShip && i < forcedAsks->count; i++) {
+                ShipAsks::Ask ask = forcedAsks->asked[i];
+                MoveShip(ask.x, ask.y, ask.put);
+            }
             board->inputs[0] = forced[0];
             board->inputs[1] = forced[1];
             board->system = forced[2];
@@ -1561,9 +1585,7 @@ int main(int argc, char **argv) {
     port::TouchControls touch(configured("buttons"), configured("touch_auto_shot_hides"), configured("touch_auto_shot_top"),
                               configured("touch_auto_shot_both"), configured("touch_auto_shot_bomb"),
                               configured("touch_auto_shot_turn"), configured("touch_auto_shot_fires"));
-    // (Touch movement 1:1 let be: not while a replay is recorded, which keeps only the controls read, not where the
-    // ship was put; the main loop says, each frame)
-    bool touchDirectLet = true;
+    Controls controls; // (set up with the bindings, below; here for the ship the touch controls put: Controls::MoveShip)
     std::vector<uint32_t> touchPicture;
     int touchW = 0, touchH = 0;
     SDL_Texture *touchTexture = nullptr; // (with SDL's renderer: the window layer, the touch controls' or the gadgets')
@@ -1869,7 +1891,7 @@ int main(int argc, char **argv) {
         };
         // (Touch movement 1:1: a place in where's pixels turned back to the board's, brought within the game's edges
         // and player 1's ship put there if `put`; the place given back turned again)
-        ship.moveTo = [&board, rotate, turned](float &x, float &y, bool put) {
+        ship.moveTo = [&controls, rotate, turned](float &x, float &y, bool put) {
             if (!ThisGame().moveShip) {
                 return false;
             }
@@ -1881,7 +1903,7 @@ int main(int argc, char **argv) {
             case 270: bx = w - y; by = x; break;
             default: break;
             }
-            if (!ThisGame().moveShip(*board, bx, by, put)) {
+            if (!controls.MoveShip(bx, by, put)) {
                 return false;
             }
             turned(rotate, bx, by, false, x, y);
@@ -1957,7 +1979,7 @@ int main(int argc, char **argv) {
         }
 #endif
         const bool direct = touchDirectOn();
-        touch.Direct(direct && touchDirectLet);
+        touch.Direct(direct);
         follow |= direct;
         touch.Follow(follow);
         int ow = 0, oh = 0;
@@ -2226,10 +2248,56 @@ int main(int argc, char **argv) {
     auto &timeline = hw.timeline;
     constexpr uint32_t kMomentFrames = 6; // (a moment of the timeline every tenth of a second)
     uint32_t toolsBefore = 0, rewindHeld = 0, rewoundMoments = 0;
+    // What the game keeps of the ship put (Game::shipKept), kept and put back with the board: at the practice point and at
+    // each of the timeline's moments (by the board's frame); shipFresh, nothing asked of it yet: for a board from elsewhere
+    auto shipNow = []() {
+        std::vector<uint8_t> data;
+        if (ThisGame().shipKept) {
+            Archive ar(data, true);
+            ThisGame().shipKept(ar);
+        }
+        return data;
+    };
+    const std::vector<uint8_t> shipFresh = shipNow();
+    auto shipBack = [&](std::vector<uint8_t> data) {
+        if (ThisGame().shipKept) {
+            data = data.size() == shipFresh.size() ? std::move(data) : shipFresh;
+            Archive ar(data, false);
+            ThisGame().shipKept(ar);
+        }
+    };
+    std::vector<uint8_t> shipAtPoint;
+    std::map<uint64_t, std::vector<uint8_t>> shipAtMoment;
+    auto pointSet = [&]() {
+        hw.PointSet();
+        shipAtPoint = shipNow();
+    };
+    auto pointBack = [&]() {
+        hw.PointBack();
+        shipBack(shipAtPoint);
+        shipAtMoment.clear(); // (the timeline goes on from the point)
+        shipAtMoment[board->frame] = shipAtPoint;
+    };
+    auto momentKeep = [&]() {
+        hw.TimelineKeep();
+        shipAtMoment[board->frame] = shipNow();
+        while (shipAtMoment.size() > std::max<size_t>(timeline.Moments(), 1)) {
+            shipAtMoment.erase(shipAtMoment.begin());
+        }
+    };
+    auto momentBack = [&]() {
+        const bool went = hw.TimelineStepBack();
+        shipAtMoment.erase(shipAtMoment.upper_bound(board->frame), shipAtMoment.end());
+        if (went) {
+            shipBack(shipAtMoment.empty() ? shipFresh : shipAtMoment.rbegin()->second);
+        }
+        return went;
+    };
     // The controls of each frame since the practice point was last set or gone back to, and of the attempt before
     // (replayed from the point: the controls are the player's again where it ends)
     struct FrameControls {
         uint32_t held[3];
+        ShipAsks asks;
     };
     std::vector<FrameControls> attempt, replay;
     size_t replayAt = 0;
@@ -2245,11 +2313,13 @@ int main(int argc, char **argv) {
         bool lost = false;           // (the board given another state or made anew: the run ends)
         uint64_t start = 0;          // (the board's frame when recording began)
         std::vector<uint8_t> state;  // (the board then)
+        std::vector<uint8_t> ship;   // (and what the game kept of the ship put: Game::shipKept)
         std::vector<int> features;   // (the features then)
         std::vector<FrameControls> frames;
         uint64_t endHash = 0;        // (the board's state hash after the last frame: 0, not known)
         std::vector<int> own;        // (played, or taken over: the player's own values of the features the replay set)
         std::vector<uint8_t> home;   // (playing: the player's board, put back when the replay ends; none once taken over)
+        std::vector<uint8_t> homeShip;
         std::vector<uint8_t> table;  // (the score table kept when recording began: the one the game is given, as then)
         std::vector<uint8_t> ownTable; // (playing: the player's, kept again when it ends)
         std::string path;
@@ -2338,8 +2408,10 @@ int main(int argc, char **argv) {
     // A replay file: this header, when it was written, its frames and its body's size, then the body (the kept
     // features, the board's state, the frames, the end's hash, the check's blocks: kReplayBlock) compressed; the first part alone says what is in a slot
     const std::string replayHeader = port::kReplayMagic + stateHeader; // (a board state's layout of another build: not this one's)
+    const std::string replayHeaderShip = port::kReplayMagicShip + stateHeader; // (one that puts the ship too: ShipAsks)
     struct ReplayInfo {
         bool ours = false; // (this game's and build's)
+        bool ship = false; // (with its asks of the ship: replayHeaderShip)
         int64_t when = 0;  // (time_t)
         uint64_t frames = 0, bodySize = 0;
     };
@@ -2352,7 +2424,8 @@ int main(int argc, char **argv) {
         ar.Pod(info.when);
         ar.Pod(info.frames);
         ar.Pod(info.bodySize);
-        info.ours = ar.Ok() && header == replayHeader;
+        info.ship = header == replayHeaderShip;
+        info.ours = ar.Ok() && (info.ship || header == replayHeader);
         return info;
     };
     // (the Replay slot's choices: what each slot holds, read again each time the menu opens)
@@ -2470,6 +2543,7 @@ int main(int argc, char **argv) {
 #if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_INTERPRETED_ONLY)
         todaysHeld = true; // (the state's ranking, as it was saved)
 #endif
+        shipBack(shipFresh);
         hw.AfterLoad();
         hw.ToolsLost();
         if (const auto kept = stateScores.find(slot); kept != stateScores.end()) {
@@ -2949,7 +3023,6 @@ int main(int argc, char **argv) {
     const port::BoundTable &table = port::MakeBoundTable(2, config.count("buttons") ? config["buttons"] : "", rapidButtons);
     // (not const: the menu's Set up buttons changes them while the game runs)
     recomp::Bindings bindings = recomp::LoadBindings(settingsPath, table.table);
-    Controls controls;
     controls.table = &table;
     controls.bindings = &bindings;
     controls.features = &features;
@@ -3785,6 +3858,7 @@ int main(int argc, char **argv) {
             attach();
             hw.Attach();
             hw.ToolsLost();
+            shipBack(shipFresh);
             booting = skipBoot();
             lag.look = 0; // (a look under way: let go)
             replayRun.lost = true;
@@ -3803,12 +3877,23 @@ int main(int argc, char **argv) {
         }
         return i < AllFeatures().size() && AllFeatures()[i].category != kReplaysPage && !port::Netplay::OwnFeature(AllFeatures()[i]);
     };
+    // (a frame's controls as the file has them, and those of a file taken in)
+    struct ReplayControls {
+        uint32_t held[3];
+    };
+    auto takeControls = [](const std::vector<ReplayControls> &from, std::vector<FrameControls> &to) {
+        to.clear();
+        for (const ReplayControls &c : from) {
+            to.push_back({{c.held[0], c.held[1], c.held[2]}, {}});
+        }
+    };
     auto replayBegin = [&](const std::string &path) {
         endAttract();
         replayRun = {};
         hw.BeforeSave();
         Archive ar(replayRun.state, true);
         board->Serialize(ar);
+        replayRun.ship = shipNow();
         replayRun.start = board->frame;
         replayRun.features = features;
         replayRun.table = scores.Kept();
@@ -3827,7 +3912,22 @@ int main(int argc, char **argv) {
         std::vector<char> text(kept.begin(), kept.end());
         bodyAr.Vec(text);
         bodyAr.Vec(replayRun.state);
-        bodyAr.Vec(replayRun.frames);
+        // (the controls alone, as format 4 has them; the asks of the ship after everything else, where there are any)
+        std::vector<ReplayControls> controlsRead;
+        std::vector<uint8_t> asksMade;
+        std::vector<float> asksAt;
+        for (const FrameControls &frame : replayRun.frames) {
+            controlsRead.push_back({{frame.held[0], frame.held[1], frame.held[2]}});
+            uint8_t made = 0;
+            for (int i = 0; i < frame.asks.count; i++) {
+                const ShipAsks::Ask &ask = frame.asks.asked[i];
+                made = static_cast<uint8_t>(made | (ask.put ? 2 : 1) << (i * 2));
+                asksAt.push_back(ask.x);
+                asksAt.push_back(ask.y);
+            }
+            asksMade.push_back(made);
+        }
+        bodyAr.Vec(controlsRead);
         bodyAr.Pod(replayRun.endHash);
         std::vector<uint64_t> blocks; // (each kReplayBlock frames' part hashes made one)
         for (size_t b = 0; (b + 1) * kReplayBlock <= replayRun.parts.size(); b++) {
@@ -3841,6 +3941,11 @@ int main(int argc, char **argv) {
         }
         bodyAr.Vec(blocks);
         bodyAr.Vec(replayRun.table);
+        if (!asksAt.empty()) {
+            bodyAr.Vec(asksMade);
+            bodyAr.Vec(asksAt);
+            bodyAr.Vec(replayRun.ship);
+        }
         uLongf packedSize = compressBound(static_cast<uLong>(body.size()));
         std::vector<uint8_t> packed(packedSize);
         if (compress2(packed.data(), &packedSize, body.data(), static_cast<uLong>(body.size()), Z_BEST_SPEED) != Z_OK) {
@@ -3849,7 +3954,7 @@ int main(int argc, char **argv) {
         packed.resize(packedSize);
         std::vector<uint8_t> data;
         Archive ar(data, true);
-        std::string header = replayHeader;
+        std::string header = asksAt.empty() ? replayHeader : replayHeaderShip;
         uint64_t length = header.size();
         ar.Pod(length);
         ar.Bytes(header.data(), header.size());
@@ -3906,12 +4011,28 @@ int main(int argc, char **argv) {
             Archive bodyAr(body, false);
             bodyAr.Vec(text);
             bodyAr.Vec(run.state);
-            bodyAr.Vec(run.frames);
+            std::vector<ReplayControls> controlsRead;
+            bodyAr.Vec(controlsRead);
             bodyAr.Pod(run.endHash);
             bodyAr.Vec(run.blocks);
             bodyAr.Vec(run.table);
+            std::vector<uint8_t> asksMade;
+            std::vector<float> asksAt;
+            if (info.ship) {
+                bodyAr.Vec(asksMade);
+                bodyAr.Vec(asksAt);
+                bodyAr.Vec(run.ship);
+            }
             if (!bodyAr.Ok() || !scores.Fits(run.table)) {
                 return false;
+            }
+            takeControls(controlsRead, run.frames);
+            size_t at = 0;
+            for (size_t f = 0; f < asksMade.size() && f < run.frames.size(); f++) {
+                ShipAsks &asks = run.frames[f].asks;
+                for (int made = asksMade[f] & 15; made && at + 1 < asksAt.size(); made >>= 2, at += 2) {
+                    asks.asked[asks.count++] = {asksAt[at], asksAt[at + 1], (made & 2) != 0};
+                }
             }
         } else {
             // (0.9.0-beta.1's, format 2: the same body uncompressed after its header, without the check's blocks, so
@@ -3923,12 +4044,14 @@ int main(int argc, char **argv) {
             old.Bytes(header.data(), header.size());
             old.Vec(text);
             old.Vec(run.state);
-            old.Vec(run.frames);
+            std::vector<ReplayControls> controlsRead;
+            old.Vec(controlsRead);
             old.Pod(run.endHash);
             old.Vec(run.table);
             if (!old.Ok() || header != port::kReplayMagicV2 + stateHeader || !scores.Fits(run.table)) {
                 return false;
             }
+            takeControls(controlsRead, run.frames);
         }
         // (the player's own EEPROM, flash and scores written as they are, before the replay's are on the board; started to
         // watch one, --replay, nothing has been played yet, and the board's score RAM is not the game's table yet)
@@ -3978,6 +4101,8 @@ int main(int argc, char **argv) {
         run.path = path;
         run.playing = true;
         run.home = std::move(before);
+        run.homeShip = shipNow();
+        shipBack(run.ship);
         run.ownTable = scores.Kept();
         scores.Keep(run.table); // (the game given the table it was given as this was recorded, not the player's now)
         fprintf(stderr, "replay: the player's board kept at frame %llu (%016llx)\n", static_cast<unsigned long long>(homeFrame),
@@ -4013,6 +4138,7 @@ int main(int argc, char **argv) {
                 aheadForget();
                 Archive back(replayRun.home, false);
                 board->Serialize(back);
+                shipBack(replayRun.homeShip);
                 if (scores.Any()) {
                     scores.PutOver(hw.ScoreRam(scoreBase), scoreBase);
                 }
@@ -5604,7 +5730,7 @@ int main(int argc, char **argv) {
             // (there: this is where practice begins)
             unseenFrames = 0;
             if (pointOn) {
-                hw.PointSet();
+                pointSet();
                 pointScores = gadgets.Scores();
                 attempt.clear();
                 say("PRACTICE POINT SET HERE");
@@ -5634,7 +5760,7 @@ int main(int argc, char **argv) {
             point.Clear();
         }
         if (toolsPressed & port::kPointSetBit) {
-            timed("point set", [&] { hw.PointSet(); });
+            timed("point set", pointSet);
             pointScores = gadgets.Scores();
             attempt.clear();
             replaying = false;
@@ -5645,7 +5771,7 @@ int main(int argc, char **argv) {
             if (!replaying) {
                 replay.swap(attempt);
             }
-            hw.PointBack();
+            pointBack();
             gadgets.PutScores(pointScores, true);
             attempt.clear();
             replayAt = 0;
@@ -5656,7 +5782,7 @@ int main(int argc, char **argv) {
         }
         if (toolsPressed & port::kPointBackBit) {
             if (point.IsSet()) {
-                timed("point back", [&] { hw.PointBack(); });
+                timed("point back", pointBack);
                 gadgets.PutScores(pointScores, true);
                 if (audio) {
                     SDL_ClearAudioStream(audio);
@@ -5676,7 +5802,7 @@ int main(int argc, char **argv) {
         if (rewinding) {
             if (rewindHeld++ % 2 == 0) {
                 bool went = false;
-                timed("step back", [&] { went = hw.TimelineStepBack(); });
+                timed("step back", [&] { went = momentBack(); });
                 rewoundMoments += went && rewindHeld > 1;
             }
             char words[48];
@@ -5845,12 +5971,13 @@ int main(int argc, char **argv) {
             } else if (pressed & 0x04) {
                 // (back through rewind's moments, kept while one plays; past them, from the replay's start, run on unseen)
                 const uint64_t to = board->frame > replayRun.start + jump ? board->frame - jump : replayRun.start;
-                while (board->frame > to && hw.TimelineStepBack()) {
+                while (board->frame > to && momentBack()) {
                 }
                 if (board->frame > to) {
                     std::vector<uint8_t> state = replayRun.state;
                     Archive ar(state, false);
                     board->Serialize(ar);
+                    shipBack(replayRun.ship);
                     hw.AfterLoad();
                     hw.ToolsLost();
                     aheadForget();
@@ -5915,13 +6042,10 @@ int main(int argc, char **argv) {
                 noteFrames = 2;
             }
         }
-        touchDirectLet = !replayRun.recording; // (a replay keeps the controls read, not where the ship was put)
-        touch.Direct(touchDirectOn() && touchDirectLet);
-        controls.forced = unseen         ? unseenControls.held
-                          : replaying    ? replay[replayAt++].held
-                          : replayFrame  ? replayRun.frames[board->frame - replayRun.start].held
-                          : booting      ? bootControls
-                                         : nullptr;
+        const FrameControls *replayed = replaying     ? &replay[replayAt++]
+                                        : replayFrame ? &replayRun.frames[board->frame - replayRun.start]
+                                                      : nullptr;
+        controls.forced = unseen ? unseenControls.held : replayed ? replayed->held : booting ? bootControls : nullptr;
         if (replaying) {
             note = "REPLAY";
             noteFrames = 2;
@@ -5942,6 +6066,7 @@ int main(int argc, char **argv) {
             hw.NetDrop(0);
             controls.forced = before;
         }
+        controls.forcedAsks = replayed && !unseen ? &replayed->asks : nullptr;
         if (earlyRun) {
             hw.EarlyKeep();
             early.attemptSize = attempt.size();
@@ -5949,6 +6074,7 @@ int main(int argc, char **argv) {
             early.pending = true;
         }
         controls.readThisFrame = false;
+        controls.asks.count = 0;
         beforeFrame();
         const uint64_t boardFrom = SDL_GetTicksNS();
         hw.BeforeFrame();
@@ -5977,7 +6103,7 @@ int main(int argc, char **argv) {
             fprintf(states, "%llu %016llx\n", static_cast<unsigned long long>(f), static_cast<unsigned long long>(h));
         }
         if (point.IsSet() && attempt.size() < 60 * 60 * 30) {
-            attempt.push_back({{board->inputs[0], board->inputs[1], board->system}});
+            attempt.push_back({{board->inputs[0], board->inputs[1], board->system}, controls.asks});
         }
         if (replayRun.recording && !netOn && !frameTaken) {
             // (taken back by rewind or the practice point: what came after is no longer what led here)
@@ -5987,7 +6113,7 @@ int main(int argc, char **argv) {
             } else {
                 replayRun.frames.resize(std::min<uint64_t>(at, replayRun.frames.size()));
                 if (at == replayRun.frames.size()) {
-                    replayRun.frames.push_back({{board->inputs[0], board->inputs[1], board->system}});
+                    replayRun.frames.push_back({{board->inputs[0], board->inputs[1], board->system}, controls.asks});
                 } else {
                     replayStop(false); // (a frame missed: the replay is what it was before it)
                 }
@@ -6023,7 +6149,14 @@ int main(int argc, char **argv) {
         hw.CheckFrame(frameCount);
         if (!netOn && !frameTaken && !controls.readThisFrame) {
             controls.Read(); // (a frame in which the game read nothing: the switches still follow the host)
+            // (and the ship may have been put: kept with this frame, after which a replay asks it too)
+            for (auto [kept, on] : {std::pair{&attempt, point.IsSet()}, std::pair{&replayRun.frames, replayRun.recording}}) {
+                if (on && !kept->empty() && controls.asks.count) {
+                    kept->back().asks = controls.asks;
+                }
+            }
         }
+        controls.forcedAsks = nullptr;
         if (!netOn && !frameTaken && ThisGame().afterFrame) {
             ThisGame().afterFrame(*board, features);
         }
@@ -6091,6 +6224,7 @@ int main(int argc, char **argv) {
         }
         bool aheadBegun = false;
         size_t aheadSound = 0; // (the sound before the frames ahead: theirs is never heard)
+        std::vector<uint8_t> aheadShip; // (what the game kept of the ship put, before them)
         if (keepAhead) {
             // (the frames ahead run as the game's own, each kept before it is run, and the board left at the last:
             // aheadKept. Those still ahead from the last frame are kept as they are: their controls are these)
@@ -6102,6 +6236,7 @@ int main(int argc, char **argv) {
             if (!netOn || net->ShownFrame(netShown)) {
                 aheadSound = hw.Sound().size();
                 hw.BeginAhead();
+                aheadShip = shipNow();
                 aheadBegun = true;
                 for (int i = 0; i < ahead; i++) {
                     uint32_t forcedNet[3];
@@ -6352,6 +6487,7 @@ int main(int argc, char **argv) {
         }
         if (aheadBegun) {
             hw.EndAhead();
+            shipBack(std::move(aheadShip));
             if (hw.Sound().size() > aheadSound) {
                 hw.Sound().resize(aheadSound);
             }
@@ -6390,7 +6526,7 @@ int main(int argc, char **argv) {
         boardCountSeen = boardTime.count;
         // (a moment of the timeline is kept once the frame is on show, so keeping it never holds the picture up)
         if ((rewindOn || replayRun.playing) && !rewinding && (!timeline.Begun() || timeline.Frames() >= kMomentFrames)) {
-            timed("keep", [&] { hw.TimelineKeep(); });
+            timed("keep", momentKeep);
         }
 
         if (audio && hw.SampleRate() != audioRate) {
@@ -6708,10 +6844,10 @@ int main(int argc, char **argv) {
                                     controls.forced = forcedWas;
                                     hw.Sound().resize(soundBefore);
                                     if (attempt.size() > early.attemptSize) {
-                                        attempt.back() = {{players[0], players[1], players[2]}};
+                                        attempt.back() = {{players[0], players[1], players[2]}, {}};
                                     }
                                     if (replayRun.recording && replayRun.frames.size() > early.replaySize) {
-                                        replayRun.frames.back() = {{players[0], players[1], players[2]}};
+                                        replayRun.frames.back() = {{players[0], players[1], players[2]}, {}};
                                     }
                                 }
                                 bool amendAheadBegun = false;

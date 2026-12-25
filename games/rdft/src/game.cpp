@@ -292,6 +292,7 @@ const Game &ThisGame() {
             board.cpu.SetHook(kCameraWent, CameraWent, &board);
         };
         g.moveShip = MoveShip;
+        g.shipKept = [](Archive &ar) { ar.Pod(g_cameraPutIn); };
         g.shipAt = ShipAt;
         return g;
     }();

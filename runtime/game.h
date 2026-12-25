@@ -8,6 +8,7 @@
 #include "../recomp-common/menu.h"
 #include "../recomp-common/settings.h"
 #include "own_shader.h"
+#include "state.h"
 
 #include <cstdint>
 #include <string>
@@ -99,6 +100,10 @@ struct Game {
     // within where the game's own steering takes the ship, and given back so; with `put` false only that, the ship
     // left where it is. False: not now (no ship the player's: one lost and falling, the title)
     bool (*moveShip)(Board &board, float &x, float &y, bool put) = nullptr;
+    // What moveShip and the port's part in the game's own step after it keep from one frame to the next, outside the
+    // board (none: nothing): written or read, kept and put back beside the board (a replay's start, rewind, the practice
+    // point), so that the game goes on from there as it did
+    void (*shipKept)(Archive &ar) = nullptr;
     // Player 1's ship's place as moveShip takes it: the middle of its box as hitBoxes gives it, but not rounded to the
     // whole pixels a game may test boxes in, so that following the finger 1:1 knows exactly where the ship went (none:
     // hitBoxes'). False: no ship of player 1's in the boxes

@@ -75,6 +75,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Replays with Touch movement 1:1** (Android): a replay can be recorded with it on, and plays exactly as it was; so does
+  the practice point's replay of the last attempt. It was let go while one was recorded, as a replay kept only the
+  controls and not where the ship was put. Such a replay is of a new format, not played by a build before this one;
+  replays recorded before play as ever.
 - **Battle Garegga's tinted bullets** cost less each frame: their shades now come from a table of the 256 brightness
   values instead of a power worked out for each of the 2,048 palette entries; the picture is the same.
 - **A loading screen** while the game is run unseen to where something begins (the title, a stage, a boss, a training
