@@ -494,13 +494,15 @@ const std::vector<recomp::FeatureInfo> &AllFeatures() {
         }
 #ifdef __ANDROID__
         // (Auto shot's, port/touch.h: for a game whose first button is its shot (or its shot one way: Deathsmiles' Shot
-        // left), with a bomb: the button named Bomb, wherever it is, or the one game.cfg's touch_auto_shot_bomb names, as
-        // ESP Ra.De.'s Guard barrier; or the big button pressing the first two together, touch_auto_shot_both, Sol
-        // Divide's Magic)
+        // left; or that says what is fired: touch_auto_shot_fires), with a bomb: the button named Bomb, wherever it is,
+        // or the one game.cfg's touch_auto_shot_bomb names, as ESP Ra.De.'s Guard barrier; or the big button pressing
+        // the first two together, touch_auto_shot_both, Sol Divide's Magic)
         const std::string buttons = "|" + GameConfigValue("buttons") + "|";
         const bool bomb = buttons.find("|Bomb|") != std::string::npos || !GameConfigValue("touch_auto_shot_bomb").empty() ||
                           !GameConfigValue("touch_auto_shot_both").empty();
-        if (ThisGame().hitBoxes && (buttons.rfind("|Shot|", 0) == 0 || buttons.rfind("|Shot left|", 0) == 0) && bomb) {
+        const bool shot = buttons.rfind("|Shot|", 0) == 0 || buttons.rfind("|Shot left|", 0) == 0 ||
+                          !GameConfigValue("touch_auto_shot_fires").empty();
+        if (ThisGame().hitBoxes && shot && bomb) {
             list.push_back({"touch_profile", "Controls", "Touch profile",
                             "Arcade uses Touch movement and the game's buttons. Auto shot follows your finger and fires "
                             "while your ship is in play. Tap FOCUS for held Shot, then RAPID to switch back. FOCUS and "
