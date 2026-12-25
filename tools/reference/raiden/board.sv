@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // The two CPU boards and the shared RAM of rmonic79's Arcade-Raiden_MiSTer, as its Raiden.sv joins them, for a run in
-// simulation (sim.cpp, run.sh). Not here: the picture's side, and the Z80 (T80 is VHDL): the sound link is the harness's.
+// simulation (sim.cpp). Not here: the picture's side, and the Z80 (T80 is VHDL): the sound link is the harness's.
 // The blank is the harness's too, so that both sides have it on the same clock. The ROMs answer in one clock.
 module board (
     input  wire        clk,

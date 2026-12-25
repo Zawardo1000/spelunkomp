@@ -5,7 +5,7 @@
 //   sim PROGRAM Z80ROM SAMPLES CONTROLS FRAMES RAMLOG MESSAGES
 // PROGRAM: the runner's --dump-program (both programs, unscrambled). CONTROLS: its --controls-log (a line a frame: player 1,
 // player 2, the coins, the switches, as the board reads them, in hex). RAMLOG: the 64 KB as `ram` lays it out, as each frame ends (its --ram-log).
-// MESSAGES: each write to the shared RAM's first 16 bytes (its --messages-log).
+// MESSAGES: each write to the shared RAM's first 16 bytes (compare.py).
 #include "Vboard.h"
 #include "Vboard__Dpi.h"
 #include "svdpi.h"
