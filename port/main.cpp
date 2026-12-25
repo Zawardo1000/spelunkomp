@@ -6461,7 +6461,7 @@ int main(int argc, char **argv) {
             if (wantsVram && !fromVram) {
                 fprintf(stderr, "side art: %s wants VRAM that is not there (a CV1000's alone)\n", it->second->file.c_str());
             } else if (wantsLayers && !fromLayers) {
-                fprintf(stderr, "side art: %s wants layers this board does not draw apart (a PGM's alone)\n", it->second->file.c_str());
+                fprintf(stderr, "side art: %s wants layers this board does not draw apart (a PGM's, and Seibu's V30 boards')\n", it->second->file.c_str());
             } else if (fromLayers ? port::SaveSideArt(sideArtOut, *it->second, art, artW, artH) : (fromVram ? port::SaveSideArt(sideArtOut, whole, art, artW, artH) : port::SaveSideArt(sideArtOut, *it->second, turned, turnedW, turnedH))) {
                 sideArtSaved++;
             } else {

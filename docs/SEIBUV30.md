@@ -54,6 +54,9 @@ more or less.
 - **Out of harm**: the sub CPU's two tests of a ship passed over; what it picks up is another test.
 - **Bombs and ships never run out**, **Hit boxes** (the sub CPU's lists as it tests them, every other frame) and the
   score by stage.
+- **Scores kept**: the two rankings (one player's and two's) from one launch to the next (`score_table`, runtime/score_table.h).
+- **Side art**: the title, and the Hall of Aces' fighter without the ranking over it (`layers`: port/hw_seibuv30.h's LayerArt).
+- **Touch movement 1:1** (Android).
 
 ## What is not done
 
