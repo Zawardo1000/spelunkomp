@@ -15,11 +15,14 @@
 //   --trace-pc N   the two CPUs' program counters each N frames
 //   --dump-program FILE   the main CPU's program, unscrambled, and the sub CPU's after it (for a disassembler)
 //   --state-out FILE   the board's state at the end
+//   --scores FILE   the rankings kept, as the saves folder keeps them (scores.bin, runtime/score_table.h): put back where
+//                   the file is there, written as the game makes new ones
 //   environment SPELUNK_BREAK=PC,... and SPELUNK_BREAK_SUB (hex)   prints a CPU's registers each time it is there
 //   environment SPELUNK_WATCH=LO-HI (hex, RAM addresses)   prints each write there with the frame, the CPU, its pc and the value
 #include "../machine/board.h"
 #include "../runtime/game.h"
 #include "../runtime/romset.h"
+#include "../runtime/score_table.h"
 #include "png_write.h"
 
 #include <algorithm>
@@ -109,7 +112,7 @@ int main(int argc, char **argv) {
     uint64_t ramEvery = 1;
     uint64_t autoSeed = 1, autoFrom = 0, autoLeft = 0;
     uint32_t autoStick = 0;
-    std::string stateOut, programOut, ramLog;
+    std::string stateOut, programOut, ramLog, scoresPath;
     bool rawShots = false;
     std::map<uint64_t, std::string> shots, dumps, soundDumps;
     std::vector<Held> held;
@@ -166,6 +169,8 @@ int main(int argc, char **argv) {
             programOut = next();
         } else if (a == "--state-out") {
             stateOut = next();
+        } else if (a == "--scores") {
+            scoresPath = next();
         } else if (a == "--features") {
             featureList = next();
         } else if (a == "--boxes") {
@@ -280,6 +285,24 @@ int main(int argc, char **argv) {
             p = *end ? end + 1 : end;
         }
     }
+    ScoreTable scores;
+    if (!scoresPath.empty()) {
+        if (!scores.Declare(config["score_table"], config["score_high"]) || !scores.Any()) {
+            fprintf(stderr, "game.cfg has no score_table that can be read\n");
+            return 2;
+        }
+        std::vector<uint8_t> kept;
+        if (FILE *in = fopen(scoresPath.c_str(), "rb")) {
+            for (int c = fgetc(in); c != EOF; c = fgetc(in)) {
+                kept.push_back(static_cast<uint8_t>(c));
+            }
+            fclose(in);
+            if (!scores.Read(kept)) {
+                fprintf(stderr, "%s is not this game's score table\n", scoresPath.c_str());
+                return 2;
+            }
+        }
+    }
     const int rotate = atoi(config["rotate"].c_str());
     FILE *hashes = hashLog.empty() ? nullptr : fopen(hashLog.c_str(), "w");
     FILE *ramFile = ramLog.empty() ? nullptr : fopen(ramLog.c_str(), "wb");
@@ -327,7 +350,14 @@ int main(int argc, char **argv) {
                 ThisGame().beforeFrame(*board, features);
             }
         }
+        if (scores.Any()) {
+            scores.BeforeFrame(board->ram.data(), 0);
+        }
         board->RunFrame();
+        if (scores.Any() && scores.Look(board->ram.data(), 0)) {
+            const std::vector<uint8_t> data = scores.File();
+            WriteFileBytes(scoresPath, data.data(), data.size());
+        }
         if (withGame && ThisGame().afterFrame) {
             ThisGame().afterFrame(*board, features);
         }

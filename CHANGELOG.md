@@ -14,6 +14,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Scene export on every board.** Save scene and Record clip now also work for the Psikyo, Seibu, Super Kaneko Nova
   System, SSV, Taito F2 and Toaplan games: tile layers, sprites (by priority where the board has them) and text apart,
   each layer whole also where another covers it ([docs/FEATURES.md](docs/FEATURES.md#scene-export)).
+- **Raiden, Raiden II and Raiden DX: scores kept and side art.** Their rankings are kept from one launch to the next (the
+  boards forget them at power off), and Display > Side art has their titles and fighters, drawn without the writing over them.
 - **Raiden DX** (issue #399), on Raiden II's board with its own banks and third button (a faster shot). All three missions, with
   free play, straight to the title, the board's settings, and the training features: Start at stage (each stage of Bravo and
   Charlie, the extra stage too), Straight to the boss, Out of harm, Bombs and Ships never run out, and Hit boxes. The COP's time is

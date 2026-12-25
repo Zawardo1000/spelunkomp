@@ -71,6 +71,10 @@ what Raiden DX has otherwise is after them.
   ship's usual test is passed on to it.
 - **Bombs and ships never run out**, **Hit boxes** (the lists the game gives the COP; a bullet is a single dot) and the score by
   stage.
+- **Scores kept**: every ranking (one player's and two's; in Raiden DX, those of each mission) from one launch to the next
+  (`score_table`, runtime/score_table.h).
+- **Side art**: the title and the two fighters, without the text layer (`layers`: port/hw_seibuv30.h's LayerArt).
+- **Touch movement 1:1** (Android).
 
 Raiden DX:
 
