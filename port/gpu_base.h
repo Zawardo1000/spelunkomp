@@ -8,6 +8,7 @@
 // same, and it is read back.
 #pragma once
 
+#include <atomic>
 #include <SDL3/SDL.h>
 
 #include <cstddef>
@@ -21,6 +22,17 @@ class GpuBase {
 public:
     bool Ok() const {
         return m_device != nullptr;
+    }
+    // The device is gone: the driver was reset (Windows does it to a GPU that has not answered for two seconds,
+    // whichever program had it busy), or taken away. Nothing drawn after that is shown and nothing on it can be read;
+    // every call here is then safe and does nothing, until the renderer is shut down and set up again (port/main.cpp's
+    // recoverGpu). (An atomic: the shader's thread ends a read)
+    bool DeviceLost() const {
+        return m_lost;
+    }
+    // (checks: the submits fail from now on, as a lost device's do, SPELUNKOMP_TEST_GPU_LOST_AT_FRAME)
+    void TestLose() {
+        m_testLose = true;
     }
     // The bytes of the transfer buffer that parts of textures are brought back through (the training tools' reads of
     // VRAM keep it as large as the largest: the timeline counts it in its limit)
@@ -99,10 +111,19 @@ protected:
     // present leaves a fence, and the next such submit waits for the one before, so at most about twice
     // kFramesInFlight frames are queued
     void SubmitWork(SDL_GPUCommandBuffer *cmd);
-    void WaitFence(SDL_GPUFence *fence); // (port/keep_awake.h's modes)
+    bool WaitFence(SDL_GPUFence *fence); // (port/keep_awake.h's modes); false: the wait failed, or there is no fence
+    // As WaitFence, asleep whatever the mode (the reads')
+    bool WaitAsleep(SDL_GPUFence *fence);
+    // A command buffer submitted; what failed is looked into (Failed)
+    bool Submit(SDL_GPUCommandBuffer *cmd);
+    SDL_GPUFence *SubmitFenced(SDL_GPUCommandBuffer *cmd); // (none: it failed. SDL's waits crash on one that is none)
+    // A call to the GPU failed: is the device lost? (Then said in the log, once, with SDL's reason)
+    void Failed(const char *what);
     bool AcquireSwapchain(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture **swapchain, Uint32 *w, Uint32 *h);
     // Part of a texture brought back, waiting for the GPU
     void Download(SDL_GPUTexture *texture, int x, int y, int w, int h, void *out, uint32_t bytes);
+    // (its end: the copy submitted, waited for and given. False: it could not be, `out` as it was)
+    bool FinishDownload(SDL_GPUCommandBuffer *cmd, void *out, uint32_t bytes);
     // The transfer buffer let go when it is larger than `most` bytes (Gpu::GetVram: after a read of all of VRAM, 64 MB,
     // which a save state or the timeline's beginning make only now and then, it is not kept for the small reads after)
     void ShrinkDownload(uint32_t most);
@@ -134,6 +155,7 @@ protected:
     SDL_Window *m_window = nullptr;
     bool m_vsync = false; // (SetVsync's)
     SDL_GPUDevice *m_device = nullptr;
+    std::atomic<bool> m_lost{false}; // (DeviceLost's)
     SDL_GPUTextureFormat m_swapFormat = SDL_GPU_TEXTUREFORMAT_INVALID;
     SDL_GPUSampler *m_nearest = nullptr;
     SDL_GPUShader *m_fullVertex = nullptr; // (port/shaders/full.vert: one triangle over the target)
@@ -157,6 +179,9 @@ private:
     SDL_GPUFence *m_workFence = nullptr; // (SubmitWork's, while no present comes)
     int m_workSincePresent = 0;
     bool m_aheadWork = false; // (AheadWork's)
+    bool m_testLose = false; // (TestLose's)
+    int m_failures = 0; // (Failed's: calls that failed with the device still there)
+    std::vector<uint8_t> m_sink; // (MapUpload's, with no GPU to give memory)
     uint32_t m_uploadAt = 0; // (the upload buffer's next free byte this frame; past its end: cycled at the next map)
     void EndFrame(SDL_GPUCommandBuffer *cmd);
     SDL_GPUTexture *m_picture = nullptr, *m_overlay = nullptr, *m_layer = nullptr;

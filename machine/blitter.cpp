@@ -195,7 +195,7 @@ void Blitter::Upload(uint32_t &address) {
         size_t at = static_cast<size_t>(dstY + y) * kVramWidth + dstX;
         for (uint32_t x = 0; x < dimX; x++, at++) {
             const uint16_t pen = Word(address);
-            if (rasterize && at < vram.size()) {
+            if ((rasterize || keepUploads) && at < vram.size()) {
                 vram[at] = pen;
             }
             if (native && x < nativeW && y < nativeH) {

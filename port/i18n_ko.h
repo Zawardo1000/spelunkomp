@@ -522,6 +522,8 @@ inline constexpr recomp::i18n::Entry kKorean[] = {
     {"Stage clear", "스테이지 클리어"},
     {"Player select", "플레이어 선택"},
     {"Select player", "플레이어 선택"},
+    {"GRAPHICS DRIVER RESET", "그래픽 드라이버 재설정됨"},
+    {"GRAPHICS DRIVER RESET: SOFTWARE RENDERER", "그래픽 드라이버 재설정됨: 소프트웨어 렌더러"},
     {"STATE SAVED  SLOT {}", "상태 저장  슬롯 {}"},
     {"STATE LOADED  SLOT {}", "상태 불러오기  슬롯 {}"},
     {"NO STATE IN SLOT {}", "슬롯 {}에 저장된 상태가 없습니다"},
