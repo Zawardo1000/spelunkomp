@@ -160,6 +160,67 @@ void DecryptSprites(uint8_t *src, int size) {
     }
 }
 
+// The RISE chips keep a sprite's two halves of 8 pixels one after the other: made into the SEI252's order, line by line
+void ReorderSprites(uint8_t *plane, size_t size) {
+    uint8_t line[64];
+    for (size_t at = 0; at + 64 <= size; at += 64) {
+        for (size_t j = 0; j < 16; j++) {
+            std::memcpy(line + j * 4, plane + at + j * 2, 2);
+            std::memcpy(line + j * 4 + 2, plane + at + 32 + j * 2, 2);
+        }
+        std::memcpy(plane + at, line, 64);
+    }
+}
+
+// The RISE10's (Raiden Fighters 2) and the RISE11's (Raiden Fighters Jet) sprite ROMs, following seibuspi_m.cpp closely.
+// Each table has the bit that goes to each place, the top one first; a bit's number is that of the ROMs' words one after
+// another, the last ROM's lowest
+void DecryptSpritesRise10(uint8_t *src, size_t size) {
+    static const uint8_t from[32] = {23, 13, 24, 4, 16, 12, 25, 30, 3, 5, 29, 17, 14, 22, 2, 11,
+                                     27, 6, 15, 21, 1, 28, 10, 20, 7, 31, 26, 0, 18, 9, 19, 8};
+    for (size_t at = 0; at + 1 < size; at += 2) {
+        uint8_t *a = src + at, *b = a + size, *c = b + size;
+        uint32_t high = static_cast<uint32_t>(a[0] | a[1] << 8);
+        const uint32_t raw = static_cast<uint32_t>(c[0] | c[1] << 8) | static_cast<uint32_t>(b[0] | b[1] << 8) << 16;
+        uint32_t low = 0;
+        for (int i = 0; i < 32; i++) {
+            low |= ((raw >> from[i]) & 1) << (31 - i);
+        }
+        high = CarrySum(high, 0xABCB, 0x55AA, 16) ^ 0x6699;
+        low = CarrySum(low, 0x654321D9 ^ 0x42, 0x1D463748, 32) ^ 0x0CA352A9;
+        a[0] = static_cast<uint8_t>(high >> 8);
+        a[1] = static_cast<uint8_t>(high);
+        b[0] = static_cast<uint8_t>(low >> 24);
+        b[1] = static_cast<uint8_t>(low >> 16);
+        c[0] = static_cast<uint8_t>(low >> 8);
+        c[1] = static_cast<uint8_t>(low);
+    }
+}
+
+void DecryptSpritesRise11(uint8_t *src, size_t size) {
+    // (16 to 31 the first ROM's bits, 32 to 47 the second's, 0 to 15 the third's)
+    static const uint8_t high5[24] = {32, 2, 20, 45, 9, 31, 39, 19, 5, 42, 34, 1, 25, 37, 18, 28, 27, 4, 14, 44, 3, 12, 22, 43};
+    static const uint8_t low2[24] = {15, 21, 35, 47, 26, 6, 10, 24, 13, 40, 11, 16, 38, 7, 33, 8, 41, 36, 46, 23, 0, 29, 17, 30};
+    for (size_t at = 0; at + 1 < size; at += 2) {
+        uint8_t *a = src + at, *b = a + size, *c = b + size;
+        const uint64_t raw = static_cast<uint64_t>(c[0] | c[1] << 8) | static_cast<uint64_t>(a[0] | a[1] << 8) << 16 |
+                             static_cast<uint64_t>(b[0] | b[1] << 8) << 32;
+        uint32_t high = 0, low = 0;
+        for (int i = 0; i < 24; i++) {
+            high |= static_cast<uint32_t>((raw >> high5[i]) & 1) << (23 - i);
+            low |= static_cast<uint32_t>((raw >> low2[i]) & 1) << (23 - i);
+        }
+        high = CarrySum(high, 0xABCB64, 0x55AADD, 32) ^ 0xAB6A4C;
+        low = CarrySum(low, static_cast<uint32_t>(at / 2), 0xD6375B, 24) ^ 0x8BF23B;
+        a[0] = static_cast<uint8_t>(high >> 16);
+        a[1] = static_cast<uint8_t>(high >> 8);
+        b[0] = static_cast<uint8_t>(high);
+        b[1] = static_cast<uint8_t>(low >> 16);
+        c[0] = static_cast<uint8_t>(low >> 8);
+        c[1] = static_cast<uint8_t>(low);
+    }
+}
+
 } // namespace
 
 void SeibuSpi::Decode() {
@@ -180,7 +241,17 @@ void SeibuSpi::Decode() {
             p[2] = static_cast<uint8_t>(w);
         }
     }
-    DecryptSprites(sprites.data(), 0x400000);
+    const size_t planeSize = sprites.size() / 3;
+    switch (spriteChip) {
+    case SpriteChip::Sei252: DecryptSprites(sprites.data(), static_cast<int>(planeSize)); break;
+    case SpriteChip::Rise10: DecryptSpritesRise10(sprites.data(), planeSize); break;
+    case SpriteChip::Rise11: DecryptSpritesRise11(sprites.data(), planeSize); break;
+    }
+    if (spriteChip != SpriteChip::Sei252) {
+        for (size_t t = 0; t < 3; t++) {
+            ReorderSprites(&sprites[t * planeSize], planeSize);
+        }
+    }
 
     // The pixel tables
     m_textPix.assign(4096 * 64, 31);
@@ -198,9 +269,10 @@ void SeibuSpi::Decode() {
             }
         }
     }
-    const size_t tileCount = std::min<size_t>(tiles.size() / 192, 32768);
-    m_tilePix.assign(32768 * 256, 63);
-    for (size_t t = 0; t < tileCount; t++) {
+    m_tileCount = static_cast<uint32_t>(tiles.size() / 192);
+    m_forePosition = tiles.size() <= 0x600000 ? 0x4000 : 0x8000;
+    m_tilePix.assign(static_cast<size_t>(m_tileCount) * 256, 63);
+    for (size_t t = 0; t < m_tileCount; t++) {
         for (int y = 0; y < 16; y++) {
             for (int x = 0; x < 16; x++) {
                 const uint8_t *p = &tiles[t * 192 + y * 12 + (x >> 2) * 3];
@@ -214,15 +286,16 @@ void SeibuSpi::Decode() {
             }
         }
     }
-    m_spritePix.assign(65536 * 256, 63);
-    for (size_t c = 0; c < 65536; c++) {
+    m_spriteCount = static_cast<uint32_t>(planeSize / 64);
+    m_spritePix.assign(static_cast<size_t>(m_spriteCount) * 256, 63);
+    for (size_t c = 0; c < m_spriteCount; c++) {
         for (int y = 0; y < 16; y++) {
             for (int x = 0; x < 16; x++) {
                 const size_t base = c * 64 + y * 4 + (x >> 3) * 2;
                 const int bit = x & 7;
                 uint8_t pix = 0;
                 for (int t = 0; t < 3; t++) {
-                    const uint8_t a = sprites[t * 0x400000 + base], b = sprites[t * 0x400000 + base + 1];
+                    const uint8_t a = sprites[t * planeSize + base], b = sprites[t * planeSize + base + 1];
                     pix |= static_cast<uint8_t>(((a >> bit) & 1) << (5 - 2 * t));
                     pix |= static_cast<uint8_t>(((b >> bit) & 1) << (4 - 2 * t));
                 }
@@ -245,7 +318,7 @@ void SeibuSpi::SpriteSheet(uint32_t first, uint32_t rows, std::vector<uint32_t> 
     out.assign(static_cast<size_t>(512) * 16 * rows, 0xFF000000u);
     for (uint32_t r = 0; r < rows; r++) {
         for (uint32_t c = 0; c < 32; c++) {
-            const uint32_t code = (first + r * 32 + c) & 0xFFFF;
+            const uint32_t code = (first + r * 32 + c) % m_spriteCount;
             for (int y = 0; y < 16; y++) {
                 for (int x = 0; x < 16; x++) {
                     const uint32_t v = m_spritePix[static_cast<size_t>(code) * 256 + y * 16 + x];
@@ -279,6 +352,10 @@ void SeibuSpi::DrawSprites() {
         if (code == 0) {
             continue;
         }
+        // (the sets with more than 65,536 sprites have a bit more of the number beside the place across)
+        if (m_spriteCount > 0x10000 && (word(i + 2) & 0x1000)) {
+            code |= 0x10000;
+        }
         const uint32_t w0 = word(i);
         const bool flipY = (w0 & 0x8000) != 0, flipX = (w0 & 0x0800) != 0;
         const int sizeY = ((w0 >> 12) & 7) + 1, sizeX = ((w0 >> 8) & 7) + 1;
@@ -295,7 +372,7 @@ void SeibuSpi::DrawSprites() {
             const int sx = flipX ? x + 16 * (sizeX - ax - 1) : x + 16 * ax;
             for (int ay = 0; ay < sizeY; ay++) {
                 const int sy = flipY ? y + 16 * (sizeY - ay - 1) : y + 16 * ay;
-                const uint8_t *tile = &m_spritePix[static_cast<size_t>(code++ & 0xFFFF) * 256];
+                const uint8_t *tile = &m_spritePix[static_cast<size_t>(code++ % m_spriteCount) * 256];
                 for (int py = 0; py < 16; py++) {
                     const int yy = sy + py;
                     if (yy < 0 || yy >= kHeight) {
@@ -388,9 +465,9 @@ void SeibuSpi::DrawLayer(int layer, bool opaque) {
             } else if (layer == 1) {
                 code |= 0x2000 | m_midl14;
             } else {
-                code |= 0x4000 | m_fore13 | m_fore14;
+                code |= m_forePosition | m_fore13 | m_fore14;
             }
-            const uint8_t pix = m_tilePix[static_cast<size_t>(code & 0x7FFF) * 256 + (py & 15) * 16 + (px & 15)];
+            const uint8_t pix = m_tilePix[static_cast<size_t>(code < m_tileCount ? code : code % m_tileCount) * 256 + (py & 15) * 16 + (px & 15)];
             if (pix != 63 || opaque) {
                 Blend(m_picture[static_cast<size_t>(y) * kWidth + x], 4096 + (((t >> 13) & 7) + colourBase) * 64 + pix);
                 // (the scene's: a solid draw's clear pen apart, and nothing else of one that is drawn again over the sprites)

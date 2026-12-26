@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <sstream>
 #include <utility>
 
@@ -23,26 +24,121 @@ namespace spelunk {
 using namespace romset;
 
 // The sound flash as the game's own first start leaves it, made straight from the set: the program's last four bytes
-// (the region and the game's mark), then the PCM ROM up to its unused end, then the small ROM. The game takes 17,000
-// frames to write the same bytes. Empty unless it has the checksum in game.cfg, of the flash the game's update wrote.
-static std::vector<uint8_t> FilledFlash(const std::vector<uint8_t> &program, const std::vector<uint8_t> &pcm,
-                                        const std::vector<uint8_t> &small, const std::string &crc) {
-    constexpr size_t kSize = 0x200000;
-    if (crc.empty() || program.size() < kSize || pcm.size() < 4) {
+// (the region and the game's mark), then the samples. The game takes 17,000 frames to write the same bytes. Empty
+// unless it has the checksum in game.cfg, of the flash the game's update wrote.
+constexpr size_t kFlashSize = 0x200000;
+
+static std::vector<uint8_t> CheckedFlash(const SeibuSpi &board, std::vector<uint8_t> samples, const std::string &crc) {
+    samples.resize(kFlashSize, 0xFF);
+    std::copy_n(board.program.begin() + kFlashSize - 4, 4, samples.begin());
+    if (crc.empty() || crc32(0, samples.data(), static_cast<uInt>(samples.size())) != std::strtoul(crc.c_str(), nullptr, 16)) {
         return {};
     }
+    return samples;
+}
+
+// Raiden Fighters': the PCM ROM up to its unused end, then the small ROM
+static std::vector<uint8_t> JoinedSamples(const std::vector<uint8_t> &pcm, const std::vector<uint8_t> &small) {
     size_t end = pcm.size();
     while (end > 0 && pcm[end - 1] == 0xFF) {
         end--;
     }
     std::vector<uint8_t> image(pcm.begin(), pcm.begin() + static_cast<std::ptrdiff_t>(end));
     image.insert(image.end(), small.begin(), small.end());
-    image.resize(kSize, 0xFF);
-    std::copy_n(program.begin() + kSize - 4, 4, image.begin());
-    if (crc32(0, image.data(), static_cast<uInt>(image.size())) != std::strtoul(crc.c_str(), nullptr, 16)) {
-        return {};
-    }
     return image;
+}
+
+// The later games': the parts in a list of the program's own (at `list`: 12 bytes each, the place, the length, how the
+// bytes lie in the 386's map (0: one in four, 1: two in four, 2: all) and whether they are as they are; -1 ends it). A part
+// that is not is packed: blocks of byte pairs, each byte that stands for two in a table before its block, and the bytes
+// that come out each added to the one before (Raiden Fighters 2's routine at 0x2A1D20). Empty if the list makes no sense
+static std::vector<uint8_t> ListedSamples(SeibuSpi &board, uint32_t list) {
+    std::vector<uint8_t> image(4, 0);
+    for (int part = 0; part < 8; part++, list += 12) {
+        uint32_t at = board.Read32(list);
+        if (at == 0xFFFFFFFFu) {
+            return image;
+        }
+        const uint32_t length = board.Read32(list + 4);
+        const uint8_t lie = board.Read8(list + 8);
+        const bool plain = board.Read8(list + 9) != 0;
+        if (at < 0xA00000 || at >= 0x1400000 || length > kFlashSize) {
+            return {};
+        }
+        auto next = [&]() {
+            const uint8_t v = board.Read8(at++);
+            if (lie == 0) {
+                at += 3;
+            } else if (lie == 1 && !(at & 1)) {
+                at += 2;
+            }
+            if (!(at & 0x1FFFFF)) {
+                at += 0x200000; // (the PCM ROM's second half is 4 MB on)
+            }
+            return v;
+        };
+        const size_t end = image.size() + length;
+        if (end > kFlashSize) {
+            return {};
+        }
+        if (plain) {
+            while (image.size() < end) {
+                image.push_back(next());
+            }
+            continue;
+        }
+        uint32_t blocks = next();
+        blocks |= static_cast<uint32_t>(next()) << 8;
+        uint8_t sum = 0;
+        for (; blocks; blocks--) {
+            uint8_t first[256], second[256];
+            for (int i = 0; i < 256; i++) {
+                first[i] = second[i] = static_cast<uint8_t>(i);
+            }
+            for (int c = 0; c < 256;) {
+                int run = next();
+                if (run & 0x80) {
+                    c += run - 0x7F;
+                    run = 0;
+                }
+                for (; run >= 0 && c < 256; run--, c++) {
+                    first[c] = next();
+                    if (first[c] != c) {
+                        second[c] = next();
+                    }
+                }
+            }
+            uint32_t size = static_cast<uint32_t>(next()) << 8;
+            size |= next();
+            uint8_t waiting[256];
+            size_t held = 0;
+            while (held || size) {
+                uint8_t v = 0;
+                if (held) {
+                    v = waiting[--held];
+                } else {
+                    size--;
+                    v = next();
+                }
+                while (first[v] != v) {
+                    if (held == sizeof waiting) {
+                        return {};
+                    }
+                    waiting[held++] = second[v];
+                    v = first[v];
+                }
+                sum = static_cast<uint8_t>(sum + v);
+                if (image.size() == end) {
+                    return {};
+                }
+                image.push_back(sum);
+            }
+        }
+        if (image.size() != end) {
+            return {};
+        }
+    }
+    return {};
 }
 
 bool LoadSet(const std::string &where, const GameConfig &config, SeibuSpi &board, std::string &error) {
@@ -81,7 +177,10 @@ bool LoadSet(const std::string &where, const GameConfig &config, SeibuSpi &board
             return true;
         };
         std::vector<std::vector<uint8_t>> prog, chars, tiles, sprites, pcm, pcm2, flash;
-        if (!files("program", 4, prog) || !files("chars", 3, chars) || !files("tiles", 4, tiles) || !files("sprites", 3, sprites) ||
+        // (the sprites' planes are a ROM each, or two one after the other)
+        std::istringstream spriteList(value("sprites"));
+        const size_t spriteRoms = static_cast<size_t>(std::distance(std::istream_iterator<std::string>(spriteList), {}));
+        if (!files("program", 4, prog) || !files("chars", 3, chars) || !files("tiles", 4, tiles) || !files("sprites", spriteRoms == 6 ? 6 : 3, sprites) ||
             !files("sound", 1, pcm) || !files("sound2", 1, pcm2) || !files("flash", 1, flash)) {
             continue;
         }
@@ -97,10 +196,12 @@ bool LoadSet(const std::string &where, const GameConfig &config, SeibuSpi &board
                 board.chars[n * 3 + f] = chars[f][n];
             }
         }
-        std::fill(board.tiles.begin(), board.tiles.end(), 0xFF);
+        // (the second half's place is the end of the first; Raiden Fighters Jet's second half is half the size)
+        const size_t firstHalf = tiles[0].size() / 2 * 3;
+        board.tiles.assign(firstHalf + tiles[2].size() / 2 * 3, 0xFF);
         for (size_t half = 0; half < 2; half++) {
             const auto &words = tiles[half * 2], &planes = tiles[half * 2 + 1];
-            const size_t at = half * 0x300000;
+            const size_t at = half * firstHalf;
             for (size_t n = 0; n + 1 < words.size() && at + (n / 2) * 3 + 2 < board.tiles.size(); n += 2) {
                 board.tiles[at + (n / 2) * 3 + 0] = words[n + 1];
                 board.tiles[at + (n / 2) * 3 + 1] = words[n];
@@ -109,12 +210,21 @@ bool LoadSet(const std::string &where, const GameConfig &config, SeibuSpi &board
                 board.tiles[at + n * 3 + 2] = planes[n];
             }
         }
-        std::fill(board.sprites.begin(), board.sprites.end(), 0);
-        for (size_t f = 0; f < 3; f++) {
-            for (size_t n = 0; n < sprites[f].size() && f * 0x400000 + n < board.sprites.size(); n++) {
-                board.sprites[f * 0x400000 + n] = sprites[f][n];
+        board.sprites.clear();
+        for (const std::vector<uint8_t> &rom : sprites) {
+            board.sprites.insert(board.sprites.end(), rom.begin(), rom.end());
+        }
+        // (the board's own keys are Raiden Fighters' and the SEI252's)
+        if (const std::string keys = value("tile_keys"); !keys.empty()) {
+            std::istringstream list(keys);
+            for (uint32_t &key : board.tileKeys) {
+                list >> std::hex >> key;
             }
         }
+        const std::string chip = value("sprite_chip");
+        board.spriteChip = chip == "rise10"   ? SeibuSpi::SpriteChip::Rise10
+                           : chip == "rise11" ? SeibuSpi::SpriteChip::Rise11
+                                              : SeibuSpi::SpriteChip::Sei252;
         std::fill(board.pcm.begin(), board.pcm.end(), 0);
         {
             const auto &d = pcm[0];
@@ -134,9 +244,13 @@ bool LoadSet(const std::string &where, const GameConfig &config, SeibuSpi &board
                 board.pcm[0x800000 + n * 4] = pcm2[0][n];
             }
         }
+        board.setRegion = board.Region();
         board.sound.LoadFlash0(flash[0]);
         // (with no image, SeibuSpi::EnsureFlash runs the game's own update)
-        if (const auto image = FilledFlash(board.program, pcm[0], pcm2[0], value("flash_filled")); !image.empty()) {
+        const std::string list = value("flash_list");
+        const auto samples = list.empty() ? JoinedSamples(pcm[0], pcm2[0])
+                                          : ListedSamples(board, static_cast<uint32_t>(std::strtoul(list.c_str(), nullptr, 16)));
+        if (const auto image = CheckedFlash(board, samples, value("flash_filled")); !image.empty()) {
             board.PutFlashImage(image);
         }
         board.Decode();

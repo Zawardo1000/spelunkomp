@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // Raiden Fighters: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
+#include "../../../runtime/seibuspi_region.h"
 #include "../../../runtime/shmup.h"
 #include "rdft.h"
 
@@ -281,10 +282,13 @@ const Game &ThisGame() {
             return playing(board) && stage < kStagesPerLoop && loop < 2 ? loop * kStagesPerLoop + stage : -1;
         };
         g.stageNames = f.stages;
+        static const size_t regionAt = g.features.size();
+        g.features.push_back(seibuspi::RegionFeature());
         static void (*const before)(Board &, const std::vector<int> &) = g.beforeFrame;
         g.beforeFrame = [](Board &board, const std::vector<int> &values) {
             before(board, values);
             FreePlay(board, values[0] != 0);
+            seibuspi::PutRegion(board, values[regionAt]);
         };
         static void (*const install)(Board &) = g.start;
         g.start = [](Board &board) {
