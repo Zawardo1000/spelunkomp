@@ -84,7 +84,6 @@ void SeibuSpi::Reset() {
     m_ds.offset = m_ds.endOffset = m_ds.a1 = m_ds.a2 = 0;
     m_irqPending = 0;
     m_fore13 = m_fore14 = m_midl14 = m_back14 = 0;
-    std::fill(std::begin(m_alpha), std::end(m_alpha), false);
     sound.coins = 0;
     sound.Reset();
     cpu.Reset();
@@ -359,7 +358,23 @@ void SeibuSpi::RegWrite(uint32_t a, uint32_t value, uint32_t mask) {
     case 0x53C:
     case 0x600:
         return;
+    case 0x54C: // (the RISE chips' sprite key: the ROMs are unscrambled as the set is loaded)
+        if (spriteChip == SpriteChip::Sei252) {
+            toRam(mask);
+        }
+        return;
+    case 0x560:
+        if (spriteChip != SpriteChip::Sei252 && (mask & 0xFFFF0000u)) {
+            SpriteDma();
+            mask &= 0xFFFFu;
+        }
+        toRam(mask);
+        return;
     case 0x50C:
+        if (spriteChip != SpriteChip::Sei252) {
+            toRam(mask);
+            return;
+        }
         if (mask & 0xFFFF0000u) {
             SpriteDma();
         }

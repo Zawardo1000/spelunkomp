@@ -7,6 +7,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Raiden Fighters 2 and Raiden Fighters Jet**, on Raiden Fighters' board ([docs/SEIBUSPI.md](docs/SEIBUSPI.md)): with free play,
+  straight to the title, start at any stage or its boss (in Jet any of its levels, whichever course it is on), hit boxes, score by
+  stage, touch movement 1:1, side art and online play.
+- **Region in the three Raiden Fighters games** (the Board page): the game as it was sold in any of its 22 regions, Japan, the USA
+  and Taiwan among them, from the one ROM set.
 - **Nostradamus**, on a new board, Face's LINDA ([docs/LINDA.md](docs/LINDA.md)): with free play, the board's settings, start at
   any stage or its boss, hit boxes, touch movement 1:1 and online play. No board of its kind has been measured: it runs at
   the 60 Hz MAME has it at.
@@ -38,6 +43,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Raiden Fighters' see-through layers**: what the game draws half through was left out, the mission map's land among it.
 - **A graphics driver reset no longer ends the game.** Windows resets a graphics card that has not answered for two seconds,
   and the game then crashed (reported in Deathsmiles Mega Black Label's swamp) or, with Processor between frames on Full,
   could freeze. It now sets its renderer up again and goes on, a frame or two lost and a line on the screen saying so; at a
