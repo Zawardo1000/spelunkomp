@@ -27,7 +27,7 @@ inline constexpr Region kRegions[] = {
 };
 
 inline recomp::FeatureInfo RegionFeature() {
-    recomp::FeatureInfo f{"board_region", "Board", "Region",
+    recomp::FeatureInfo f{"seibu_region", "Board", "Region",
                           "The region the game is sold in: its licensee, its warning and its own differences. As the set is: "
                           "the ROM set's. Taken as the board starts (and at Reset). Online, the host's.",
                           recomp::kFeatureOwn, {"As the set is"}};
