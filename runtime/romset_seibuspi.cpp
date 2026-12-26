@@ -51,8 +51,10 @@ static std::vector<uint8_t> JoinedSamples(const std::vector<uint8_t> &pcm, const
 // The later games': the parts in a list of the program's own (at `list`: 12 bytes each, the place, the length, how the
 // bytes lie in the 386's map (0: one in four, 1: two in four, 2: all) and whether they are as they are; -1 ends it). A part
 // that is not is packed: blocks of byte pairs, each byte that stands for two in a table before its block, and the bytes
-// that come out each added to the one before (Raiden Fighters 2's routine at 0x2A1D20). Empty if the list makes no sense
-static std::vector<uint8_t> ListedSamples(SeibuSpi &board, uint32_t list) {
+// that come out each added to the one before (Raiden Fighters 2's routine at 0x2A1D20). Empty if the list makes no sense.
+// Viper Phase 1's list (`steps`) has the step from a byte to the next as its third word instead, and all its parts packed: one
+// in the PCM ROM, one in the program (its routine at 0x26417C)
+static std::vector<uint8_t> ListedSamples(SeibuSpi &board, uint32_t list, bool steps) {
     std::vector<uint8_t> image(4, 0);
     for (int part = 0; part < 8; part++, list += 12) {
         uint32_t at = board.Read32(list);
@@ -60,9 +62,9 @@ static std::vector<uint8_t> ListedSamples(SeibuSpi &board, uint32_t list) {
             return image;
         }
         const uint32_t length = board.Read32(list + 4);
-        const uint8_t lie = board.Read8(list + 8);
-        const bool plain = board.Read8(list + 9) != 0;
-        if (at < 0xA00000 || at >= 0x1400000 || length > kFlashSize) {
+        const uint8_t lie = steps ? (board.Read8(list + 8) == 4 ? 0 : 2) : board.Read8(list + 8);
+        const bool plain = !steps && board.Read8(list + 9) != 0;
+        if (at < (steps ? 0x200000u : 0xA00000u) || at >= 0x1400000 || length > kFlashSize) {
             return {};
         }
         auto next = [&]() {
@@ -72,7 +74,7 @@ static std::vector<uint8_t> ListedSamples(SeibuSpi &board, uint32_t list) {
             } else if (lie == 1 && !(at & 1)) {
                 at += 2;
             }
-            if (!(at & 0x1FFFFF)) {
+            if (at > 0x400000 && !(at & 0x1FFFFF)) {
                 at += 0x200000; // (the PCM ROM's second half is 4 MB on)
             }
             return v;
@@ -179,9 +181,12 @@ bool LoadSet(const std::string &where, const GameConfig &config, SeibuSpi &board
         std::vector<std::vector<uint8_t>> prog, chars, tiles, sprites, pcm, pcm2, flash;
         // (the sprites' planes are a ROM each, or two one after the other)
         std::istringstream spriteList(value("sprites"));
+        // (the text's planes are a ROM each, or Viper Phase 1's two: one of 16-bit words, one of bytes)
+        std::istringstream charsList(value("chars"));
+        const size_t charsRoms = static_cast<size_t>(std::distance(std::istream_iterator<std::string>(charsList), {}));
         const size_t spriteRoms = static_cast<size_t>(std::distance(std::istream_iterator<std::string>(spriteList), {}));
-        if (!files("program", 4, prog) || !files("chars", 3, chars) || !files("tiles", 4, tiles) || !files("sprites", spriteRoms == 6 ? 6 : 3, sprites) ||
-            !files("sound", 1, pcm) || !files("sound2", 1, pcm2) || !files("flash", 1, flash)) {
+        if (!files("program", 4, prog) || !files("chars", charsRoms == 2 ? 2 : 3, chars) || !files("tiles", 4, tiles) || !files("sprites", spriteRoms == 6 ? 6 : 3, sprites) ||
+            !files("sound", 1, pcm) || !files("sound2", value("sound2").empty() ? 0 : 1, pcm2) || !files("flash", 1, flash)) {
             continue;
         }
         std::fill(board.program.begin(), board.program.end(), 0);
@@ -191,7 +196,16 @@ bool LoadSet(const std::string &where, const GameConfig &config, SeibuSpi &board
             }
         }
         std::fill(board.chars.begin(), board.chars.end(), 0xFF);
-        for (size_t f = 0; f < 3; f++) {
+        if (chars.size() == 2) {
+            for (size_t n = 0; n + 1 < chars[0].size() && n / 2 * 3 + 1 < board.chars.size(); n += 2) {
+                board.chars[n / 2 * 3] = chars[0][n + 1];
+                board.chars[n / 2 * 3 + 1] = chars[0][n];
+            }
+            for (size_t n = 0; n < chars[1].size() && n * 3 + 2 < board.chars.size(); n++) {
+                board.chars[n * 3 + 2] = chars[1][n];
+            }
+        }
+        for (size_t f = 0; f < 3 && chars.size() == 3; f++) {
             for (size_t n = 0; n < chars[f].size() && n * 3 + f < board.chars.size(); n++) {
                 board.chars[n * 3 + f] = chars[f][n];
             }
@@ -229,7 +243,12 @@ bool LoadSet(const std::string &where, const GameConfig &config, SeibuSpi &board
         {
             const auto &d = pcm[0];
             const size_t half = d.size() / 2;
-            for (size_t n = 0; n + 1 < half; n += 2) { // (the first half, then the second at 4 MB)
+            const bool bytes = value("sound_lie") == "bytes"; // (Viper Phase 1's: a byte of each 32-bit word)
+            for (size_t n = 0; bytes && n < half && 0x400000 + n * 4 < board.pcm.size(); n++) {
+                board.pcm[n * 4] = d[n];
+                board.pcm[0x400000 + n * 4] = d[half + n];
+            }
+            for (size_t n = 0; !bytes && n + 1 < half; n += 2) { // (the first half, then the second at 4 MB)
                 const size_t w = n / 2;
                 if (w * 4 + 1 < board.pcm.size()) {
                     board.pcm[w * 4] = d[n];
@@ -240,7 +259,7 @@ bool LoadSet(const std::string &where, const GameConfig &config, SeibuSpi &board
                     board.pcm[0x400000 + w * 4 + 1] = d[half + n + 1];
                 }
             }
-            for (size_t n = 0; n < pcm2[0].size() && 0x800000 + n * 4 < board.pcm.size(); n++) {
+            for (size_t n = 0; !pcm2.empty() && n < pcm2[0].size() && 0x800000 + n * 4 < board.pcm.size(); n++) {
                 board.pcm[0x800000 + n * 4] = pcm2[0][n];
             }
         }
@@ -248,8 +267,8 @@ bool LoadSet(const std::string &where, const GameConfig &config, SeibuSpi &board
         board.sound.LoadFlash0(flash[0]);
         // (with no image, SeibuSpi::EnsureFlash runs the game's own update)
         const std::string list = value("flash_list");
-        const auto samples = list.empty() ? JoinedSamples(pcm[0], pcm2[0])
-                                          : ListedSamples(board, static_cast<uint32_t>(std::strtoul(list.c_str(), nullptr, 16)));
+        const auto samples = list.empty() ? JoinedSamples(pcm[0], pcm2.empty() ? std::vector<uint8_t>() : pcm2[0])
+                                          : ListedSamples(board, static_cast<uint32_t>(std::strtoul(list.c_str(), nullptr, 16)), value("sound_lie") == "bytes");
         if (const auto image = CheckedFlash(board, samples, value("flash_filled")); !image.empty()) {
             board.PutFlashImage(image);
         }
