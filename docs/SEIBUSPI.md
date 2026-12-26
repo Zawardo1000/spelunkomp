@@ -1,7 +1,7 @@
 # Seibu's SPI board
 
-The board of Seibu Kaihatsu's later games (1995 to 1999: Raiden Fighters and its sequels and
-others): an Intel 386DX at 25 MHz with 256 KB of work RAM, a tile and sprite system on Seibu's own chips (three 16 x 16
+The board of Seibu Kaihatsu's later games (1995 to 1999: Viper Phase 1, Raiden
+Fighters and its sequels and others): an Intel 386DX at 25 MHz with 256 KB of work RAM, a tile and sprite system on Seibu's own chips (three 16 x 16
 tile layers, one 8 x 8 text layer and 16 x 16 sprites, with its tiles and sprites encrypted in the ROMs), a Z80 with a
 Yamaha YMF271 (OPX) at 16.9344 MHz for sound, and a DS2404 for the clock and the settings. The picture is 320 x 240 at
 53.99 Hz, on a monitor on its side.
@@ -10,7 +10,8 @@ Seibu SPI is a hardware family of its own: `hardware = seibuspi` in game.cfg, wi
 defines `SPELUNK_SEIBUSPI`, and `Board` is `SeibuSpi` (machine/board.h). **There is no translated code**: the 386 is
 interpreted (machine/i386.*), so a game here has no work/ folder and no translator step (the "interpreted build" of
 CMakeLists.txt). The games are Raiden Fighters (`rdft`), Raiden Fighters 2 (`rdft2`) and Raiden Fighters Jet (`rfjet`), each from
-its Germany set, which plays every region (below).
+its Germany set, and Viper Phase 1 in its first version (`viprp1o`, the set MAME calls viprp1ot, Germany) and its New Version
+(`viprp1`, World). Each plays every region (below).
 
 ## What is where
 
@@ -33,14 +34,19 @@ tables are MAME's data, copied.
 
 The board is the same for each game; the cartridge brings its own sprite chip and scrambling, named in game.cfg:
 
-- `tile_keys`: the three words the tiles and the text are scrambled by (none: Raiden Fighters').
-- `sprite_chip`: `sei252` (none given: Raiden Fighters), `rise10` (Raiden Fighters 2) or `rise11` (Raiden Fighters Jet). Each scrambles its
+- `tile_keys`: the three words the tiles and the text are scrambled by (none: Raiden Fighters' and Viper Phase 1's).
+- `sprite_chip`: `sei252` (none given: Raiden Fighters and Viper Phase 1), `rise10` (Raiden Fighters 2) or `rise11` (Raiden Fighters Jet). Each scrambles its
   sprites in its own way. The two RISE chips' sprite list is copied by a write to 0x562 (the SEI252's by one to 0x50E), and
   register 0x54C is not theirs.
 - Sets of more than 65,536 sprites use bit 12 of a sprite's third word as its number's top bit; a set of more than 0x600000 bytes of
   tiles has its fore layer's from 0x8000. A number past what the set has wraps round.
 - `flash_list`: the program's list of the samples it writes to the flash (Raiden Fighters 2 and Jet keep them in the ROMs a pair of bytes
   apart, and write them in the list's order).
+- Viper Phase 1's cartridge is the earliest: its text layer has two ROMs (`chars`: one of 16-bit words, one of bytes), and it has
+  one sound ROM, a byte of each 32-bit word (`sound_lie = bytes`), no small one. Its flash list has another form: the third word is
+  the step from a byte to the next, all the parts are packed, and one is in the program itself.
+- `chars_region`, `chars_region_tiles`: tiles of the text layer taken from the parent set's ROMs. Only Viper Phase 1's first
+  version has them (see The region).
 
 ## The region
 
@@ -48,7 +54,12 @@ A set's region is one byte, the program's fourth from the end (0x3FFFFC to the 3
 compares with it. Every program has every region's licensee and warning: the sets MAME lists as rfjetu and rfjeta differ from
 rfjet, and rdft2j, rdft2a and rdft2s from rdft2, in nothing else in the program (compared 2026-12-26). So **Region** on the Board page
 (runtime/seibuspi_region.h) puts the byte in, in both places, as the board starts, and one set plays all 22. MAME's other clones (rdftj,
-rdft2us and more) are other revisions of the programs and are not played here. Some regions show a warning first, so that `title_frame`,
+rdft2us and more) are other revisions of the programs and are not played here. Viper Phase
+1's New Version is the same (viprp1s, viprp1h, viprp1t and viprp1pt differ from each other in the byte alone; the World, Japan and
+USA sets by some 60 bytes). The German set of its first version has every region's texts in its program, but numbered blanks in its text ROMs
+for the banners of Japan, the USA, Taiwan and Hong Kong and two licensees' marks. The Hong Kong set of that version has the same
+tiles there as the New Version's ROMs, so they are taken from those (the parent set, needed in any case). In Japan the program would
+write NEW VERSION under the title: the port leaves that out of the first version (games/viprp1o/src/game.cpp). Some regions show a warning first, so that `title_frame`,
 found with the set's own region, can come up a little before the title there.
 
 ## The first start: the sound flash
@@ -96,6 +107,21 @@ The 386 interpreter has hooks (`I386::SetHook(eip, fn, context)`: called before 
 registers to read and change; none set, none run), as the other boards' translated code has `HookAt` and `SetNativeCall`.
 The headless runner takes `--features NAME[=VALUE],...`, `--boxes` and `--peek ADDR:BYTES,...` as the Psikyo ones do.
 
+## Viper Phase 1
+
+The engine is an earlier state of the same one, so its two versions have a header of their own, `runtime/viper_phase1.h`, which uses
+the other's readers of the board's memory. What is different (addresses: the New Version's):
+
+- **Free play** is a byte of the settings (0x1E703), not a bit.
+- **Start at stage**: 8 stages in each of two loops, on nine maps (stage 4 is two of them). The hook is at 0x20387C, a new game's
+  first map about to be loaded: the map (0x1E5D8), the loop (0x1E2BD) and the map's own first rank are put in, and the three layers
+  are emptied, as stage 1's floor covers what the opening leaves in them and the other stages' skies do not. The bosses have one tune, 9.
+- **Out of harm**: the group a ship has while it comes in, 11 for player 1 and 12 for player 2.
+- **Hit boxes**: the game fills its groups on one frame and tests them on the next, so they are read where every frame passes
+  (0x216CF9), and hold still for two frames.
+- **Touch movement 1:1**: the stick is read before the ship takes its step, so the step is taken back from a ship just put where
+  the finger is; the camera, which goes a pixel a frame the way the ship went, is put along with it.
+
 ## What the board does not do yet
 
 - The board's own settings (the test menu's difficulty, ships and the rest) are not offered as options on the Board
@@ -104,8 +130,7 @@ The headless runner takes `--features NAME[=VALUE],...`, `--boxes` and `--peek A
 - Sound is the chip's stereo mixed to mono (the program's audio path is mono). The YMF271 is checked against its data
   sheet, not against a recording of a board.
 - The flash is not in save states or rewind (2 MB); a state made before the first start's update cannot be loaded after.
-- The board's other games (Senkyu, Viper Phase 1 and more) are not here: they need their keys and set files, and Viper Phase 1's
-  earlier cartridges and the later single-board games other loading.
+- The board's other games (Senkyu, the mahjong games) are not here, nor are the later single-board versions, which need other loading.
 - The special ship and level choices the games keep hidden are not offered as features.
 - The alpha blends are the 127/129 pair MAME has; the layers' blending in the title and in the explosions looked right in
   the pictures taken; a row-scroll game was not available to test the row-scroll path.

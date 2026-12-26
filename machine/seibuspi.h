@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
-// Seibu's SPI board (1995 to 1998: Raiden Fighters, Raiden Fighters 2 and Jet, Senkyu, Viper Phase 1): an Intel 386DX
+// Seibu's SPI board (1995 to 1998: Viper Phase 1, Raiden Fighters, Raiden Fighters 2 and Jet, Senkyu): an Intel 386DX
 // at 25 MHz with 256 KB of RAM and the game's program in four EPROMs, Seibu's own video chips (a tile engine of three
 // scrolling 16 x 16 layers and a text layer, and a sprite chip, SEI252, whose ROMs are scrambled), a Z80 at 7.16 MHz
 // with a Yamaha YMF271 for sound, whose program the 386 sends it, and a DS2404 clock chip with battery-backed RAM that
