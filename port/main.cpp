@@ -1645,7 +1645,7 @@ int main(int argc, char **argv) {
             SDL_Quit();
         }
     } quitSdl{hw};
-    const bool useGpu = hw.Init(preset.empty() ? window : nullptr, softwareOnly, checkVideo);
+    bool useGpu = hw.Init(preset.empty() ? window : nullptr, softwareOnly, checkVideo);
     SDL_Renderer *renderer = nullptr;
     SDL_Texture *texture = nullptr;
     int textureW = 0, textureH = 0, lastBackdropW = 0, lastBackdropH = 0, lastBackdropStrength = 0;
@@ -5109,6 +5109,49 @@ int main(int argc, char **argv) {
         next = std::chrono::steady_clock::now();
         arcade.Menu(); // (held: as the menu's time)
     };
+    // The GPU's device lost (GpuBase::DeviceLost: the driver was reset): the picture's way into the window let go of, the
+    // renderer set up again on a new device and given what the board holds, and the window made again; the game itself
+    // has not noticed. Lost twice, or with no device to be had: the Software renderer for the rest of this run, so a GPU
+    // that cannot do the work does not stop the game again and again. (Before a frame only, as followShader)
+    int gpuLosses = 0;
+    bool overlayLost = false; // (the tools' writing to be given to the new renderer)
+    auto recoverGpu = [&]() {
+        gpuLosses++;
+        closePresenter();
+        hw.gpu.Shutdown();
+        bool back = false;
+        // (a driver just reset can take a moment to give a device again)
+        for (int i = 0; i < 10 && gpuLosses < 2 && !back; i++) {
+            SDL_Delay(i ? 200 : 0);
+            back = hw.Init(nullptr, false, checkVideo);
+        }
+        if (!back) {
+            hw.Init(nullptr, true, checkVideo);
+        }
+        useGpu = back;
+        hw.Attach();
+        hw.MakeTools();
+        overlayLost = true;
+        lag.look = 0; // (a look under way: let go)
+        if (!remakeWindow(!preset.empty()) || !openPresenter()) {
+            fprintf(stderr, "SDL: %s\n", SDL_GetError());
+            running = false;
+        }
+        fprintf(stderr, "gpu: lost by frame %llu; going on with %s\n", static_cast<unsigned long long>(frameCount),
+                back ? "a new device" : "the Software renderer");
+        say(back ? "GRAPHICS DRIVER RESET" : "GRAPHICS DRIVER RESET: SOFTWARE RENDERER");
+        noteFrames = 300;
+        next = std::chrono::steady_clock::now();
+    };
+    // (checks: SPELUNKOMP_TEST_GPU_LOST_AT_FRAME=N or N,M: the device lost, as far as the port can tell, after those frames)
+    std::vector<uint64_t> loseGpuAt;
+    if (const char *v = getenv("SPELUNKOMP_TEST_GPU_LOST_AT_FRAME")) {
+        for (const char *p = v; *p;) {
+            char *end = nullptr;
+            loseGpuAt.push_back(strtoull(p, &end, 10));
+            p = *end == ',' ? end + 1 : end + strlen(end);
+        }
+    }
     while (running) {
         idleMouse.Frame(menu.IsOpen() || buttonSetup.IsOpen() || crtPicture.IsOpen() || netScreen.leaving || netScreen.Typing());
         const uint64_t workFrom = SDL_GetTicksNS() - aheadPastNs; // (with an early run's time past the frame's)
@@ -5344,6 +5387,9 @@ int main(int argc, char **argv) {
             // (in a match, Start and Select together ask "Leave the match?" as Esc does, and take it back: a gamepad whose
             // Guide Steam has, with no other menu button, can still leave)
             netScreen.leaving = !netScreen.leaving;
+        }
+        if (useGpu && hw.gpu.DeviceLost()) {
+            recoverGpu();
         }
         followShader();
         if (!shaderProblem.empty()) {
@@ -6216,6 +6262,9 @@ int main(int argc, char **argv) {
         }
         } // (not rewinding)
         frameCount++;
+        if (std::find(loseGpuAt.begin(), loseGpuAt.end(), frameCount) != loseGpuAt.end()) {
+            hw.gpu.TestLose();
+        }
         port::TestCrashAt(frameCount); // (only with SPELUNKOMP_TEST_CRASH_AT_FRAME set: port/crash_log.h)
         if (frameCount % 300 == 0) {
             saveKept();
@@ -6426,7 +6475,8 @@ int main(int argc, char **argv) {
                 gadgetsStale = true;
             }
             followSideArt();
-            const bool changed = hud.Changed();
+            const bool changed = hud.Changed() || overlayLost;
+            overlayLost = false;
             if (changed) {
                 hw.SetOverlay(hud);
             }

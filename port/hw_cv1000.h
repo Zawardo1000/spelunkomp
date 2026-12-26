@@ -134,6 +134,7 @@ struct Hw {
     void Attach() {
         board->blitter.native = &drawList; // (the training tools read what was written from it, the GPU or not)
         board->blitter.rasterize = !useGpu || checkVideo;
+        board->blitter.keepUploads = useGpu;
         if (useGpu) {
             gpu.SetVram(board->blitter.vram);
         }
