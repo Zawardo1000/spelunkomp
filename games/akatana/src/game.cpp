@@ -168,7 +168,7 @@ namespace {
     // Player 1's score (ten digits, the lowest first)
     long long Score(const Board &board) {
         long long n = 0;
-        for (int i = 9; i >= 0; i--) {
+        for (int i = 14; i >= 0; i--) {
             n = n * 10 + board.ram[(akatana::kScore + static_cast<uint32_t>(i)) & (SH3::kRamSize - 1)] % 10;
         }
         return n;

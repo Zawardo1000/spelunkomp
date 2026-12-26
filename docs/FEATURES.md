@@ -65,7 +65,7 @@ Each needs its own arcade ROM set, one version of it: the launcher's page for th
 
 Always there: save states (F5 / F9, and the menu), pause (P) and a frame on (O; stopped, Tab or the right trigger too),
 the speed from 1/8 to 8x (the menu, - and =; not in an online match),
-the board's test switch (F2, or the menu's Test menu: a tap is held five seconds, as the games look for it held) and service (F3), full screen (F11), screenshots (F12).
+the board's test switch (F2, or the menu's Test menu: a tap is held five seconds, as the games look for it held; on Psikyo's 68EC020 boards, Seta's 68000 one and Face's LINDA, whose games look only at power-on, the board starts again with it held) and service (F3), full screen (F11), screenshots (F12).
 In a window, its place and size are kept in the game's `settings.ini` (`[window]`) and put back at the next start
 where its title bar can still be grabbed on a screen; not full screen or maximised. Its shape is kept too (`shape`):
 when the picture's shape, or the side art or gadgets widen it, changed since, only the place and height are put back
@@ -98,6 +98,9 @@ backdrop in that order they make `picture.png` again, pixel for pixel. What a la
   `sprites-p0`, `back`, `sprites-p1`, `middle`, `sprites-p2`, `front`, `sprites-p3`, `text`.
 - **Super Kaneko Nova System**: the two tile maps by their tiles' priorities (`layer1-p2`, `layer2-p5`), the sprites'
   four (`sprites-p0` to `sprites-p3`) among them.
+- **Seta's 68000 board**: `layer1`, `layer2`, `columns` (the sprites the chip draws in columns) and `sprites`, these two
+  between the layers or in front of them.
+- **Face's LINDA board**: `sprites`, `layer1` and `layer2` at each priority from 0 (`sprites-p1`, `layer2-p3`).
 - **SSV**: the chip has a list, not layers: `background` (the tile rows under it all), then each run of the list's
   entries of one kind in its order (`rows-1`, `sprites-1`...).
 - **Taito F2**: `text`, `layer1`, `layer2` and the sprite groups (`sprites-p0` to `sprites-p3`), in the order the
@@ -110,7 +113,7 @@ where the board puts its sprites together before the layers, as Super Kaneko's a
 another sprite is in no layer), has the picture's where it is the one seen (blends and shadows in it), and a colour no
 layer drew, other than the backdrop's, is a layer `backdrop` at the back. Nothing of this runs until a scene is asked
 for. A clip takes each frame apart as it is drawn. A still is made when asked: on the Psikyo and Toaplan boards the
-picture is drawn again from the board's memory; on the Seibu, SSV, Taito F2 and Super Kaneko ones, which change that
+picture is drawn again from the board's memory; on the Seibu, SSV, Seta, Taito F2 and Super Kaneko ones, which change that
 memory while or after they draw, one frame is run unseen and unheard and the board put back exactly as it was, so the
 still is of the next frame.
 

@@ -72,7 +72,7 @@ constexpr const char *kLevelNames[] = {"", "1", "2", "3", "999"};
 // 1 while a game is played (32 bits, kGame + 0x4C: 1 through the map and the stage of games here, 0 through the logos,
 // the title and the attract show's demonstration, whose ship is flown too. Not seen after a game's end)
 constexpr uint32_t kGameOn = kGame + 0x4C;
-// Player 1's score (ten bytes at kPlayer + 0x38, a digit each, the lowest first: 0, 6, 4, 2, 4 in a dump as the picture
+// Player 1's score (fifteen bytes at kPlayer + 0x38, a digit each, the lowest first: 0, 6, 4, 2, 4 in a dump as the picture
 // showed 42,460)
 constexpr uint32_t kScore = kPlayer + 0x38;
 constexpr bool kScoreDigits = true;

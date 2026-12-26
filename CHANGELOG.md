@@ -7,9 +7,20 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Nostradamus**, on a new board, Face's LINDA ([docs/LINDA.md](docs/LINDA.md)): with free play, the board's settings, start at
+  any stage or its boss, hit boxes, touch movement 1:1 and online play. No board of its kind has been measured: it runs at
+  the 60 Hz MAME has it at.
+- **Daioh and Mad Shark**, on a new board, Seta's 68000 ([docs/SETA.md](docs/SETA.md)): with free play, the board's settings,
+  start at any stage or its boss, hit boxes, touch movement 1:1 and online play. Daioh's fourth button is the bomb of the
+  shot last held; its two-button Japanese panel is a setting.
+- **Respawn in place, by Japhei**, for Daioh, Mad Shark and Nostradamus (the Mods tab, off unless chosen): a ship lost, or a
+  game continued, goes on where it is.
 - **The in-game menu in your own colours**: a cog beside Resume opens eight themes and every colour of the menu, each set on
   a colour wheel or typed as red, green and blue or hex. **Export theme** writes them to a JSON file, which works in any of
   these ports; to import one, put it in the `menu_themes` folder or drop it on the open menu. All the games share the choice.
+- **Shader settings are the same in every game**: what you change under Display > Shader settings is kept for that shader in
+  the whole collection, and no longer has to be set again in each game. Settings you had already made are taken from the
+  first game you play with that shader.
 - **The 68000 core's header comment** now says the trace bit is stored but trace exceptions are not modelled (issue #386).
 - **Start: Straight, no loading screen** (issue #100): straight to the title as before, the picture black until then instead of
   the word Loading.
@@ -29,6 +40,18 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 - **CRT Royale no longer flickers** in the games made for a monitor on its side, with Scanline direction at Horizontal, or
   at Auto on a wide screen (issue #157): the shader took the taller picture for an interlaced one.
+- **A graphics driver reset no longer ends the game.** Windows resets a graphics card that has not answered for two seconds,
+  and the game then crashed (reported in Deathsmiles Mega Black Label's swamp) or, with Processor between frames on Full,
+  could freeze. It now sets its renderer up again and goes on, a frame or two lost and a line on the screen saying so; at a
+  second reset it goes on with the Software renderer. `logs/game.log` has the driver's reason.
+- **Score by stage past 9,999,999,999** in DoDonPachi SaiDaiOuJou, Dai-Fukkatsu (1.0, 1.5 and Black Label), Deathsmiles Mega
+  Black Label and Akai Katana: the gadget read only the score's last ten digits, so passing ten thousand million looked
+  like a new game. The stages before were lost and no best was kept, with Run-ahead on or off.
+- **Run-ahead, rewind and online play on the 68000 boards**: after going back, a sound could start up to a frame late, where
+  the chip is written to at a time the undone frames had left behind.
+- **Samurai Aces, Gunbird, Strikers 1945 and Tengai: the test menu opens.** F2 and the menu's Test menu did nothing: these
+  games look for the test switch only as the board starts. They now start the board again in it, and Reset game leaves it.
+  Its row says where the DIP switches are: on the launcher.
 - **The training tools' check** (`tools/check_tools.sh`) passed a game whose scripted run never left the title; the state line now gives the stage and score where a game has them, and the check fails when neither shows play, with DoDonPachi SaiDaiOuJou's stage and score now purely read.
 
 ## 0.15.0-beta.1

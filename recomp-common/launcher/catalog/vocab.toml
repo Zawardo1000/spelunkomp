@@ -52,6 +52,7 @@ psikyo = "Psikyo"
 kaneko = "Kaneko"
 seibu = "Seibu Kaihatsu"
 seta = "Seta"
+face = "Face"
 taito = "Taito"
 namco = "Namco"
 
@@ -76,6 +77,8 @@ seibuv30 = { label = "Seibu V30", family = "seibu" }
 seibucop = { label = "Seibu COP", family = "seibu" }
 seibuspi = { label = "Seibu SPI", family = "seibu" }
 ssv = { label = "Seta SSV", family = "seta" }
+seta = { label = "Seta 68000", family = "seta" }
+linda = { label = "Face LINDA", family = "face" }
 zn1 = { label = "Sony ZN-1", family = "sony-zn" }
 zn2 = { label = "Sony ZN-2", family = "sony-zn" }
 system11 = { label = "Namco System 11", family = "namco" }

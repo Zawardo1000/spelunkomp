@@ -42,6 +42,9 @@ bool GpuToaplan2::Init(SDL_Window *window) {
 }
 
 void GpuToaplan2::Render(const uint32_t *pixels) {
+    if (m_lost) {
+        return;
+    }
     void *data = MapUpload(m_w * m_h * 4);
     std::memcpy(data, pixels, m_w * m_h * 4);
     SDL_UnmapGPUTransferBuffer(m_device, m_upload);

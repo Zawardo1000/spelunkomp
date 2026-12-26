@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Its catalog entry: recomp-common/launcher/catalog/README.md
+schema = 1
+id = "nost"
+title = "Nostradamus"
+released = "1993"
+developer = ["Face"]
+board = "linda"
+genre = "shmup"
+subgenre = ["vertical"]
+players = { max = 2, simultaneous = true, coop = true, versus = false }
+orientation = "vertical"
+controls = { stick = "8-way", buttons = 1 }
+status = "beta"
+features = ["online", "rollback", "training", "replays", "hit-boxes", "stages", "crt", "save-states"]

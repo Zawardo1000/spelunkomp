@@ -209,7 +209,10 @@ uint32_t Psikyo::ReadPort(unsigned which) {
         if (m_kind == Kind::Sh404) {
             low = (low & 0x000F) | (static_cast<uint32_t>(PicData()) << 8) | (m_pic.banks & 0xF0);
         }
-        return (static_cast<uint32_t>(dips[0]) << 16) | low;
+        // The test switch: SW2's eighth, "test mode", which the games look at once, after the RAM check at power-on. (The
+        // JAMMA edge's own, in coins(), is only shown by their I/O check)
+        const uint32_t high = dips[0] & (system & kSysTest ? 0xFF7Fu : 0xFFFFu);
+        return (high << 16) | low;
     }
     case 2:
         if (m_kind == Kind::Sh201b) {

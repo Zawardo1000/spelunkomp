@@ -31,8 +31,8 @@ build() {
 }
 LIMIT=
 grep -qE '^hardware = (cave68k|taitof2)' games/$GAME/game.cfg && LIMIT="--limit 4000"
-# (Toaplan's second board: the Z80's own ROM below 8000, its bank above)
-grep -q '^hardware = toaplan2' games/$GAME/game.cfg && LIMIT="--limit 8000"
+# (Toaplan's second board, and Face's LINDA: the Z80's own ROM below 8000, its bank above)
+grep -qE '^hardware = (toaplan2|linda)' games/$GAME/game.cfg && LIMIT="--limit 8000"
 # (Psikyo's first boards: its ROM below 8000, or 7800 on Samurai Aces', then RAM and its bank)
 grep -q '^hardware = psikyo$' games/$GAME/game.cfg && LIMIT="--limit 7800"
 translate() {

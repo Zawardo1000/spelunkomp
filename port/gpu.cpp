@@ -119,19 +119,30 @@ namespace {
 } // namespace
 
 void Gpu::SetVram(const std::vector<uint16_t> &vram) {
+    if (m_lost) {
+        return;
+    }
     // (a transfer buffer of its own, let go afterwards: it is 64 MB, and the one for the frames' data stays small)
     const uint32_t bytes = static_cast<uint32_t>(vram.size() * 2);
     SDL_GPUTransferBufferCreateInfo info{};
     info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
     info.size = bytes;
     SDL_GPUTransferBuffer *whole = SDL_CreateGPUTransferBuffer(m_device, &info);
-    std::memcpy(SDL_MapGPUTransferBuffer(m_device, whole, false), vram.data(), bytes);
+    void *to = whole ? SDL_MapGPUTransferBuffer(m_device, whole, false) : nullptr;
+    if (!to) {
+        Failed("VRAM's buffer");
+        if (whole) {
+            SDL_ReleaseGPUTransferBuffer(m_device, whole);
+        }
+        return;
+    }
+    std::memcpy(to, vram.data(), bytes);
     SDL_UnmapGPUTransferBuffer(m_device, whole);
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(m_device);
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
     UploadFrom(copy, whole, m_vram, 0, 0, kW, kH);
     SDL_EndGPUCopyPass(copy);
-    SDL_SubmitGPUCommandBuffer(cmd);
+    Submit(cmd);
     SDL_ReleaseGPUTransferBuffer(m_device, whole);
     m_staleAll = true; // (all of VRAM new: the work texture behind in all of it)
     for (int j = 0; j < kJournals; j++) {
@@ -145,7 +156,7 @@ void Gpu::ReadAreas(const std::vector<VramArea> &areas, uint16_t *pixels) {
     for (const VramArea &a : areas) {
         bytes += static_cast<uint32_t>(a.w) * a.h * 2;
     }
-    if (!bytes) {
+    if (!bytes || m_lost) {
         return;
     }
     if (bytes > m_downloadSize) {
@@ -179,11 +190,7 @@ void Gpu::ReadAreas(const std::vector<VramArea> &areas, uint16_t *pixels) {
         at += static_cast<uint32_t>(a.w) * a.h * 2;
     }
     SDL_EndGPUCopyPass(copy);
-    SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
-    SDL_WaitForGPUFences(m_device, true, &fence, 1);
-    SDL_ReleaseGPUFence(m_device, fence);
-    std::memcpy(pixels, SDL_MapGPUTransferBuffer(m_device, m_download, false), bytes);
-    SDL_UnmapGPUTransferBuffer(m_device, m_download);
+    FinishDownload(cmd, pixels, bytes);
 }
 
 void Gpu::WriteAreas(const std::vector<VramArea> &areas, const uint16_t *pixels) {
@@ -191,7 +198,7 @@ void Gpu::WriteAreas(const std::vector<VramArea> &areas, const uint16_t *pixels)
     for (const VramArea &a : areas) {
         bytes += static_cast<uint32_t>(a.w) * a.h * 2;
     }
-    if (!bytes) {
+    if (!bytes || m_lost) {
         return;
     }
     std::memcpy(MapUpload(bytes), pixels, bytes);
@@ -205,7 +212,7 @@ void Gpu::WriteAreas(const std::vector<VramArea> &areas, const uint16_t *pixels)
         Stale({a.x, a.y, a.x + a.w - 1, a.y + a.h - 1});
     }
     SDL_EndGPUCopyPass(copy);
-    SDL_SubmitGPUCommandBuffer(cmd);
+    Submit(cmd);
 }
 
 void Gpu::GetVram(std::vector<uint16_t> &vram) {
@@ -305,7 +312,7 @@ void Gpu::EndJournal(int which) {
 }
 
 void Gpu::Rollback(int which) {
-    if (!m_kept[which].empty()) {
+    if (!m_kept[which].empty() && !m_lost) {
         SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(m_device);
         SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
         for (const Rect &r : m_kept[which]) {
@@ -313,12 +320,15 @@ void Gpu::Rollback(int which) {
             Stale(r);
         }
         SDL_EndGPUCopyPass(copy);
-        SDL_SubmitGPUCommandBuffer(cmd);
+        Submit(cmd);
     }
     EndJournal(which);
 }
 
 void Gpu::SetVramAside(int which) {
+    if (m_lost) {
+        return;
+    }
     const SDL_GPUTextureUsageFlags usage = SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET; // (as m_vram's)
     if (!m_aside[which]) {
         m_aside[which] = MakeTexture(SDL_GPU_TEXTUREFORMAT_R16_UINT, kW, kAllRows, usage);
@@ -328,7 +338,7 @@ void Gpu::SetVramAside(int which) {
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
     CopyArea(copy, m_vram, m_aside[which], 0, 0, kW, kH);
     SDL_EndGPUCopyPass(copy);
-    SDL_SubmitGPUCommandBuffer(cmd);
+    Submit(cmd);
     m_asideStale[which].clear();
     m_asideStaleAll[which] = true; // (its work texture brought whole at its first pass)
 }
@@ -998,7 +1008,7 @@ void Gpu::Schedule(SDL_GPUCommandBuffer *cmd, const NativeDraw *list, uint32_t l
 
 void Gpu::Run(const NativeList &list) {
     passes = drawsRun = uploadsRun = longestTile = 0;
-    if (list.steps.empty()) {
+    if (list.steps.empty() || m_lost) {
         return;
     }
     // (one command buffer for the frame, its passes planned and then recorded in one go or a few: Flush)

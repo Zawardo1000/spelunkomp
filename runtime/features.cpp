@@ -91,8 +91,8 @@ namespace {
              0, {}},
             // (one_frame_less: machine/cave68k.cpp, sprites latched and layers drawn at the end of the frame;
             // machine/igs023.h, the list just latched drawn; machine/blitter.h, the window just drawn shown)
-#if !defined(SPELUNK_SH2) && !defined(SPELUNK_INTERPRETED_ONLY)
-            // (not on Psikyo's SH-2 boards: their picture is the frame's own already, nothing to take off)
+#if !defined(SPELUNK_SH2) && !defined(SPELUNK_INTERPRETED_ONLY) && !defined(SPELUNK_SETA)
+            // (not on Psikyo's SH-2 boards, or Seta's 68000 ones: their picture is the frame's own already, nothing to take off)
             {"one_frame_less", kInputLatencyPage, "One frame less (experimental)",
 #if defined(SPELUNK_PGM)
              "The board holds the sprite list a game has made for a whole frame before it is shown. On, it is shown at once: "
@@ -114,6 +114,11 @@ namespace {
              "shown as soon as they are read: a full frame (16.7 ms) less input lag at no extra processor cost, and the game "
              "itself runs identically. The sprites are then a frame ahead of where the board has them against the background. "
              "Online too, each player's own.",
+#elif defined(SPELUNK_LINDA)
+             "The board copies the sprites a game has made at the start of the next blank, and shows them in the picture after. "
+             "On, they are copied and drawn at the end of the frame instead: a full frame (16.7 ms) less input lag at no extra "
+             "processor cost, and the game itself runs identically. The sprites are then in step with the background, which on "
+             "the board is a frame ahead of them. Online too, each player's own.",
 #elif defined(SPELUNK_CAVE68K)
              "The board normally latches the sprite list at the start of the frame, so the sprites the game writes during the "
              "frame are not shown until the next frame. On, the sprites are latched and drawn at the end of the frame instead: "

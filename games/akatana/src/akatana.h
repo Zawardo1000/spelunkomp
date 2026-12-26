@@ -98,7 +98,7 @@ constexpr uint32_t kStage = 0x0C7E674Cu;
 // 1 (32 bits, the stage manager's + 0x88) once a stage has begun, 0 while one is loaded ("PLEASE WAIT", the ship
 // already made at its start place there): set by 0x0C1F5240, found 2026-12-21 by RAM dumps across a game's start
 constexpr uint32_t kStageBegun = 0x0C7E6774u;
-// Player 1's score (ten bytes at kRecord + 0x84, a digit each, the lowest first: 0, 7, 7, 3, 0, 1 in a dump as the
+// Player 1's score (fifteen bytes at kRecord + 0x84, a digit each, the lowest first: 0, 7, 7, 3, 0, 1 in a dump as the
 // picture showed 103,770)
 constexpr uint32_t kScore = kRecord + 0x84;
 

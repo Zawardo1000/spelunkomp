@@ -69,8 +69,9 @@ constexpr uint32_t kSafeReach = 24, kShipSizes = 0x0C489DB0u, kShipType = 0xC1, 
 // attract show, whose demonstrations score as a game does). The game's mode (0x0C1D711F: 4 in a stage) is not it: at a
 // stage's end it is 8 and 7 for a while, as at the title and in the attract show.
 constexpr uint32_t kInGame = 0x0C1E0D67u;
-// Player 1's score: ten digit bytes, the lowest first; and the stage (a byte, 0 for the first)
+// Player 1's score: fifteen digit bytes, the lowest first (good play passes ten); and the stage (a byte, 0 for the first)
 constexpr uint32_t kScore = 0x0C717468u;
+constexpr int kScoreDigits = 15;
 constexpr uint32_t kStage = 0x0C71762Bu;
 
 } // namespace spelunk::dfkbl

@@ -216,7 +216,7 @@ const Game &ThisGame() {
                 return -1;
             }
             long long n = 0;
-            for (int i = 9; i >= 0; i--) {
+            for (int i = NS::kScoreDigits - 1; i >= 0; i--) {
                 n = n * 10 + board.ram[(NS::kScore + static_cast<uint32_t>(i)) & (SH3::kRamSize - 1)] % 10;
             }
             return n;

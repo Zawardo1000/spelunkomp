@@ -159,7 +159,7 @@ namespace {
             return static_cast<long long>(Long(board, NSD::kScore));
         }
         long long n = 0;
-        for (int i = 9; i >= 0; i--) {
+        for (int i = 14; i >= 0; i--) {
             n = n * 10 + board.ram[(NSD::kScore + static_cast<uint32_t>(i)) & (SH3::kRamSize - 1)] % 10;
         }
         return n;

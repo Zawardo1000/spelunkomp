@@ -89,7 +89,7 @@ SDL_GPUTexture *GpuPgm::MakeRom(const void *bytes, size_t size, SDL_GPUTextureFo
         region.d = 1;
         SDL_UploadToGPUTexture(copy, &source, &region, false);
         SDL_EndGPUCopyPass(copy);
-        SDL_SubmitGPUCommandBuffer(cmd);
+        Submit(cmd);
     }
     SDL_ReleaseGPUTransferBuffer(m_device, slice);
     return texture;
@@ -151,6 +151,9 @@ bool GpuPgm::Init(SDL_Window *window, const Igs023 &video) {
 }
 
 void GpuPgm::Render(const Igs023 &video) {
+    if (m_lost) {
+        return;
+    }
     // The sprites on show, four texels each: where (its first pixel, how far it reaches across and down with its
     // zoom), its data (first mask word, first pixel word, look, width in words), its zoom tables
     std::vector<const Igs023::Sprite *> drawn;

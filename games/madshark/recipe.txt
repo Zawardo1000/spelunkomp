@@ -1,0 +1,2 @@
+# The checks' play: a coin and start, then the shot held, the stick moved, a bomb dropped, and ships lost
+--system 700:6:4 --system 850:6:0x10 --system 950:6:0x10 --press 1000:9000:0x10 --press 1200:60:0x08 --press 1300:90:0x04 --press 1500:50:0x01 --press 1600:60:0x02 --press 1700:4:0x20 --press 2700:200:0x01 --press 3000:90:0x04 --press 3300:4:0x20 --press 3500:4:0x80
