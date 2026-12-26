@@ -89,7 +89,7 @@ SDL_GPUTexture *Gpu68k::MakePixels(const std::vector<uint8_t> &bytes) {
     region.d = 1;
     SDL_UploadToGPUTexture(copy, &source, &region, false);
     SDL_EndGPUCopyPass(copy);
-    SDL_SubmitGPUCommandBuffer(cmd);
+    Submit(cmd);
     SDL_ReleaseGPUTransferBuffer(m_device, whole);
     return texture;
 }
@@ -144,8 +144,8 @@ bool Gpu68k::Init(SDL_Window *window, const CaveVideo &video) {
 }
 
 void Gpu68k::Render(const CaveVideo &video, const NativeFrame68k &frame) {
-    if (frame.palette.empty()) {
-        return; // (no picture made yet)
+    if (frame.palette.empty() || m_lost) {
+        return; // (no picture made yet, or no GPU to make it)
     }
     // The frame's data, from one transfer buffer: the sprites, the layers' memory, the palette
     const uint32_t sprites = static_cast<uint32_t>(std::min<size_t>(frame.sprites.size(), kMaxSprites));

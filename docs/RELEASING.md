@@ -160,6 +160,10 @@ Windows, `set SPELUNKOMP_TEST_CRASH_AT_FRAME=600` in a console, then start the g
 through a null pointer after frame 600, and `logs/game.log` (or the console) should end with the exception, the
 address it wrote (0) and the calls, which `crash_where.sh` names. Nothing happens unless the variable is set.
 
+`SPELUNKOMP_TEST_GPU_LOST_AT_FRAME=600` does the same for a lost graphics device (a driver reset): from frame 600 the GPU's
+submits fail, and the game should go on with a new device, its picture whole again within two frames; with `600,900` the
+second loss leaves it on the Software renderer. `--picture-log` with and without it shows which frames differ.
+
 ## If something is wrong after publishing
 
 Don't replace the files of a published release. Fix it, raise the version (`-beta.N+1`, or the patch number) and

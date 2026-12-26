@@ -44,6 +44,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - **Raiden Fighters' see-through layers**: what the game draws half through was left out, the mission map's land among it.
+- **A graphics driver reset no longer ends the game.** Windows resets a graphics card that has not answered for two seconds,
+  and the game then crashed (reported in Deathsmiles Mega Black Label's swamp) or, with Processor between frames on Full,
+  could freeze. It now sets its renderer up again and goes on, a frame or two lost and a line on the screen saying so; at a
+  second reset it goes on with the Software renderer. `logs/game.log` has the driver's reason.
 - **Score by stage past 9,999,999,999** in DoDonPachi SaiDaiOuJou, Dai-Fukkatsu (1.0, 1.5 and Black Label), Deathsmiles Mega
   Black Label and Akai Katana: the gadget read only the score's last ten digits, so passing ten thousand million looked
   like a new game. The stages before were lost and no best was kept, with Run-ahead on or off.
