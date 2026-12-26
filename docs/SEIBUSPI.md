@@ -9,7 +9,8 @@ Yamaha YMF271 (OPX) at 16.9344 MHz for sound, and a DS2404 for the clock and the
 Seibu SPI is a hardware family of its own: `hardware = seibuspi` in game.cfg, with `board = spi`. The build
 defines `SPELUNK_SEIBUSPI`, and `Board` is `SeibuSpi` (machine/board.h). **There is no translated code**: the 386 is
 interpreted (machine/i386.*), so a game here has no work/ folder and no translator step (the "interpreted build" of
-CMakeLists.txt). The first game is Raiden Fighters (`rdft`, the Germany set).
+CMakeLists.txt). The games are Raiden Fighters (`rdft`), Raiden Fighters 2 (`rdft2`) and Raiden Fighters Jet (`rfjet`), each from
+its Germany set, which plays every region (below).
 
 ## What is where
 
@@ -24,9 +25,31 @@ CMakeLists.txt). The first game is Raiden Fighters (`rdft`, the Germany set).
 | What the game program does for this board (picture on the GPU, the battery RAM and the flash kept in the saves folder, the training tools' memory) | port/hw_seibuspi.h |
 | No window: runs, screenshots, hashes, RAM dumps, WAV, the first start's flash | port/headless_seibuspi.cpp |
 
-The memory map, the register meanings, the video chip's workings and both decryptions are MAME's (seibuspi.cpp,
+The memory map, the register meanings, the video chip's workings and the decryptions are MAME's (seibuspi.cpp,
 seibuspi_v.cpp, seibuspi_m.cpp, sei25x_rise1x_spr.cpp and others, BSD-3, THIRD_PARTY_NOTICES.md); the two decryption
 tables are MAME's data, copied.
+
+## The cartridges' differences
+
+The board is the same for each game; the cartridge brings its own sprite chip and scrambling, named in game.cfg:
+
+- `tile_keys`: the three words the tiles and the text are scrambled by (none: Raiden Fighters').
+- `sprite_chip`: `sei252` (none given: Raiden Fighters), `rise10` (Raiden Fighters 2) or `rise11` (Raiden Fighters Jet). Each scrambles its
+  sprites in its own way. The two RISE chips' sprite list is copied by a write to 0x562 (the SEI252's by one to 0x50E), and
+  register 0x54C is not theirs.
+- Sets of more than 65,536 sprites use bit 12 of a sprite's third word as its number's top bit; a set of more than 0x600000 bytes of
+  tiles has its fore layer's from 0x8000. A number past what the set has wraps round.
+- `flash_list`: the program's list of the samples it writes to the flash (Raiden Fighters 2 and Jet keep them in the ROMs a pair of bytes
+  apart, and write them in the list's order).
+
+## The region
+
+A set's region is one byte, the program's fourth from the end (0x3FFFFC to the 386), and the first byte of the sound flash, which the game
+compares with it. Every program has every region's licensee and warning: the sets MAME lists as rfjetu and rfjeta differ from
+rfjet, and rdft2j, rdft2a and rdft2s from rdft2, in nothing else in the program (compared 2026-12-26). So **Region** on the Board page
+(runtime/seibuspi_region.h) puts the byte in, in both places, as the board starts, and one set plays all 22. MAME's other clones (rdftj,
+rdft2us and more) are other revisions of the programs and are not played here. Some regions show a warning first, so that `title_frame`,
+found with the set's own region, can come up a little before the title there.
 
 ## The first start: the sound flash
 
@@ -41,8 +64,9 @@ flash as `flash.bin` in the saves folder (`Hw::kFlashFile`).
 
 ## Free play, straight to the title and the training features
 
-`games/rdft/src/game.cpp` gives Raiden Fighters what the other shooting games have, from the facts in `games/rdft/src/rdft.h`
-(each address there says how it was found), through `runtime/shmup.cpp`:
+The three games are one engine, built again for each, so the same things are at other addresses. `runtime/raiden_fighters.h` gives them
+what the other shooting games have, through `runtime/shmup.cpp`, from each game's places (`games/<id>/src/<id>.h`, where each address
+says how it was found) and its own way to a stage (`games/<id>/src/game.cpp`). The addresses here are Raiden Fighters':
 
 - **Free play** (the Game page): the game's own FREE PLAY setting, bit 4 of the settings byte at 0x29C92 (the test menu's
   FREE PLAY), put on in RAM from the 10th frame; Start alone begins a game and the screens say FREE PLAY. Off: the byte
@@ -54,6 +78,9 @@ flash as `flash.bin` in the saves folder (`Hw::kFlashFile`).
   place (0x29B91), the loop (0x298AC) and the stage's number (0x29B90, from the game's own order table at 0x204040 for the
   ship's choice) as the game itself would have them. The boss is the game's boss music (0x29BBB: 0x0D or 0x0E); the ship
   is run unseen, firing, and out of harm, until it plays.
+- **Raiden Fighters 2's stages** go as the first game's do. **Jet's are levels on three courses** that part after Level 05, by how the
+  player does: Start at stage lists all twelve (Level 01 to 50 and the Real Battle's two phases) for each loop, and puts the game on
+  the first course that has the level chosen, from where it goes on as from its own. Its bosses' music is 8.
 - **Out of harm:** the ship's object put in the game's group 1 (the safe one, as a ship just born) while it flies: only
   pick-ups touch it; put back in group 2 when the feature is off.
 - **Bombs and ships never run out:** the player record's bombs (0x29A84, kept at 2) and ships (0x29A81, kept at 2: the game
@@ -62,7 +89,8 @@ flash as `flash.bin` in the saves folder (`Hw::kFlashFile`).
   is tested (the player's ship, the ship's shots and the bomb, bullets, bodies in the air, targets on the ground; not the
   pick-ups): the boxes the game tests against, with what a test takes away (a bullet that hit) still there. Drawn as
   the board's raw 320 x 240 picture, which shows its sprites a frame behind the game's objects, so a fast shot's box leads
-  its picture.
+  its picture. The two later games have two more groups: 10, shots that also reach the ships of group 11, and 11, the ships that can
+  be reached so (they are put back in it, not 2, when Out of harm ends).
 
 The 386 interpreter has hooks (`I386::SetHook(eip, fn, context)`: called before the instruction at that address, with the
 registers to read and change; none set, none run), as the other boards' translated code has `HookAt` and `SetNativeCall`.
@@ -76,8 +104,9 @@ The headless runner takes `--features NAME[=VALUE],...`, `--boxes` and `--peek A
 - Sound is the chip's stereo mixed to mono (the program's audio path is mono). The YMF271 is checked against its data
   sheet, not against a recording of a board.
 - The flash is not in save states or rewind (2 MB); a state made before the first start's update cannot be loaded after.
-- One game. The other SPI games need their own keys (the tile, text and sprite decryption words in game.cfg), set
-  files and, for some, the other region/jumper bytes.
+- The board's other games (Senkyu, Viper Phase 1 and more) are not here: they need their keys and set files, and Viper Phase 1's
+  earlier cartridges and the later single-board games other loading.
+- The special ship and level choices the games keep hidden are not offered as features.
 - The alpha blends are the 127/129 pair MAME has; the layers' blending in the title and in the explosions looked right in
   the pictures taken; a row-scroll game was not available to test the row-scroll path.
 

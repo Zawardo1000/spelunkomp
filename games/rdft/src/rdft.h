@@ -63,6 +63,7 @@ constexpr uint8_t kBossMusic1 = 0x0D, kBossMusic2 = 0x0E;
 // ships; found: the HUD's bomb icons followed it when it was poked), +0xC the ship's object
 constexpr uint32_t kPlayer1 = 0x029A80;
 constexpr uint32_t kPlayerSize = 0x4C;
+constexpr uint32_t kStateOffset = 0;
 constexpr uint32_t kShipsOffset = 1;
 // +0x10 the score (a long, the low byte first; found 2026-12-22 by RAM dumps: the attract show's demonstrations score
 // there too)
@@ -103,8 +104,7 @@ constexpr uint32_t kObjectGroup = 0x4B;
 constexpr uint32_t kShipFlying = 0x224657;
 // The scroll (words): a place in the game's picture is the object's place minus these, x down the board's raw picture's
 // rows and y along its columns (found: the ship at 152, 132 stood at 120 down and 82 along the raw picture)
-constexpr uint32_t kScrollX = 0x029870;
-constexpr uint32_t kScrollY = 0x029872;
+constexpr uint32_t kScroll = 0x029870;
 
 // --- Touch movement 1:1 (Game::moveShip; found 2026-12-22 by RAM dumps of headless runs and the code that reads them) ---
 // The ship's place: 16.16 longs at +0xC across (x) and +0x10 along (y); its steps at +0x14 across and +0x18 along (each

@@ -802,6 +802,53 @@
 		<rom name="seibu_7.u048" size="65536" crc="4d87e1ea" sha1="3230e9b643fad773e61ab8ce09c0cd7d4d0558e3"/>
 		<rom name="flash0_blank_region80.u1053" size="1048576" crc="e2adaff5" sha1="9297afaf78209724515d8f78de8cee7bc7cb796b"/>
 	</game>
+	<game name="rdft2">
+		<description>Raiden Fighters 2 - Operation Hell Dive (Germany)</description>
+		<year>1997</year>
+		<manufacturer>Seibu Kaihatsu (Tuning license)</manufacturer>
+		<rom name="prg0.tun" size="524288" crc="3cb3fdca" sha1="4b472dfd65c7bbbcb92a295aa73b0fa70581455b"/>
+		<rom name="prg1.bin" size="524288" crc="cab55d88" sha1="246e13880d34b6c7c3f4ab5e18fa8a0547c03d9d"/>
+		<rom name="prg2.bin" size="524288" crc="83758b0e" sha1="63adb2d09e7bd7dba47a55b3b579d543dfb553e3"/>
+		<rom name="prg3.bin" size="524288" crc="084fb5e4" sha1="588bfe091662b88f02f528181a2f1d9c67c7b280"/>
+		<rom name="pcm.u0217" size="2097152" crc="2edc30b5" sha1="c25d690d633657fc3687636b9070f36bd305ae06"/>
+		<rom name="sound1.u0222" size="524288" crc="b7bd3703" sha1="6427a7e6de10d6743d6e64b984a1d1c647f5643a"/>
+		<rom name="obj3.u0434" size="4194304" crc="e08f42dc" sha1="5188d71d4355eaf43ea8893b4cfc4fe80cc24f41"/>
+		<rom name="obj3b.u0433" size="2097152" crc="1b6a523c" sha1="99a420dbc8e22e7832ccda7cec9fa661a2a2687a"/>
+		<rom name="obj2.u0431" size="4194304" crc="7aeadd8e" sha1="47103c0579240c5b1add4d0b164eaf76f5fa97f0"/>
+		<rom name="obj2b.u0432" size="2097152" crc="5d790a5d" sha1="1ed5d4ad4c9a7e505ce35dcc90d184c26ce891dc"/>
+		<rom name="obj1.u0429" size="4194304" crc="c2c50f02" sha1="b81397b5800c6d49f58b7ac7ff6eac56da3c5257"/>
+		<rom name="obj1b.u0430" size="2097152" crc="5259321f" sha1="3c70c1147e49f81371d0f60f7108d9718d56faf4"/>
+		<rom name="bg-1d.u0535" size="4194304" crc="6143f576" sha1="c034923d0663d9ef24357a03098b8cb81dbab9f8"/>
+		<rom name="bg-1p.u0537" size="2097152" crc="55e64ef7" sha1="aae991268948d07342ee8ba1b3761bd180aab8ec"/>
+		<rom name="bg-2d.u0536" size="4194304" crc="c607a444" sha1="dc1aa96a42e9394ca6036359670a4ec6f830c96d"/>
+		<rom name="bg-2p.u0538" size="2097152" crc="f0830248" sha1="6075df96b49e70d2243fef691e096119e7a4d044"/>
+		<rom name="fix1.u0518" size="65536" crc="69b7899b" sha1="d3cacd4ef4d2c95d803403101beb9d4be75fae61"/>
+		<rom name="fix0.u0524" size="65536" crc="6fdf4cf6" sha1="7e9d4a49e829dfdc373c0f5acfbe8c7a91ac115b"/>
+		<rom name="fixp.u0514" size="65536" crc="99a5fece" sha1="44ae95d650ed6e00202d3438f5f91a5e52e319cb"/>
+		<rom name="flash0_blank_region80.u1053" size="1048576" crc="e2adaff5" sha1="9297afaf78209724515d8f78de8cee7bc7cb796b"/>
+	</game>
+	<game name="rfjet">
+		<description>Raiden Fighters Jet (Germany)</description>
+		<year>1998</year>
+		<manufacturer>Seibu Kaihatsu (Tuning license)</manufacturer>
+		<rom name="prg0.u0211" size="524288" crc="e5a3b304" sha1="f7285f9c69c589fcc71082dc0b9225fdccec855f"/>
+		<rom name="prg1.u0212" size="524288" crc="395e6da7" sha1="736f777cb1b6bf5541832b8ea89594738ca6d829"/>
+		<rom name="prg2.u0221" size="524288" crc="82f7a57e" sha1="5300015e25d5f2f82eda3ed54bc105d645518498"/>
+		<rom name="prg3.u0220" size="524288" crc="cbdf100d" sha1="c9efd11103429f7f36c1652cadb5384d925cb767"/>
+		<rom name="pcm-d.u0227" size="2097152" crc="8ee3ff45" sha1="2801b23495866c91c8f8bebd37d5fcae7a625838"/>
+		<rom name="sound1.u0222" size="524288" crc="d4fc3da1" sha1="a03bd97e36a21d27a834b9691b27a7eb7ac51ff2"/>
+		<rom name="obj-1.u0442" size="8388608" crc="58a59896" sha1="edeaaa69987bd5d08c47ed9bf47a3901e2dcc892"/>
+		<rom name="obj-2.u0443" size="8388608" crc="a121d1e3" sha1="1851ae81f2ae9d3404aadd9fbc0ed7f9230290b9"/>
+		<rom name="obj-3.u0444" size="8388608" crc="bc2c0c63" sha1="c8d395722f7012c3be366a0fc9b224c537afabae"/>
+		<rom name="bg-1d.u0543" size="4194304" crc="edfd96da" sha1="4813267f104619f569e5777e75b75304321abb49"/>
+		<rom name="bg-1p.u0544" size="2097152" crc="a4cc4631" sha1="cc1c4f4de8a078ca774f5a328a9a58291949b1fb"/>
+		<rom name="bg-2d.u0545" size="2097152" crc="731fbb59" sha1="13cd29ec4d4c73582c5fb363218e737886826e5f"/>
+		<rom name="bg-2p.u0546" size="1048576" crc="03652c25" sha1="c0d77285111bc84e008362981ac02a246678ed0a"/>
+		<rom name="fix1.u0518" size="65536" crc="bded85e7" sha1="ccb8c438ce6b9a742e3ab15be970b1e636783626"/>
+		<rom name="fix0.u0524" size="65536" crc="8bc080be" sha1="ad296fb98242c963072346a8de289e704b445ad4"/>
+		<rom name="fixp.u0514" size="65536" crc="015d0748" sha1="b1e8eaeba63a7914f1dc27d7e3ca5d0b6db202ed"/>
+		<rom name="flash0_blank_region80.u1053" size="1048576" crc="e2adaff5" sha1="9297afaf78209724515d8f78de8cee7bc7cb796b"/>
+	</game>
 	<game name="s1945">
 		<description>Strikers 1945 (World)</description>
 		<year>1995</year>
