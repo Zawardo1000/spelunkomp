@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // The region of a Seibu SPI game (the Board page's Region): a byte at the program's end, for which each program has every
-// region's licensee and warning, whatever the region its set was sold in. The Raiden Fighters games' programs all know the
-// same regions (the chain of comparisons that picks the title's licensee: 0x202EB0 in Raiden Fighters).
+// region's licensee and warning, whatever the region its set was sold in. The Raiden Fighters games' and Viper Phase 1's
+// programs all know the same regions (the chain of comparisons that picks the title's licensee: 0x202EB0 in Raiden Fighters).
 #pragma once
 
 #include "../machine/board.h"

@@ -1048,4 +1048,46 @@
 		<rom name="tp027_02.bin" merge="tp027_02.bin" size="1048576" crc="877b45e8" sha1="b3ed8d8dbbe51a1919afc55d619d2b6771971493"/>
 		<rom name="tp027_03.bin" merge="tp027_03.bin" size="1048576" crc="b1fc6362" sha1="5e97e3cce31be57689d394a50178cda4d80cce5f"/>
 	</game>
+	<game name="viprp1">
+		<description>Viper Phase 1 (New Version, World)</description>
+		<year>1995</year>
+		<manufacturer>Seibu Kaihatsu</manufacturer>
+		<rom name="seibu1.211" size="524288" crc="e5caf4ff" sha1="7c87a4e8e8dacfb7cc0be8f778352bce2801e59b"/>
+		<rom name="seibu2.212" size="524288" crc="688a998e" sha1="0c48374b6800cd00e3ee96c0fb12119a680b091d"/>
+		<rom name="seibu3.210" size="524288" crc="990fa76a" sha1="7619a631d6f83b3677eb47f984aff684e9518d6d"/>
+		<rom name="seibu4.29" size="524288" crc="13e3e343" sha1="aac0c7450059847f53b5081e4abf26303a50f999"/>
+		<rom name="v_pcm.215" size="1048576" crc="e3111b60" sha1="f7a7747f29c392876e43efcb4e6c0741454082f2"/>
+		<rom name="v_obj-1.322" size="4194304" crc="3be5b631" sha1="fd1064428d28ca166a9267b968c0ba846cfed656"/>
+		<rom name="v_obj-2.324" size="4194304" crc="924153b4" sha1="db5dadcfb4cd5e6efe9d995085936ce4f4eb4254"/>
+		<rom name="v_obj-3.323" size="4194304" crc="e9fb9062" sha1="18e97b4c5cced2b529e6e72d8041c6f78fcec76e"/>
+		<rom name="v_bg-11.415" size="2097152" crc="6fc96736" sha1="12df47d8af2c1febc1bce5bcf3218766447885bd"/>
+		<rom name="v_bg-12.415" size="1048576" crc="d3c7281c" sha1="340bca1f31486609b3c34dd7830362a216ff648e"/>
+		<rom name="v_bg-21.410" size="1048576" crc="d65b4318" sha1="6522970d95ffa7fa2f32e0b5b4f0eb69e0286b36"/>
+		<rom name="v_bg-22.416" size="524288" crc="24a0a23a" sha1="0b0330717620e3f3274a25845d9edaf8023b9db2"/>
+		<rom name="seibu5.u0413" size="131072" crc="5ece677c" sha1="b782cf3296f866f79fafa69ff719211c9d4026df"/>
+		<rom name="seibu6.u048" size="65536" crc="44844ef8" sha1="bcbe24d2ffb64f9165ba4ab7de27f44b99b5ff5a"/>
+		<rom name="flash0_blank_regionbe.u1053" size="1048576" crc="a4c181d0" sha1="0aeea4cac4030f60ee77d62deca6b67c318c0866"/>
+	</game>
+	<game name="viprp1ot" cloneof="viprp1" romof="viprp1">
+		<description>Viper Phase 1 (Germany)</description>
+		<year>1995</year>
+		<manufacturer>Seibu Kaihatsu (Tuning license)</manufacturer>
+		<rom name="ov1.bin" size="524288" crc="cbad0e28" sha1="fbc9b3b243ae0d556f41e8bef5f09489bb9e302b"/>
+		<rom name="ov2.bin" size="524288" crc="0e2bbcb5" sha1="5e53d60357fb0f9efa441261fac79e153eb35f3d"/>
+		<rom name="ov3.bin" size="524288" crc="0e86686b" sha1="0af207ea77ef378364d80d20ecbfba2f043f2405"/>
+		<rom name="ov4.bin" size="524288" crc="9d7dd325" sha1="550a8b5ed60e7ac50c40ec3eaa2cd6462be4a619"/>
+		<rom name="v_pcm.215" merge="v_pcm.215" size="1048576" crc="e3111b60" sha1="f7a7747f29c392876e43efcb4e6c0741454082f2"/>
+		<rom name="v_obj-1.322" merge="v_obj-1.322" size="4194304" crc="3be5b631" sha1="fd1064428d28ca166a9267b968c0ba846cfed656"/>
+		<rom name="v_obj-2.324" merge="v_obj-2.324" size="4194304" crc="924153b4" sha1="db5dadcfb4cd5e6efe9d995085936ce4f4eb4254"/>
+		<rom name="v_obj-3.323" merge="v_obj-3.323" size="4194304" crc="e9fb9062" sha1="18e97b4c5cced2b529e6e72d8041c6f78fcec76e"/>
+		<rom name="v_bg-11.415" merge="v_bg-11.415" size="2097152" crc="6fc96736" sha1="12df47d8af2c1febc1bce5bcf3218766447885bd"/>
+		<rom name="v_bg-12.415" merge="v_bg-12.415" size="1048576" crc="d3c7281c" sha1="340bca1f31486609b3c34dd7830362a216ff648e"/>
+		<rom name="v_bg-21.410" merge="v_bg-21.410" size="1048576" crc="d65b4318" sha1="6522970d95ffa7fa2f32e0b5b4f0eb69e0286b36"/>
+		<rom name="v_bg-22.416" merge="v_bg-22.416" size="524288" crc="24a0a23a" sha1="0b0330717620e3f3274a25845d9edaf8023b9db2"/>
+		<rom name="seibu5.u0413" merge="seibu5.u0413" size="131072" crc="5ece677c" sha1="b782cf3296f866f79fafa69ff719211c9d4026df"/>
+		<rom name="seibu6.u048" merge="seibu6.u048" size="65536" crc="44844ef8" sha1="bcbe24d2ffb64f9165ba4ab7de27f44b99b5ff5a"/>
+		<rom name="v_5-o.413" size="131072" crc="6d863acc" sha1="3e3e14f51b9394b24d7cbf562f1cfffc9ec2216d"/>
+		<rom name="v_6-o.48" size="65536" crc="fe7cb8f7" sha1="55c7ab977c3666c8770deb62718d535673ffd4f8"/>
+		<rom name="flash0_blank_region80.u1053" size="1048576" crc="e2adaff5" sha1="9297afaf78209724515d8f78de8cee7bc7cb796b"/>
+	</game>
 </datafile>

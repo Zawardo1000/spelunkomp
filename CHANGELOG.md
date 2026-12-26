@@ -10,8 +10,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Raiden Fighters 2 and Raiden Fighters Jet**, on Raiden Fighters' board ([docs/SEIBUSPI.md](docs/SEIBUSPI.md)): with free play,
   straight to the title, start at any stage or its boss (in Jet any of its levels, whichever course it is on), hit boxes, score by
   stage, touch movement 1:1, side art and online play.
-- **Region in the three Raiden Fighters games** (the Board page): the game as it was sold in any of its 22 regions, Japan, the USA
-  and Taiwan among them, from the one ROM set.
+- **Viper Phase 1 and its New Version**, on the same board: with all that the Raiden Fighters games have. Two versions in one tile
+  of the Library: the first, whose special weapons run down a gauge, and the one that came after it.
+- **Region in the Raiden Fighters games and Viper Phase 1** (the Board page): the game as it was sold in any of its 22 regions,
+  Japan, the USA and Taiwan among them, from the one ROM set.
 - **Nostradamus**, on a new board, Face's LINDA ([docs/LINDA.md](docs/LINDA.md)): with free play, the board's settings, start at
   any stage or its boss, hit boxes, touch movement 1:1 and online play. No board of its kind has been measured: it runs at
   the 60 Hz MAME has it at.

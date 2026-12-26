@@ -146,7 +146,7 @@ bool CheckSeibuSpiSet(const std::string &where, const GameConfig &config, std::s
         }
         missing.clear();
         bool all = true;
-        for (const char *key : {"program", "chars", "tiles", "sprites", "sound", "sound2", "flash"}) {
+        for (const char *key : {"program", "chars", "chars_region", "tiles", "sprites", "sound", "sound2", "flash"}) {
             std::istringstream list(value(key));
             std::string one, name;
             uint32_t crc = 0;
