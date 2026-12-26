@@ -113,9 +113,9 @@ machine/seibuspi_sound.*), and the three tile layers, the text layer, the sprite
 the layers (machine/seibuspi_video.cpp), were written with MAME's `src/mame/seibu/seibuspi.cpp`, `seibuspi_v.cpp` and
 `seibuspi_m.cpp` (Ville Linde, hap, Nicola Salmoria), `seibu_crtc.cpp` (Angelo Salese), `sei25x_rise1x_spr.cpp` (Olivier Galibert,
 Angelo Salese, David Haywood, Tomasz Slanina, Nicola Salmoria, Ville Linde, hap) and the DS2404 (`src/devices/machine/ds2404.cpp`)
-and Intel flash (`intelfsh.cpp`) devices (both Aaron Giles) as the reference. The tile and text decryption (the key words of each game in games/rdft/game.cfg, a 24-bit permutation and a
+and Intel flash (`intelfsh.cpp`) devices (both Aaron Giles) as the reference. The tile and text decryption (the key words of each game in its game.cfg, a 24-bit permutation and a
 partial-carry sum) and the sprite decryption (SEI252: a 256-entry key table and sixteen 16-entry bit-swap tables, and two
-partial-carry sums) follow MAME's closely: the two tables in machine/seibuspi_video.cpp are MAME's data, copied (BSD-3-Clause, the
+partial-carry sums; RISE10 and RISE11: bit swaps and partial-carry sums) follow MAME's closely: the two tables in machine/seibuspi_video.cpp are MAME's data, copied (BSD-3-Clause, the
 copyright line and licence text above, MAME's contributors). The YMF271 (machine/ymf271.*) follows MAME's `src/devices/sound/ymf271.cpp`
 (superctr and others) as its own header says. The 386 (machine/i386.*) is the project's own.
 

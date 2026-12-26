@@ -48,8 +48,12 @@ public:
     std::vector<uint8_t> program;   // 2 MB
     std::vector<uint8_t> pcm;       // 10 MB (the cartridge's sound ROMs as the 386's map has them, 0xa00000 bytes)
     std::vector<uint8_t> chars;     // 0x30000: the text layer, 24 bits to 4 pixels
-    std::vector<uint8_t> tiles;     // 0x600000: the background layers
-    std::vector<uint8_t> sprites;   // 0xc00000: three planes' ROMs of 0x400000
+    std::vector<uint8_t> tiles;     // the background layers: 0x600000 (0xc00000 in Raiden Fighters 2, 0x900000 in Jet)
+    std::vector<uint8_t> sprites;   // three planes' ROMs, one after another: 0x400000 each (0x600000 and 0x800000)
+    // The cartridge's sprite chip: each scrambles its ROMs its own way, and the RISE chips have their DMA's register at
+    // 0x562 (the SEI252's is at 0x50e)
+    enum class SpriteChip : uint8_t { Sei252, Rise10, Rise11 };
+    SpriteChip spriteChip = SpriteChip::Sei252;
     uint32_t tileKeys[3] = {0x5a3845, 0x77cf5b, 0x1378df}; // the tiles' scrambling (the game's, written to the CRTC)
     // Scrambled graphics made into pixel tables, once after loading
     void Decode();
@@ -148,9 +152,17 @@ public:
     // The video chips' state (for the picture, and the training tools' reading of the game's memory)
     std::vector<uint8_t> ram; // 256 KB, little-endian as the 386 has it
 
-    // The region code of the program (the byte at 0x1ffffc)
+    // The region code of the program (the byte at 0x1ffffc), which the game reads for its licensee, its warnings and its
+    // text; the sets of one revision differ in it alone. The first byte of the sound flash is the board's own copy, which
+    // the game compares with it as it starts: both are set together
+    static constexpr size_t kRegionAt = 0x1ffffc;
     uint8_t Region() const {
-        return program.size() > 0x1ffffc ? program[0x1ffffc] : 0;
+        return program.size() > kRegionAt ? program[kRegionAt] : 0;
+    }
+    uint8_t setRegion = 0; // (the set's own: runtime/romset_seibuspi.cpp)
+    void SetRegion(uint8_t region) {
+        program[kRegionAt] = region;
+        sound.SetFlashRegion(region);
     }
 
 private:
@@ -209,8 +221,10 @@ private:
     std::vector<uint8_t> m_kept[kKept];
 
     // the picture (machine/seibuspi_video.cpp)
-    std::vector<uint8_t> m_spritePix;   // 65536 sprites of 16 x 16, a pixel a byte (0 to 63)
-    std::vector<uint8_t> m_tilePix;     // 32768 tiles of 16 x 16
+    std::vector<uint8_t> m_spritePix;   // the sprites of 16 x 16, a pixel a byte (0 to 63)
+    std::vector<uint8_t> m_tilePix;     // the tiles of 16 x 16
+    uint32_t m_spriteCount = 65536, m_tileCount = 32768; // (how many the set has: a number past them comes round)
+    uint32_t m_forePosition = 0x4000;   // (where the fore layer's tiles begin: past the first half of a set over 6 MB)
     std::vector<uint8_t> m_textPix;     // 4096 characters of 8 x 8 (0 to 31)
     std::vector<uint32_t> m_picture;
     std::vector<uint16_t> m_spriteLine; // the sprite chip's output: pen and priority, 320 x 240
