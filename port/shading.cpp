@@ -517,6 +517,13 @@ bool Shading::LoadNow(const std::string &preset, std::string &error) {
     m_chain = chain;
     m_preset = preset;
     m_frame = 0;
+    // CRT Royale takes a picture of 289 to 576 lines for an interlaced one and shows every other line of it a frame, in
+    // turns: a game made for a monitor on its side has 320 or more once it is stood up (Scanline direction), and
+    // flickered (issue #157). No board here sends its picture interlaced. (A preset without the parameter says so: nothing
+    // to do for it.)
+    if (library->chain_set_param) {
+        Message(*library, library->chain_set_param(Chain(m_chain), "interlace_detect_toggle", 0.0f));
+    }
     // (each one's own value as the preset sets it, where the preset sets one: the chain's)
     for (recomp::shaders::Parameter &p : parameters) {
         float value = p.initial;
