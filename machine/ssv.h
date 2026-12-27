@@ -34,6 +34,7 @@ namespace spelunk {
 
 class Archive;
 class V60Program;
+class DspProgram;
 
 // The V60 as the training features see it: its program counter, its registers and hooks
 class V60 {
@@ -76,6 +77,7 @@ public:
 
     V60 cpu;
     std::unique_ptr<V60Program> cpuCode; // (made by Reset)
+    std::unique_ptr<DspProgram> dspCode; // (the ST010's, runtime/native_dsp.h)
 
     // The set (runtime/romset_ssv.cpp fills these, then Reset)
     std::vector<uint8_t> program;   // 4 MB, as the V60 sees it from romBase

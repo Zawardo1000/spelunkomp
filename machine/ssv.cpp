@@ -5,6 +5,7 @@
 // hw/sbref.cpp) has them, after MAME's ssv.cpp (BSD-3-Clause; Luca Elia and others): see THIRD_PARTY_NOTICES.md.
 #include "ssv.h"
 
+#include "../runtime/native_dsp.h"
 #include "../runtime/native_v60.h"
 #include "../runtime/state.h"
 #include "../third_party/es5506.h"
@@ -188,8 +189,10 @@ void Ssv::Reset() {
     m_core->reset(0xFFFFFFF0);
     if (!cpuCode) {
         cpuCode = std::make_unique<V60Program>();
+        dspCode = std::make_unique<DspProgram>();
     }
     cpuCode->Attach(cpu, program.data(), program.size());
+    dspCode->Attach(dspProgram.data(), dspProgram.size());
     std::fill(m_picture.begin(), m_picture.end(), 0xFF000000u);
 }
 
@@ -449,7 +452,7 @@ void Ssv::RunFrame() {
         m_hblank = true;
         RunCpu(cycles - visible);
         if (m_dsp) {
-            m_dsp->run(634);
+            dspCode->Run(*m_dsp, 634);
         }
     }
     SoundFrame();

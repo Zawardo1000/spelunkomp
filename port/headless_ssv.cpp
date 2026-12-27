@@ -15,11 +15,14 @@
 //   --trace-pc N   the V60's program counter each N frames
 //   --dump-program FILE   the 4 MB program as the V60 sees it from the board's ROM base (for a disassembler)
 //   --state-out FILE   the board's state at the end
-//   --cpu native|interpreter   how the V60 is run (native, the default: its translated code, tools/translatev60.sh)
-//   --record-v60-entries FILE   the places the interpreter ran for want of translated code, added to FILE
+//   --dump-dsp FILE   the ST010's program
+//   --cpu native|interpreter   how the V60 is run (native, the default: its translated code, tools/translatev60.sh); --dsp the
+//                   same for the ST010   --record-v60-entries FILE, --record-dsp-entries FILE   the places the interpreter ran for
+//                   want of translated code, added to FILE
 //   environment SPELUNK_WATCH=LO-HI (hex, RAM addresses)   prints each write there with the frame, the V60's pc and the value
 #include "../machine/ssv.h"
 #include "../runtime/game.h"
+#include "../runtime/native_dsp.h"
 #include "../runtime/native_v60.h"
 #include "../runtime/romset.h"
 #include "png_write.h"
@@ -116,8 +119,8 @@ int main(int argc, char **argv) {
     uint64_t autoSeed = 1, autoFrom = 0, autoLeft = 0;
     uint32_t autoStick = 0;
     std::string stateOut, programOut, ramLog;
-    bool rawShots = false, interpretV60 = false;
-    std::string v60Entries;
+    bool rawShots = false, interpretV60 = false, interpretDsp = false;
+    std::string v60Entries, dspEntries, dspOut;
     std::map<uint64_t, std::string> shots, dumps;
     std::vector<Held> held;
     struct Poke {
@@ -171,6 +174,12 @@ int main(int argc, char **argv) {
             programOut = next();
         } else if (a == "--cpu") {
             interpretV60 = next() == "interpreter";
+        } else if (a == "--dsp") {
+            interpretDsp = next() == "interpreter";
+        } else if (a == "--record-dsp-entries") {
+            dspEntries = next();
+        } else if (a == "--dump-dsp") {
+            dspOut = next();
         } else if (a == "--record-v60-entries") {
             v60Entries = next();
         } else if (a == "--state-out") {
@@ -243,6 +252,11 @@ int main(int argc, char **argv) {
     if (!programOut.empty()) {
         WriteFileBytes(programOut, board->program.data(), board->program.size());
     }
+    if (!dspOut.empty()) {
+        WriteFileBytes(dspOut, board->dspProgram.data(), board->dspProgram.size());
+    }
+    board->dspCode->mode = interpretDsp ? DspProgram::Mode::Interpreter : DspProgram::Mode::Native;
+    board->dspCode->recording = !dspEntries.empty();
     board->cpuCode->mode = interpretV60 ? V60Program::Mode::Interpreter : V60Program::Mode::Native;
     board->cpuCode->recording = !v60Entries.empty();
     const bool withGame = !featureList.empty() || boxesShown;
@@ -429,6 +443,11 @@ int main(int argc, char **argv) {
     }
     fprintf(stderr, "v60 code: %s; %llu of %llu instructions interpreted\n", board->cpuCode->State(), static_cast<unsigned long long>(board->cpuCode->interpreted),
             static_cast<unsigned long long>(board->cpu.instructions));
+    fprintf(stderr, "dsp code: %s; %llu of %llu instructions interpreted\n", board->dspCode->State(), static_cast<unsigned long long>(board->dspCode->interpreted),
+            static_cast<unsigned long long>(board->dspCode->instructions));
+    if (!dspEntries.empty()) {
+        board->dspCode->Record(dspEntries);
+    }
     if (!v60Entries.empty()) {
         board->cpuCode->Record(v60Entries);
     }

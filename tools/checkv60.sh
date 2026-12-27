@@ -1,10 +1,10 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
-# A game of Seta's SSV board on its translated code against the interpreter: the same run must give the same hash of the board
+# A game of Seta's SSV board on its translated code against the interpreters: the same run must give the same hash of the board
 # (its RAM, the V60's registers, the sound side) after every frame, the same sound sample for sample and the same
 # state at the end (the clocks, and the DSP's registers and RAM, are in it), and two translated runs must repeat each other. Then the share of
-# the V60's work that ran translated, which must be FLOOR % or more (99.5).
+# the V60's and of the ST010's work that ran translated, which must be FLOOR % or more (99.5).
 #   tools/checkv60.sh ROMS [FRAMES [RUN OPTIONS...]]   (GAME=stmblade, B=build/$GAME, built; FRAMES 6000; by default three runs: the
 #   attract show, made-up play on coins, and out of harm, with controls no translation was made from)
 set -e
@@ -28,7 +28,7 @@ while read -r name options; do
         echo "$name $way${options:+ $options}" # (no blank at the end: xargs would join the next line)
     done
 done < "$T/runs" | xargs -P "${JOBS:-4}" -L 1 sh -c 'out='"$T"'/$0-$1; way=$1; shift; [ $way = interpreter ] || way=native
-    '"$B/spelunk-headless --game games/$GAME/game.cfg --roms '$ROMS' --frames $FRAMES"' --cpu $way \
+    '"$B/spelunk-headless --game games/$GAME/game.cfg --roms '$ROMS' --frames $FRAMES"' --cpu $way --dsp $way \
         --hash-log $out.hash --wav $out.wav --state-out $out.state "$@" 2> $out.log'
 fail=0
 while read -r name options; do
@@ -41,11 +41,10 @@ import re, sys
 base, title, floor = sys.argv[1], sys.argv[2], float(sys.argv[3])
 def read(way):
     text = open("%s-%s.log" % (base, way)).read()
-    m = re.search(r"v60 code: .*?; (\d+) of (\d+) instructions", text)
-    return int(m[1]), int(m[2]), text
-_, whole, slow = read("interpreter")
-left, _, fast = read("native")
-shares = [("V60", 100 * (1 - left / max(1, whole)), "of %d instructions" % whole)]
+    return [(c.upper(), int(n), int(m)) for c, n, m in re.findall(r"(v60|dsp) code: .*?; (\d+) of (\d+) instructions", text)], text
+_, slow = read("interpreter")
+native, fast = read("native")
+shares = [(c, 100 * (1 - left / max(1, whole)), "of %d instructions" % whole) for c, left, whole in native]
 speed = [re.search(r"\(([\d.]+) fps\)", t)[1] for t in (slow, fast)]
 print("%s: translated: %s; %s frames a second, interpreted %s" % (title, ", ".join("%s %.3f%% %s" % s for s in shares), speed[1], speed[0]))
 low = [s[0] for s in shares if s[1] < floor]
