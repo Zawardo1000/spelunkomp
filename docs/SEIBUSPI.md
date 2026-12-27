@@ -124,7 +124,20 @@ the other's readers of the board's memory. What is different (addresses: the New
 
 ## Accuracy: what is known
 
-No game here has been compared with a real board. What there is to compare with (looked at 2026-12-26):
+No game here has been compared with a real board: the accuracy is unproven, with nothing known to be wrong but what the table says.
+
+| Part | Status | What it rests on |
+|---|---|---|
+| The 386's instructions | Tested | SingleStepTests' recordings of a real 386 |
+| The 386's speed | From documents | Intel's clock tables at 25 MHz; the cartridge ROM's wait states are not known and not counted |
+| Frame rate, 53.99 Hz | From documents | the pixel clock over the screen's 448 x 296; not measured on a board |
+| Slowdown | Not compared | no frame missed in the runs below; a board that does slow down in the heaviest scenes would not be matched |
+| Picture | Not compared | MAME's reading of the chips, whose mistakes would be here too (MAME marks Viper Phase 1's graphics imperfect) |
+| Sound | Not compared | MAME's YMF271 and the chip's data sheet; the stereo is mixed to mono |
+| Input lag | Not compared | 2 frames in Viper Phase 1 without run-ahead (tools/lag.sh); no board's figure to set it against |
+
+What would settle more: direct footage of a board in heavy scenes (Raiden Fighters 2's first), and the benchmark below run on a real
+cartridge. What there is to compare with (looked at 2026-12-26):
 
 - **An FPGA core**, zakk4223's Arcade-SeibuSPI_MiSTer, plays Viper Phase 1 and the Raiden Fighters games. It is written from MAME, as this
   machine is, so the two agreeing would say little of the board. Its 386 (z386, with caches the board does not have) is no measure of
@@ -143,8 +156,8 @@ frame (463,072 clocks) that the game does not spend in its own wait for the next
 | Raiden Fighters 2 | 14 to 27% | 68% | 1.5 times |
 | Raiden Fighters Jet | 18 to 30% | 59% | 1.7 times |
 
-No frame was missed in any run: the games do not slow down here, and by this they would not on a board whose memory is a
-little slower than the tables' ideal. Raiden Fighters 2 has the least to spare, so its heaviest moments are where wait states would show first.
+No frame was missed in any run, and by this none of these scenes would slow down on a board whose memory is a little slower than
+the tables' ideal. Raiden Fighters 2 has the least to spare, so its heaviest moments are where wait states would show first.
 Not every stage and boss was run, and Viper Phase 1's first version was not measured.
 
 ## What the board does not do yet

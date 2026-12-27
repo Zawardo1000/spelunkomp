@@ -221,6 +221,11 @@ boards and the FPGA cores made from them:
   Dai-Ou-Jou Black Label drop the same frames as the core; Dai-Ou-Jou's stage 5 is two frames apart in 8,250.
 - **Toaplan's second board**: run beside the Raizing FPGA core, simulated, over 20,600 frames of Battle Garegga's
   play, the port drops the same 327 frames as the core ([docs/TOAPLAN2.md](docs/TOAPLAN2.md)).
+- **Seibu's SPI board** (Viper Phase 1 and the Raiden Fighters games): unproven. Nothing here has been compared with a real
+  board, and its one FPGA core runs the 386 about twice too fast to judge slowdown by. The 386 was tested against
+  recordings of a real chip and takes the clocks of Intel's tables, but the cartridge ROM's delays are not known and
+  not counted. In 24 test runs no frame was dropped, and the busiest took 68% of the CPU's time (Raiden Fighters 2). The
+  picture and the sound follow MAME ([docs/SEIBUSPI.md](docs/SEIBUSPI.md#accuracy-what-is-known)).
 
 Not compared yet: the sound against a real board, and the input lag against a real board. The details, and how each
 number was measured, are in [docs/SLOWDOWN.md](docs/SLOWDOWN.md), [docs/BOARD-VIDEO.md](docs/BOARD-VIDEO.md) and
