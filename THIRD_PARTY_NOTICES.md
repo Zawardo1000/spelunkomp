@@ -318,6 +318,9 @@ settings, the launcher), kept by tools/sync-common.sh. Its own notices apply and
 - `recomp-common/lzma/`: the 7z decoder of Igor Pavlov's **LZMA SDK 26.06** (https://www.7-zip.org/sdk.html),
   **public domain**, its files unchanged; it reads the ROM sets kept as .7z (`recomp-common/archive.h`).
 - `recomp-common/text.h`: a generic 5x7 dot-matrix font, typed in for that project.
+- Downloaded when a game program is built and inside it: **stb_image 2.34** (https://github.com/nothings/stb, public domain or
+  **MIT**, Copyright (c) 2017 Sean Barrett), its JPEG, BMP and GIF readers, for the player's own side art
+  (`recomp-common/own_pictures.cmake`).
 - Downloaded when a Windows game program is built and inside it: **Switchres 2.2.2**
   (https://github.com/antonioginer/switchres, **GPL-2.0-or-later**, used here under GPL-3.0; Copyright 2010-2021
   Chris Kennedy, Antonio Giner, Alexandre Wodarczyk, Gil Delescluse): its common and Windows sources, as published
