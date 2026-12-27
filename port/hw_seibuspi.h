@@ -55,7 +55,7 @@ struct Hw {
         : board(board) {}
 
     static void StartCpu(SeibuSpi &b) {
-        // (the 386 is interpreted: there is no translated code for this board yet. The first start's update of the
+        // (the 386 and the Z80 run their translated code where there is some: the board attaches it. The first start's update of the
         // sound flash is run unseen first, as the board's jumper asks; the program keeps its result, kFlashFile)
         if (!b.EnsureFlash()) {
             fprintf(stderr, "the sound flash update did not finish\n");
