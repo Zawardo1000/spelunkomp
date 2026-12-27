@@ -20,8 +20,9 @@ import re
 import sys
 import zlib
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
 import v60  # noqa: E402
+from routine_guesses import Guesses  # noqa: E402
 
 ROUTINE_INSNS = 250
 FILE_LINES = 6000
@@ -88,7 +89,15 @@ def discover(mem, base, entries):
 
     for e in entries:
         start(e)
-    while work or len(looked) < len(insns):
+    guesses = Guesses(mem[:0x1000000 - base], base, lambda at: v60.Decoder(fetch, at).decode(), (b"\xcd", b"\x00"),
+                      lambda insn: insn.text in ("halt", "clrtlba", "brk"), 0xFFFFFF, 0xFF000000)
+    while True:
+        if not work and len(looked) == len(insns):
+            # (nothing fixed is left: what looks like a routine)
+            for at in guesses.more(insns):
+                start(at)
+            if not work:
+                break
         if not work:
             for at in [k for k in insns if k not in looked]:
                 looked.add(at)

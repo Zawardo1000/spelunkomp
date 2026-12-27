@@ -10,7 +10,7 @@ The program is the headless runner's --dump-program, at `base` for the 386; its 
 (Seibu's SPI board: the region, which a setting changes). Starting from the entries file (places the runs reached that nothing
 fixed leads to, --record-i386-entries), every instruction that fixed jumps and calls lead to is decoded (tools/i386/i386.py), and
 the code is written in routines of neighbouring instructions. A switch's table is read (a jump through memory by a register that
-was compared with a number just before), and so are tables of routines' addresses (Guesses). How the code is entered and left: runtime/native_i386.h.
+was compared with a number just before), and so are tables of routines' addresses (tools/routine_guesses.py). How the code is entered and left: runtime/native_i386.h.
 
 Output: i386_NNN.cpp (the routines), i386_decl.h, i386_table.cpp.
 """
@@ -21,8 +21,9 @@ import re
 import sys
 import zlib
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
 import i386  # noqa: E402
+from routine_guesses import Guesses  # noqa: E402
 
 ROUTINE_INSNS = 250
 FILE_LINES = 6000
@@ -45,81 +46,6 @@ def table(insn, before, insns, word):
     return []
 
 
-class Guesses:
-    """Places that look like routines nothing fixed leads to: an address among an instruction's constants, one in a table of addresses, and
-    what follows the end of code known. A wrong guess only makes code that never runs (what runs is made from the same bytes wherever it
-    is entered), so a place is taken when it reads as code up to a jump or a return."""
-
-    def __init__(self, mem, base, fetch):
-        self.mem, self.base, self.fetch, self.tried = mem, base, fetch, set()
-        self.read, self.tables = set(), {}
-
-    def ok(self, at, insns, inside):
-        if at in self.tried:
-            return False
-        self.tried.add(at)
-        if at in insns or at in inside:
-            return False
-        for _ in range(300):
-            try:
-                insn = i386.Decoder(self.fetch, at).decode()
-            except IndexError:
-                return False
-            if insn.rare or self.mem[at - self.base:at - self.base + 2] == b"\0\0":
-                return False
-            if insn.target is not None and not self.base <= insn.target < self.base + len(self.mem):
-                return False
-            if insn.flow in ("jump", "leave") and not insn.call:
-                return True
-            at = insn.next
-            if at in insns:
-                return True
-            if at in inside:
-                return False
-        return False
-
-    def more(self, insns):
-        """New places, from the instructions found so far"""
-        low, high = min(insns), max(insns)
-        inside = {k for at in insns for k in range(at + 1, insns[at].next)}
-        found = []
-
-        def look(at):
-            # (a record whose code comes after two numbers, a small one and 0: Seibu's stage scripts)
-            head = self.mem[max(0, at - self.base):max(0, at - self.base) + 8]
-            if len(head) == 8 and head[0] and not any(head[1:]):
-                at += 8
-            if low <= at <= high and self.ok(at, insns, inside):
-                found.append(at)
-        if not self.tables:
-            # (the addresses that stand beside another address, whatever they are aligned to)
-            for lane in range(4):
-                words = [int.from_bytes(self.mem[n:n + 4], "little") for n in range(lane, len(self.mem) - 3, 4)]
-                near = [self.base <= w < self.base + len(self.mem) for w in words]
-                for n, w in enumerate(words):
-                    if near[n] and any(near[k] for k in (n - 2, n - 1, n + 1, n + 2) if 0 <= k < len(words)):
-                        self.tables.setdefault(w, self.base + lane + 4 * n)
-        for at in sorted(insns):
-            if at in self.read:
-                continue
-            self.read.add(at)
-            insn = insns[at]
-            code = self.mem[at - self.base:insn.next - self.base]
-            for n in range(1, len(code) - 3):
-                look(int.from_bytes(code[n:n + 4], "little"))
-            if insn.flow in ("jump", "leave") and insn.next not in insns:
-                after = insn.next
-                while after <= high:
-                    pad = next((p for p in (b"\x8b\xc0", b"\x90", b"\x8d\x40\x00", b"\xcc", b"\x00") if self.mem.startswith(p, after - self.base)), None)
-                    if pad is None:
-                        break
-                    after += len(pad)
-                look(after)
-        for at in sorted(self.tables):
-            look(at)
-        return found
-
-
 def discover(mem, base, entries):
     """address -> Insn, and the places a stretch starts at"""
     insns, starts, work, before, looked = {}, set(), [], {}, set()
@@ -139,7 +65,8 @@ def discover(mem, base, entries):
 
     for e in entries:
         start(e)
-    guesses = Guesses(mem, base, fetch)
+    guesses = Guesses(mem, base, lambda at: i386.Decoder(fetch, at).decode(),
+                      (b"\x8b\xc0", b"\x90", b"\x8d\x40\x00", b"\xcc", b"\x00"))
     while True:
         if not work and len(looked) == len(insns):
             # (nothing fixed is left: what looks like a routine)
