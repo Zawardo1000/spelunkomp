@@ -73,6 +73,13 @@ public:
         mix(&z80.cycles, sizeof z80.cycles);
     }
 
+    // How the Z80 is run: its translated code (tools/translatei386.sh) or the interpreter
+    Z80::Mode z80Mode = Z80::Mode::Native;
+    // The Z80's program as the 386 has sent it (the 8 KB that are always there first)
+    const std::vector<uint8_t> &Program() const {
+        return m_rom;
+    }
+
     // For the tools: traffic counts
     uint64_t toZ80 = 0, fromZ80 = 0, chipWrites = 0;
 

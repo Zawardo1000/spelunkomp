@@ -13,10 +13,15 @@
 //   --features NAME[=VALUE],...   the game's features on (runtime/game.h)   --boxes   its hit boxes drawn on the shots and printed
 //   --peek ADDR:BYTES,...   those values of RAM (low byte first) after each frame, with --boxes the frame's boxes
 //   --trace-pc N   the 386's program counter each N frames
+//   --auto SEED[:FROM]   made-up play from frame FROM: a coin and Start now and then, the stick about, the shot mostly held
+//   --cpu native|interpreter   how the 386 is run (native, the default: its translated code, tools/translatei386.sh); --z80 the same
+//                   for the sound's Z80   --record-i386-entries FILE, --record-z80-entries FILE   the places the interpreter ran for want
+//                   of translated code, added to FILE   --dump-z80 FILE   the Z80's program as the 386 has sent it, at the end
 //   --dump-program FILE   the 2 MB program as the 386 sees it at 0x200000 (for a disassembler)
 //   environment SPELUNK_WATCH=LO-HI (hex, RAM addresses)   prints each write there with the frame, the 386's eip and the value
 #include "../machine/seibuspi.h"
 #include "../runtime/game.h"
+#include "../runtime/native_z80.h"
 #include "../runtime/romset.h"
 #include "png_write.h"
 
@@ -28,6 +33,7 @@
 #include <cstring>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -133,7 +139,10 @@ int main(int argc, char **argv) {
     uint64_t frames = 600, tracePc = 0;
     int jumper = -1;
     uint32_t layersOff = 0;
-    std::string sheetPath, stateOut, programOut;
+    std::string sheetPath, stateOut, programOut, i386Entries, z80Entries, z80Out;
+    bool interpret386 = false, interpretZ80 = false, autoPlay = false;
+    uint64_t autoSeed = 1, autoFrom = 0, autoLeft = 0;
+    uint32_t autoStick = 0;
     int runFirst = 0;
     bool rawShots = false;
     std::map<uint64_t, std::string> shots, dumps;
@@ -202,6 +211,23 @@ int main(int argc, char **argv) {
                 const size_t comma = v.find(',');
                 v = comma == std::string::npos ? std::string() : v.substr(comma + 1);
             }
+        } else if (a == "--auto") {
+            const std::string v = next();
+            autoPlay = true;
+            autoSeed = strtoull(v.c_str(), nullptr, 0) | 1;
+            if (const size_t colon = v.find(':'); colon != std::string::npos) {
+                autoFrom = strtoull(v.c_str() + colon + 1, nullptr, 0);
+            }
+        } else if (a == "--cpu") {
+            interpret386 = next() == "interpreter";
+        } else if (a == "--z80") {
+            interpretZ80 = next() == "interpreter";
+        } else if (a == "--record-i386-entries") {
+            i386Entries = next();
+        } else if (a == "--record-z80-entries") {
+            z80Entries = next();
+        } else if (a == "--dump-z80") {
+            z80Out = next();
         } else if (a == "--trace-pc") {
             tracePc = strtoull(next().c_str(), nullptr, 0);
         } else if (a == "--poke") {
@@ -254,6 +280,10 @@ int main(int argc, char **argv) {
         WriteFileBytes(programOut, board->program.data(), board->program.size());
     }
     board->layersOff = layersOff;
+    board->cpuCode.mode = interpret386 ? I386Program::Mode::Interpreter : I386Program::Mode::Native;
+    board->cpuCode.recording = !i386Entries.empty();
+    board->sound.z80Mode = interpretZ80 ? Z80::Mode::Interpreter : Z80::Mode::Native;
+    board->sound.z80.recording = !z80Entries.empty();
     if (jumper >= 0) {
         board->sound.jumper = static_cast<uint8_t>(jumper);
     }
@@ -326,6 +356,23 @@ int main(int argc, char **argv) {
             if (f >= h.from && f < h.from + h.count) {
                 (h.player < 0 ? board->system : board->inputs[h.player]) |= h.bits;
             }
+        }
+        if (autoPlay && f >= autoFrom) {
+            auto roll = [&]() {
+                autoSeed ^= autoSeed << 13;
+                autoSeed ^= autoSeed >> 7;
+                autoSeed ^= autoSeed << 17;
+                return autoSeed;
+            };
+            if (autoLeft-- == 0) {
+                static constexpr uint32_t kWays[] = {0, kInUp, kInDown, kInLeft, kInRight, kInUp | kInLeft, kInUp | kInRight, kInDown | kInLeft, kInDown | kInRight};
+                autoStick = kWays[roll() % 9];
+                autoLeft = 5 + roll() % 40;
+            }
+            board->inputs[0] |= autoStick | (roll() % 8 ? kInButton1 : 0) | (roll() % 600 == 0 ? kInButton2 : 0);
+            const uint64_t phase = (f - autoFrom) % 240;
+            board->system |= phase < 6 ? kSysCoin1 : 0;
+            board->system |= phase >= 30 && phase < 34 ? kSysStart1 : 0;
         }
         for (const Poke &p : pokes) {
             if (f >= p.from) {
@@ -433,6 +480,28 @@ int main(int argc, char **argv) {
         board->Serialize(ar);
         if (FILE *f = fopen(stateOut.c_str(), "wb")) {
             fwrite(state.data(), 1, state.size(), f);
+            fclose(f);
+        }
+    }
+    if (!z80Out.empty()) {
+        std::vector<uint8_t> image(board->sound.Program().begin(), board->sound.Program().begin() + 0x10000);
+        WriteFileBytes(z80Out, image.data(), image.size());
+    }
+    fprintf(stderr, "i386 code: %s; %llu instructions interpreted\n", board->cpuCode.State(), static_cast<unsigned long long>(board->cpuCode.interpreted));
+    if (!i386Entries.empty()) {
+        board->cpuCode.Record(i386Entries);
+    }
+    const Z80 &z80 = board->sound.z80;
+    fprintf(stderr, "z80 code: %s; %llu cycles run translated, %llu interpreted (%.3f%% interpreted)\n",
+            !HasZ80Code() ? "none translated" : z80.codeDiffers ? "translated, but not what the 386 sent" : "translated, the 386 sent it",
+            static_cast<unsigned long long>(z80.nativeCycles), static_cast<unsigned long long>(z80.interpretedCycles),
+            100.0 * static_cast<double>(z80.interpretedCycles) / static_cast<double>(std::max<uint64_t>(1, z80.nativeCycles + z80.interpretedCycles)));
+    if (!z80Entries.empty()) {
+        std::set<unsigned> places(z80.newEntries.begin(), z80.newEntries.end());
+        if (FILE *f = fopen(z80Entries.c_str(), "a")) {
+            for (const unsigned at : places) {
+                fprintf(f, "%04X\n", at);
+            }
             fclose(f);
         }
     }
