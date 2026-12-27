@@ -40,7 +40,7 @@ runs() {
     echo "two --auto $((s + 4)) --features free_play,out_of_harm --system 900:5:0x20 --press 1000:9999:0x19:2"
     echo "play --auto $((s + 5)) --features free_play,out_of_harm"
     n=2
-    while [ $n -le 9 ]; do
+    while [ $n -le 15 ]; do
         echo "stage-$n --auto $((s + 5 + n)) --features free_play,out_of_harm,start_stage=$n"
         n=$((n + 1))
     done
