@@ -1184,6 +1184,11 @@ inline constexpr Entry kKorean[] = {
     {"South Africa", "남아프리카"},
     {"Zambia", "잠비아"},
     {"Zimbabwe", "짐바브웨"},
+    // (own_pictures.h)
+    {"NO COVER: LAUNCHER, TOOLS > COVERS, OR ADD YOUR OWN PICTURE", "커버 없음: 런처의 도구 > 커버, 또는 직접 만든 그림을 넣으세요"},
+    {"SIDE ART: YOUR PICTURE MUST BE A PNG, JPG, GIF OR BMP", "사이드 아트: 그림은 PNG, JPG, GIF, BMP여야 합니다"},
+    {"SIDE ART: NAME YOUR PICTURE LEFT, RIGHT OR SPLIT", "사이드 아트: 그림 이름을 LEFT, RIGHT, SPLIT 중 하나로 하세요"},
+    {"SIDE ART: ON SHOWS LEFT AND RIGHT, SPLIT SHOWS SPLIT", "사이드 아트: ON은 LEFT와 RIGHT, SPLIT은 SPLIT을 표시합니다"},
 };
 
 } // namespace recomp::i18n

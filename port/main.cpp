@@ -1629,7 +1629,8 @@ int main(int argc, char **argv) {
     // game's folder; made, where there are none for game.cfg's moments yet, by this program run again unseen
     port::SideArt sideArt;
     SDL_Process *sideArtMaking = nullptr;
-    bool sideArtTried = false, sideArtNoCover = false; // (looked for; said that the game has no cover)
+    bool sideArtTried = false, sideArtSay = false; // (looked for; to be said why nothing, or not the player's, is shown)
+    int sideArtAsked = -1; // (Cover and Split as they were when that was last looked at)
     std::filesystem::file_time_type sideArtListed{}; // (side-art.txt as last read while they are made)
     const std::string sideArtFolder = (savesFolder.empty() ? std::string(".") : savesFolder) + "/side-art";
     const size_t touchAt = FeatureIndex("touch_controls");
@@ -2680,7 +2681,8 @@ int main(int argc, char **argv) {
     const recomp::MenuCommand sideArtFolderRow{kSideArtPage, "Show side art folder",
                                                "Opens side-art beside your saves in your file manager. Put your own left.png, "
                                                "right.png or split.png there to show it in place of the cover or the game's "
-                                               "pictures: it shows as soon as it is there."};
+                                               "pictures: it shows as soon as it is there. "
+                                              "It can be a PNG, JPG, GIF or BMP of any size; a tall one fits left and right best."};
     // (the Capture tab's, after the scene's, where the game has side art and the system can run this program again: port/side_art.h)
     const recomp::MenuCommand exportRow{kScenePage, "Export pictures",
                                         "Writes the game's pictures (its title, illustrations and the like, as Side art has them) as PNG "
@@ -3603,6 +3605,7 @@ int main(int argc, char **argv) {
             if (std::string stamp = port::OwnSideArtStamp(sideArtFolder); stamp != sideArtOwnStamp) {
                 sideArtOwnStamp = std::move(stamp);
                 sideArt.Load(sideArtFolder);
+                sideArtSay = true;
             }
         }
         if (sideArtMaking) {
@@ -3645,20 +3648,31 @@ int main(int argc, char **argv) {
             const bool follow = hasFollow && pick == 0;
             if (!sideArt.Any() && !sideArtMaking && !sideArtTried) {
                 sideArtTried = true;
-                // (never made here, as the game plays: only by the launcher's Tools > Make side art. Pictures made
-                // before, for an older list, are shown until then)
-                if (!cover && !sideArtPlan.moments.empty() && !port::SideArtMade(sideArtFolder, sideArtPlan)) {
-                    say("SIDE ART: MAKE IT ON THE LAUNCHER, TOOLS > MAKE SIDE ART");
-                }
                 sideArt.Load(sideArtFolder);
+                sideArtSay = true;
             }
-            if (!cover) {
-                sideArtNoCover = false;
-            } else if (!sideArt.HasCover() && !sideArtNoCover) {
-                sideArtNoCover = true; // (said once each time it is chosen)
-                say("NO COVER FOR THIS GAME: SEE THE LAUNCHER, TOOLS > COVERS");
+            // (said once each time the pictures are looked for, or Cover or Split chosen: what is wrong with the player's own;
+            // with none of theirs shown, that the game has no cover, or that its pictures are to be made: never here, as the
+            // game plays, only by the launcher's Tools > Make side art. Those made before, for an older list, are shown
+            // until then)
+            const bool split = features[at] == 2;
+            if (const int asked = cover + (split ? 4 : 0); asked != sideArtAsked) {
+                sideArtAsked = asked;
+                sideArtSay = true;
             }
-            sideArt.Choose(features[at] == 2, value("side_art_size") == 1, follow || cover ? -1 : pick - (hasFollow ? 2 : 1), follow,
+            if (sideArtSay && !sideArtMaking) {
+                sideArtSay = false;
+                const bool own = sideArt.HasOwn(split);
+                const bool has = cover ? sideArt.HasCover() : sideArtPlan.moments.empty() || port::SideArtMade(sideArtFolder, sideArtPlan);
+                const char *why = recomp::pictures::Trouble(port::SideArtPath(sideArtFolder), split, own || has);
+                if (!why && !own && !has) {
+                    why = cover ? recomp::pictures::kNoCover : "SIDE ART: MAKE IT ON THE LAUNCHER, TOOLS > MAKE SIDE ART";
+                }
+                if (why) {
+                    say(why);
+                }
+            }
+            sideArt.Choose(split, value("side_art_size") == 1, follow || cover ? -1 : pick - (hasFollow ? 2 : 1), follow,
                            !follow || !ThisGame().stage ? -1
                            : ThisGame().stagePicture  ? ThisGame().stagePicture(*board)
                                                       : ThisGame().stage(*board),
