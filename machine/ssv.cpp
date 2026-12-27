@@ -179,6 +179,20 @@ void Ssv::Reset() {
     m_es->m_rom1 = sound1.data();
     m_dsp = dspProgram.size() >= 0x10000 && dspData.size() >= 0x1000 ? std::make_unique<necdsp_core>(dspProgram.data(), dspData.data())
                                                                      : nullptr;
+    // (what their constructors leave as it was in memory cleared: the gaps in the voices' records and the DSP's stack are saved in a
+    // state too, and two runs' states are to be the same)
+    for (auto &voice : m_es->m_voice) {
+        const u32 control = voice.control, left = voice.lvol, right = voice.rvol;
+        const u8 index = voice.index;
+        std::memset(static_cast<void *>(&voice), 0, sizeof voice);
+        voice.control = control;
+        voice.lvol = left;
+        voice.rvol = right;
+        voice.index = index;
+    }
+    if (m_dsp) {
+        std::memset(static_cast<void *>(&m_dsp->regs), 0, sizeof m_dsp->regs);
+    }
     std::fill(m_chip.begin(), m_chip.end(), 0);
     m_chipMade = 0;
     m_chipPos = 0;
