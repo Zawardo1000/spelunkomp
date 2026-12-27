@@ -7,6 +7,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **DoDonPachi Dai-Ou-Jou Black Label's new gadgets**: BOSS (main and part health), LASER DAMAGE (per-hit beam, aura,
+  other and their sum), SHIP (the fighter and doll names from the select screen), BEE POOL (both hidden-bee drop pools'
+  active and eaten slots), HIT PEAK (the total-score peak before the HIT reset), and the second-loop gadget now shows its
+  activation flags, guards and all branch inputs. The addresses are in games/ddpdojblk/src/ddpdojblk.h.
 - **Developer in the launcher's Filter & Sort**: only the games by Cave, Psikyo, Toaplan, Raizing and so on, or Other for
   the makers of one game. The search finds games by their developer too.
 - **Raiden Fighters 2 and Raiden Fighters Jet**, on Raiden Fighters' board ([docs/SEIBUSPI.md](docs/SEIBUSPI.md)): with free play,
