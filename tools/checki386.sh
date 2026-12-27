@@ -9,7 +9,7 @@
 #   attract show, made-up play on coins, and out of harm, with controls no translation was made from)
 set -e
 cd "$(dirname "$0")/.."
-ROMS=${1:?usage: tools/checkv30.sh ROMS [FRAMES [RUN OPTIONS...]]}
+ROMS=${1:?usage: tools/checki386.sh ROMS [FRAMES [RUN OPTIONS...]]}
 FRAMES=${2:-6000}
 shift; [ $# -gt 0 ] && shift
 GAME=${GAME:-rdft}
