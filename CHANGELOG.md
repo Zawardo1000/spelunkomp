@@ -146,6 +146,9 @@ some phones. Score by stage no longer loses its stages with Run-ahead on.
 
 ### Changed
 
+- **Raiden, Raiden II and Raiden DX run translated code**: their V30s' programs and their sound Z80's are made into C++ as the
+  other games' are ([docs/NATIVE.md](docs/NATIVE.md)), on the same clocks as before. A build from source needs
+  `tools/translatev30.sh` for them.
 - Opening a game executable without arguments uses the launcher’s saved ROM path and settings. If the set is missing, the launcher opens that game’s setup page.
 - **Gadgets in Tate mode** follow Display > Menu orientation: on a monitor turned on its side they are turned with the game and
   stand in columns above and below the picture.

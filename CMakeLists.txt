@@ -220,13 +220,13 @@ function(spelunk_board cfg_text out)
     list(APPEND extra machine/i386.cpp machine/i386_ops.cpp machine/i386_0f.cpp machine/seibuspi.cpp
          machine/seibuspi_video.cpp machine/seibuspi_sound.cpp machine/ymf271.cpp runtime/romset_seibuspi.cpp)
   endif()
-  # (Seibu's two-V30 board: the V30 is interpreted)
+  # (Seibu's two-V30 board: the V30s translated by tools/v30; SPELUNK_INTERPRETED_ONLY: no 68000 or SH code to hook)
   if(hardware STREQUAL seibuv30)
     list(APPEND defs SPELUNK_SEIBUV30 SPELUNK_INTERPRETED_ONLY)
     list(APPEND extra machine/v30.cpp machine/seibuv30.cpp machine/seibuv30_video.cpp machine/seibuv30_sound.cpp
          runtime/romset_seibuv30.cpp)
   endif()
-  # (Seibu's board with the COP: one V30, interpreted; the sound side is the two-V30 board's with other chips)
+  # (Seibu's board with the COP: one V30, translated by tools/v30; the sound side is the two-V30 board's with other chips)
   if(hardware STREQUAL seibucop)
     list(APPEND defs SPELUNK_SEIBUCOP SPELUNK_INTERPRETED_ONLY)
     list(APPEND extra machine/v30.cpp machine/seibucop.cpp machine/seibucop_ops.cpp machine/seibucop_video.cpp
