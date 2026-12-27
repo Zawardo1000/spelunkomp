@@ -122,6 +122,31 @@ the other's readers of the board's memory. What is different (addresses: the New
 - **Touch movement 1:1**: the stick is read before the ship takes its step, so the step is taken back from a ship just put where
   the finger is; the camera, which goes a pixel a frame the way the ship went, is put along with it.
 
+## Accuracy: what is known
+
+No game here has been compared with a real board. What there is to compare with (looked at 2026-12-26):
+
+- **An FPGA core**, zakk4223's Arcade-SeibuSPI_MiSTer, plays Viper Phase 1 and the Raiden Fighters games. It is written from MAME, as this
+  machine is, so the two agreeing would say little of the board. Its 386 (z386, with caches the board does not have) is no measure of
+  slowdown: by its author's own benchmark it does about twice the work a clock that Intel's tables give a 386DX.
+- **That benchmark** is a program for a real cartridge too, but its author has not run it on one (its "hardware" column is
+  the MiSTer). Such a run would give what nobody has: the cartridge ROM's wait states.
+
+**Slowdown.** The 386 here takes the clocks of Intel's tables, with no wait states. How much that can matter was measured: the share of each
+frame (463,072 clocks) that the game does not spend in its own wait for the next one. 24 runs, made-up play that holds the shot, out of harm:
+12 of one player in the first loop, 12 of two players in the second with bombs; 127,152 frames.
+
+| Game | Median, by run | Busiest frame | The CPU could be slower by |
+|---|---|---|---|
+| Viper Phase 1 (New Version) | 11 to 12% | 37% | 2.7 times |
+| Raiden Fighters | 13 to 22% | 48% | 2.1 times |
+| Raiden Fighters 2 | 14 to 27% | 68% | 1.5 times |
+| Raiden Fighters Jet | 18 to 30% | 59% | 1.7 times |
+
+No frame was missed in any run: the games do not slow down here, and by this they would not on a board whose memory is a
+little slower than the tables' ideal. Raiden Fighters 2 has the least to spare, so its heaviest moments are where wait states would show first.
+Not every stage and boss was run, and Viper Phase 1's first version was not measured.
+
 ## What the board does not do yet
 
 - The board's own settings (the test menu's difficulty, ships and the rest) are not offered as options on the Board
