@@ -64,7 +64,7 @@ struct Hw {
         : board(board) {}
 
     static void StartCpu(Board &b) {
-        // (the V30s are interpreted: there is no translated code for this board yet)
+        // (the V30s and the sound Z80 run their translated code where there is some: Board's reset attaches it)
         if (ThisGame().start) {
             ThisGame().start(b);
         }
