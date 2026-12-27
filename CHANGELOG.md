@@ -7,6 +7,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Your own side art can be a JPG, GIF or BMP**, not only a PNG: `left`, `right` or `split` in the game's side-art folder (Side art >
+  Show side art folder), of any size. A picture that is there and not shown now says why: another kind of file, another name,
+  or one for Split while it is On. With your own picture shown, nothing is said of a missing cover any more.
+- **Side art on Windows with an accent in your user name**: covers, your own pictures and the ones the launcher makes were not
+  read or not written.
 - **Developer in the launcher's Filter & Sort**: only the games by Cave, Psikyo, Toaplan, Raizing and so on, or Other for
   the makers of one game. The search finds games by their developer too.
 - **Raiden Fighters 2 and Raiden Fighters Jet**, on Raiden Fighters' board ([docs/SEIBUSPI.md](docs/SEIBUSPI.md)): with free play,

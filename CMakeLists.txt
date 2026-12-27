@@ -161,6 +161,8 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DI
 # The game's, for a game started on its own, and the launcher's: recomp-common/menu_buttons.h)
 set(LAUNCHER_MENU_BUTTON guide)
 include(recomp-common/switchres.cmake)
+# (Side art's pictures of the player's own, recomp-common/own_pictures.h: stb_image, downloaded)
+include(recomp-common/own_pictures.cmake)
 
 # A game's board, from its game.cfg's text: BOARD_<out> the board's name (the hardware, and the screen width when it
 # has its own), with its targets made the first time it is asked for:
@@ -300,7 +302,7 @@ function(spelunk_board cfg_text out)
     # downloaded: recomp-common/switchres.cmake)
     set(sources port/main.cpp port/scene.cpp port/crash_log.cpp port/gpu_base.cpp port/shading.cpp ${gpu} port/netplay.cpp
         port/touch.cpp recomp-common/launcher/src/online.cpp recomp-common/launcher/src/run_program.cpp
-        recomp-common/arcade_screen.cpp)
+        recomp-common/arcade_screen.cpp recomp-common/own_pictures.cpp)
     if(hardware STREQUAL cv1000)
       list(APPEND sources port/soundtrack.cpp)
     endif()
@@ -315,6 +317,7 @@ function(spelunk_board cfg_text out)
       target_compile_definitions(${port} PRIVATE RECOMP_VERSION="${RECOMP_VERSION}"
                                  RECOMP_MENU_BUTTON_DEFAULT="${LAUNCHER_MENU_BUTTON}")
       recomp_switchres(${port})
+      recomp_own_pictures(${port})
     endforeach()
     # (no translations: the program runs the game on the interpreters, and says so as it starts and to the launcher,
     # port/build_note.h. CI's builds are these; the app's and the releases' never are, unless asked: tools/check_gen.sh)
