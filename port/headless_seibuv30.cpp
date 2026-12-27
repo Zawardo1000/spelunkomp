@@ -17,12 +17,18 @@
 //   --load-program FILE   such a file in place of the set's program   --controls-log FILE   what the board reads each frame, in
 //                   hex (both for tools/reference)   --random-by-frame   the COP's random numbers are the frame's
 //   --state-out FILE   the board's state at the end
+//   --cpu native|interpreter   how the V30s are run (native, the default: their translated code, tools/translatev30.sh); --z80 the same
+//                   for the sound's Z80 (tools/translatez80.sh)
+//   --record-v30-entries FILE   the places the interpreter ran for want of translated code, added to FILE;
+//   --record-z80-entries FILE   the Z80's   --dump-z80 FILE   the Z80's 64 KB as it reads them, and FILE.opcodes as it does its code
 //   --scores FILE   the rankings kept, as the saves folder keeps them (scores.bin, runtime/score_table.h): put back where
 //                   the file is there, written as the game makes new ones
 //   environment SPELUNK_BREAK=PC,... and SPELUNK_BREAK_SUB (hex)   prints a CPU's registers each time it is there
 //   environment SPELUNK_WATCH=LO-HI (hex, RAM addresses)   prints each write there with the frame, the CPU, its pc and the value
 #include "../machine/board.h"
 #include "../runtime/game.h"
+#include "../runtime/native_v30.h"
+#include "../runtime/native_z80.h"
 #include "../runtime/romset.h"
 #include "../runtime/score_table.h"
 #include "png_write.h"
@@ -34,6 +40,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <set>
 #include <memory>
 #include <string>
 #include <vector>
@@ -114,7 +121,8 @@ int main(int argc, char **argv) {
     uint64_t ramEvery = 1;
     uint64_t autoSeed = 1, autoFrom = 0, autoLeft = 0;
     uint32_t autoStick = 0;
-    std::string stateOut, programOut, programIn, ramLog, scoresPath, controlsLog;
+    std::string stateOut, programOut, programIn, ramLog, scoresPath, controlsLog, v30Entries, z80Entries, z80Out;
+    bool interpretV30 = false, interpretZ80 = false;
     bool rawShots = false, randomByFrame = false;
     std::map<uint64_t, std::string> shots, dumps, soundDumps;
     std::vector<Held> held;
@@ -191,6 +199,16 @@ int main(int argc, char **argv) {
                 const size_t comma = v.find(',');
                 v = comma == std::string::npos ? std::string() : v.substr(comma + 1);
             }
+        } else if (a == "--cpu") {
+            interpretV30 = next() == "interpreter";
+        } else if (a == "--z80") {
+            interpretZ80 = next() == "interpreter";
+        } else if (a == "--record-v30-entries") {
+            v30Entries = next();
+        } else if (a == "--record-z80-entries") {
+            z80Entries = next();
+        } else if (a == "--dump-z80") {
+            z80Out = next();
         } else if (a == "--trace-pc") {
             tracePc = strtoull(next().c_str(), nullptr, 0);
         } else if (a == "--poke") {
@@ -268,6 +286,21 @@ int main(int argc, char **argv) {
 #ifdef SPELUNK_SEIBUCOP
     board->randomByFrame = randomByFrame;
 #endif
+    std::vector<std::pair<const char *, V30Program *>> programs = {{"main", &board->cpuCode}};
+#ifndef SPELUNK_SEIBUCOP
+    programs.push_back({"sub", &board->subCode});
+#endif
+    for (const auto &[name, code] : programs) {
+        code->mode = interpretV30 ? V30Program::Mode::Interpreter : V30Program::Mode::Native;
+        code->recording = !v30Entries.empty();
+    }
+    board->sound.z80Mode = interpretZ80 ? Z80::Mode::Interpreter : Z80::Mode::Native;
+    board->sound.z80.recording = !z80Entries.empty();
+    if (!z80Out.empty()) {
+        const std::vector<uint8_t> data = board->sound.Image(false), opcodes = board->sound.Image(true);
+        WriteFileBytes(z80Out, data.data(), data.size());
+        WriteFileBytes(z80Out + ".opcodes", opcodes.data(), opcodes.size());
+    }
     // (--controls-log FILE: what the board reads each frame, for the same)
     FILE *controls = controlsLog.empty() ? nullptr : fopen(controlsLog.c_str(), "w");
     if (!programOut.empty()) {
@@ -505,6 +538,26 @@ int main(int argc, char **argv) {
         board->Serialize(ar);
         if (FILE *f = fopen(stateOut.c_str(), "wb")) {
             fwrite(state.data(), 1, state.size(), f);
+            fclose(f);
+        }
+    }
+    for (const auto &[name, code] : programs) {
+        fprintf(stderr, "v30 code (%s): %s; %llu instructions interpreted\n", name, code->State(), static_cast<unsigned long long>(code->interpreted));
+        if (!v30Entries.empty()) {
+            code->Record(v30Entries);
+        }
+    }
+    const Z80 &z80 = board->sound.z80;
+    fprintf(stderr, "z80 code: %s; %llu cycles run translated, %llu interpreted (%.3f%% interpreted)\n",
+            !HasZ80Code() ? "none translated" : z80.codeDiffers ? "translated, but not what the ROM holds" : "translated, the ROM holds it",
+            static_cast<unsigned long long>(z80.nativeCycles), static_cast<unsigned long long>(z80.interpretedCycles),
+            100.0 * static_cast<double>(z80.interpretedCycles) / static_cast<double>(std::max<uint64_t>(1, z80.nativeCycles + z80.interpretedCycles)));
+    if (!z80Entries.empty()) {
+        std::set<unsigned> places(z80.newEntries.begin(), z80.newEntries.end());
+        if (FILE *f = fopen(z80Entries.c_str(), "a")) {
+            for (const unsigned at : places) {
+                fprintf(f, "%04X\n", at);
+            }
             fclose(f);
         }
     }

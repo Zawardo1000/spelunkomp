@@ -63,6 +63,9 @@ public:
     }
     // ... or a level one: taken whenever it is up and interrupts are on, until the device drops it
     void SetInterruptLine(bool up) {
+        if (up && !m_interrupt) {
+            budget = 0; // (translated code running leaves after this instruction: a chip's register in memory can raise it)
+        }
         m_interrupt = up;
         m_level = true;
     }

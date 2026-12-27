@@ -73,6 +73,7 @@ set(SPELUNK_MACHINE_SOURCES
   machine/ics2115.cpp
   machine/z80.cpp
   runtime/recomp_z80.cpp
+  runtime/recomp_v30.cpp
   runtime/romset_pgm.cpp
   # Toaplan's second board (Raizing's and Eighting's games too: a 68000, the GP9001, a Z80 for sound)
   machine/toaplan2.cpp
@@ -344,12 +345,21 @@ function(spelunk_game id prefix program)
   if(gen_sources AND NOT z80_table)
     list(APPEND gen_sources runtime/no_z80_blocks.cpp)
   endif()
+  # (and the V30s' code of a game on Seibu's V30 boards: tools/translatev30.sh, v30_*.cpp)
+  file(GLOB v30_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/v30_table.cpp)
+  if(gen_sources AND NOT v30_table)
+    list(APPEND gen_sources runtime/no_v30_blocks.cpp)
+  endif()
+  # (a board with neither a 68000 nor an SH: none of either)
+  if(gen_sources AND HARDWARE_game MATCHES "^(seibuv30|seibucop)$")
+    list(APPEND gen_sources runtime/no_blocks.cpp)
+  endif()
   if(gen_sources)
     add_library(${prefix}gen STATIC ${gen_sources} $<IF:$<BOOL:${M68K_BOARD}>,runtime/no_blocks.cpp,runtime/no_blocks68k.cpp>)
     target_include_directories(${prefix}gen PRIVATE machine runtime)
     target_compile_options(${prefix}gen PRIVATE -O2 -Wno-unused-variable -Wno-unused-label -Wno-unused-but-set-variable)
   else()
-    add_library(${prefix}gen STATIC runtime/no_blocks.cpp runtime/no_blocks68k.cpp runtime/no_z80_blocks.cpp)
+    add_library(${prefix}gen STATIC runtime/no_blocks.cpp runtime/no_blocks68k.cpp runtime/no_z80_blocks.cpp runtime/no_v30_blocks.cpp)
   endif()
   # (the board's runtime needs the translations' tables (kZ80Code and the rest) and the translations call the board:
   # each needs the other, so CMake links them again after each other. GNU ld, unlike Apple's, takes a symbol only from

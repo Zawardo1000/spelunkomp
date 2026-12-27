@@ -28,6 +28,9 @@ ROUTINE_BLOCKS = 400
 FILE_LINES = 12000
 
 
+EVERY = False # (every instruction a place the code can be entered at: --every)
+
+
 def discover(mem, entries, ops=None):
     insns, starts, calls, work = {}, set(), set(), []
 
@@ -58,6 +61,8 @@ def discover(mem, entries, ops=None):
             if flow in ("branch", "call", "return", "jump", "stop", "end"):
                 break
             addr = nxt
+    if EVERY:
+        starts.update(insns)
     return insns, starts, calls
 
 
@@ -242,7 +247,10 @@ def main():
     ap.add_argument("--list", default=None)
     ap.add_argument("--opcodes", default=None, help="the program as opcode reads see it, where they decipher it another way")
     ap.add_argument("--limit", default=None, help="the end of the code translated (hex); default: all 64 KB")
+    ap.add_argument("--every", action="store_true", help="the code can be entered at every instruction (a Z80 run in short slices)")
     args = ap.parse_args()
+    global EVERY
+    EVERY = args.every
     if args.limit:
         global LIMIT
         LIMIT = int(args.limit, 16)
