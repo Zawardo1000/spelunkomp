@@ -5,6 +5,7 @@
 // hw/sbref.cpp) has them, after MAME's ssv.cpp (BSD-3-Clause; Luca Elia and others): see THIRD_PARTY_NOTICES.md.
 #include "ssv.h"
 
+#include "../runtime/native_v60.h"
 #include "../runtime/state.h"
 #include "../third_party/es5506.h"
 #include "../third_party/upd96050.h"
@@ -60,11 +61,17 @@ void V60::SetHook(uint32_t pc, Hook fn, void *context) {
     }
     m_hooks.push_back({pc, fn, context});
     m_hookBits |= 1ull << (pc & 63);
+    if (code) {
+        code->hooksNew = true;
+    }
 }
 
 void V60::ClearHooks() {
     m_hooks.clear();
     m_hookBits = 0;
+    if (code) {
+        code->hooksNew = true;
+    }
 }
 
 uint32_t V60::Pc() const {
@@ -94,6 +101,10 @@ void V60::RunHooks(uint32_t pc) {
 
 // As v60_core::run, with the hooks: each instruction 8 cycles (MAME's measure), an interrupt taken after any
 void V60::Run(int cycles) {
+    if (code) {
+        code->Run(*this, cycles);
+        return;
+    }
     v60_core &c = *core;
     c.m_icount += cycles;
     if (c.m_irq_line != CLEAR_LINE) {
@@ -175,6 +186,10 @@ void Ssv::Reset() {
     m_core->irq_ack = [this] { return IrqVector(); };
     g_bus = this;
     m_core->reset(0xFFFFFFF0);
+    if (!cpuCode) {
+        cpuCode = std::make_unique<V60Program>();
+    }
+    cpuCode->Attach(cpu, program.data(), program.size());
     std::fill(m_picture.begin(), m_picture.end(), 0xFF000000u);
 }
 

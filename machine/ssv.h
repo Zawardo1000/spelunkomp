@@ -33,6 +33,7 @@ class necdsp_core;
 namespace spelunk {
 
 class Archive;
+class V60Program;
 
 // The V60 as the training features see it: its program counter, its registers and hooks
 class V60 {
@@ -51,8 +52,11 @@ public:
     uint64_t instructions = 0;
     // (machine/ssv.cpp: run until the cycles are used, hooks and interrupts as they come)
     void Run(int cycles);
+    // The translated code it runs on, if there is any (runtime/native_v60.h)
+    V60Program *code = nullptr;
 
 private:
+    friend class V60Program;
     struct HookEntry {
         uint32_t pc;
         Hook fn;
@@ -71,6 +75,7 @@ public:
     Ssv &operator=(const Ssv &) = delete;
 
     V60 cpu;
+    std::unique_ptr<V60Program> cpuCode; // (made by Reset)
 
     // The set (runtime/romset_ssv.cpp fills these, then Reset)
     std::vector<uint8_t> program;   // 4 MB, as the V60 sees it from romBase

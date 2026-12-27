@@ -15,9 +15,12 @@
 //   --trace-pc N   the V60's program counter each N frames
 //   --dump-program FILE   the 4 MB program as the V60 sees it from the board's ROM base (for a disassembler)
 //   --state-out FILE   the board's state at the end
+//   --cpu native|interpreter   how the V60 is run (native, the default: its translated code, tools/translatev60.sh)
+//   --record-v60-entries FILE   the places the interpreter ran for want of translated code, added to FILE
 //   environment SPELUNK_WATCH=LO-HI (hex, RAM addresses)   prints each write there with the frame, the V60's pc and the value
 #include "../machine/ssv.h"
 #include "../runtime/game.h"
+#include "../runtime/native_v60.h"
 #include "../runtime/romset.h"
 #include "png_write.h"
 
@@ -113,7 +116,8 @@ int main(int argc, char **argv) {
     uint64_t autoSeed = 1, autoFrom = 0, autoLeft = 0;
     uint32_t autoStick = 0;
     std::string stateOut, programOut, ramLog;
-    bool rawShots = false;
+    bool rawShots = false, interpretV60 = false;
+    std::string v60Entries;
     std::map<uint64_t, std::string> shots, dumps;
     std::vector<Held> held;
     struct Poke {
@@ -165,6 +169,10 @@ int main(int argc, char **argv) {
             dipList = next();
         } else if (a == "--dump-program") {
             programOut = next();
+        } else if (a == "--cpu") {
+            interpretV60 = next() == "interpreter";
+        } else if (a == "--record-v60-entries") {
+            v60Entries = next();
         } else if (a == "--state-out") {
             stateOut = next();
         } else if (a == "--features") {
@@ -235,6 +243,8 @@ int main(int argc, char **argv) {
     if (!programOut.empty()) {
         WriteFileBytes(programOut, board->program.data(), board->program.size());
     }
+    board->cpuCode->mode = interpretV60 ? V60Program::Mode::Interpreter : V60Program::Mode::Native;
+    board->cpuCode->recording = !v60Entries.empty();
     const bool withGame = !featureList.empty() || boxesShown;
     std::vector<int> features;
     if (withGame) {
@@ -416,6 +426,11 @@ int main(int argc, char **argv) {
             fwrite(state.data(), 1, state.size(), f);
             fclose(f);
         }
+    }
+    fprintf(stderr, "v60 code: %s; %llu of %llu instructions interpreted\n", board->cpuCode->State(), static_cast<unsigned long long>(board->cpuCode->interpreted),
+            static_cast<unsigned long long>(board->cpu.instructions));
+    if (!v60Entries.empty()) {
+        board->cpuCode->Record(v60Entries);
     }
     fprintf(stderr, "ran %llu frames in %.2f s (%.1f fps), pc %06X\n", static_cast<unsigned long long>(frames), seconds,
             seconds > 0 ? static_cast<double>(frames) / seconds : 0.0, board->cpu.Pc());
