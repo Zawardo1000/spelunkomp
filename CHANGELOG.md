@@ -7,6 +7,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Ketsui: gadgets for the second loop's test and the boss's health** (Ketsui IKD 2007 Special's at the same places):
+  TO THE 2ND LOOP shows ships lost and bombs fired against the stage-end check's limit (6 together); BOSS names the boss
+  and shows its health and most, read from the HUD's own bar, for every one of the 21 bosses. The addresses, with the
+  rule, are in games/ket/src/ket.h.
 - **Raiden Fighters 2 and Raiden Fighters Jet**, on Raiden Fighters' board ([docs/SEIBUSPI.md](docs/SEIBUSPI.md)): with free play,
   straight to the title, start at any stage or its boss (in Jet any of its levels, whichever course it is on), hit boxes, score by
   stage, touch movement 1:1, side art and online play.
