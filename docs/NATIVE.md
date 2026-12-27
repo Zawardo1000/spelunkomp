@@ -139,8 +139,9 @@ A port whose game code still drives a register-level model of the board is mostl
   runtime/recomp_v60.cpp; tools/upd96050/recompdsp.py, runtime/native_dsp.h, runtime/recomp_dsp.cpp), by `tools/translatev60.sh`, in the
   same way as the V30.
   - The V60's tables of routines (`jsr [table[r1]]`, or an address loaded from a table a little before `jsr [r2]`) are read as far
-    as they hold places of code: from the reset address alone that finds nearly all of Storm Blade's program. The rest is found by
-    running the game (work/<id>/entries_v60.txt). The ST010's program needs only its first address.
+    as they hold places of code, and what looks like a routine's address among the constants and in any table is followed too
+    (tools/routine_guesses.py; a wrong guess only makes code that never runs). From the reset address alone that finds all of Storm Blade's
+    code that made-up play had reached and 97% of Twin Eagle II's. The rest is found by running the game (work/<id>/entries_v60.txt). The ST010's program needs only its first address.
   - The operands' addressing modes and an instruction's length are worked out when the code is made. The values and the flags are the
     interpreter's (third_party/v60), its two oddities with them: MULUX widens its first operand with the sign, and one way of writing
     through an indexed pointer does not scale the index.

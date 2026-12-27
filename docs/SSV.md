@@ -38,13 +38,13 @@ How it works and how it is checked: [NATIVE.md](NATIVE.md). The board gives ever
 the translated code counts the same 8 after each and leaves at the same instruction the interpreter would. The ST010 runs 634
 instructions a line. `tools/checkv60.sh` (GAME=, the sets' folder) plays each game both ways and prints the shares.
 
-Translated, over 3,000 frames each of the attract show, made-up play on coins and made-up play out of harm (every frame's hash,
+Translated, over 3,000 frames each of the attract show and made-up play on coins, and 30,000 of made-up play out of harm (every frame's hash,
 the sound and the state at the end the same as the interpreters'):
 
 | Game | The V60's instructions | The ST010's | Speed against the interpreters |
 |---|---|---|---|
-| Storm Blade | 99.995 to 100% | 100% | about 2 times |
-| Twin Eagle II | 99.97 to 99.99% | 100% | about 2 times |
+| Storm Blade | 99.99 to 100% | 100% | about 2 times |
+| Twin Eagle II | 99.94 to 99.99% | 100% | about 2 times |
 
 What is left is mostly the code around a feature's hooks, which the interpreter runs while the feature is on.
 
