@@ -6,7 +6,7 @@
 # to (computed jumps, the interrupts' vectors) is found by running the game: the places the interpreter still had to run are
 # noted in work/<game>/entries_v30.txt and entries_z80.txt.
 #   tools/translatev30.sh ROMS [ROUNDS [FRAMES]]   (GAME=raiden, B=build/$GAME; ROUNDS 3 at most, fewer once one finds
-#   nothing; 0: only translate from the places there. FRAMES 12000 each run; JOBS=4 side by side; SEED=N: other made-up play)
+#   nothing; 0: only translate from the places there. FRAMES 12000 each run; JOBS=4: runs side by side, and compilers; SEED=N: other made-up play)
 # The runs of a round: the attract show, made-up play on coins, with ships lost and the game over, out of
 # harm, and from each stage on.
 set -e
@@ -25,7 +25,7 @@ grep -q '^seibucop_dx = 1' "$CFG" && BOARD=seibucop_dx
 mkdir -p "$W"
 build() {
     cmake -S . -B "$B" -G Ninja -DGAME="$GAME" -DCMAKE_BUILD_TYPE=Release > /dev/null
-    ninja -C "$B" spelunk-headless > "$W/build.log" || { tail -30 "$W/build.log" >&2; exit 1; }
+    ninja -j "$JOBS" -C "$B" spelunk-headless > "$W/build.log" || { tail -30 "$W/build.log" >&2; exit 1; }
 }
 translate() {
     python3 tools/v30/recompv30.py --board "$BOARD" --program "$W/program.bin" --entries "$W/entries_v30.txt" --out "$W/gen" --list "$W/v30.lst"
@@ -67,4 +67,4 @@ while [ "$round" -lt "$ROUNDS" ]; do
 done
 translate
 build
-ninja -C "$B" > "$W/build.log" 2>&1 || true
+ninja -j "$JOBS" -C "$B" > "$W/build.log" 2>&1 || true
