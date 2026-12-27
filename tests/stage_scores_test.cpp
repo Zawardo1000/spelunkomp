@@ -96,6 +96,32 @@ int main() {
         t.Take(1201, 10, 0, false, true);
         Is("a new game online", t, {{0, 10}});
     }
+    {
+        // (SaiDaiOuJou: the score put to 0 a frame before the game says it is over)
+        StageScores t;
+        t.Take(1, 0, 0);
+        t.Take(1000, 500, 1);
+        t.Take(1100, 600, 1);
+        t.Take(1101, 0, 0);
+        t.Take(1102, -1, -1);
+        t.Take(1500, -1, -1);
+        Is("the lines stay after the game is over", t, {{0, 500}, {1, 100}});
+        t.Take(2000, 0, 0);
+        Is("the next game, not yet", t, {{0, 500}, {1, 100}});
+        t.Take(2060, 0, 0);
+        Is("the next game, nothing scored", t, {{0, 0}});
+        t.Take(2100, 700, 0);
+        t.Take(2101, 0, 0);
+        t.Take(2102, 10, 0);
+        Is("a new game at once, scoring", t, {{0, 10}});
+        t.Take(2200, 0, 0);
+        t.Take(2210, 40, 0);
+        Is("a new game that soon has more than the last", t, {{0, 40}});
+        t.Take(2300, 0, 0);
+        t.Take(2290, 40, 0);
+        t.Take(2310, 60, 0);
+        Is("rewound out of a score of 0", t, {{0, 60}});
+    }
     s.Lost();
     s.Take(5000, 7000, 3);
     s.Take(5001, 7100, 3);

@@ -45,6 +45,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Score by stage was wiped at the end of a game** where the game puts its score to 0 just before it is over (DoDonPachi
+  SaiDaiOuJou): the stages now stay until the next game.
 - **Raiden Fighters' see-through layers**: what the game draws half through was left out, the mission map's land among it.
 - **A graphics driver reset no longer ends the game.** Windows resets a graphics card that has not answered for two seconds,
   and the game then crashed (reported in Deathsmiles Mega Black Label's swamp) or, with Processor between frames on Full,
