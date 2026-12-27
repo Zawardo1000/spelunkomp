@@ -7,6 +7,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Developer in the launcher's Filter & Sort**: only the games by Cave, Psikyo, Toaplan, Raizing and so on, or Other for
+  the makers of one game. The search finds games by their developer too.
 - **Raiden Fighters 2 and Raiden Fighters Jet**, on Raiden Fighters' board ([docs/SEIBUSPI.md](docs/SEIBUSPI.md)): with free play,
   straight to the title, start at any stage or its boss (in Jet any of its levels, whichever course it is on), hit boxes, score by
   stage, touch movement 1:1, side art and online play.

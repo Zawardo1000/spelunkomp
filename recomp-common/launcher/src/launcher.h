@@ -393,6 +393,10 @@ struct CollectionGame {
     // stands), or nullptr: not said. When the games name both, the Games page and the Library's Filter & Sort have a
     // choice of which to list, as for the hardware. (Last, as genre: `c.games.back().orientation = "Tate"`.)
     const char *orientation = nullptr;
+    // Who made it, as the player reads it ("Cave"; several, "||" between them: "Raizing||Eighting"), or nullptr: its catalog
+    // entry's (games/<id>/game.toml's `developer`, with LAUNCHER_CATALOG set: launcher.cmake), else, for a version or a
+    // mod, its game's. The Library's Filter & Sort has a pill for each developer of two games or more.
+    const char *developer = nullptr;
 };
 
 // A choice of a multi-game mode's: a row of its card on the Multi game page, kept in launcher.ini under
