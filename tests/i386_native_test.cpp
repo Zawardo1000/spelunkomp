@@ -197,7 +197,7 @@ int main(int argc, char **argv) {
                     cpu.RunTo(cpu.cycles + 7);
                 }
             }
-            // (an access that runs over the end of the 4 GB is refused by the chip and wraps in the translated code, as
+            // (an access that runs over the segment's end, the 4 GB here, is refused by the chip and made in the translated code, as
             // runtime/native_i386.h says: no such run counts)
             bool over = false;
             for (const Access &access : b->log) {

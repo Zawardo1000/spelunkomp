@@ -15,14 +15,15 @@ namespace spelunk {
 
 namespace {
     // The segments the code was made for
+    constexpr uint32_t kReach = 0x3FFFFF;
     bool Flat(const I386::State &s) {
         const uint8_t data = I386::kSegUsable | I386::kSegRead | I386::kSegWrite, code = I386::kSegUsable | I386::kSegRead | I386::kSegBig;
         for (const int seg : {I386::DS, I386::ES, I386::SS}) {
-            if (s.seg[seg].base || s.seg[seg].limit != 0xFFFFFFFFu || (s.seg[seg].flags & (data | I386::kSegExpandDown)) != data) {
+            if (s.seg[seg].base || s.seg[seg].limit < kReach || (s.seg[seg].flags & (data | I386::kSegExpandDown)) != data) {
                 return false;
             }
         }
-        return (s.cr[0] & 1) && !s.seg[I386::CS].base && s.seg[I386::CS].limit == 0xFFFFFFFFu && (s.seg[I386::CS].flags & code) == code &&
+        return (s.cr[0] & 1) && !s.seg[I386::CS].base && s.seg[I386::CS].limit >= kReach && (s.seg[I386::CS].flags & code) == code &&
                (s.seg[I386::SS].flags & I386::kSegBig);
     }
 } // namespace

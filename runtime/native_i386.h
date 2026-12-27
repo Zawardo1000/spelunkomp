@@ -7,9 +7,10 @@
 // An instruction is decoded when the code is made: its operands and its clocks are constants. What it does is the interpreter's
 // own (machine/i386_core.h, and for the longer ones the same functions of machine/i386_ops.cpp).
 //
-// The code is made for a program as these games run theirs: protected mode, and flat, the four usual segments from 0 to the end of
-// the 4 GB. Then an address is an offset and no access can be refused, but for one that runs over the end of the 4 GB, which no
-// program does and which wraps here. With any other segments the interpreter runs.
+// The code is made for a program as these games run theirs: protected mode, and flat, the four usual segments from 0 on, over
+// 4 MB at least (Seibu's SPI games' are 4 MB: the RAM and the program). Then an address is an offset. An access past a segment's end,
+// which the chip refuses with a fault, is simply made here: a program that did it would not get far on the board either
+// (tools/checki386.sh would show it). With any other segments the interpreter runs.
 //
 // Every instruction is a place the code can be entered at and left from: the time is looked at after each, as the interpreter
 // does, so a slice ends and an interrupt comes at the same instruction. The code is entered from a loop
