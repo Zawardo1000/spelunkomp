@@ -111,6 +111,10 @@ jobs:
         run: tests/v30_native_test.sh
       - name: The 386's translator, every form of instruction beside the interpreter (no game data)
         run: tests/i386_native_test.sh
+      - name: The V60's translator, every form of instruction beside the interpreter (no game data)
+        run: tests/v60_native_test.sh
+      - name: The ST010's translator, made-up instructions beside the interpreter (no game data)
+        run: tests/dsp_native_test.sh
       - name: Run-ahead's Auto on made-up frame times (no game data)
         run: ninja -C build/games auto-ahead-test && build/games/auto-ahead-test
       - name: The score by stage on made-up games

@@ -48,6 +48,8 @@ for file in $changed; do
             picked="$picked $(on_board seibucop)" ;;
         machine/seibuv30*|runtime/romset_seibuv30.cpp)
             picked="$picked $(on_board seibuv30)" ;;
+        machine/ssv*|runtime/*_v60*|runtime/*_dsp*|tools/v60/*|tools/upd96050/*|third_party/v60/*|third_party/es5506*|third_party/upd96050*|runtime/romset_ssv.cpp|port/headless_ssv.cpp|port/hw_ssv.h)
+            picked="$picked $(on_board ssv)" ;;
         machine/taitof2*|runtime/romset_taitof2.cpp|port/headless_taitof2.cpp|port/hw_taitof2.h)
             picked="$picked $(on_board taitof2)" ;;
         machine/seta*|runtime/romset_seta.cpp|port/headless_seta.cpp|port/hw_seta.h)

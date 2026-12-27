@@ -151,7 +151,9 @@ The NEC V60 (`third_party/v60/`: `v60_core.*`, `optable.hxx`, `am.*`, `am1.*`, `
 ES5506 (`third_party/es5506.cpp` and `.h`: `src/devices/sound/es5506.cpp`, Aaron Giles) and the ST010, an NEC uPD96050
 (`third_party/upd96050.cpp` and `.h`: `src/devices/cpu/upd7725/upd7725.cpp`, R. Belmont and byuu), are MAME's, as
 Japhei's Storm Blade and Twin Eagle II PC ports made them stand alone, with one change each here: the cores' state is
-public (it was private), for the save states. The board's memory map, interrupts and frame (machine/ssv.*) and its
+public (it was private), for the save states. What the translated code does with a value and its flags
+(`runtime/native_v60.h` and `recomp_v60.cpp`, `runtime/native_dsp.h`) and how its operands are read (`tools/v60/v60.py`,
+`tools/upd96050/recompdsp.py`) follow those same cores. The board's memory map, interrupts and frame (machine/ssv.*) and its
 picture (machine/ssv_video.cpp: the tiles, the sprite list's sprites and tile-layer rows, the shadows, the clipping) are
 ported from Japhei's port's board and renderer, which follow MAME's `src/mame/seta/ssv.cpp` and `ssv_v.cpp` (Luca Elia,
 David Haywood and others). Storm Blade's continue in the final stage is Japhei's.

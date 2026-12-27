@@ -6,9 +6,9 @@ ES5506 for sound, and, on some boards, a Seta ST010 (an NEC uPD96050) as a co-pr
 60.19 Hz (Storm Blade's; Twin Eagle II's is 336 across: both on a monitor on its side).
 
 SSV is a hardware family of its own: `hardware = ssv` in game.cfg, with `board = ssv`. The build defines `SPELUNK_SSV`,
-and `Board` is `Ssv` (machine/board.h). **There is no translated code**: the V60 is interpreted (third_party/v60/), so a
-game here has no work/ folder and no translator step, as Seibu's SPI games. The games are Storm Blade (`stmblade`, the
-US set) and Twin Eagle II (`twineag2`).
+and `Board` is `Ssv` (machine/board.h). The V60's program and the ST010's are both **translated** to C++ from the
+player's own set (`GAME=stmblade tools/translatev60.sh ROMS`, below); without that the interpreters run them (third_party/).
+The games are Storm Blade (`stmblade`, the US set) and Twin Eagle II (`twineag2`).
 
 This board, its V60, ES5506 and ST010 cores and its picture are from **Japhei**'s Storm Blade and Twin Eagle II PC ports,
 which ported MAME's to stand alone; the board is his reference runner's, in spelunkomp's form, and gives the same work RAM
@@ -19,6 +19,8 @@ as his at frames 600, 3,000 and 6,000 of each game's attract show.
 | Piece | File |
 |---|---|
 | The V60 (MAME's interpreter, Japhei's port of it) | third_party/v60/ |
+| Its translated code: the translator, how the code is run | tools/v60/, runtime/native_v60.h, recomp_v60.cpp |
+| The ST010's translated code: the same | tools/upd96050/, runtime/native_dsp.h, recomp_dsp.cpp |
 | The ES5506 and the ST010 (the same) | third_party/es5506.*, third_party/upd96050.* |
 | The board: memory map, inputs and DIP switches, interrupts, the frame and its lines, the sound's timing, the state | machine/ssv.h, ssv.cpp |
 | The picture: the tiles decoded, the sprite list's sprites and tile-layer rows, the palette | machine/ssv_video.cpp |
@@ -29,6 +31,14 @@ as his at frames 600, 3,000 and 6,000 of each game's attract show.
 The memory map, the interrupts and the video registers' meanings are MAME's (`src/mame/seta/ssv.cpp`, `ssv_v.cpp`,
 BSD-3, THIRD_PARTY_NOTICES.md), as Japhei's port has them. The random-number ports (0x510000, 0x520000) give a number
 kept with the board (Japhei's port used the C library's), so that a run is the same each time and online play agrees.
+
+## The translated code
+
+How it works and how it is checked: [NATIVE.md](NATIVE.md). The board gives every V60 instruction 8 cycles, as MAME does, so
+the translated code counts the same 8 after each and leaves at the same instruction the interpreter would. The ST010 runs 634
+instructions a line. `tools/checkv60.sh` (GAME=, the sets' folder) plays each game both ways and prints the shares.
+
+@FIGURES@
 
 ## Storm Blade
 

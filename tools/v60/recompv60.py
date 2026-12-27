@@ -9,7 +9,7 @@
 The program is the headless runner's --dump-program (4 MB, what is past the ROM's end is the ROM again), which the board has from
 `base` to the end of its 24-bit addresses. Starting from the entries file (places the runs reached that nothing fixed leads to,
 --record-v60-entries, all 32 bits of each), every instruction that fixed jumps and calls lead to is decoded (tools/v60/v60.py),
-and the code is written in routines of neighbouring instructions. How the code is entered and left: runtime/native_v60.h.
+as is what the tables of routines a jump goes through hold, and the code is written in routines of neighbouring instructions. How the code is entered and left: runtime/native_v60.h.
 
 Output: v60_NNN.cpp (the routines), v60_decl.h, v60_table.cpp.
 """
@@ -27,9 +27,28 @@ ROUTINE_INSNS = 250
 FILE_LINES = 6000
 
 
+def table(insn, before, insns):
+    """Where the table is that a jump takes its place from: jsr [T[r1]], or mov.w T(r1),r2 a little before jsr [r2]"""
+    m = re.match(r"^(?:jmp|jsr) \[([0-9A-F]+)\[\w+\]\]$", insn.text)
+    if m:
+        return int(m[1], 16)
+    m = re.match(r"^(?:jmp|jsr) \[(\w+)\]$", insn.text)
+    place = insn.at
+    for _ in range(12 if m else 0):
+        place = before.get(place)
+        if place is None:
+            return None
+        load = re.match(r"^mov\.w ([0-9A-F]+)(?:\(\w+\)|\[\w+\]),%s$" % m[1], insns[place].text)
+        if load:
+            return int(load[1], 16)
+        if insns[place].text.endswith("," + m[1]):
+            return None
+    return None
+
+
 def discover(mem, base, entries):
     """address -> Insn, and the places a stretch starts at"""
-    insns, starts, work = {}, set(), []
+    insns, starts, work, before, looked = {}, set(), [], {}, set()
 
     def fetch(at):
         if at & 0xFFFFFF < base:
@@ -41,9 +60,43 @@ def discover(mem, base, entries):
             starts.add(at)
             work.append(at)
 
+    def word(at):
+        return sum(fetch(at + n) << 8 * n for n in range(4))
+
+    def code(at):
+        """Whether what is there looks like instructions"""
+        if not base <= at <= 0xFFFFFF:
+            return False
+        for _ in range(6):
+            try:
+                insn = v60.Decoder(fetch, at).decode()
+            except IndexError:
+                return False
+            if insn.rare or insn.text in ("halt", "clrtlba", "brk"):
+                return False
+            if insn.flow in ("jump", "leave"):
+                return True
+            at = insn.next
+        return True
+
+    def places(at):
+        """What a table of routines holds: as far as each word is the place of something that looks like code"""
+        for n in range(512 if base <= at & 0xFFFFFF < 0xFFF000 else 0):
+            if at + 4 * n in insns or not code(word(at + 4 * n)):
+                return
+            start(word(at + 4 * n))
+
     for e in entries:
         start(e)
-    while work:
+    while work or len(looked) < len(insns):
+        if not work:
+            for at in [k for k in insns if k not in looked]:
+                looked.add(at)
+                if insns[at].flow == "leave" and not insns[at].rare:
+                    where = table(insns[at], before, insns)
+                    if where is not None:
+                        places(where)
+            continue
         at = work.pop()
         while at not in insns:
             try:
@@ -55,6 +108,8 @@ def discover(mem, base, entries):
                 break
             if insn.target is not None:
                 start(insn.target)
+            if insn.flow not in ("jump", "leave") or insn.call:
+                before[insn.next] = at
             if insn.call or insn.flow == "cond":
                 start(insn.next)
                 break
