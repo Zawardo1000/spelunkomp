@@ -5,15 +5,16 @@ M6295 for sound, two scrolling layers of 16 x 16 tiles, a text layer of 8 x 8 on
 256 x 224 at 59.64 Hz, on a monitor on its side.
 
 It is a hardware family of its own: `hardware = seibuv30` and `board = seibuv30` in game.cfg. The build defines
-`SPELUNK_SEIBUV30`, and `Board` is `SeibuV30` (machine/board.h). **There is no translated code**: the V30s are interpreted
-(machine/v30.*), so a game here has no work/ folder and no translator step. The one game is Raiden (`raiden`, MAME's
+`SPELUNK_SEIBUV30`, and `Board` is `SeibuV30` (machine/board.h). The V30s' code and the sound
+Z80's are translated (`tools/translatev30.sh`, [NATIVE.md](NATIVE.md)). The one game is Raiden (`raiden`, MAME's
 World set 1).
 
 ## What is where
 
 | Piece | File |
 |---|---|
-| The V30 (an interpreter), with its queue and bus | machine/v30.h, v30.cpp; its clocks, v30_times.h |
+| The V30 (its interpreter), with its queue and bus | machine/v30.h, v30.cpp, v30_core.h; its clocks, v30_times.h |
+| The V30's translator, and what runs its code | tools/v30; runtime/native_v30.h, recomp_v30.cpp |
 | The board: the two CPUs' memory maps, the switches and controls, the frame and its interrupts | machine/seibuv30.* |
 | The picture: the layers, the text and the sprites, drawn a line at a time | machine/seibuv30_video.cpp |
 | The sound side: the Z80 and its scrambled program, the link to the main CPU, the coins, the YM3812, the OKI | machine/seibuv30_sound.* |
@@ -21,6 +22,7 @@ World set 1).
 | What the game program does for this board | port/hw_seibuv30.h |
 | No window: runs, screenshots, hashes, RAM dumps, WAV, watches | port/headless_seibuv30.cpp |
 | The V30 against recordings of the chip | tools/v30test |
+| The translated code against the interpreter | tests/v30_native_test.sh (no game), tools/checkv30.sh |
 
 ## The clocks
 
