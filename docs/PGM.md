@@ -180,8 +180,8 @@ on: 309 rollbacks, 99 hashes alike). Again after the training features and the k
 **The ARM's code is interpreted**, not translated: with the waits counted it is 3% of the frame's ARM cycles that
 are run (4% in a long run of play), and the interpreter takes about 30 microseconds a frame for them in the checks'
 play and about 100 in 30,000 frames of made-up play, on the Mac mini (M4) this was written on: 0.2% to 0.6% of a
-frame's 16.9 ms, and 2% to 5% of a headless run going as fast as it can on translated 68000 code. A translator for
-it would save next to nothing.
+frame's 16.9 ms, and 2% to 5% of a headless run going as fast as it can on translated 68000 code. A translator would
+make it little faster, but until it has one the game does not run on translated code alone.
 
 ## The frame
 
