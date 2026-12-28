@@ -195,7 +195,8 @@ Raizing core's 263 lines).
 - **The V25 for sound** (machine/v25.*: the V20's instructions, checked against the SingleStepTests suite, all
   3,125,000 cases; the V25's internal RAM, registers and clock divider; its macro service, DMA and serial port are not
   made, and Batsugun uses none), on a 16 MHz crystal. The 68000 copies the V25's program into the 32 KB of RAM they
-  share (210000, the odd bytes) and lets it run through bit 5 of 20001D. It plays the YM2151 (3.375 MHz) and an OKI
+  share (210000, the odd bytes) and lets it run through bit 5 of 20001D. **The V25's program is interpreted**, in Batsugun,
+  V-Five, FixEight and Dogyuun alike: it has no translator yet, so only these games' 68000 code is translated. It plays the YM2151 (3.375 MHz) and an OKI
   (4 MHz, 132 to a sample), and passes the DIP switches to the 68000 through that RAM (21F004 to 21F008).
 - **The training features** (games/batsugun/src): free play (a credit, then Start pressed again until the title takes
   it), Start at stage (stages 2 to 5: the stage word, 1013AA, set as a game begins from the player select, D2E0;
