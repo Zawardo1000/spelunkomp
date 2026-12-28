@@ -177,7 +177,12 @@ namespace {
             {"overlay_text", "Display", "Overlay text",
              "The size of what the port writes over the game: online play's names, chat and readings, and the FPS, speed and input lag "
              "readouts. A line that doesn't fit is drawn smaller.",
-             0, {"Medium", "Large", "Extra large", "Small"}},
+             0, {"Normal", "Large", "Extra large"}},
+            // (recomp-common/overlay_letters.h)
+            {"overlay_font", "Display", "Overlay font",
+             "The letters of what the port writes over the game: Retro, square dots, or Smooth, the launcher's. "
+             "An arcade monitor or a small window keeps the game's own dots.",
+             0, {"Retro", "Smooth"}},
 #ifdef __ANDROID__
             // (port/touch.h)
             {"touch_controls", "Controls", "Touch controls",

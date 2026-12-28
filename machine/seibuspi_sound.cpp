@@ -59,7 +59,7 @@ bool SeibuSpiSound::PutFlashImage(const std::vector<uint8_t> &image) {
 void SeibuSpiSound::Reset() {
     std::fill(std::begin(m_ram), std::end(m_ram), 0);
     std::fill(m_rom.begin(), m_rom.end(), 0);
-    z80.codeDiffers = Z80CodeDiffers(m_rom.data());
+    Z80CodeLooked(z80, m_rom.data());
     m_fifo[0] = Fifo();
     m_fifo[1] = Fifo();
     m_chips[0] = Flash();
@@ -268,7 +268,7 @@ void SeibuSpiSound::Serialize(Archive &ar) {
     ar.Pod(m_irq);
     ar.Pod(coins);
     if (!ar.Saving()) {
-        z80.codeDiffers = Z80CodeDiffers(m_rom.data());
+        Z80CodeLooked(z80, m_rom.data());
     }
 }
 

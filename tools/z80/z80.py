@@ -5,7 +5,7 @@
 
 decode(mem, addr) gives an Insn: its length, where control goes after it, its text, and the C++ statements
 that do what the port's interpreter (machine/z80.cpp) does for it: the same calls of the same routines, in
-the same order, with the same cycle counts. Port I/O (the PGM's ICS2115 and latches) is left to the interpreter,
+the same order, with the same cycle counts. After port I/O (the PGM's ICS2115 and latches) the run loop comes first,
 and translated code leaves for the run loop after it (an access to the chip can raise or drop its interrupt).
 """
 
@@ -96,12 +96,6 @@ def _decode(insn, mem, ops):
         low = byte()
         return low | (byte() << 8)
 
-    def interp(text, length):
-        insn.interp = True
-        insn.text = text
-        insn.length = length
-        insn.flow = "end"  # (port I/O: the run loop comes next, for the interrupt it may have raised)
-
     op = opbyte()
     p = 0
     if op in (0xDD, 0xFD):
@@ -187,8 +181,14 @@ def _decode(insn, mem, ops):
         cycles = 8
         if x == 1:
             if z in (0, 1):
-                return interp("in/out (c)", 2)
-            if z == 2:
+                insn.text, insn.flow = "in/out (c)", "end"  # (port I/O: the run loop comes next, for the interrupt it may have raised)
+                if z == 0:
+                    lines.append("const uint8_t value = c.InC();")
+                    lines.append("c.r[%d] = value;" % y if y != 6 else "(void)value;")
+                else:
+                    lines.append("c.bus.Out(c.BC(), %s);" % ("c.r[%d]" % y if y != 6 else "0"))
+                cycles += 4
+            elif z == 2:
                 insn.text = "%s hl,%s" % ("adc" if y & 1 else "sbc", PAIRS[y >> 1])
                 lines.append("c.%s(c.Pair(%d, 0));" % ("AdcHL" if y & 1 else "SbcHL", y >> 1))
                 cycles += 7
@@ -224,7 +224,14 @@ def _decode(insn, mem, ops):
             step = -1 if y & 1 else 1
             repeat = y >= 6
             if z >= 2:
-                return interp("block i/o", 2)
+                insn.text, insn.flow = "block i/o", "end"
+                cycles += 8
+                call = "c.Block%s(%d, %s)" % ("In" if z == 2 else "Out", step, "true" if repeat else "false")
+                if repeat:
+                    lines += ["if (%s) {" % call, "    c.cycles += %d;" % (cycles + 5), "    ZLEAVE(0x%04X);" % insn.addr, "}"]
+                else:
+                    lines.append("%s;" % call)
+                return finish()
             name = ("ld", "cp")[z] + ("d" if y & 1 else "i") + ("r" if repeat else "")
             fn = ("BlockLoad", "BlockCompare")[z]
             insn.text = name
@@ -368,7 +375,10 @@ def _decode(insn, mem, ops):
             insn.target = word()
             insn.text, insn.flow = "jp $%04X" % insn.target, "branch"
         elif y in (2, 3):
-            return interp("in/out (n)", 2 + (1 if p else 0))
+            n = byte()
+            insn.text, insn.flow = "%s ($%02X)" % ("out" if y == 2 else "in", n), "end"
+            port = "static_cast<uint16_t>((c.r[7] << 8) | 0x%02X)" % n
+            lines.append("c.bus.Out(%s, c.r[7]);" % port if y == 2 else "c.r[7] = c.bus.In(%s);" % port)
         elif y == 4:
             insn.text = "ex (sp),%s" % hl
             lines.append("const uint16_t value = c.Read16(c.sp);")

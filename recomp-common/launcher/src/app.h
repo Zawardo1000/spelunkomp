@@ -501,6 +501,8 @@ private:
     // The player's Allow spectators and Input delay: as chosen, or the game's defaults (Online::spectators_default,
     // delay_default)
     bool spectators_on(const launcher::Online& online) const;
+    bool addresses_shown() const;  // (IP addresses: off until the player asks, Online::address_feature)
+    void addresses_row(float width, bool first = false);  // (their switch, in a port whose games have none)
     int delay_chosen(const launcher::Online& online) const;
     void lobby_card(size_t which, float width, bool ready);
     // The matches on this network (launcher::LanListener, no online service: cps2recomp #751), of every game, or of

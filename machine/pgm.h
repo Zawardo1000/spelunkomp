@@ -25,6 +25,7 @@
 // Haywood, ElSemi, Xing Xing): see THIRD_PARTY_NOTICES.md.
 #pragma once
 
+#include "../runtime/native_arm.h"
 #include "arm7.h"
 #include "igs023.h"
 #include "ics2115.h"
@@ -82,6 +83,7 @@ public:
     //   as long as the ARM's handler takes.
     bool hasArm = false;
     Arm7 arm;
+    Arm7Program armProgram; // (its translated code)
     std::vector<uint8_t> armRom;      // the chip's own ROM
     std::vector<uint8_t> armExternal; // the cartridge's, deciphered by the fixed rules (machine/pgm_crypt.h), before the table
     std::vector<uint8_t> armRam, armRamLow, armShared;

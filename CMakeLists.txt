@@ -68,12 +68,14 @@ set(SPELUNK_MACHINE_SOURCES
   # IGS's PGM board (a 68000 too)
   machine/pgm.cpp
   machine/arm7.cpp
+  runtime/recomp_arm.cpp
   machine/pgm_crypt.cpp
   machine/igs023.cpp
   machine/ics2115.cpp
   machine/z80.cpp
   runtime/recomp_z80.cpp
   runtime/recomp_v30.cpp
+  runtime/recomp_v25.cpp
   runtime/romset_pgm.cpp
   # Toaplan's second board (Raizing's and Eighting's games too: a 68000, the GP9001, a Z80 for sound)
   machine/toaplan2.cpp
@@ -161,7 +163,8 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DI
 # The game's, for a game started on its own, and the launcher's: recomp-common/menu_buttons.h)
 set(LAUNCHER_MENU_BUTTON guide)
 include(recomp-common/switchres.cmake)
-# (Side art's pictures of the player's own, recomp-common/own_pictures.h: stb_image, downloaded)
+# (Side art's pictures of the player's own, recomp-common/own_pictures.h, and the text over the game,
+# recomp-common/overlay_letters.h: stb_image and stb_truetype, downloaded)
 include(recomp-common/own_pictures.cmake)
 
 # A game's board, from its game.cfg's text: BOARD_<out> the board's name (the hardware, and the screen width when it
@@ -302,7 +305,7 @@ function(spelunk_board cfg_text out)
     # downloaded: recomp-common/switchres.cmake)
     set(sources port/main.cpp port/scene.cpp port/crash_log.cpp port/gpu_base.cpp port/shading.cpp ${gpu} port/netplay.cpp
         port/touch.cpp recomp-common/launcher/src/online.cpp recomp-common/launcher/src/run_program.cpp
-        recomp-common/arcade_screen.cpp recomp-common/own_pictures.cpp)
+        recomp-common/arcade_screen.cpp recomp-common/own_pictures.cpp recomp-common/overlay_letters.cpp)
     if(hardware STREQUAL cv1000)
       list(APPEND sources port/soundtrack.cpp)
     endif()
@@ -348,38 +351,59 @@ function(spelunk_game id prefix program)
   file(GLOB z80_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/z80_table.cpp)
   if(gen_sources AND NOT z80_table)
     list(APPEND gen_sources runtime/no_z80_blocks.cpp)
+  elseif(z80_table)
+    # (code made before there could be two programs' in it)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${z80_table})
+    file(STRINGS ${z80_table} z80_before REGEX "kZ80Before")
+    if(NOT z80_before)
+      list(APPEND gen_sources runtime/no_z80_before.cpp)
+    endif()
   endif()
   # (and the V30s' code of a game on Seibu's V30 boards: tools/translatev30.sh, v30_*.cpp)
   file(GLOB v30_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/v30_table.cpp)
   if(gen_sources AND NOT v30_table)
     list(APPEND gen_sources runtime/no_v30_blocks.cpp)
   endif()
+  set(no_tables)
+  # (and the V25's of a game on one of Toaplan's boards with one: tools/translatev25.sh, v25_*.cpp)
+  file(GLOB v25_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/v25_table.cpp)
+  if(NOT v25_table)
+    list(APPEND no_tables runtime/no_v25_blocks.cpp)
+  endif()
+  # (and the ARM's of a PGM game that runs one: tools/translatearm.sh, arm_*.cpp)
+  file(GLOB arm_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/arm_table.cpp)
+  if(NOT arm_table)
+    list(APPEND no_tables runtime/no_arm_blocks.cpp)
+  endif()
   # (and the 386's of a game on Seibu's SPI board: tools/translatei386.sh, i386_*.cpp)
   file(GLOB i386_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/i386_table.cpp)
   if(NOT i386_table AND HARDWARE_game STREQUAL seibuspi)
-    set(no_i386 runtime/no_i386_blocks.cpp)
-  else()
-    set(no_i386)
+    list(APPEND no_tables runtime/no_i386_blocks.cpp)
   endif()
   # (and the V60's of a game on Seta's SSV board: tools/translatev60.sh, v60_*.cpp)
   file(GLOB v60_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/v60_table.cpp)
   if(NOT v60_table AND HARDWARE_game STREQUAL ssv)
-    list(APPEND no_i386 runtime/no_v60_blocks.cpp)
+    list(APPEND no_tables runtime/no_v60_blocks.cpp)
   endif()
   file(GLOB dsp_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/dsp_table.cpp)
   if(NOT dsp_table AND HARDWARE_game STREQUAL ssv)
-    list(APPEND no_i386 runtime/no_dsp_blocks.cpp)
+    list(APPEND no_tables runtime/no_dsp_blocks.cpp)
+  endif()
+  # (a 68000 game with only its other CPUs' code made so far)
+  file(GLOB native_code CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/native_*.cpp)
+  if(gen_sources AND NOT native_code AND M68K_BOARD)
+    list(APPEND gen_sources runtime/no_blocks68k.cpp)
   endif()
   # (a board with neither a 68000 nor an SH: none of either)
   if(gen_sources AND HARDWARE_game MATCHES "^(seibuv30|seibucop|seibuspi|ssv)$")
     list(APPEND gen_sources runtime/no_blocks.cpp)
   endif()
   if(gen_sources)
-    add_library(${prefix}gen STATIC ${gen_sources} ${no_i386} $<IF:$<BOOL:${M68K_BOARD}>,runtime/no_blocks.cpp,runtime/no_blocks68k.cpp>)
+    add_library(${prefix}gen STATIC ${gen_sources} ${no_tables} $<IF:$<BOOL:${M68K_BOARD}>,runtime/no_blocks.cpp,runtime/no_blocks68k.cpp>)
     target_include_directories(${prefix}gen PRIVATE machine runtime)
     target_compile_options(${prefix}gen PRIVATE -O2 -Wno-unused-variable -Wno-unused-label -Wno-unused-but-set-variable)
   else()
-    add_library(${prefix}gen STATIC runtime/no_blocks.cpp runtime/no_blocks68k.cpp runtime/no_z80_blocks.cpp runtime/no_v30_blocks.cpp ${no_i386})
+    add_library(${prefix}gen STATIC runtime/no_blocks.cpp runtime/no_blocks68k.cpp runtime/no_z80_blocks.cpp runtime/no_v30_blocks.cpp ${no_tables})
   endif()
   # (the board's runtime needs the translations' tables (kZ80Code and the rest) and the translations call the board:
   # each needs the other, so CMake links them again after each other. GNU ld, unlike Apple's, takes a symbol only from
@@ -498,7 +522,7 @@ if(NOT HARDWARE STREQUAL cave68k)
 endif()
 
 # The ARM7 interpreter's self-test (tests/arm7_test.cpp; tools/check_arm.sh runs it): built only when asked for
-add_executable(arm7-test EXCLUDE_FROM_ALL tests/arm7_test.cpp machine/arm7.cpp)
+add_executable(arm7-test EXCLUDE_FROM_ALL tests/arm7_test.cpp machine/arm7.cpp runtime/recomp_arm.cpp runtime/no_arm_blocks.cpp)
 # Black frame insertion cadence & high-refresh mode selection tests (tests/bfi_test.cpp): built only when asked for
 add_executable(bfi-test EXCLUDE_FROM_ALL tests/bfi_test.cpp)
 target_link_libraries(bfi-test PRIVATE SDL3::SDL3)

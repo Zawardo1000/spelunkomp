@@ -19,6 +19,11 @@ WORK=${WORK:-$ROOT/work}
 ROMS=${ROMS:-path/to}
 missing=""
 for game in $GAMES; do
+    # (a Z80's code made before 2026-12-28 could be entered at fewer places: up to 8% of it was interpreted. To be made again)
+    if [ -f "$WORK/$game/gen/z80_table.cpp" ] && ! grep -q kZ80Before "$WORK/$game/gen/z80_table.cpp"; then
+        missing="$missing $game"
+        continue
+    fi
     # (Seibu's SPI board: the 386's code and the sound Z80's, both)
     if grep -Eq "^hardware *= *seibuspi" "$ROOT/games/$game/game.cfg"; then
         [ -f "$WORK/$game/gen/i386_table.cpp" ] && [ -f "$WORK/$game/gen/z80_table.cpp" ] || missing="$missing $game"
@@ -34,6 +39,16 @@ for game in $GAMES; do
         [ -f "$WORK/$game/gen/v60_table.cpp" ] && [ -f "$WORK/$game/gen/dsp_table.cpp" ] || missing="$missing $game"
         continue
     fi
+    # (Toaplan's boards with a V25: the 68000's code and the V25's, both)
+    if grep -Eq "^board *= *(batsugun|vfive|fixeight|dogyuun)$" "$ROOT/games/$game/game.cfg"; then
+        [ -f "$WORK/$game/gen/native_table.cpp" ] && [ -f "$WORK/$game/gen/v25_table.cpp" ] || missing="$missing $game"
+        continue
+    fi
+    # (a PGM game that runs an ARM: the 68000's code, the sound Z80's and the ARM's, all three)
+    if grep -q "^arm_internal *=" "$ROOT/games/$game/game.cfg"; then
+        [ -f "$WORK/$game/gen/native_table.cpp" ] && [ -f "$WORK/$game/gen/z80_table.cpp" ] && [ -f "$WORK/$game/gen/arm_table.cpp" ] || missing="$missing $game"
+        continue
+    fi
     ls "$WORK/$game/gen/"*.cpp > /dev/null 2>&1 || missing="$missing $game"
 done
 if [ "$missing_only" = 1 ]; then
@@ -41,7 +56,7 @@ if [ "$missing_only" = 1 ]; then
     exit 0
 fi
 [ -n "$missing" ] || exit 0
-echo "error: no translated code (work/<id>/gen) for$missing" >&2
+echo "error: no translated code (work/<id>/gen), or code of an older kind, for$missing" >&2
 echo "Their programs would run on the interpreters, far slower. Translate each from its ROM set first (docs/BUILDING.md):" >&2
 for game in $missing; do
     cfg="$ROOT/games/$game/game.cfg"
@@ -55,6 +70,10 @@ for game in $missing; do
             if [ "$hw" = pgm ] || grep -q '^z80 = ' "$cfg"; then
                 cmd="$cmd && GAME=$game tools/translatez80.sh $zip"
             fi
+            if grep -Eq "^board *= *(batsugun|vfive|fixeight|dogyuun)$" "$cfg"; then
+                cmd="$cmd && GAME=$game tools/translatev25.sh $ROMS"
+            fi
+            ! grep -q "^arm_internal *=" "$cfg" || cmd="$cmd && GAME=$game tools/translatearm.sh $ROMS"
             ;;
         seibuv30|seibucop) cmd="GAME=$game tools/translatev30.sh $ROMS" ;;
         ssv) cmd="GAME=$game tools/translatev60.sh $ROMS" ;;
