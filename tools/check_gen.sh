@@ -31,6 +31,11 @@ for game in $GAMES; do
         [ -f "$WORK/$game/gen/v60_table.cpp" ] && [ -f "$WORK/$game/gen/dsp_table.cpp" ] || missing="$missing $game"
         continue
     fi
+    # (a PGM game that runs an ARM: the 68000's code, the sound Z80's and the ARM's, all three)
+    if grep -q "^arm_internal *=" "$ROOT/games/$game/game.cfg"; then
+        [ -f "$WORK/$game/gen/native_table.cpp" ] && [ -f "$WORK/$game/gen/z80_table.cpp" ] && [ -f "$WORK/$game/gen/arm_table.cpp" ] || missing="$missing $game"
+        continue
+    fi
     ls "$WORK/$game/gen/"*.cpp > /dev/null 2>&1 || missing="$missing $game"
 done
 if [ "$missing_only" = 1 ]; then
@@ -52,6 +57,7 @@ for game in $missing; do
             if [ "$hw" = pgm ] || grep -q '^z80 = ' "$cfg"; then
                 cmd="$cmd && GAME=$game tools/translatez80.sh $zip"
             fi
+            ! grep -q "^arm_internal *=" "$cfg" || cmd="$cmd && GAME=$game tools/translatearm.sh $ROMS"
             ;;
         seibuv30|seibucop) cmd="GAME=$game tools/translatev30.sh $ROMS" ;;
         ssv) cmd="GAME=$game tools/translatev60.sh $ROMS" ;;

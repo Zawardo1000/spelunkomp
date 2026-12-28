@@ -68,6 +68,7 @@ set(SPELUNK_MACHINE_SOURCES
   # IGS's PGM board (a 68000 too)
   machine/pgm.cpp
   machine/arm7.cpp
+  runtime/recomp_arm.cpp
   machine/pgm_crypt.cpp
   machine/igs023.cpp
   machine/ics2115.cpp
@@ -354,6 +355,11 @@ function(spelunk_game id prefix program)
     list(APPEND gen_sources runtime/no_v30_blocks.cpp)
   endif()
   set(no_tables)
+  # (and the ARM's of a PGM game that runs one: tools/translatearm.sh, arm_*.cpp)
+  file(GLOB arm_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/arm_table.cpp)
+  if(NOT arm_table)
+    list(APPEND no_tables runtime/no_arm_blocks.cpp)
+  endif()
   # (and the V60's of a game on Seta's SSV board: tools/translatev60.sh, v60_*.cpp)
   file(GLOB v60_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/v60_table.cpp)
   if(NOT v60_table AND HARDWARE_game STREQUAL ssv)
@@ -362,6 +368,11 @@ function(spelunk_game id prefix program)
   file(GLOB dsp_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/dsp_table.cpp)
   if(NOT dsp_table AND HARDWARE_game STREQUAL ssv)
     list(APPEND no_tables runtime/no_dsp_blocks.cpp)
+  endif()
+  # (a 68000 game with only its other CPUs' code made so far)
+  file(GLOB native_code CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/native_*.cpp)
+  if(gen_sources AND NOT native_code AND M68K_BOARD)
+    list(APPEND gen_sources runtime/no_blocks68k.cpp)
   endif()
   # (a board with neither a 68000 nor an SH: none of either)
   if(gen_sources AND HARDWARE_game MATCHES "^(seibuv30|seibucop|ssv)$")
@@ -491,7 +502,7 @@ if(NOT HARDWARE STREQUAL cave68k)
 endif()
 
 # The ARM7 interpreter's self-test (tests/arm7_test.cpp; tools/check_arm.sh runs it): built only when asked for
-add_executable(arm7-test EXCLUDE_FROM_ALL tests/arm7_test.cpp machine/arm7.cpp)
+add_executable(arm7-test EXCLUDE_FROM_ALL tests/arm7_test.cpp machine/arm7.cpp runtime/recomp_arm.cpp runtime/no_arm_blocks.cpp)
 # Black frame insertion cadence & high-refresh mode selection tests (tests/bfi_test.cpp): built only when asked for
 add_executable(bfi-test EXCLUDE_FROM_ALL tests/bfi_test.cpp)
 target_link_libraries(bfi-test PRIVATE SDL3::SDL3)

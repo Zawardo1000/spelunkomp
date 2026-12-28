@@ -135,6 +135,17 @@ A port whose game code still drives a register-level model of the board is mostl
     instructions that ran translated, which fails under 99.5%.
   - The sound Z80 of these boards is translated by the same script, with `--every` (it can be entered at every
     instruction: it is run in short slices).
+- **The ARM7 in DoDonPachi II's IGS027A: translated** (tools/arm/recomparm.py, runtime/native_arm.h, runtime/recomp_arm.cpp), by
+  `tools/translatearm.sh`, in the same way as the V30.
+  - What an instruction does is written once, in the interpreter (machine/arm7_core.h). The translated code is that text made with
+    the instruction as a constant. The translator only knows where an instruction goes on to.
+  - The cartridge's ROM is read through a table the ARM fills as it starts. The code carries the bytes it was made from, each ROM's
+    apart, and a ROM's code runs only while it reads as those.
+  - The time is looked at after every instruction, and a branch backwards is looked at for a loop that only waits, as the interpreter
+    does (docs/PGM.md): the waits are counted alike.
+  - **The checks.** `tests/arm_native_test.sh` needs no game: every form of instruction, ARM and Thumb, from made-up registers of
+    every mode, memory and interrupt lines, translated beside interpreted. `tools/checkarm.sh` plays the game both ways, as
+    `tools/checkv30.sh` does.
 - **The V60 and the ST010 of Seta's SSV board: translated** (tools/v60/recompv60.py and v60.py, runtime/native_v60.h,
   runtime/recomp_v60.cpp; tools/upd96050/recompdsp.py, runtime/native_dsp.h, runtime/recomp_dsp.cpp), by `tools/translatev60.sh`, in the
   same way as the V30.
