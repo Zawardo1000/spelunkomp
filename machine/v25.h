@@ -133,6 +133,7 @@ public:
 private:
     friend class V25Program;
     friend struct V25Native;
+    friend struct V25Test; // (tests/v25_native_test.cpp)
     // (translated code leaves after an instruction that ends at or past this: the time it was given, the timers' next event, or 0
     // where something happened that has to be looked at between two instructions)
     uint64_t m_budget = 0;

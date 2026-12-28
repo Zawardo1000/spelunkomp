@@ -31,6 +31,11 @@ for game in $GAMES; do
         [ -f "$WORK/$game/gen/v60_table.cpp" ] && [ -f "$WORK/$game/gen/dsp_table.cpp" ] || missing="$missing $game"
         continue
     fi
+    # (Toaplan's boards with a V25: the 68000's code and the V25's, both)
+    if grep -Eq "^board *= *(batsugun|vfive|fixeight|dogyuun)$" "$ROOT/games/$game/game.cfg"; then
+        [ -f "$WORK/$game/gen/native_table.cpp" ] && [ -f "$WORK/$game/gen/v25_table.cpp" ] || missing="$missing $game"
+        continue
+    fi
     ls "$WORK/$game/gen/"*.cpp > /dev/null 2>&1 || missing="$missing $game"
 done
 if [ "$missing_only" = 1 ]; then
@@ -51,6 +56,9 @@ for game in $missing; do
             # (a PGM game's sound driver, and the Cave 68000 games whose driver is in a ROM: tools/translatez80.sh)
             if [ "$hw" = pgm ] || grep -q '^z80 = ' "$cfg"; then
                 cmd="$cmd && GAME=$game tools/translatez80.sh $zip"
+            fi
+            if grep -Eq "^board *= *(batsugun|vfive|fixeight|dogyuun)$" "$cfg"; then
+                cmd="$cmd && GAME=$game tools/translatev25.sh $ROMS"
             fi
             ;;
         seibuv30|seibucop) cmd="GAME=$game tools/translatev30.sh $ROMS" ;;

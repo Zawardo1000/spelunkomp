@@ -135,6 +135,19 @@ A port whose game code still drives a register-level model of the board is mostl
     instructions that ran translated, which fails under 99.5%.
   - The sound Z80 of these boards is translated by the same script, with `--every` (it can be entered at every
     instruction: it is run in short slices).
+- **The V25 of Toaplan's boards: translated** (tools/v25/recompv25.py, runtime/native_v25.h, runtime/recomp_v25.cpp), by
+  `tools/translatev25.sh`, in the same way as the V30.
+  - **What an instruction does is written once**, in the interpreter (machine/v25_core.h). The translated code is that text made with
+    the instruction's bytes as constants. The translator only knows how long an instruction is and where it goes on to.
+  - The scrambled opcodes (V-Five, FixEight, Dogyuun) are put through the chip's table as the code is made.
+  - The program is in the RAM the 68000 fills, not in a ROM. The code carries the bytes it was made from and runs only while the RAM
+    holds just those: each write to one of them, by either CPU, is looked at.
+  - Interrupts, the timers and a register bank switch come between the same two instructions: the time is looked at after each, and
+    whatever touches the chip's registers, the interrupts' flag or the PS ends the run there.
+  - The interpreter also has LOCK, the two instructions that change the secure mode, the trap flag's steps, and what the 68000 puts in that RAM
+    before the program.
+  - **The checks.** `tests/v25_native_test.sh` needs no game: every form of instruction from made-up registers, memory, timers and
+    interrupts, 659,000 runs, translated beside interpreted. `tools/checkv25.sh` plays a game both ways, as `tools/checkv30.sh` does.
 - **The V60 and the ST010 of Seta's SSV board: translated** (tools/v60/recompv60.py and v60.py, runtime/native_v60.h,
   runtime/recomp_v60.cpp; tools/upd96050/recompdsp.py, runtime/native_dsp.h, runtime/recomp_dsp.cpp), by `tools/translatev60.sh`, in the
   same way as the V30.

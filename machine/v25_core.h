@@ -97,6 +97,9 @@ inline void V25::Wr8(uint32_t a, uint8_t v) {
         const uint32_t off = (a == 0xFFFFF && (a & 0xFFE00) != m_s.idb) ? 0x1FF : (a & 0x1FF);
         if (off < 0x100) {
             m_s.iram[off] = v;
+            if ((off & 0x1E) == 0x0C) {
+                m_budget = 0; // (a register bank's PS)
+            }
         } else {
             SfrWrite(static_cast<uint8_t>(off), v);
         }
