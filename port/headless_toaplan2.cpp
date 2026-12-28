@@ -13,6 +13,7 @@
 //   --poke FROM:ADDRESS:VALUE[:BYTES]   --poke-at FRAME:ADDRESS:VALUE[:BYTES]
 //   --dips A:B:C                       the DIP switches (hex) in place of game.cfg's
 //   --hash-log FILE   --frame-log FILE   --spin ADDRESS   --record-entries FILE   --wav FILE
+//   --v25 interpreter|native   --record-v25-entries FILE   (the boards with a V25)
 //   --z80 interpreter|native   --record-z80-entries FILE   --save-state FRAME:file   --load-state file
 //   SPELUNK_WATCH=lo-hi   SPELUNK_TRACE_AT=ADDRESS,...   SPELUNK_FRAME_DUMP=FILE[:DIV]
 //   SPELUNK_GP9001_SPRITE_CLOCKS=N   (an unsigned 32-bit decimal or 0x hex sprite clock budget in place of 432 * 262;
@@ -68,7 +69,7 @@ std::vector<uint32_t> Turned(const uint32_t *in, int w, int h, int degrees, int 
 } // namespace
 
 int main(int argc, char **argv) {
-    std::string configPath, romFolder = "rom", cpuMode = "native", z80Mode = "native", z80EntriesPath, hashLog, entriesPath, loadState, scoresPath, wavPath, programPath;
+    std::string configPath, romFolder = "rom", cpuMode = "native", z80Mode = "native", v25Mode = "native", v25EntriesPath, z80EntriesPath, hashLog, entriesPath, loadState, scoresPath, wavPath, programPath;
     std::vector<int16_t> wav;
     uint64_t frames = 600, autoSeed = 0, autoFrom = 400;
     bool autoPlay = false, rawShots = false;
@@ -125,6 +126,10 @@ int main(int argc, char **argv) {
             frameAnd(z80Dumps);
         } else if (a == "--z80") {
             z80Mode = next();
+        } else if (a == "--v25") {
+            v25Mode = next();
+        } else if (a == "--record-v25-entries") {
+            v25EntriesPath = next();
         } else if (a == "--record-z80-entries") {
             z80EntriesPath = next();
         } else if (a == "--dump-program") {
@@ -279,6 +284,8 @@ int main(int argc, char **argv) {
     }
     board->z80.z80Mode = z80Mode == "interpreter" ? Z80::Mode::Interpreter : Z80::Mode::Native;
     board->z80.z80.recording = !z80EntriesPath.empty();
+    board->z80.v25Code.mode = v25Mode == "interpreter" ? V25Program::Mode::Interpreter : V25Program::Mode::Native;
+    board->z80.v25Code.recording = !v25EntriesPath.empty();
     if (const char *watch = getenv("SPELUNK_WATCH")) {
         unsigned lo = 0, hi = 0;
         if (sscanf(watch, "%x-%x", &lo, &hi) == 2) {
@@ -599,6 +606,15 @@ int main(int argc, char **argv) {
                 !HasZ80Code() ? "none translated" : z80.codeDiffers ? "translated, but not what the ROM holds" : "translated, the ROM holds it",
                 static_cast<unsigned long long>(native), static_cast<unsigned long long>(interpreted),
                 native + interpreted ? 100.0 * interpreted / (native + interpreted) : 0.0, z80Mode == "interpreter" ? " (--z80 interpreter)" : "");
+    }
+    if (board->z80.HasV25()) {
+        const V25Program &code = board->z80.v25Code;
+        fprintf(stderr, "v25 code: %s; %llu cycles run translated, %llu interpreted\n", code.State(), static_cast<unsigned long long>(code.nativeCycles),
+                static_cast<unsigned long long>(code.interpretedCycles));
+        if (!v25EntriesPath.empty() && !code.Record(v25EntriesPath)) {
+            fprintf(stderr, "cannot write %s\n", v25EntriesPath.c_str());
+            return 1;
+        }
     }
     if (!z80EntriesPath.empty()) {
         std::set<uint32_t> entries(board->z80.z80.newEntries.begin(), board->z80.z80.newEntries.end());

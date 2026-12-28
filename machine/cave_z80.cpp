@@ -234,6 +234,7 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
                                                                           : nullptr);
         m_v25->Reset();
         m_v25->clocks = z80Now;
+        v25Code.Attach(*m_v25, m_ram.data(), m_ram.size());
     }
     m_latches = Latches{};
     m_acks = 3;
@@ -808,6 +809,9 @@ void CaveZ80::Serialize(Archive &ar) {
     if (IsV25(m_kind)) {
         ar.Pod(m_v25Held);
         m_v25->Serialize(ar);
+        if (!ar.Saving()) {
+            v25Code.Changed();
+        }
     }
     if (m_kind == Kind::Bakraid) {
         ar.Pod(m_acks);
@@ -867,7 +871,7 @@ uint8_t CaveZ80::V25Side::Read8(uint32_t address) {
 void CaveZ80::V25Side::Write8(uint32_t address, uint8_t value) {
     address &= 0xFFFFF;
     if (address >= 0x80000) {
-        side.m_ram[address & 0x7FFF] = value;
+        side.WriteSharedV25(address & 0x7FFF, value);
         return;
     }
     const uint64_t now = side.m_v25->clocks * side.m->fine;

@@ -35,6 +35,7 @@
 
 #include "eeprom93c46.h"
 #include "okim6295.h"
+#include "../runtime/native_v25.h"
 #include "v25.h"
 #include "ymz280b.h"
 #include "z80.h"
@@ -151,6 +152,17 @@ public:
     // (Battle Garegga's board) the Z80's RAM, which the 68000 reads and writes too (8 KB, at the Z80's C000)
     uint8_t *SharedRam() {
         return m_ram.data();
+    }
+    // (the V25 boards') a byte of the RAM the two share, which the V25's program is in, written by either
+    void WriteSharedV25(uint32_t at, uint8_t value) {
+        const uint8_t was = m_ram[at];
+        m_ram[at] = value;
+        v25Code.Written(*m_v25, at, was, value);
+    }
+    // The V25's translated code (runtime/native_v25.h)
+    V25Program v25Code;
+    bool HasV25() const {
+        return m_v25 != nullptr;
     }
     // (Kingdom Grandprix's board) which 256 KB half of the OKI's ROM it sees
     void SetOkiHalf(unsigned half) {

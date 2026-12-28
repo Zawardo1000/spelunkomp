@@ -46,6 +46,8 @@ public:
     virtual void WritePort(int which, uint8_t value) {}
 };
 
+class V25Program;
+
 class V25 {
 public:
     explicit V25(V25Bus &bus);
@@ -66,6 +68,9 @@ public:
     void RunTo(uint64_t until);
     // One instruction, or one interrupt taken, or (halted) up to the next event; the CPU clocks it took
     unsigned Step();
+
+    // Its translated code, where the board has given it some (runtime/native_v25.h): RunTo runs that where it can. Not saved.
+    V25Program *program = nullptr;
 
     // The external interrupt pins: lines 0, 1 and 2 are INTP0, INTP1 and INTP2 and line 3 is NMI. The edge the
     // chip wants is set by its INTM register (falling by default); a request is made at that edge.
@@ -126,6 +131,11 @@ public:
     uint8_t PeekSfr(uint8_t offset);
 
 private:
+    friend class V25Program;
+    friend struct V25Native;
+    // (translated code leaves after an instruction that ends at or past this: the time it was given, the timers' next event, or 0
+    // where something happened that has to be looked at between two instructions)
+    uint64_t m_budget = 0;
     // All the state that is saved
     struct State {
         uint8_t iram[256]; // the internal RAM: register banks 0-7, 32 bytes each, are at 0, 20h, ... E0h
@@ -231,8 +241,9 @@ private:
     void SetBank16(int bank, int offset, uint16_t v);
 
     // operands
-    Rm DecodeRm(bool fetchEa = true);
-    void ComputeEa(Rm &m);
+    struct FetchLive;
+    template <class F> Rm DecodeRm(F &f, bool fetchEa = true);
+    template <class F> void ComputeEa(F &f, Rm &m);
     uint8_t GetRm8(const Rm &m);
     uint16_t GetRm16(const Rm &m);
     void PutRm8(const Rm &m, uint8_t v);
@@ -240,6 +251,7 @@ private:
     uint16_t GetRmNext16(const Rm &m);
 
     // flags
+    static bool Parity8(uint32_t v);
     void SetSzp8(uint32_t r);
     void SetSzp16(uint32_t r);
     uint32_t Alu8(int op, uint32_t d, uint32_t s);
@@ -250,19 +262,19 @@ private:
 
     // instructions
     void Execute();
-    void ExecuteAlu(uint8_t op);
-    void ExecuteGroup0F();
-    void Group80(uint8_t opcode);
-    void GroupF6(bool word);
-    void GroupFE();
-    void GroupFF();
+    template <int OP, class F> void ExecuteOp(F &f, uint8_t live, int repKind);
+    template <int OP, class F> void ExecuteGroup0F(F &f);
+    template <class F> void Group80(F &f, uint8_t opcode);
+    template <class F> void GroupF6(F &f, bool word);
+    template <class F> void GroupFE(F &f);
+    template <class F> void GroupFF(F &f);
     void StringOp(uint8_t op, int repKind, int segOverride);
     void StringStep(uint8_t op, int segOverride);
     void DivideError();
     void Div8(const Rm &m, bool isSigned);
     void Div16(const Rm &m, bool isSigned);
     void Bcd4s(int kind);
-    void BitField(bool insert, bool immediate);
+    template <class F> void BitField(F &f, bool insert, bool immediate);
 
     // interrupts and bank switching
     void Interrupt(unsigned vector);
@@ -270,6 +282,7 @@ private:
     bool TakeInterrupt();
     bool Acceptable(uint32_t &source, unsigned &priority, unsigned &vector) const;
     void WakeCheck();
+    bool Asleep(uint64_t until);
 
     // the chip's peripherals
     void Catchup();
