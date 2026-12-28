@@ -68,6 +68,7 @@ set(SPELUNK_MACHINE_SOURCES
   # IGS's PGM board (a 68000 too)
   machine/pgm.cpp
   machine/arm7.cpp
+  runtime/recomp_arm.cpp
   machine/pgm_crypt.cpp
   machine/igs023.cpp
   machine/ics2115.cpp
@@ -162,7 +163,8 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DI
 # The game's, for a game started on its own, and the launcher's: recomp-common/menu_buttons.h)
 set(LAUNCHER_MENU_BUTTON guide)
 include(recomp-common/switchres.cmake)
-# (Side art's pictures of the player's own, recomp-common/own_pictures.h: stb_image, downloaded)
+# (Side art's pictures of the player's own, recomp-common/own_pictures.h, and the text over the game,
+# recomp-common/overlay_letters.h: stb_image and stb_truetype, downloaded)
 include(recomp-common/own_pictures.cmake)
 
 # A game's board, from its game.cfg's text: BOARD_<out> the board's name (the hardware, and the screen width when it
@@ -302,7 +304,7 @@ function(spelunk_board cfg_text out)
     # downloaded: recomp-common/switchres.cmake)
     set(sources port/main.cpp port/scene.cpp port/crash_log.cpp port/gpu_base.cpp port/shading.cpp ${gpu} port/netplay.cpp
         port/touch.cpp recomp-common/launcher/src/online.cpp recomp-common/launcher/src/run_program.cpp
-        recomp-common/arcade_screen.cpp recomp-common/own_pictures.cpp)
+        recomp-common/arcade_screen.cpp recomp-common/own_pictures.cpp recomp-common/overlay_letters.cpp)
     if(hardware STREQUAL cv1000)
       list(APPEND sources port/soundtrack.cpp)
     endif()
@@ -367,6 +369,11 @@ function(spelunk_game id prefix program)
   if(NOT v25_table)
     list(APPEND no_tables runtime/no_v25_blocks.cpp)
   endif()
+  # (and the ARM's of a PGM game that runs one: tools/translatearm.sh, arm_*.cpp)
+  file(GLOB arm_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/arm_table.cpp)
+  if(NOT arm_table)
+    list(APPEND no_tables runtime/no_arm_blocks.cpp)
+  endif()
   # (and the V60's of a game on Seta's SSV board: tools/translatev60.sh, v60_*.cpp)
   file(GLOB v60_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/v60_table.cpp)
   if(NOT v60_table AND HARDWARE_game STREQUAL ssv)
@@ -376,7 +383,7 @@ function(spelunk_game id prefix program)
   if(NOT dsp_table AND HARDWARE_game STREQUAL ssv)
     list(APPEND no_tables runtime/no_dsp_blocks.cpp)
   endif()
-  # (a 68000 game with only its sound CPU's code made so far)
+  # (a 68000 game with only its other CPUs' code made so far)
   file(GLOB native_code CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/native_*.cpp)
   if(gen_sources AND NOT native_code AND M68K_BOARD)
     list(APPEND gen_sources runtime/no_blocks68k.cpp)
@@ -509,7 +516,7 @@ if(NOT HARDWARE STREQUAL cave68k)
 endif()
 
 # The ARM7 interpreter's self-test (tests/arm7_test.cpp; tools/check_arm.sh runs it): built only when asked for
-add_executable(arm7-test EXCLUDE_FROM_ALL tests/arm7_test.cpp machine/arm7.cpp)
+add_executable(arm7-test EXCLUDE_FROM_ALL tests/arm7_test.cpp machine/arm7.cpp runtime/recomp_arm.cpp runtime/no_arm_blocks.cpp)
 # Black frame insertion cadence & high-refresh mode selection tests (tests/bfi_test.cpp): built only when asked for
 add_executable(bfi-test EXCLUDE_FROM_ALL tests/bfi_test.cpp)
 target_link_libraries(bfi-test PRIVATE SDL3::SDL3)

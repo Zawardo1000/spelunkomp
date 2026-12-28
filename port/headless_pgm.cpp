@@ -30,6 +30,8 @@
 //                                      spins (--spin), the board's waits (PGM)
 //   --arm-steps N                      (a game with the ARM run) the ARM brought up to the 68000's time N times a
 //                                      frame instead of the board's 64 (tools/check_arm.sh: the game must not care)
+//   --arm interpreter|native   --record-arm-entries FILE   --dump-arm-program PREFIX (its two ROMs as it reads them at the
+//                                      end: PREFIX_rom.bin, PREFIX_code.bin)
 //   --arm-plain                        every round of the ARM's waiting loops run, none counted (machine/arm7.h)
 //   --ram-hash-log FILE                a line per frame: the frame and a hash of work RAM alone (the game's own
 //                                      memory: what two runs that differ only in what stands beside it must share)
@@ -132,6 +134,7 @@ int main(int argc, char **argv) {
     bool timingOn = false;
     unsigned armSteps = 0;
     bool armPlain = false;
+    std::string armMode = "native", armEntriesPath, armProgramPath;
     std::string ramHashLog, ramLog;
     uint64_t startCycle = 0;
     uint32_t spinAt = 1;
@@ -202,6 +205,12 @@ int main(int argc, char **argv) {
             timingOn = true;
         } else if (a == "--frame-log") {
             frameLog = next();
+        } else if (a == "--arm") {
+            armMode = next();
+        } else if (a == "--record-arm-entries") {
+            armEntriesPath = next();
+        } else if (a == "--dump-arm-program") {
+            armProgramPath = next();
         } else if (a == "--arm-plain") {
             armPlain = true;
         } else if (a == "--arm-steps") {
@@ -370,6 +379,8 @@ int main(int argc, char **argv) {
     board->SetBoardTiming(timingOn);
     board->armTrace = getenv("SPELUNK_TRACE_ARM") != nullptr;
     board->arm.skipWaits = !armPlain;
+    board->armProgram.mode = armMode == "interpreter" ? Arm7Program::Mode::Interpreter : Arm7Program::Mode::Native;
+    board->armProgram.recording = !armEntriesPath.empty();
     if (armSteps) {
         board->armSteps = armSteps;
     }
@@ -714,6 +725,21 @@ int main(int argc, char **argv) {
                 static_cast<unsigned long long>(board->arm.steps), static_cast<unsigned long long>(board->arm.cycles),
                 board->arm.cycles ? 100.0 * static_cast<double>(board->arm.skipped) / static_cast<double>(board->arm.cycles) : 0.0, board->armNanoseconds / 1e9,
                 seconds > 0 ? board->armNanoseconds / 1e7 / seconds : 0.0, board->arm.Pc(), board->arm.Thumb() ? " (Thumb)" : "");
+        const Arm7Program &code = board->armProgram;
+        fprintf(stderr, "arm code: %s; %llu cycles run translated, %llu interpreted\n", code.State(), static_cast<unsigned long long>(code.nativeCycles),
+                static_cast<unsigned long long>(code.interpretedCycles));
+        if (!armEntriesPath.empty() && !code.Record(armEntriesPath)) {
+            fprintf(stderr, "cannot write %s\n", armEntriesPath.c_str());
+            return 1;
+        }
+        if (!armProgramPath.empty()) {
+            for (unsigned n = 0; n < 2; n++) {
+                if (FILE *out = fopen((armProgramPath + (n ? "_code.bin" : "_rom.bin")).c_str(), "wb")) {
+                    fwrite(board->arm.code[n].bytes, 1, board->arm.code[n].size, out);
+                    fclose(out);
+                }
+            }
+        }
         fprintf(stderr, "arm: %llu writes of the 68000's came while the ARM was ahead of it\n", static_cast<unsigned long long>(board->armLateWrites));
     }
     fprintf(stderr, "%llu frames in %.2f s (%.0f fps); %u with a new sprite list; pc %06X; %llu instructions interpreted; %llu blocks checked",

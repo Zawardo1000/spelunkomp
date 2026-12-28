@@ -33,6 +33,8 @@ struct Arm7Bus {
     virtual void ArmWrite8(uint32_t address, uint8_t value) = 0;
 };
 
+class Arm7Program;
+
 class Arm7 {
 public:
     explicit Arm7(Arm7Bus &bus)
@@ -46,9 +48,11 @@ public:
     // The interrupt lines (held until dropped): taken before an instruction while the status register lets them
     void SetFiq(bool on) {
         m_fiq = on;
+        m_budget = 0; // (translated code leaves after this instruction)
     }
     void SetIrq(bool on) {
         m_irq = on;
+        m_budget = 0;
     }
     // One instruction (or an interrupt taken); `cycles` goes on by what it took
     void Step();
@@ -59,15 +63,11 @@ public:
     // the status as they were then, and nothing was written and nothing read that anything else can change (`touched`)
     // in between, the same will happen again and again until an interrupt, so the whole rounds that fit before `until`
     // are counted and not run. The state at the end is exactly what running them gives.
-    void Run(uint64_t until) {
-        while (cycles < until) {
-            const uint32_t at = m_next;
-            Step();
-            if (m_next <= at) {
-                Looped(until);
-            }
-        }
-    }
+    void Run(uint64_t until);
+    // Runs while the fast interrupt is asked for or being handled, up to `limit`
+    void RunThroughFiq(uint64_t limit);
+    // Its translated code, where the board has given it some (runtime/native_arm.h): both run that where they can. Not saved
+    Arm7Program *program = nullptr;
     // Set by the bus at every write, and at every read of something the processor is not alone in changing (memory
     // shared with another, a latch): the loop it happened in is not a wait
     bool touched = false;
@@ -117,6 +117,13 @@ public:
     }
 
 private:
+    friend class Arm7Program;
+    friend struct Arm7Native;
+    friend struct Arm7Test; // (tests/arm_native_test.cpp)
+    // (translated code leaves after an instruction that ends at or past this: the time it was given, or 0 where something happened
+    // that has to be looked at between two instructions; and the time Looped counts a wait's rounds up to, 0: it is not looked at)
+    uint64_t m_budget = 0, m_until = 0;
+    bool TakeInterrupt();
     uint32_t m_next = 0; // the address of the next instruction
     bool m_n = false, m_z = false, m_c = false, m_v = false;
     bool m_irqOff = true, m_fiqOff = true, m_thumb = false;

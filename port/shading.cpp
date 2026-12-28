@@ -416,7 +416,7 @@ void Shading::Close() {
                 gl.DeleteProgram(m_program);
                 gl.DeleteVertexArrays(1, &m_array);
             }
-            for (GLuint *texture : {&m_picture, &m_drawn, &m_overlay, &m_layer}) {
+            for (GLuint *texture : {&m_picture, &m_drawn, &m_overlay, &m_letters, &m_layer}) {
                 if (*texture) {
                     gl.DeleteTextures(1, texture);
                 }
@@ -460,8 +460,8 @@ void Shading::Close() {
         m_bdW[i] = m_bdH[i] = 0;
     }
     m_bdProgram = 0;
-    m_overlay = m_layer = m_program = m_array = 0;
-    m_overlayWidth = m_overlayHeight = m_layerWidth = m_layerHeight = 0;
+    m_overlay = m_letters = m_layer = m_program = m_array = 0;
+    m_overlayWidth = m_overlayHeight = m_lettersWidth = m_lettersHeight = m_layerWidth = m_layerHeight = 0;
     m_width = m_height = m_drawnWidth = m_drawnHeight = 0;
     m_hasLast = false;
 }
@@ -652,6 +652,9 @@ void Shading::ShowNow(const uint32_t *pixels, int width, int height, const SDL_F
     if (overlay && m_overlay) {
         Lay(m_overlay, left, foot, right - left, top - foot, 0, true);
     }
+    if (overlay && m_letters) {
+        Lay(m_letters, left, foot, right - left, top - foot, 0, true);
+    }
     if (m_layer) {
         Lay(m_layer, 0, 0, windowWidth, windowHeight, 0, true);
     }
@@ -702,6 +705,9 @@ void Shading::RepeatNow() {
     if (m_lastOverlay && m_overlay) {
         Lay(m_overlay, left, foot, right - left, top - foot, 0, true);
     }
+    if (m_lastOverlay && m_letters) {
+        Lay(m_letters, left, foot, right - left, top - foot, 0, true);
+    }
     if (m_layer) {
         Lay(m_layer, 0, 0, windowWidth, windowHeight, 0, true);
     }
@@ -733,6 +739,10 @@ void Shading::ShowBlackNow(bool) {
 void Shading::SetOverlay(const uint32_t *pixels, int width, int height) {
     // (sharp, as the GPU's window draws it: gpu_base.h)
     Texture(m_overlay, m_overlayWidth, m_overlayHeight, pixels, width, height, GL_NEAREST);
+}
+
+void Shading::SetLetters(const uint32_t *pixels, int width, int height) {
+    Texture(m_letters, m_lettersWidth, m_lettersHeight, pixels, width, height, GL_LINEAR);
 }
 
 void Shading::SetWindowLayer(const uint32_t *pixels, int width, int height, bool sharp) {

@@ -11,6 +11,10 @@
 namespace port {
 
 inline constexpr recomp::i18n::Entry kKorean[] = {
+    {"Overlay font", "오버레이 글꼴"},
+    {"Retro", "레트로"},
+    {"The letters of what the port writes over the game: Retro, square dots, or Smooth, the launcher's. An arcade monitor or a small window keeps the game's own dots.", "포트가 게임 위에 쓰는 글자의 모양입니다: 레트로는 네모난 점 글꼴, 부드럽게는 런처의 글꼴입니다. 아케이드 모니터나 작은 창에서는 게임의 점 글자를 그대로 씁니다."},
+    {"Smooth", "부드럽게"},
     {"{}, {} long", "{}, 길이 {}"},
     {"Replay slot {}", "리플레이 슬롯 {}"},
     {"Kept replay", "보관한 리플레이"},

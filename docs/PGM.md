@@ -177,11 +177,10 @@ frames: 99 hashes alike, and again with every packet late and some lost, `FAKE=6
 run again, 99 hashes alike; and the same with a game begun at stage 4, out of harm, bombs kept and the hit boxes
 on: 309 rollbacks, 99 hashes alike). Again after the training features and the kept credit were added: all the same.
 
-**The ARM's code is interpreted**, not translated: with the waits counted it is 3% of the frame's ARM cycles that
-are run (4% in a long run of play), and the interpreter takes about 30 microseconds a frame for them in the checks'
-play and about 100 in 30,000 frames of made-up play, on the Mac mini (M4) this was written on: 0.2% to 0.6% of a
-frame's 16.9 ms, and 2% to 5% of a headless run going as fast as it can on translated 68000 code. A translator would
-make it little faster, but until it has one the game does not run on translated code alone.
+**The ARM's code is translated** to C++ too, both ROMs' (`GAME=ddp2 tools/translatearm.sh ROMS`; how: [NATIVE.md](NATIVE.md)). With the
+waits counted, 3% of the frame's ARM cycles are run (4% in a long run of play). `tools/checkarm.sh` over 20,000 frames, three runs (the
+attract show, made-up play on coins, and out of harm with controls no translation was made from): 100.000% of those cycles
+translated, and the same as interpreted: every frame's hash, the sound and the state at the end.
 
 ## The frame
 
