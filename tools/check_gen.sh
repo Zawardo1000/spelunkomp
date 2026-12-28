@@ -19,6 +19,11 @@ WORK=${WORK:-$ROOT/work}
 ROMS=${ROMS:-path/to}
 missing=""
 for game in $GAMES; do
+    # (a Z80's code made before 2026-12-28 could be entered at fewer places: up to 8% of it was interpreted. To be made again)
+    if [ -f "$WORK/$game/gen/z80_table.cpp" ] && ! grep -q kZ80Before "$WORK/$game/gen/z80_table.cpp"; then
+        missing="$missing $game"
+        continue
+    fi
     # (Seibu's SPI games have none to make: their 386 is interpreted, docs/SEIBUSPI.md)
     grep -Eq "^hardware *= *seibuspi" "$ROOT/games/$game/game.cfg" && continue
     # (Seibu's V30 boards: the V30s' code and the sound Z80's, both)
@@ -43,7 +48,7 @@ if [ "$missing_only" = 1 ]; then
     exit 0
 fi
 [ -n "$missing" ] || exit 0
-echo "error: no translated code (work/<id>/gen) for$missing" >&2
+echo "error: no translated code (work/<id>/gen), or code of an older kind, for$missing" >&2
 echo "Their programs would run on the interpreters, far slower. Translate each from its ROM set first (docs/BUILDING.md):" >&2
 for game in $missing; do
     cfg="$ROOT/games/$game/game.cfg"

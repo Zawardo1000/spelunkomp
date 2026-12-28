@@ -8,7 +8,7 @@
 # vectors, noted by the runs), and the game is built with it. The translation keeps the bytes it was made from and
 # runs only while the RAM holds them (runtime/native_z80.h): a driver that differs is interpreted.
 # On Cave's 68000 board (Mazinger Z, Air Gallet) and Taito's F2 the driver is in a ROM: the 16 KB of it that are always there are
-# translated (the rest is seen a 16 KB bank at a time: left to the interpreter).
+# translated (the rest is seen a 16 KB bank at a time: no game was seen to run code there).
 #   tools/translatez80.sh ROMS [RUNS [FRAMES]]   (GAME=ddpdoj, B=build/$GAME; RUNS rounds of 4 runs side by side
 #   noting entries, each built with what the one before found: 2 by default; FRAMES 20000)
 set -e
@@ -22,25 +22,31 @@ W=work/$GAME
 mkdir -p $W
 RECIPE=$(grep -v '^#' games/$GAME/recipe.txt 2>/dev/null || true)
 # (a game that starts under the PGM's BIOS has the BIOS's own driver in the Z80's RAM first: the places that one
-# reaches are not noted. game.cfg's z80_driver_frame: the game's driver is there by then)
+# reaches are noted apart, and its code is made too. game.cfg's z80_driver_frame: the game's driver is there by then)
 FROM=$(sed -n 's/^z80_driver_frame = //p' games/$GAME/game.cfg)
 FROM=${FROM:+--z80-entries-from $FROM}
 build() {
     cmake -S . -B $B -G Ninja -DGAME=$GAME -DCMAKE_BUILD_TYPE=Release >/dev/null
-    ninja -C $B spelunk-headless >/dev/null
+    ninja -j${JOBS:-8} -C $B spelunk-headless >/dev/null
 }
 LIMIT=
 grep -qE '^hardware = (cave68k|taitof2)' games/$GAME/game.cfg && LIMIT="--limit 4000"
 # (Toaplan's second board, and Face's LINDA: the Z80's own ROM below 8000, its bank above)
 grep -qE '^hardware = (toaplan2|linda)' games/$GAME/game.cfg && LIMIT="--limit 8000"
+grep -q '^board = bbakraid' games/$GAME/game.cfg && LIMIT="--limit C000" # (its ROM is not banked)
 # (Psikyo's first boards: its ROM below 8000, or 7800 on Samurai Aces', then RAM and its bank)
 grep -q '^hardware = psikyo$' games/$GAME/game.cfg && LIMIT="--limit 7800"
 translate() {
-    python3 tools/z80/recompz80.py --program $W/z80.bin --entries $W/entries_z80.txt --out $W/gen --list $W/z80.lst $LIMIT
+    python3 tools/z80/recompz80.py --program $W/z80.bin --entries $W/entries_z80.txt --out $W/gen --list $W/z80.lst --every $LIMIT $BEFORE
 }
 build
 # (the driver as the RAM holds it once the game is going; then the same a long way on, or the code is not fixed)
 ./$B/spelunk-headless --roms "$ROMS" --frames 3000 --z80 interpreter --dump-z80 3000:$W/z80.bin $RECIPE 2>/dev/null
+BEFORE=
+if [ -n "$FROM" ]; then
+    ./$B/spelunk-headless --roms "$ROMS" --frames 60 --z80 interpreter --dump-z80 60:$W/z80_before.bin 2>/dev/null
+    BEFORE="--before $W/z80_before.bin"
+fi
 [ -f $W/entries_z80.txt ] || echo "# Places the Z80's code was seen to reach in ways the translator cannot follow" > $W/entries_z80.txt
 round=0
 while [ $round -lt "$RUNS" ]; do
@@ -61,4 +67,4 @@ while [ $round -lt "$RUNS" ]; do
 done
 translate
 build
-ninja -C $B >/dev/null 2>&1 || true
+ninja -j${JOBS:-8} -C $B >/dev/null 2>&1 || true

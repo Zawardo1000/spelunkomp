@@ -520,28 +520,13 @@ int main(int argc, char **argv) {
                 static_cast<unsigned long long>(board->sound.chipWrites), board->sound.peak);
         const uint64_t native = z80.nativeCycles, interpreted = z80.interpretedCycles;
         fprintf(stderr, "z80 code: %s; %llu cycles run translated, %llu interpreted (%.3f%% interpreted)%s\n",
-                !HasZ80Code() ? "none translated" : z80.codeDiffers ? "translated, but not what the ROM holds" : "translated, the ROM holds it",
+                !HasZ80Code() ? "none translated" : !z80.HoldsCode() ? "translated, but not what the ROM holds" : "translated, the ROM holds it",
                 static_cast<unsigned long long>(native), static_cast<unsigned long long>(interpreted),
                 native + interpreted ? 100.0 * interpreted / (native + interpreted) : 0.0, z80Mode == "interpreter" ? " (--z80 interpreter)" : "");
     }
-    if (!z80EntriesPath.empty()) {
-        std::set<uint32_t> entries(board->sound.z80.newEntries.begin(), board->sound.z80.newEntries.end());
-        if (FILE *in = fopen(z80EntriesPath.c_str(), "r")) {
-            char line[64];
-            while (fgets(line, sizeof line, in)) {
-                if (line[0] != '#' && line[0] != '\n') {
-                    entries.insert(static_cast<uint32_t>(strtoul(line, nullptr, 16)));
-                }
-            }
-            fclose(in);
-        }
-        if (FILE *out = fopen(z80EntriesPath.c_str(), "w")) {
-            fprintf(out, "# Places the Z80's code was seen to reach in ways the translator cannot follow\n");
-            for (uint32_t e : entries) {
-                fprintf(out, "%04X\n", e);
-            }
-            fclose(out);
-        }
+    if (!z80EntriesPath.empty() && !board->sound.z80.WriteEntries(z80EntriesPath.c_str())) {
+        fprintf(stderr, "cannot write %s\n", z80EntriesPath.c_str());
+        return 1;
     }
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
     const uint64_t ran = board->frame - first;

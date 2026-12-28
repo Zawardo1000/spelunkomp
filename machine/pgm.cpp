@@ -73,7 +73,7 @@ void Pgm::Reset() {
     cpu.Reset(true);
     z80.Reset();
     z80.cycles = 0;
-    z80.codeDiffers = Z80CodeDiffers(z80Ram.data());
+    Z80CodeLooked(z80, z80Ram.data());
     m_z80Running = false; // (held until the 68000 lets it go)
     sound.rom = soundRom.data();
     sound.romSize = static_cast<uint32_t>(soundRom.size());
@@ -974,7 +974,7 @@ void Pgm::Serialize(Archive &ar) {
     }
     if (!ar.Saving()) {
         UpdateIrq();
-        z80.codeDiffers = Z80CodeDiffers(z80Ram.data());
+        Z80CodeLooked(z80, z80Ram.data());
     }
 }
 

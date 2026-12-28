@@ -98,7 +98,7 @@ A port whose game code still drives a register-level model of the board is mostl
   - The translation keeps the bytes it was made from, and the board counts, at every write into the Z80's RAM (the
     Z80's own and the 68000's), how many of those bytes the RAM does not hold (`Z80::codeDiffers`; counted afresh at
     a reset and a loaded state). Translated code runs only while that is 0, and stops after the instruction whose
-    write made it more: another driver, or the RAM before the upload, is simply interpreted.
+    write made it more: another driver is simply interpreted.
   - It does exactly what the interpreter does, cycle for cycle, so the default needs no reference mode of its own:
     the time is looked at after every instruction (the board runs the Z80 256 cycles at a go), and translated code
     goes back to the run loop (which takes interrupts as `Z80::Step` does) after each instruction that can change
@@ -107,14 +107,19 @@ A port whose game code still drives a register-level model of the board is mostl
   - **The check** (`tools/checkz80.sh`): a run on the interpreter and one on translated code give the same hash of
     the board after every frame (with the Z80's RAM and registers) and the same sound, sample for sample. All four
     games, 7,000 frames of their recipes; DoDonPachi Dai-Ou-Jou and Ketsui also 20,000 frames of made-up play.
-    99.1-99.8% of the Z80's cycles run translated (the rest: IN/OUT, and from a place where time ran out on to the
-    next block's start).
+  - **Every instruction is a place the code can be entered at** (`--every`). The board runs the Z80 in short slices, and a slice ends
+    at any instruction: while the code could only be entered at a block's start, the interpreter went on to the next one (8.4% of
+    Battle Garegga's cycles). It makes a game's test program 2.5 to 6% larger and changes nothing in its speed. IN, OUT and the
+    block I/O are translated too, and leave for the run loop after them. Under 0.12% of the cycles are interpreted now, in all 21
+    games with a Z80 of their own set (6,000 frames of made-up play each), and each is equal to the interpreter.
+  - **The program there before the game's.** DoDonPachi II's Z80 runs the BIOS's for 5 to 13 seconds: a second set of code (`kZ80Before`),
+    made from the RAM at frame 60 where game.cfg has a `z80_driver_frame`. The one the RAM holds is the one that runs.
   - **Mazinger Z's and Air Gallet's Z80** (docs/CAVE68K.md) run the same way. Their drivers are in a ROM: 16 KB that
     are always there and the rest a 16 KB bank at a time. `tools/translatez80.sh` translates the 16 KB (`--limit
-    4000`: all the code is there, the banks hold the music), from the Z80's 64 KB as it sees them; what is in the bank
-    would be left to the interpreter. Mazinger Z 2,251 instructions in 69 routines, Air Gallet 1,547 in 39;
+    4000`: all the code is there, the banks hold the music), from the Z80's 64 KB as it sees them; code in a bank
+    would be left to the interpreter, but no game on any board was seen to run any. Mazinger Z 2,251 instructions in 69 routines, Air Gallet 1,547 in 39;
     `tools/checkz80.sh`: both equal to the interpreter over 7,000 frames of their recipes, every frame's hash and the
-    sound sample for sample, 99.6% and 99.9% of the Z80's cycles translated.
+    sound sample for sample.
 - **The V30 of Seibu's boards: translated** (tools/v30/recompv30.py and v30.py; runtime/recomp_v30.cpp, runtime/native_v30.h).
   `tools/translatev30.sh` takes the program from the player's set, runs the game to find what only computed jumps lead to
   (work/<id>/entries_v30.txt), and translates everything fixed jumps reach from there; the tables of a switch are read.

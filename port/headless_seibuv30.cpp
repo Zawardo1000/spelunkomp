@@ -549,7 +549,7 @@ int main(int argc, char **argv) {
     }
     const Z80 &z80 = board->sound.z80;
     fprintf(stderr, "z80 code: %s; %llu cycles run translated, %llu interpreted (%.3f%% interpreted)\n",
-            !HasZ80Code() ? "none translated" : z80.codeDiffers ? "translated, but not what the ROM holds" : "translated, the ROM holds it",
+            !HasZ80Code() ? "none translated" : !z80.HoldsCode() ? "translated, but not what the ROM holds" : "translated, the ROM holds it",
             static_cast<unsigned long long>(z80.nativeCycles), static_cast<unsigned long long>(z80.interpretedCycles),
             100.0 * static_cast<double>(z80.interpretedCycles) / static_cast<double>(std::max<uint64_t>(1, z80.nativeCycles + z80.interpretedCycles)));
     if (!z80Entries.empty()) {
