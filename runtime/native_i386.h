@@ -21,6 +21,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <set>
 #include <string>
 #include <vector>
@@ -34,11 +35,18 @@ struct I386Entry {
     uint32_t block; // the stretch it is in: hooks are looked for at the start of each
     I386Fn fn;
 };
+// A stretch of the program that the program itself copies to RAM and runs there: code made for where it runs, good only while the RAM
+// holds that stretch
+struct I386Copy {
+    uint32_t at, from, size; // (its address in RAM; where in the program it is from)
+};
 struct I386Code {
     const I386Entry *entries; // (in order of address)
     size_t entryCount;
     uint32_t blockCount;
     uint32_t crc, size; // of the program it was made from: it runs only for that one
+    const I386Copy *copies;
+    size_t copyCount;
 };
 // The translated code of a board's 386 (generated; empty where there is none)
 extern const I386Code kI386Code;
@@ -46,8 +54,8 @@ extern const I386Code kI386Code;
 class I386Program {
 public:
     // From now on `cpu` runs on the translated code, if it was made from this program. (`size`: what of the program is the same for
-    // every player; a byte a setting changes is left out)
-    void Attach(I386 &cpu, const uint8_t *program, size_t size);
+    // every player; a byte a setting changes is left out; `ram`: the board's, from address 0)
+    void Attach(I386 &cpu, const uint8_t *program, size_t size, const uint8_t *ram = nullptr, size_t ramSize = 0);
     enum class Mode { Interpreter, Native };
     Mode mode = Mode::Native;
     bool Has() const { // (there is translated code, and it is this program's)
@@ -65,6 +73,26 @@ private:
     bool m_has = false;
     std::vector<uint32_t> m_places; // (by address from the first entry's on: the entry's number + 1, 0 none)
     uint32_t m_first = 0;
+    struct Copy {
+        uint32_t at = 0;
+        std::vector<uint32_t> places; // (as m_places, by address from `at` on)
+        const uint8_t *ram = nullptr, *program = nullptr;
+    };
+    std::vector<Copy> m_copies;
+    // The number + 1 of the entry at an address, 0 if there is none, or the RAM does not hold what the code was made from. (Looked at
+    // as the code is entered: a copy that writes over itself as it runs would not be seen. None does)
+    uint32_t Find(uint32_t eip) const {
+        const uint32_t at = eip - m_first;
+        if (at < m_places.size()) {
+            return m_places[at];
+        }
+        for (const Copy &copy : m_copies) {
+            if (eip - copy.at < copy.places.size()) {
+                return memcmp(copy.ram, copy.program, copy.places.size()) ? 0 : copy.places[eip - copy.at];
+            }
+        }
+        return 0;
+    }
     std::vector<uint8_t> m_hooked;  // by block
     void Hooks(I386 &cpu);
     static void Run(I386 &cpu, uint64_t until);

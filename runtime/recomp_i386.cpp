@@ -66,13 +66,31 @@ namespace i386native {
     }
 } // namespace i386native
 
-void I386Program::Attach(I386 &cpu, const uint8_t *program, size_t size) {
+void I386Program::Attach(I386 &cpu, const uint8_t *program, size_t size, const uint8_t *ram, size_t ramSize) {
     const I386Code &code = kI386Code;
     m_has = code.entryCount && code.size == size && code.crc == static_cast<uint32_t>(crc32(0, program, static_cast<uInt>(size)));
     if (m_has && m_places.empty()) {
-        m_first = code.entries[0].at;
-        m_places.assign(code.entries[code.entryCount - 1].at - m_first + 1, 0);
-        for (size_t n = 0; n < code.entryCount; n++) {
+        // (the copies' entries first, then the program's: RAM is below it)
+        size_t n = 0;
+        for (size_t k = 0; k < code.copyCount; k++) {
+            const I386Copy &from = code.copies[k];
+            Copy copy;
+            copy.at = from.at;
+            copy.places.assign(from.size, 0);
+            copy.program = program + from.from;
+            for (; n < code.entryCount && code.entries[n].at - from.at < from.size; n++) {
+                copy.places[code.entries[n].at - from.at] = static_cast<uint32_t>(n + 1);
+            }
+            if (ram && from.at + from.size <= ramSize) {
+                copy.ram = ram + from.at;
+                m_copies.push_back(std::move(copy));
+            }
+        }
+        if (n < code.entryCount) {
+            m_first = code.entries[n].at;
+            m_places.assign(code.entries[code.entryCount - 1].at - m_first + 1, 0);
+        }
+        for (; n < code.entryCount; n++) {
             m_places[code.entries[n].at - m_first] = static_cast<uint32_t>(n + 1);
         }
     }
@@ -121,8 +139,7 @@ void I386Program::RunCode(I386 &c, uint64_t until) {
             break;
         }
         if (native) {
-            const uint32_t at = s.eip - m_first;
-            const uint32_t number = at < m_places.size() ? m_places[at] : 0;
+            const uint32_t number = Find(s.eip);
             if (number && Flat(s)) {
                 const I386Entry &entry = kI386Code.entries[number - 1];
                 if (!m_hooked[entry.block]) {

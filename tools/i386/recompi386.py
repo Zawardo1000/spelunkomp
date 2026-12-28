@@ -6,6 +6,7 @@
   recompi386.py --program work/<id>/program.bin --base 200000 [--leave-out 4] --entries work/<id>/entries_i386.txt \\
                 --out work/<id>/gen [--list work/<id>/i386.lst]
 
+Code the program copies to RAM and runs there is made too, for where it runs (copies_of).
 The program is the headless runner's --dump-program, at `base` for the 386; its last `leave-out` bytes are not in the checksum
 (Seibu's SPI board: the region, which a setting changes). Starting from the entries file (places the runs reached that nothing
 fixed leads to, --record-i386-entries), every instruction that fixed jumps and calls lead to is decoded (tools/i386/i386.py), and
@@ -46,11 +47,29 @@ def table(insn, before, insns, word):
     return []
 
 
-def discover(mem, base, entries):
+def copies_of(mem, base):
+    """Code the program copies to RAM to run it there, by its own few instructions for that: mov esi,FROM / mov ecx,END /
+    mov edi,TO / sub ecx,esi / rep movsb. -> (TO, where in the program, how long), in order"""
+    found = {}
+    for m in re.finditer(rb"\xbe(....)\xb9(....)\xbf(....)\x2b\xce\xf3\xa4", mem, re.S):
+        first, end, to = (int.from_bytes(v, "little") for v in m.groups())
+        if base <= first < end <= base + len(mem) and end - first <= 0x1000 and to + end - first <= base:
+            found.setdefault(to, (to, first - base, end - first))
+    out = []
+    for to, place, size in sorted(found.values()):
+        if not out or out[-1][0] + out[-1][2] <= to:
+            out.append((to, place, size))
+    return out
+
+
+def discover(mem, base, entries, copies=()):
     """address -> Insn, and the places a stretch starts at"""
     insns, starts, work, before, looked = {}, set(), [], {}, set()
 
     def fetch(at):
+        for to, place, size in copies:
+            if to <= at < to + size:
+                return mem[place + at - to]
         if not base <= at < base + len(mem):
             raise IndexError
         return mem[at - base]
@@ -59,11 +78,11 @@ def discover(mem, base, entries):
         return int.from_bytes(mem[at - base:at - base + 4], "little") if base <= at <= base + len(mem) - 4 else 0
 
     def start(at):
-        if at not in starts and base <= at < base + len(mem):
+        if at not in starts and (base <= at < base + len(mem) or any(to <= at < to + size for to, _, size in copies)):
             starts.add(at)
             work.append(at)
 
-    for e in entries:
+    for e in list(entries) + [to for to, _, _ in copies]:
         start(e)
     guesses = Guesses(mem, base, lambda at: i386.Decoder(fetch, at).decode(),
                       (b"\x8b\xc0", b"\x90", b"\x8d\x40\x00", b"\xcc", b"\x00"))
@@ -179,7 +198,8 @@ def main():
 
     mem = open(args.program, "rb").read()
     entries = {int(line.split("#")[0], 16) for line in open(args.entries) if line.split("#")[0].strip()}
-    insns, starts = discover(mem, args.base, sorted(entries))
+    copies = copies_of(mem, args.base)
+    insns, starts = discover(mem, args.base, sorted(entries), copies)
     blocks, count = block_numbers(insns, starts)
     os.makedirs(args.out, exist_ok=True)
     written = set()
@@ -211,14 +231,18 @@ def main():
     text = [note, '#include "native_i386.h"', '#include "i386_decl.h"', "", "namespace spelunk {", ""]
     if places:
         text += ["static const I386Entry kEntries[] = {"] + places + ["};", ""]
-    text += ["const I386Code kI386Code = {%s, %d, %d, 0x%08Xu, %d};" % ("kEntries" if places else "nullptr", len(places), count, zlib.crc32(mem[:size]), size),
+    if copies:
+        text += ["static const I386Copy kCopies[] = {"] + ["    {0x%X, 0x%X, %d}," % c for c in copies] + ["};", ""]
+    text += ["const I386Code kI386Code = {%s, %d, %d, 0x%08Xu, %d, %s, %d};" %
+             ("kEntries" if places else "nullptr", len(places), count, zlib.crc32(mem[:size]), size, "kCopies" if copies else "nullptr", len(copies)),
              "", "} // namespace spelunk"]
     write("i386_table.cpp", "\n".join(text) + "\n")
     for name in os.listdir(args.out):
         if name.startswith("i386_") and name not in written:
             os.remove(os.path.join(args.out, name))
     rare = [at for at in sorted(insns) if insns[at].rare]
-    print("recompi386: %d entries -> %d instructions in %d blocks; %d left to the interpreter" % (len(entries), len(insns), count, len(rare)))
+    print("recompi386: %d entries -> %d instructions in %d blocks; %d left to the interpreter%s" %
+          (len(entries), len(insns), count, len(rare), "; run from RAM: " + ", ".join("%X (%d bytes)" % (c[0], c[2]) for c in copies) if copies else ""))
     if args.list:
         with open(args.list, "w") as f:
             f.write("".join("%s%06X  %s%s\n" % (">" if at in starts else " ", at, insns[at].text, "   ; interpreter" if insns[at].rare else "")

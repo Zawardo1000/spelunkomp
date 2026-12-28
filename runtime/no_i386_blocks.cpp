@@ -4,5 +4,5 @@
 #include "native_i386.h"
 
 namespace spelunk {
-const I386Code kI386Code = {nullptr, 0, 0, 0, 0};
+const I386Code kI386Code = {nullptr, 0, 0, 0, 0, nullptr, 0};
 } // namespace spelunk
