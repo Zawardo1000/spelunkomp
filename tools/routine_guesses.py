@@ -83,6 +83,8 @@ class Guesses:
                 look(int.from_bytes(code[n:n + 4], "little"))
             if insn.flow in ("jump", "leave") and insn.next & self.mask not in known:
                 after = insn.next
+                if self.mem.startswith(code * 16, (after & self.mask) - self.base):
+                    continue  # (the same again and again: what fills the space, not routines)
                 while after & self.mask <= high:
                     pad = next((p for p in self.pads if self.mem.startswith(p, (after & self.mask) - self.base)), None)
                     if pad is None:
