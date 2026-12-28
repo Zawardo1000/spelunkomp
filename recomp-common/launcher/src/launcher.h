@@ -148,6 +148,11 @@ struct Online {
     const char *spectators_argument = nullptr; // host opt-in to spectators
     // Whether Allow spectators is on until the player switches it ([online] spectators)
     bool spectators_default = false;
+    // IP addresses (this machine's, a match's on the network, the one last joined) are shown only when the player asks:
+    // players stream this window. `address_feature`: the game's own on/off feature for it, whose value the launcher goes
+    // by as well, so that one switch does for both; nullptr: a switch of the launcher's, Show IP addresses ([online]
+    // show_addresses), with the online settings.
+    const char *address_feature = nullptr; // "online_show_address"
 };
 
 // The player's own shader presets (own_shaders.h): the choice of a feature's (a Shader feature's "Your own") that draws

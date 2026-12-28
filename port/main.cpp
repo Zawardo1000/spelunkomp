@@ -195,7 +195,7 @@ int MenuRank(const std::string &name) {
     static const char *const kOrder[] = {
         "free_play", "slowdown", "run_ahead", "early_frame", "one_frame_less",                      // Game
         "autofire_1", "autofire_2", "autofire_3", "autofire_4", "autofire_5", "autofire_6",
-        "shader", "aspect", "scaling", "display_vsync", "black_frame_insertion", "overlay_opacity", "overlay_text", "fps_counter", "input_lag", // Display
+        "shader", "aspect", "scaling", "display_vsync", "black_frame_insertion", "overlay_opacity", "overlay_text", "overlay_font", "fps_counter", "input_lag", // Display
         "sound_filter",                                                                              // Sound
         "start_stage", "to_boss", "out_of_harm", "endless_ships", "endless_bombs", "practice_point", "rewind", "rewind_countdown", "fast_forward",
         "input_display", "speed_readout", "readouts", "hit_boxes",                                   // Training
@@ -2378,6 +2378,31 @@ int main(int argc, char **argv) {
         const size_t at = FeatureIndex("overlay_text");
         return port::OverlaySizeOf(at < features.size() ? features[at] : 0);
     };
+    // (Overlay font, as the menu has it now: the frame's words in the screen's letters, on the picture's place on it)
+    const size_t overlayFontAt = FeatureIndex("overlay_font");
+    auto overlayFont = [&]() {
+        const SDL_FRect at = place();
+        hud.Font(overlayFontAt >= features.size() || features[overlayFontAt] == 0, static_cast<int>(at.w), static_cast<int>(at.h));
+    };
+    // What is written given to what shows it, after hud.Changed (`changed`: its), or all of it again (`again`)
+    auto showWords = [&](bool changed, bool atOnce, bool again = false) {
+        if (changed || again) {
+            hw.SetOverlay(hud);
+            if (shading) {
+                shading->SetOverlay(hud.Any() ? hud.pixels.data() : nullptr, hud.width, hud.height);
+            }
+        }
+        if (again) {
+            hud.LettersLost();
+        }
+        if ((useGpu || shading) && hud.LettersChanged(SDL_GetTicks(), atOnce)) {
+            if (shading) {
+                shading->SetLetters(hud.LettersLayer(), hud.LettersWide(), hud.LettersTall());
+            } else {
+                hw.gpu.SetLetters(hud.LettersLayer(), hud.LettersWide(), hud.LettersTall());
+            }
+        }
+    };
 
     std::string note;
     int noteFrames = 0;
@@ -4546,6 +4571,7 @@ int main(int argc, char **argv) {
         canvasSize(w, h);
         hud.Begin(w, h, menuTurnNow(), compactMenu());
         hud.Opacity(overlayOpacity());
+        overlayFont();
         hud.Size(overlaySize());
         netScreen.Wait(hud, net.get(), netEnded, tick);
         hud.Changed();
@@ -5110,13 +5136,11 @@ int main(int argc, char **argv) {
         canvasSize(w, h);
         hud.Begin(w, h, menuTurnNow(), compactMenu());
         hud.Opacity(overlayOpacity());
+        overlayFont();
         hud.Size(overlaySize());
         hud.Text(0.5f, 0.45f, 0, recomp::i18n::TrFormat("RESUMING IN {}", {std::to_string(left)}), 0xFFB469FFu); // (pink: red in the low byte)
         hud.Changed();
-        hw.SetOverlay(hud);
-        if (shading) {
-            shading->SetOverlay(hud.pixels.data(), hud.width, hud.height);
-        }
+        showWords(true, true);
         turnPicture(!useGpu && !shading);
         presentPicture();
         SDL_Delay(16);
@@ -5762,13 +5786,11 @@ int main(int argc, char **argv) {
                 canvasSize(w, h);
                 hud.Begin(w, h, menuTurnNow(), compactMenu());
                 hud.Opacity(overlayOpacity());
+                overlayFont();
                 hud.Size(overlaySize());
                 hud.Note(recomp::i18n::TrFormat("STOPPED  FRAME {}", {std::to_string(frameCount)}).c_str());
                 hud.Changed();
-                hw.SetOverlay(hud);
-                if (shading) {
-                    shading->SetOverlay(hud.pixels.data(), hud.width, hud.height);
-                }
+                showWords(true, true);
                 turnPicture(!useGpu && !shading);
                 presentPicture();
             }
@@ -6387,6 +6409,7 @@ int main(int argc, char **argv) {
             canvasSize(canvasW, canvasH);
             hud.Begin(canvasW, canvasH, menuTurnNow(), compactMenu());
             hud.Opacity(overlayOpacity());
+            overlayFont();
             hud.Size(overlaySize());
             if (paused) {
                 hud.Note(recomp::i18n::TrFormat("STOPPED  FRAME {}", {std::to_string(frameCount)}).c_str()); // (a frame on: which it is)
@@ -6489,15 +6512,9 @@ int main(int argc, char **argv) {
                 gadgetsStale = true;
             }
             followSideArt();
-            const bool changed = hud.Changed() || overlayLost;
-            overlayLost = false;
-            if (changed) {
-                hw.SetOverlay(hud);
-            }
-            if (shading && (changed || overlayStale)) {
-                shading->SetOverlay(hud.Any() ? hud.pixels.data() : nullptr, hud.width, hud.height);
-                overlayStale = false;
-            }
+            const bool changed = hud.Changed();
+            showWords(changed, paused, overlayStale || overlayLost);
+            overlayStale = overlayLost = false;
         }
 
         // (a scene clip's frame: the picture as shown, run-ahead's too, taken apart; and what the clip's writers say)

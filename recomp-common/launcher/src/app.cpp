@@ -4413,7 +4413,12 @@ void App::online_card(size_t which, float width, bool ready) {
         here += (here.empty() ? "" : ", ") + address;
     }
     std::string port = online.port ? TrFormat(" (UDP port {})", {std::to_string(online.port)}) : "";
-    std::string detail = online.codes ? TrFormat("Waits for the other player. The game shows a code to give them; on this network they can also join at {}.",
+    std::string detail = !addresses_shown()
+                             ? online.codes ? std::string(Tr("Waits for the other player. The game shows a code to give them."))
+                                            : TrFormat("Waits for the other player, who joins by this machine's address{}. Show IP addresses, in the online "
+                                                       "settings, says it here.",
+                                                       {port})
+                         : online.codes ? TrFormat("Waits for the other player. The game shows a code to give them; on this network they can also join at {}.",
                                                  {(here.empty() ? Tr("this machine's address") : here) + port})
                                       : TrFormat("Waits for the other player, who joins this machine at {}. Over the internet: this network's public "
                                                  "address, with that port forwarded to this machine.",
@@ -4457,6 +4462,7 @@ void App::online_card(size_t which, float width, bool ready) {
             play(which, join_arguments(online, address));
         }
     });
+    addresses_row(width);
     card.end();
     // (a launcher of one game: its invitations and waiting room here, as a collection's Online page has them)
     if (!collection_ && room_url()) {
@@ -4524,6 +4530,37 @@ void App::delay_arguments(std::vector<std::string>& args, const launcher::Online
 bool App::spectators_on(const launcher::Online& online) const {
     const std::string on = prefs_.get("online", "spectators");
     return on.empty() ? online.spectators_default : on == "1";
+}
+
+bool App::addresses_shown() const {
+    for (const auto& one : slots_) {
+        const char* const name = one->about->online.address_feature;
+        if (!name) {
+            continue;
+        }
+        for (size_t i = 0; i < one->features.size(); i++) {
+            if (one->features[i].name == name) {
+                return recomp::FeatureValues(one->settings, one->features)[i] != 0;
+            }
+        }
+    }
+    return prefs_.get("online", "show_addresses") == "1";
+}
+
+void App::addresses_row(float width, bool first) {
+    if (std::any_of(slots_.begin(), slots_.end(), [](const auto& one) { return one->about->online.address_feature != nullptr; })) {
+        return;
+    }
+    if (!first) {
+        inset_separator(width);
+    }
+    const bool on = addresses_shown();
+    row(width, "Show IP addresses", "For playing by address. Leave it off if you stream or share your screen.", 42.0f, 24.0f, [&] {
+        if (ui::toggle("##online_addresses", on)) {
+            prefs_.set("online", "show_addresses", on ? "0" : "1");
+            prefs_.save();
+        }
+    });
 }
 
 int App::delay_chosen(const launcher::Online& online) const {
@@ -4595,7 +4632,13 @@ void App::load_online() {
         return;
     }
     online_loaded_ = true;
-    std::snprintf(online_address_, sizeof(online_address_), "%s", prefs_.get("online", "address").c_str());
+    // (the one last joined: a code, or an address, which is not put on the screen unasked)
+    const std::string last = prefs_.get("online", "address");
+    std::string host;
+    int port = 1;
+    if (addresses_shown() || !launcher::lan_address(last, host, port)) {
+        std::snprintf(online_address_, sizeof(online_address_), "%s", last.c_str());
+    }
     std::snprintf(online_name_, sizeof(online_name_), "%s", prefs_.get("online", "name").c_str());
     for (const launcher::LocalAddress& here : launcher::local_addresses()) {
         online_here_.push_back(here.kind.empty() ? here.address : here.address + " (" + here.kind + ")");
@@ -5067,6 +5110,7 @@ void App::you_card(float width) {
                     prefs_.save();
                 }
             });
+        addresses_row(width);
     }
     card.end();
 }
@@ -5153,7 +5197,7 @@ void App::join_code_card(float width) {
     const bool address = launcher::lan_address(join_code_, host, port);
     const bool asking = join_lookup_.valid() || join_asked_;
     row(width, "Code or address",
-        join_said_.empty() ? "A code, for a match its host kept out of the lobby; or the host's address, as their game shows it while it waits, "
+        join_said_.empty() ? "A code, for a match its host kept out of the lobby; or the host's address, as their game shows it with Show IP addresses on, "
                              "for a match on this network that isn't listed above."
                            : join_said_.c_str(),
         330.0f, 36.0f,
@@ -5895,7 +5939,7 @@ void App::lan_card(float width, size_t only) {
         }
         const bool other = !version_matches(match.version);
         const std::string game = have ? slots_[which]->name : match.title.empty() ? match.game : match.title;
-        std::string detail = (collection_ || !have ? game + ": " : std::string()) + match.address;
+        std::string detail = !addresses_shown() ? game : (collection_ || !have ? game + ": " : std::string()) + match.address;
         if (!match.version.empty()) {
             detail += TrFormat(". Version {}", {match.version});
         }

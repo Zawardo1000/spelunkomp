@@ -7,6 +7,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Overlay font** (Display): the text over the game is now in new letters at the screen's own size, outlined, with no boxes behind
+  it (High contrast has them). Retro, in square dots, or Smooth, the launcher's font. An arcade monitor keeps the pixel letters.
+  Overlay text is Normal, Large or Extra large.
 - **Your own side art can be a JPG, GIF or BMP**, not only a PNG: `left`, `right` or `split` in the game's side-art folder (Side art >
   Show side art folder), of any size. A picture that is there and not shown now says why: another kind of file, another name,
   or one for Split while it is On. With your own picture shown, nothing is said of a missing cover any more.

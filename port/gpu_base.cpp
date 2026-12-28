@@ -301,7 +301,7 @@ void GpuBase::Close() {
     }
     m_workSincePresent = 0;
     m_uploadAt = m_uploadOffset = 0;
-    for (SDL_GPUTexture *t : {m_picture, m_overlay, m_layer}) {
+    for (SDL_GPUTexture *t : {m_picture, m_overlay, m_letters, m_layer}) {
         if (t) {
             SDL_ReleaseGPUTexture(m_device, t);
         }
@@ -347,7 +347,7 @@ void GpuBase::Close() {
     SDL_DestroyGPUDevice(m_device);
     m_device = nullptr;
     m_window = nullptr;
-    m_picture = m_overlay = m_layer = nullptr;
+    m_picture = m_overlay = m_letters = m_layer = nullptr;
     m_layerOn = false;
     m_linear = nullptr;
     m_picturePipeline = m_overlayPipeline = m_screenPipeline = m_backdropPipeline = nullptr;
@@ -675,6 +675,13 @@ void GpuBase::Draw(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, bool clear
         SDL_BindGPUFragmentSamplers(pass, 0, &over, 1);
         SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
     }
+    if (overlay && m_lettersOn && m_letters) {
+        Linear();
+        SDL_BindGPUGraphicsPipeline(pass, m_overlayPipeline);
+        const SDL_GPUTextureSamplerBinding letters{m_letters, m_linear ? m_linear : m_nearest}; // (its pixels the screen's, but on a very tall one)
+        SDL_BindGPUFragmentSamplers(pass, 0, &letters, 1);
+        SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+    }
     if (whole && m_layerOn && m_layer) {
         Linear();
         const SDL_GPUViewport viewport{whole->x, whole->y, whole->w, whole->h, 0, 1};
@@ -864,6 +871,13 @@ void GpuBase::SetOverlay(const uint32_t *pixels, int width, int height) {
     m_overlayOn = pixels != nullptr;
     if (pixels) {
         Upload(m_overlay, m_overlayW, m_overlayH, pixels, width, height);
+    }
+}
+
+void GpuBase::SetLetters(const uint32_t *pixels, int width, int height) {
+    m_lettersOn = pixels != nullptr && m_device != nullptr;
+    if (m_lettersOn) {
+        Upload(m_letters, m_lettersW, m_lettersH, pixels, width, height);
     }
 }
 
