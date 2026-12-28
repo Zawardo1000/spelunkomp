@@ -7,9 +7,9 @@ Yamaha YMF271 (OPX) at 16.9344 MHz for sound, and a DS2404 for the clock and the
 53.99 Hz, on a monitor on its side.
 
 Seibu SPI is a hardware family of its own: `hardware = seibuspi` in game.cfg, with `board = spi`. The build
-defines `SPELUNK_SEIBUSPI`, and `Board` is `SeibuSpi` (machine/board.h). **There is no translated code**: the 386 is
-interpreted (machine/i386.*), so a game here has no work/ folder and no translator step (the "interpreted build" of
-CMakeLists.txt). The games are Raiden Fighters (`rdft`), Raiden Fighters 2 (`rdft2`) and Raiden Fighters Jet (`rfjet`), each from
+defines `SPELUNK_SEIBUSPI`, and `Board` is `SeibuSpi` (machine/board.h). The 386's program and the sound
+Z80's are both translated to C++ from the player's own set (`GAME=rdft tools/translatei386.sh ROMS`, [NATIVE.md](NATIVE.md)); without
+that the interpreters run them. The games are Raiden Fighters (`rdft`), Raiden Fighters 2 (`rdft2`) and Raiden Fighters Jet (`rfjet`), each from
 its Germany set, and Viper Phase 1 in its first version (`viprp1o`, the set MAME calls viprp1ot, Germany) and its New Version
 (`viprp1`, World). Each plays every region (below).
 
@@ -17,7 +17,9 @@ its Germany set, and Viper Phase 1 in its first version (`viprp1o`, the set MAME
 
 | Piece | File |
 |---|---|
-| The 386 (an interpreter) | machine/i386.h, i386.cpp, i386_ops.cpp, i386_0f.cpp |
+| The 386 (its interpreter) | machine/i386.h, i386_core.h, i386.cpp, i386_ops.cpp, i386_0f.cpp |
+| Its translator, and what runs its code | tools/i386; runtime/native_i386.h, recomp_i386.cpp |
+| The translated code against the interpreter | tests/i386_native_test.sh (no game), tools/checki386.sh |
 | The board: memory map, inputs, the DS2404 (clock and 512 bytes of battery RAM), the CRTC and DMA registers, the frame and the vblank interrupt | machine/seibuspi.* |
 | The picture: decrypting the tiles, text and sprites; the layers, scroll, the sprite chip's priority and the alpha blends (software model) | machine/seibuspi_video.cpp |
 | The sound side: the Z80 (its program is sent by the 386), the two FIFOs, the coin lines, the two flash memories the chip reads its samples from, the YMF271 | machine/seibuspi_sound.* |
@@ -104,7 +106,8 @@ says how it was found) and its own way to a stage (`games/<id>/src/game.cpp`). T
   be reached so (they are put back in it, not 2, when Out of harm ends).
 
 The 386 interpreter has hooks (`I386::SetHook(eip, fn, context)`: called before the instruction at that address, with the
-registers to read and change; none set, none run), as the other boards' translated code has `HookAt` and `SetNativeCall`.
+registers to read and change; none set, none run), as the other boards' translated code has `HookAt` and `SetNativeCall`. The stretch of
+translated code around a hook is left to the interpreter while the hook is set, so a new hook needs no new translation.
 The headless runner takes `--features NAME[=VALUE],...`, `--boxes` and `--peek ADDR:BYTES,...` as the Psikyo ones do.
 
 ## Viper Phase 1

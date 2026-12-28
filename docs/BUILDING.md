@@ -36,6 +36,7 @@ GAME=ddonpach tools/translate68k.sh path/to/ddonpach.zip                 # a 680
 GAME=ddpdoj tools/translatez80.sh path/to/ddpdoj.zip                     # a PGM game's Z80 sound driver too
 GAME=raiden tools/translatev30.sh path/to                               # a game of Seibu's V30 boards (the sets' folder)
 GAME=stmblade tools/translatev60.sh path/to                             # a game of Seta's SSV board (the same)
+GAME=rdft tools/translatei386.sh path/to                                # a game of Seibu's SPI board (the same)
 make GAME=mushisam
 ```
 

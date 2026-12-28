@@ -19,8 +19,11 @@ WORK=${WORK:-$ROOT/work}
 ROMS=${ROMS:-path/to}
 missing=""
 for game in $GAMES; do
-    # (Seibu's SPI games have none to make: their 386 is interpreted, docs/SEIBUSPI.md)
-    grep -Eq "^hardware *= *seibuspi" "$ROOT/games/$game/game.cfg" && continue
+    # (Seibu's SPI board: the 386's code and the sound Z80's, both)
+    if grep -Eq "^hardware *= *seibuspi" "$ROOT/games/$game/game.cfg"; then
+        [ -f "$WORK/$game/gen/i386_table.cpp" ] && [ -f "$WORK/$game/gen/z80_table.cpp" ] || missing="$missing $game"
+        continue
+    fi
     # (Seibu's V30 boards: the V30s' code and the sound Z80's, both)
     if grep -Eq "^hardware *= *(seibuv30|seibucop)" "$ROOT/games/$game/game.cfg"; then
         [ -f "$WORK/$game/gen/v30_table.cpp" ] && [ -f "$WORK/$game/gen/z80_table.cpp" ] || missing="$missing $game"
@@ -55,6 +58,7 @@ for game in $missing; do
             ;;
         seibuv30|seibucop) cmd="GAME=$game tools/translatev30.sh $ROMS" ;;
         ssv) cmd="GAME=$game tools/translatev60.sh $ROMS" ;;
+        seibuspi) cmd="GAME=$game tools/translatei386.sh $ROMS" ;;
         *) cmd="GAME=$game STATIC=4 FOUND=1 tools/translate.sh $zip" ;;
     esac
     echo "  $game: $cmd" >&2

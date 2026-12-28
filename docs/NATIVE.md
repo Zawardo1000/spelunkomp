@@ -149,3 +149,13 @@ A port whose game code still drives a register-level model of the board is mostl
   - **The checks.** `tests/v60_native_test.sh` and `tests/dsp_native_test.sh` need no game: every form of the V60's instructions, 720,000
     runs, and 390,000 of made-up ST010 code, translated beside interpreted. `tools/checkv60.sh` plays a game both ways, as
     `tools/checkv30.sh` does.
+- **The 386 of Seibu's SPI board: translated** (tools/i386/recompi386.py and i386.py, runtime/native_i386.h, runtime/recomp_i386.cpp), by
+  `tools/translatei386.sh`, in the same way as the V30.
+  - The code is made for a 386 in protected mode with flat segments from 0 on, as these games set it up. With any other the interpreter
+    runs. An access past a segment's end, which the chip refuses with a fault, is simply made.
+  - The switches' tables are read, and routines are looked for among the constants and in tables, as in the V60's program. The rest is found
+    by running the game (work/<id>/entries_i386.txt).
+  - The program's checksum leaves out its last four bytes, the region, which a setting changes: one translation plays all of them.
+  - The sound Z80's program is what the 386 sends it, and is translated by the same script.
+  - **The checks.** `tests/i386_native_test.sh` needs no game: every form of instruction, translated beside interpreted.
+    `tools/checki386.sh` plays a game both ways, as `tools/checkv30.sh` does.
