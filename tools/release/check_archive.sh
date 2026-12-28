@@ -29,7 +29,7 @@ for archive in "$@"; do
     found="$(echo "$names" | grep -iE '\.(zip|7z|rar|bin|rom|u[0-9]+[a-z]?|nv|nand|eep|eeprom|state|sav|chd)$|/u[0-9]+$' || true)"
     [ -z "$found" ] || bad "game or data files: $found"
     for need in LICENSE.txt THIRD_PARTY_NOTICES.md README.md SOURCE.txt spelunkomp.dat licenses/SDL3.txt licenses/DearImGui.txt \
-        licenses/Inter-OFL.txt licenses/flag-icons-MIT.txt licenses/librashader-MPL-2.0.txt; do
+        licenses/Inter-OFL.txt licenses/Jersey10-OFL.txt licenses/flag-icons-MIT.txt licenses/librashader-MPL-2.0.txt; do
         echo "$names" | grep -q "/$need\$" || bad "missing $need"
     done
     if echo "$names" | grep -q '/NO-GAME-CODE.txt$'; then

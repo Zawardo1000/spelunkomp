@@ -86,6 +86,8 @@ public:
     // hit boxes, port/hud.h): `width` x `height` pixels, red in the low byte, alpha in the high as how much shows,
     // stretched over `where`, unturned. None (nullptr) lays nothing.
     void SetOverlay(const uint32_t *pixels, int width, int height);
+    // The words over that, in letters of the screen's own size (port/hud.h: Letters), shown wherever the overlay is
+    void SetLetters(const uint32_t *pixels, int width, int height);
     // What is laid over the whole window after that (the touch controls: port/touch.h), stretched to it smoothly; the
     // same kind of pixels. None (nullptr): nothing
     void SetWindowLayer(const uint32_t *pixels, int width, int height, bool sharp = false);
@@ -155,8 +157,8 @@ private:
     void Backdrop(const SDL_FRect &where, int turn, int windowWidth, int windowHeight);
     void BackdropPass(uint32_t from, int frameIndex, int w, int h, int turn, float stepX, float stepY, float bright, const float *map);
     // (the overlay's texture, and the program that draws a texture into a rectangle of the window, turned or blended)
-    uint32_t m_overlay = 0, m_layer = 0, m_program = 0, m_array = 0;
-    int m_overlayWidth = 0, m_overlayHeight = 0, m_layerWidth = 0, m_layerHeight = 0;
+    uint32_t m_overlay = 0, m_letters = 0, m_layer = 0, m_program = 0, m_array = 0;
+    int m_overlayWidth = 0, m_overlayHeight = 0, m_lettersWidth = 0, m_lettersHeight = 0, m_layerWidth = 0, m_layerHeight = 0;
     // (a texture of these pixels, made again at another size; none deletes it)
     void Texture(uint32_t &texture, int &haveWidth, int &haveHeight, const uint32_t *pixels, int width, int height, int filter);
     // A texture drawn into the window's rectangle at (x, y), w x h of its pixels counted from its foot, turned `turn`

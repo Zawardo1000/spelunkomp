@@ -322,7 +322,11 @@ settings, the launcher), kept by tools/sync-common.sh. Its own notices apply and
 - `recomp-common/text.h`: a generic 5x7 dot-matrix font, typed in for that project.
 - Downloaded when a game program is built and inside it: **stb_image 2.34** (https://github.com/nothings/stb, public domain or
   **MIT**, Copyright (c) 2017 Sean Barrett), its JPEG, BMP and GIF readers, for the player's own side art
-  (`recomp-common/own_pictures.cmake`).
+  (`recomp-common/own_pictures.cmake`); and **stb_truetype 1.28**, from the same download, which draws the text over the game.
+- The letters of the text over the game (`recomp-common/overlay_letters.h`): the Latin ones of
+  [Inter](https://github.com/rsms/inter) SemiBold (Copyright 2020 The Inter Project Authors) and of
+  [Jersey 10](https://github.com/scfried/soft-type-jersey) (Copyright 2023 The Soft Type Project Authors), both SIL Open Font
+  License 1.1 (`recomp-common/Inter-OFL.txt`, `recomp-common/Jersey10-OFL.txt`).
 - Downloaded when a Windows game program is built and inside it: **Switchres 2.2.2**
   (https://github.com/antonioginer/switchres, **GPL-2.0-or-later**, used here under GPL-3.0; Copyright 2010-2021
   Chris Kennedy, Antonio Giner, Alexandre Wodarczyk, Gil Delescluse): its common and Windows sources, as published
