@@ -2,10 +2,12 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // The 386's translated code against its interpreter, with no game: tests/i386_native_test.sh makes a program of every form of
 // instruction and translates it; each is then run both ways from made-up registers, flags and memory, alone and with what follows
-// it, with an interrupt waiting now and then. The CPU's state, the clocks, and every read and write must be the same.
+// it, with an interrupt waiting now and then. The CPU's state, the clocks, and every read and write must be the same. Then a routine
+// the program copies to RAM: its translated code must run while the RAM holds it, and not once a byte of it is another.
 //   i386-native-test PROGRAM ENTRIES [N/M]
 #include "../runtime/native_i386.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -18,7 +20,7 @@ using namespace spelunk;
 
 namespace {
 
-constexpr uint32_t kBase = 0x200000, kTables = 0x1000;
+constexpr uint32_t kBase = 0x200000, kTables = 0x1000, kRam = 0xA0000, kRoutine = 0x90000;
 
 struct Access {
     uint32_t address, value;
@@ -35,6 +37,8 @@ struct Machine : I386Bus {
     std::unordered_map<uint32_t, uint8_t> written;
     I386 cpu{*this};
     I386Program code;
+    std::vector<uint8_t> ram = std::vector<uint8_t>(kRam); // (in place of `written` and the made-up bytes when `real`)
+    bool real = false;
     explicit Machine(const std::vector<uint8_t> &program)
         : program(program) {}
     uint32_t Value(uint32_t a) const {
@@ -48,6 +52,9 @@ struct Machine : I386Bus {
         return a < 0x800 ? (a < 24 ? kGdt[a] : 0) : kGate[a & 7];
     }
     uint32_t Byte(uint32_t a) const {
+        if (real && a < kRam) {
+            return ram[a];
+        }
         if (!written.empty()) {
             if (const auto at = written.find(a); at != written.end()) {
                 return at->second;
@@ -60,7 +67,7 @@ struct Machine : I386Bus {
     }
     uint8_t Read8(uint32_t a) override {
         const uint32_t v = Byte(a);
-        if (a - kBase >= program.size()) {
+        if (a - kBase >= program.size() && !(real && a - kRoutine < 8)) {
             log.push_back({a, v, 'R'});
         }
         return static_cast<uint8_t>(v);
@@ -77,7 +84,9 @@ struct Machine : I386Bus {
     }
     void Put(uint32_t a, uint32_t v, unsigned size) {
         for (unsigned n = 0; n < size; n++) {
-            if (a + n - kBase >= program.size()) { // (the program is a ROM)
+            if (real && a + n < kRam) {
+                ram[a + n] = static_cast<uint8_t>(v >> 8 * n);
+            } else if (a + n - kBase >= program.size()) { // (the program is a ROM)
                 written[a + n] = static_cast<uint8_t>(v >> 8 * n);
             }
         }
@@ -119,6 +128,58 @@ struct Machine : I386Bus {
     }
 };
 
+void Start(Machine &m, uint32_t eip) {
+    I386 &cpu = m.cpu;
+    cpu.SetIrq(0, false);
+    cpu.Reset();
+    cpu.cycles = 1000;
+    cpu.m_s.gdtr = {kTables, 23};
+    cpu.m_s.idtr = {kTables + 0x800, 0x7FF};
+    cpu.SetCr(0, 0x11);
+    for (int s = 0; s < 6; s++) {
+        cpu.LoadSeg(s == I386::CS ? static_cast<int>(I386::DS) : s, 0x10);
+    }
+    cpu.LoadCsDescriptor(8);
+    cpu.SetEip(eip);
+}
+
+// The routine in RAM, its byte changed and put back (tests/i386_native_test.sh has the program), in slices of every length
+int InRam(Machine &a, Machine &b) {
+    for (uint64_t slice = 1; slice <= 200; slice++) {
+        const uint64_t before = b.code.interpreted;
+        for (Machine *m : {&a, &b}) {
+            m->real = true;
+            std::fill(m->ram.begin(), m->ram.end(), 0);
+            for (uint32_t n = 0; n < 0x1000; n++) {
+                m->ram[kTables + n] = Machine::Table(n);
+            }
+            Start(*m, kBase + 0x10000);
+            m->cpu.SetReg(I386::ESP, 0x80000);
+            m->cpu.SetEflags(2);
+            m->log.clear();
+        }
+        while (a.cpu.cycles < 1600) {
+            a.cpu.RunTo(a.cpu.cycles + slice);
+            b.cpu.RunTo(b.cpu.cycles + slice);
+            if (memcmp(&a.cpu.m_s, &b.cpu.m_s, sizeof a.cpu.m_s) || a.cpu.cycles != b.cpu.cycles || !(a.log == b.log) || a.ram != b.ram) {
+                fprintf(stderr, "i386_native: code in RAM, slices of %llu: EIP %08X %08X, EAX %08X %08X, clocks %llu %llu\n", static_cast<unsigned long long>(slice),
+                        a.cpu.Eip(), b.cpu.Eip(), a.cpu.Reg(I386::EAX), b.cpu.Reg(I386::EAX), static_cast<unsigned long long>(a.cpu.cycles),
+                        static_cast<unsigned long long>(b.cpu.cycles));
+                return 1;
+            }
+        }
+        // (1 + 11 + 22 + 11; the three instructions of the changed routine interpreted, and only those)
+        if (b.cpu.Reg(I386::EAX) != 0x45 || b.code.interpreted - before != 3) {
+            fprintf(stderr, "i386_native: code in RAM, slices of %llu: EAX %X, not 45; %llu instructions interpreted, not 3\n", static_cast<unsigned long long>(slice),
+                    b.cpu.Reg(I386::EAX), static_cast<unsigned long long>(b.code.interpreted - before));
+            return 1;
+        }
+    }
+    printf("i386_native: code in RAM, as made, changed and put back: ok\n");
+    a.real = b.real = false;
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -128,8 +189,8 @@ int main(int argc, char **argv) {
     std::ifstream in(argv[1], std::ios::binary);
     const std::vector<uint8_t> program((std::istreambuf_iterator<char>(in)), {});
     auto a = std::make_unique<Machine>(program), b = std::make_unique<Machine>(program);
-    a->code.Attach(a->cpu, program.data(), program.size());
-    b->code.Attach(b->cpu, program.data(), program.size());
+    a->code.Attach(a->cpu, program.data(), program.size(), a->ram.data(), a->ram.size());
+    b->code.Attach(b->cpu, program.data(), program.size(), b->ram.data(), b->ram.size());
     a->code.mode = I386Program::Mode::Interpreter;
     if (!b->code.Has()) {
         fprintf(stderr, "i386_native: the translated code is not this program's\n");
@@ -137,6 +198,9 @@ int main(int argc, char **argv) {
     }
     unsigned mine = 0, parts = 1, number = 0; // (N/M: one part of M, to run several at once)
     sscanf(argc > 3 ? argv[3] : "0/1", "%u/%u", &mine, &parts);
+    if (mine == 0 && InRam(*a, *b)) {
+        return 1;
+    }
     uint32_t random = 12345 + mine;
     auto roll = [&]() {
         random ^= random << 13;
@@ -174,20 +238,10 @@ int main(int argc, char **argv) {
                 m->seed = seed;
                 m->log.clear();
                 m->written.clear();
-                cpu.SetIrq(0, false);
-                cpu.Reset();
-                cpu.cycles = 1000;
-                cpu.m_s.gdtr = {kTables, 23};
-                cpu.m_s.idtr = {kTables + 0x800, 0x7FF};
-                cpu.SetCr(0, 0x11);
-                for (int s = 0; s < 6; s++) {
-                    cpu.LoadSeg(s == I386::CS ? static_cast<int>(I386::DS) : s, 0x10);
-                }
-                cpu.LoadCsDescriptor(8);
+                Start(*m, eip);
                 for (int r = 0; r < 8; r++) {
                     cpu.SetReg(r, regs[r]);
                 }
-                cpu.SetEip(eip);
                 cpu.SetEflags(flags);
                 cpu.deliveries = 0;
                 m->log.clear();

@@ -73,11 +73,29 @@ for level in (0, 0, 1, 3):
     put(0xC8, 0x10, 0x00, level)
 for base in (0, 1, 10, 255):
     put(0xD4, base)
+# Code copied to RAM and run there (at 0x210000): run as it is, with a byte of it changed, and put back
+def le(v):
+    return (v & 0xFFFFFFFF).to_bytes(4, "little")
+ram, routine = 0x90000, bytes([0x05]) + le(0x11) + bytes([0x31, 0xC3, 0xC3])  # (add eax,11 / xor ebx,eax / ret)
+code = bytearray(b"\xFC\xB8" + le(1) + b"\xBB" + le(0))  # (cld / mov eax,1 / mov ebx,0)
+code += b"\xBE" + le(0x210100) + b"\xB9" + le(0x210100 + len(routine)) + b"\xBF" + le(ram) + b"\x2B\xCE\xF3\xA4"
+def call():
+    global code
+    code += b"\xE8" + le(ram - (0x210000 + len(code) + 5))
+call()
+for value in (0x22, 0x11):
+    code += b"\xC6\x05" + le(ram + 1) + bytes([value])  # (mov byte [ram+1],value)
+    call()
+code += b"\xEB\xFE"  # (round and round)
+mem[0x10000:0x10000 + len(code)] = code
+mem[0x10100:0x10100 + len(routine)] = routine
 open(out + "/program.bin", "wb").write(mem)
 with open(out + "/entries.txt", "w") as f:
     f.write("".join("%X\n" % (0x200000 + p) for p in places))
+with open(out + "/start.txt", "w") as f:
+    f.write("".join("%X\n" % (0x200000 + p) for p in places + [0x10000]))
 PY
-python3 tools/i386/recompi386.py --program "$OUT/program.bin" --base 200000 --entries "$OUT/entries.txt" --out "$OUT/gen" --list "$OUT/i386.lst"
+python3 tools/i386/recompi386.py --program "$OUT/program.bin" --base 200000 --entries "$OUT/start.txt" --out "$OUT/gen" --list "$OUT/i386.lst"
 CXX=${CXX:-c++}
 flags="-std=c++20 -Imachine -Iruntime -Wno-unused-variable" # (not optimised: quicker altogether)
 ls "$OUT"/gen/*.cpp machine/i386.cpp machine/i386_ops.cpp machine/i386_0f.cpp runtime/recomp_i386.cpp tests/i386_native_test.cpp |
