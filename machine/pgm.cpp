@@ -91,6 +91,7 @@ void Pgm::Reset() {
         arm.code[0] = {armRom.data(), 0, static_cast<uint32_t>(armRom.size())};
         arm.code[1] = {m_armCode.data(), 0x08000000, static_cast<uint32_t>(m_armCode.size())};
         arm.Reset();
+        armProgram.Attach(arm);
         arm.cycles = 0;
     }
     video.ctrl &= ~0x000C;
@@ -285,9 +286,7 @@ void Pgm::ArmLatchSet(uint32_t value) {
 void Pgm::ArmThroughInterrupt() {
     const uint64_t limit = arm.cycles + kFrameCycles;
     const auto began = armTimed ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point();
-    while (arm.cycles < limit && (arm.FiqLine() || arm.CurrentMode() == Arm7::kFiq)) {
-        arm.Step();
-    }
+    arm.RunThroughFiq(limit);
     if (armTimed) [[unlikely]] {
         armNanoseconds += static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - began).count());
     }
@@ -302,8 +301,11 @@ void Pgm::ArmTableSet(unsigned index, uint8_t value) {
         return;
     }
     for (size_t at = static_cast<size_t>(index) * 4; at + 3 < m_armCode.size(); at += 0x400) {
-        m_armCode[at + 1] ^= change;
-        m_armCode[at + 3] ^= change;
+        for (const size_t byte : {at + 1, at + 3}) {
+            const uint8_t was = m_armCode[byte];
+            m_armCode[byte] = was ^ change;
+            armProgram.Written(arm, 1, byte, was, m_armCode[byte]);
+        }
     }
 }
 

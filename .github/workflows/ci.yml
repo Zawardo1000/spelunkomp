@@ -111,6 +111,8 @@ jobs:
         run: tests/v30_native_test.sh
       - name: The V25's translator, every form of instruction beside the interpreter (no game data)
         run: tests/v25_native_test.sh
+      - name: The ARM7's translator, every form of instruction beside the interpreter (no game data)
+        run: tests/arm_native_test.sh
       - name: The V60's translator, every form of instruction beside the interpreter (no game data)
         run: tests/v60_native_test.sh
       - name: The ST010's translator, made-up instructions beside the interpreter (no game data)

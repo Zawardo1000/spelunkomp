@@ -60,6 +60,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   `tools/translatev30.sh` for them.
 - **Batsugun, V-Five, FixEight and Dogyuun run their sound CPU's program translated too** (the NEC V25's), on the same clocks as
   before. A build from source needs `tools/translatev25.sh` for them.
+- **DoDonPachi II runs the program of its protection chip's ARM translated too**, on the same clocks as before. A build from source
+  needs `tools/translatearm.sh` for it.
 - **Storm Blade and Twin Eagle II run translated code**: the V60's program and the ST010's, at the same speed of the board as before
   and with about half the work for your computer. A build from source needs `tools/translatev60.sh` for them.
 
