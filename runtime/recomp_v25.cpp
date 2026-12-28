@@ -20,19 +20,25 @@ void V25Native::NotHere(V25 &c, unsigned routine) {
 void V25Program::Attach(V25 &cpu, const uint8_t *ram, size_t size) {
     m_ram = ram;
     m_size = size;
-    if (kV25Code.entryCount && kV25Code.size == size && m_covered.empty()) {
-        m_covered.assign(size, 0);
-        m_expected.assign(size, 0);
-        size_t n = 0;
-        for (size_t r = 0; r < kV25Code.rangeCount; r++) {
-            for (uint32_t at = kV25Code.ranges[r].start; at < kV25Code.ranges[r].end; at++) {
-                m_covered[at] = 1;
-                m_expected[at] = kV25Code.bytes[n++];
+    if (m_covered.empty()) {
+        for (size_t s = 0; s < kV25CodeCount; s++) {
+            const V25Code &code = kV25Codes[s];
+            if (!code.entryCount || code.size != size) {
+                continue;
             }
-        }
-        m_find.assign(size, 0);
-        for (size_t e = 0; e < kV25Code.entryCount; e++) {
-            m_find[kV25Code.entries[e].at] = static_cast<uint32_t>(e + 1);
+            m_covered.resize(size);
+            Set set{&code, 0, std::vector<uint8_t>(size), std::vector<uint8_t>(size), std::vector<uint32_t>(size)};
+            size_t n = 0;
+            for (size_t r = 0; r < code.rangeCount; r++) {
+                for (uint32_t at = code.ranges[r].start; at < code.ranges[r].end; at++) {
+                    m_covered[at] = set.covered[at] = 1;
+                    set.expected[at] = code.bytes[n++];
+                }
+            }
+            for (size_t e = 0; e < code.entryCount; e++) {
+                set.find[code.entries[e].at] = static_cast<uint32_t>(e + 1);
+            }
+            m_sets.push_back(std::move(set));
         }
     }
     cpu.program = this;
@@ -40,14 +46,20 @@ void V25Program::Attach(V25 &cpu, const uint8_t *ram, size_t size) {
 }
 
 void V25Program::Changed() {
-    m_differ = m_covered.empty() ? 1 : 0;
-    for (size_t at = 0; at < m_covered.size(); at++) {
-        m_differ += m_covered[at] && m_ram[at] != m_expected[at];
+    for (Set &set : m_sets) {
+        set.differ = 0;
+        for (size_t at = 0; at < m_size; at++) {
+            set.differ += set.covered[at] && m_ram[at] != set.expected[at];
+        }
     }
 }
 
 const char *V25Program::State() const {
-    return !kV25Code.entryCount ? "none translated" : m_differ ? "translated, but not what the RAM holds" : mode == Mode::Native ? "translated, the RAM holds it" : "interpreted (asked for)";
+    bool there = false;
+    for (const Set &set : m_sets) {
+        there = there || !set.differ;
+    }
+    return m_sets.empty() ? "none translated" : !there ? "translated, but not what the RAM holds" : mode == Mode::Native ? "translated, the RAM holds it" : "interpreted (asked for)";
 }
 
 void V25Program::Run(V25 &c, uint64_t until) {
@@ -55,11 +67,11 @@ void V25Program::Run(V25 &c, uint64_t until) {
         if (c.Asleep(until)) {
             continue;
         }
-        if (mode == Mode::Native && !m_differ && !c.m_s.tf && c.m_s.md == c.StartMode()) {
+        if (mode == Mode::Native && !c.m_s.tf && c.m_s.md == c.StartMode()) {
             c.Catchup();
             const uint32_t pc = ((static_cast<uint32_t>(c.Sg(V25::PS)) << 4) + c.m_s.ip) & 0xFFFFF;
-            const uint32_t found = pc >= 0x80000 ? m_find[pc % m_size] : 0;
-            if (found && kV25Code.entries[found - 1].ip == c.m_s.ip) {
+            const V25Fn fn = pc >= 0x80000 && !m_sets.empty() ? Find(pc % m_size, c.m_s.ip) : nullptr;
+            if (fn) {
                 uint32_t source;
                 unsigned priority, vector;
                 const bool asked = !c.m_s.shadow && ((c.m_s.request & c.m_s.unmasked & V25::kNmi) || (c.m_s.ie && c.Acceptable(source, priority, vector)));
@@ -72,7 +84,7 @@ void V25Program::Run(V25 &c, uint64_t until) {
                     } else {
                         c.m_budget = std::min(until, c.NextEvent());
                     }
-                    kV25Code.entries[found - 1].fn(c);
+                    fn(c);
                     nativeCycles += c.cycles - from;
                     continue;
                 }

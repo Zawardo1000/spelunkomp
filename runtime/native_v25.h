@@ -43,8 +43,10 @@ struct V25Code {
     const uint8_t *bytes;   // (each range's bytes in turn, as they were when the code was made)
     uint32_t size;          // of the RAM
 };
-// The translated code of a board's V25 (generated; empty where there is none)
-extern const V25Code kV25Code;
+// The translated code of a board's V25 (generated; none where there is none): the game's program, and what was in the RAM before it
+// (V-Five's V25 runs a short one as the board starts)
+extern const V25Code kV25Codes[];
+extern const size_t kV25CodeCount;
 
 // The loop around the translated code and the interpreter, one a V25
 class V25Program {
@@ -60,8 +62,12 @@ public:
         if (m_covered.empty() || !m_covered[at] || was == value) [[likely]] {
             return;
         }
-        m_differ += value != m_expected[at];
-        m_differ -= was != m_expected[at];
+        for (Set &set : m_sets) {
+            if (set.covered[at]) {
+                set.differ += value != set.expected[at];
+                set.differ -= was != set.expected[at];
+            }
+        }
         cpu.m_budget = 0;
     }
     void Run(V25 &cpu, uint64_t until);
@@ -75,9 +81,22 @@ public:
 private:
     const uint8_t *m_ram = nullptr;
     size_t m_size = 0;
-    uint32_t m_differ = 1; // bytes that are not the ones the code was made from
-    std::vector<uint8_t> m_covered, m_expected;
-    std::vector<uint32_t> m_find; // the RAM's place -> an entry's number + 1
+    struct Set {
+        const V25Code *code;
+        uint32_t differ; // bytes that are not the ones the code was made from
+        std::vector<uint8_t> covered, expected;
+        std::vector<uint32_t> find; // the RAM's place -> an entry's number + 1
+    };
+    std::vector<Set> m_sets;
+    std::vector<uint8_t> m_covered; // (by any of them)
+    V25Fn Find(uint32_t at, uint16_t ip) const {
+        for (const Set &set : m_sets) {
+            if (!set.differ && set.find[at] && set.code->entries[set.find[at] - 1].ip == ip) {
+                return set.code->entries[set.find[at] - 1].fn;
+            }
+        }
+        return nullptr;
+    }
 };
 
 struct V25Native {

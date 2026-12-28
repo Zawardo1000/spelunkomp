@@ -144,8 +144,9 @@ A port whose game code still drives a register-level model of the board is mostl
     holds just those: each write to one of them, by either CPU, is looked at.
   - Interrupts, the timers and a register bank switch come between the same two instructions: the time is looked at after each, and
     whatever touches the chip's registers, the interrupts' flag or the PS ends the run there.
-  - The interpreter also has LOCK, the two instructions that change the secure mode, the trap flag's steps, and what the 68000 puts in that RAM
-    before the program.
+  - The code that was in that RAM before the game's program (a short one as the board starts, in V-Five and FixEight) is a second set,
+    made from the bytes noted as it ran.
+  - The interpreter also has LOCK, the two instructions that change the secure mode, and the trap flag's steps.
   - **The checks.** `tests/v25_native_test.sh` needs no game: every form of instruction from made-up registers, memory, timers and
     interrupts, 659,000 runs, translated beside interpreted. `tools/checkv25.sh` plays a game both ways, as `tools/checkv30.sh` does.
 - **The V60 and the ST010 of Seta's SSV board: translated** (tools/v60/recompv60.py and v60.py, runtime/native_v60.h,

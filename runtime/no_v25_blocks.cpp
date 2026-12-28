@@ -4,5 +4,6 @@
 #include "native_v25.h"
 
 namespace spelunk {
-const V25Code kV25Code = {nullptr, 0, nullptr, 0, nullptr, 0};
+const V25Code kV25Codes[1] = {};
+const size_t kV25CodeCount = 0;
 } // namespace spelunk
