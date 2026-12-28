@@ -200,6 +200,16 @@ Raizing core's 263 lines).
   too (`GAME=batsugun tools/translatev25.sh ROMS`; how: [NATIVE.md](NATIVE.md)), in Batsugun, V-Five, FixEight and Dogyuun alike; the table below
   has the shares. It plays the YM2151 (3.375 MHz) and an OKI
   (4 MHz, 132 to a sample), and passes the DIP switches to the 68000 through that RAM (21F004 to 21F008).
+
+  | 20,000 frames a run | Attract show | Made-up play on coins | Out of harm, other controls |
+  |---|---|---|---|
+  | Batsugun | 100.000% of 2689 million clocks | 100.000% of 2689 million clocks | 100.000% of 2689 million clocks |
+  | Batsugun Special Version | 100.000% of 2689 million clocks | 100.000% of 2689 million clocks | 100.000% of 2689 million clocks |
+  | V-Five | 100.000% of 1681 million clocks | 100.000% of 1681 million clocks | 100.000% of 1681 million clocks |
+  | FixEight | 100.000% of 2688 million clocks | 100.000% of 2688 million clocks | 100.000% of 2688 million clocks |
+  | Dogyuun | 100.000% of 2101 million clocks | 100.000% of 2101 million clocks | 100.000% of 2101 million clocks |
+
+  In each the translated V25 gave what the interpreted one gives: every frame's hash, the sound and the state at the end.
 - **The training features** (games/batsugun/src): free play (a credit, then Start pressed again until the title takes
   it), Start at stage (stages 2 to 5: the stage word, 1013AA, set as a game begins from the player select, D2E0;
   stage 1's palettes, 2F580, faded in too, and the score bar, 1013F0, shown, which a game played that far has from
