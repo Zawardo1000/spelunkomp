@@ -23,6 +23,7 @@
 // docs/SEIBUCOP.md.
 #pragma once
 
+#include "../runtime/native_v30.h"
 #include "inputs.h"
 #include "scene_tap.h"
 #include "seibuv30_sound.h"
@@ -44,6 +45,7 @@ public:
     SeibuCop &operator=(const SeibuCop &) = delete;
 
     V30 cpu{*this};
+    V30Program cpuCode; // (its translated code)
     SeibuV30Sound sound{SeibuV30Sound::Kind::Ym2151};
 
     // The set (runtime/romset_seibucop.cpp fills these, then Reset)

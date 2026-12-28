@@ -3,6 +3,7 @@
 // The map, the link and the mix are as MAME's raiden.cpp and seibusound.cpp have them, the scrambling as sei80bu.cpp has it
 // (BSD-3-Clause); the FM chips are ymfm's (BSD-3-Clause, Aaron Giles).
 #include "seibuv30_sound.h"
+#include "../runtime/native_z80.h"
 
 #include "../runtime/state.h"
 #include "../third_party/ymfm_opl.h"
@@ -187,7 +188,7 @@ void SeibuV30Sound::Reset() {
     m_oki.SetHalves(1, 0, 1);
     z80.Reset();
     z80.cycles = 0;
-    z80.codeDiffers = 1; // (no translated code)
+    z80.codeDiffers = Z80CodeDiffers(m_data[0].data());
     UpdateLine();
     out.clear();
     commands = chipWrites = 0;
@@ -200,7 +201,7 @@ void SeibuV30Sound::RunTo(uint64_t cpuCycles) {
     while (z80.cycles < to) {
         const uint64_t timer = m->NextTimer() == kNever ? kNever : (m->NextTimer() + kHalves - 1) / kHalves;
         const uint64_t slice = std::max(z80.cycles + 1, std::min({to, timer, z80.cycles + kSlice}));
-        z80.Run(slice);
+        z80.Run(slice, z80Mode);
         ChipNow();
     }
 }

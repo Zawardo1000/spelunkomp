@@ -32,6 +32,11 @@ public:
     ~SeibuV30Sound() override;
 
     Z80 z80;
+    Z80::Mode z80Mode = Z80::Mode::Native;
+    // The Z80's 64 KB as it reads them, or as it reads an instruction's bytes (the two-V30 board's are scrambled another way)
+    std::vector<uint8_t> Image(bool opcodes) const {
+        return opcodes ? m_opcodes[0] : m_data[0];
+    }
     std::vector<uint8_t> rom;     // the Z80's program as the ROM has it (64 KB)
     std::vector<uint8_t> samples; // the OKI's
     std::vector<uint8_t> samples2; // the second OKI's

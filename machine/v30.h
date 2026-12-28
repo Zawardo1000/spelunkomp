@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 //
 // A NEC V30 (uPD70116): the V20's instruction set (8086 + 80186 + NEC's own) on a 16-bit bus, with its queue of six
-// instruction bytes filled whenever the bus is free. An interpreter: Step runs one instruction or takes the interrupt, and
-// RunTo runs until `cycles` reaches a time.
+// instruction bytes filled whenever the bus is free. Step runs one instruction (interpreted) or takes the interrupt, and
+// RunTo runs until `cycles` reaches a time: on the game's translated code where there is some (runtime/native_v30.h).
 //
 // The clocks are the chip's: machine/v30_times.h has, for each form of instruction, the clocks from one event (a byte taken
 // from the queue, a bus cycle begun) to the next, measured on a uPD70116C-8; the queue and the bus are worked out here,
@@ -20,6 +20,9 @@
 namespace spelunk {
 
 class Archive;
+
+class V30;
+class V30Program; // (a CPU's translated code: runtime/native_v30.h)
 
 class V30Bus {
 public:
@@ -55,6 +58,10 @@ public:
     }
     unsigned Step();
     void RunTo(uint64_t until) {
+        if (m_runner) {
+            m_runner(*this, until);
+            return;
+        }
         m_until = until;
         while (cycles < until) {
             if (m_s.halted && !m_s.irq) {
@@ -73,6 +80,7 @@ public:
     void SetIrq(bool on, uint64_t at) {
         m_s.irq = on;
         m_s.irqAt = at;
+        m_limit = 0; // (translated code leaves after this instruction)
     }
     // Stopped part of the way through a repeated string instruction (RunTo)
     bool InRepeat() const {
@@ -88,10 +96,12 @@ public:
     void SetHook(uint32_t pc, Hook fn, void *context) {
         m_hooks.push_back({pc, fn, context});
         m_hookBits |= uint64_t{1} << (pc & 63);
+        m_hooksNew = true;
     }
     void ClearHooks() {
         m_hooks.clear();
         m_hookBits = 0;
+        m_hooksNew = true;
     }
     // (in a hook) The program goes on at `pc` (20 bits; within 64 KB of its segment's start), as after a jump
     void GoTo(uint32_t pc);
@@ -128,7 +138,20 @@ public:
     void SetQueue(unsigned bytes, uint64_t busFree);
     uint64_t NextOpcode(); // when the next instruction's first byte is taken
 
-private:
+    // Runs in place of the interpreter's loop (set by V30Program::Attach), for `m_program`
+    void (*m_runner)(V30 &cpu, uint64_t until) = nullptr;
+    V30Program *m_program = nullptr;
+    // The program on show where a board has banks of it: code of another one is not this one's. Translated code leaves after
+    // the instruction that changes it
+    void SetBank(unsigned bank) {
+        if (bank != m_bank) {
+            m_bank = bank;
+            m_limit = 0;
+        }
+    }
+
+    // --- what instructions are made of, shared by the interpreter and translated code (v30_core.h) ---
+
     struct State {
         uint16_t w[8], seg[4];
         uint16_t ip;
@@ -273,6 +296,9 @@ private:
     int m_segOverride = -1;
     uint16_t m_startIp = 0;
     bool m_irqStop = false;
+    uint64_t m_limit = 0; // (translated code leaves after the instruction that takes `cycles` to this: the time is up, or an interrupt is to be taken)
+    unsigned m_bank = 0;
+    bool m_hooksNew = false;
     uint64_t m_until = ~uint64_t{0}; // (RunTo's: a repeat stops there, for the other CPU to come up to it)
 };
 

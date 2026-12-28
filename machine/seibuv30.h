@@ -21,6 +21,7 @@
 // board's measured 59.60 Hz agrees with. docs/SEIBUV30.md.
 #pragma once
 
+#include "../runtime/native_v30.h"
 #include "inputs.h"
 #include "scene_tap.h"
 #include "seibuv30_sound.h"
@@ -66,6 +67,7 @@ public:
     } subBus{*this};
     V30 cpu{mainBus}; // the main one
     V30 sub{subBus};
+    V30Program cpuCode, subCode; // (their translated code)
     SeibuV30Sound sound;
 
     // The set (runtime/romset_seibuv30.cpp fills these, then Reset)

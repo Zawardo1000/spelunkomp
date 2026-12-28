@@ -103,10 +103,11 @@ void Z80::Run(uint64_t until, Mode runMode) {
             cycles += 4;
             continue;
         }
-        if (runMode == Mode::Native && !afterEI && codeDiffers == 0) {
+        if (runMode == Mode::Native && codeDiffers == 0) {
             if (const Z80Fn fn = tables.fn[pc]) {
                 const uint64_t from = cycles;
-                budget = until;
+                // (after EI, one instruction: the interrupt is looked at again after it)
+                budget = afterEI ? cycles + 1 : until;
                 depth = 0;
                 fn(*this);
                 nativeCycles += cycles - from;

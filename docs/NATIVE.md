@@ -115,3 +115,23 @@ A port whose game code still drives a register-level model of the board is mostl
     would be left to the interpreter. Mazinger Z 2,251 instructions in 69 routines, Air Gallet 1,547 in 39;
     `tools/checkz80.sh`: both equal to the interpreter over 7,000 frames of their recipes, every frame's hash and the
     sound sample for sample, 99.6% and 99.9% of the Z80's cycles translated.
+- **The V30 of Seibu's boards: translated** (tools/v30/recompv30.py and v30.py; runtime/recomp_v30.cpp, runtime/native_v30.h).
+  `tools/translatev30.sh` takes the program from the player's set, runs the game to find what only computed jumps lead to
+  (work/<id>/entries_v30.txt), and translates everything fixed jumps reach from there; the tables of a switch are read.
+  - **The clocks are the interpreter's.** An instruction's operands and its clocks (machine/v30_times.h) are constants in the
+    translated code; the queue, the bus, the flags and the ALU are the same functions the interpreter calls
+    (machine/v30_core.h). So its bytes are taken, and its reads and writes made, on the clocks they were.
+  - **It can be entered and left at every instruction.** The time is looked at after each, so Raiden's two CPUs stay in step
+    access by access, and an interrupt comes between the same two instructions. A repeated string instruction stopped part of
+    the way is gone on with as in the interpreter.
+  - It runs only for the program it was made from (a checksum), in the segment and the bank it was made for. A bank changed
+    makes it leave after that instruction.
+  - A game's hooks need no new translation: the stretch of code around one is left to the interpreter, which looks for hooks.
+  - The interpreter also has PREPARE with a level, the packed decimal strings, the bit fields, BOUND, LOCK and the coprocessor's
+    codes, and code in RAM.
+  - **The checks.** `tests/v30_native_test.sh` needs no game: every form of instruction from made-up registers, memory and
+    queues, 264,000 runs, translated beside interpreted, with the same registers, queue, clocks and accesses. `tools/checkv30.sh`
+    plays a game both ways: the same hash every frame, the same sound and the same state at the end, and the share of each CPU's
+    instructions that ran translated, which fails under 99.5%.
+  - The sound Z80 of these boards is translated by the same script, with `--every` (it can be entered at every
+    instruction: it is run in short slices).

@@ -19,8 +19,13 @@ WORK=${WORK:-$ROOT/work}
 ROMS=${ROMS:-path/to}
 missing=""
 for game in $GAMES; do
-    # (Seibu's and Seta's games have none to make: their V30s, 386 and V60 are interpreted, docs/SEIBUV30.md, SEIBUCOP.md, SEIBUSPI.md, SSV.md)
-    grep -Eq "^hardware *= *(seibuspi|seibuv30|seibucop|ssv)" "$ROOT/games/$game/game.cfg" && continue
+    # (Seibu's SPI games and Seta's SSV ones have none to make: their 386 and V60 are interpreted, docs/SEIBUSPI.md, SSV.md)
+    grep -Eq "^hardware *= *(seibuspi|ssv)" "$ROOT/games/$game/game.cfg" && continue
+    # (Seibu's V30 boards: the V30s' code and the sound Z80's, both)
+    if grep -Eq "^hardware *= *(seibuv30|seibucop)" "$ROOT/games/$game/game.cfg"; then
+        [ -f "$WORK/$game/gen/v30_table.cpp" ] && [ -f "$WORK/$game/gen/z80_table.cpp" ] || missing="$missing $game"
+        continue
+    fi
     ls "$WORK/$game/gen/"*.cpp > /dev/null 2>&1 || missing="$missing $game"
 done
 if [ "$missing_only" = 1 ]; then
@@ -43,6 +48,7 @@ for game in $missing; do
                 cmd="$cmd && GAME=$game tools/translatez80.sh $zip"
             fi
             ;;
+        seibuv30|seibucop) cmd="GAME=$game tools/translatev30.sh $ROMS" ;;
         *) cmd="GAME=$game STATIC=4 FOUND=1 tools/translate.sh $zip" ;;
     esac
     echo "  $game: $cmd" >&2

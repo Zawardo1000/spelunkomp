@@ -6,15 +6,16 @@ a Z80 at 3.58 MHz with a Yamaha YM2151 and two OKI M6295s for sound. The picture
 its side.
 
 It is a hardware family of its own: `hardware = seibucop` and `board = seibucop` in game.cfg. The build defines
-`SPELUNK_SEIBUCOP`, and `Board` is `SeibuCop` (machine/board.h). **There is no translated code**: the V30 is interpreted
-(machine/v30.*, [SEIBUV30.md](SEIBUV30.md)), so a game here has no work/ folder and no translator step. The games are
+`SPELUNK_SEIBUCOP`, and `Board` is `SeibuCop` (machine/board.h). The V30's code and the sound Z80's are
+translated (`tools/translatev30.sh`, [NATIVE.md](NATIVE.md)), the banks of the program each by themselves. The games are
 Raiden II (`raiden2`, MAME's set 1, the one Fabtek sold) and Raiden DX (`raidendx`, the one sold in the UK).
 
 ## What is where
 
 | Piece | File |
 |---|---|
-| The V30, shared with the two-V30 board | machine/v30.h, v30.cpp, v30_times.h |
+| The V30, shared with the two-V30 board | machine/v30.h, v30.cpp, v30_core.h, v30_times.h |
+| Its translator, and what runs its code | tools/v30; runtime/native_v30.h, recomp_v30.cpp |
 | The board: the memory map, the registers, the controls, the frame and its interrupt | machine/seibucop.* |
 | The COP: what each command, copy and sort does | machine/seibucop_ops.cpp |
 | The picture, drawn a line at a time | machine/seibucop_video.cpp |

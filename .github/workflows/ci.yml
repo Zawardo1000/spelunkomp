@@ -107,6 +107,8 @@ jobs:
         run: ninja -C build/games z80-test && build/games/z80-test
       - name: The V30's clocks, every opcode (no game data)
         run: ninja -C build/games v30-times-test && build/games/v30-times-test
+      - name: The V30's translator, every form of instruction beside the interpreter (no game data)
+        run: tests/v30_native_test.sh
       - name: Run-ahead's Auto on made-up frame times (no game data)
         run: ninja -C build/games auto-ahead-test && build/games/auto-ahead-test
       - name: The score by stage on made-up games
