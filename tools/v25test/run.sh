@@ -8,5 +8,5 @@ set -e
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 out=${V25TEST_OUT:-${TMPDIR:-/tmp}/v25test}
-clang++ -O2 -std=c++17 -Wall -Wextra -Wno-unused-parameter -o "$out" "$here/v25test.cpp" "$root/machine/v25.cpp"
+clang++ -O2 -std=c++20 -Wall -Wextra -Wno-unused-parameter -o "$out" "$here/v25test.cpp" "$root/machine/v25.cpp" "$root/runtime/recomp_v25.cpp" "$root/runtime/no_v25_blocks.cpp"
 exec "$out" "$@"

@@ -24,6 +24,7 @@ games whose sound is on a V25 (Batsugun, Dogyuun, V-Five, Fix Eight) after them.
 | Truxton II's board: its memory map, RAM text tile graphics, and direct YM2151 + OKI | machine/toaplan2_truxton2.cpp |
 | FixEight's board: its memory map, RAM text tile graphics, scrambled V25 (`ts001turbo`), and 93C46 EEPROM | machine/toaplan2_fixeight.cpp |
 | The NEC V25 (Batsugun's and V-Five's sound CPU): the V20's instructions, its internal RAM and registers, its clock divider, the secure mode's scrambled opcodes | machine/v25.*, machine/toaplan_v25.h (MAME's tables: third_party/toaplan_v25_tables.h), tools/v25test |
+| Its translated code: the translator, how the code is run | tools/v25/, runtime/native_v25.h, recomp_v25.cpp |
 | The set: program halves, tiles (four planes from four ROMs), text, sound | runtime/romset_toaplan2.cpp |
 | The picture on the GPU: the software model's, sent each frame, turned and stretched | port/gpu_toaplan2.*, port/shaders/screen_tp2.frag |
 | No window: runs, screenshots, hashes, entries, DIP switches (`--dips A:B:C`) | port/headless_toaplan2.cpp |
@@ -195,9 +196,20 @@ Raizing core's 263 lines).
 - **The V25 for sound** (machine/v25.*: the V20's instructions, checked against the SingleStepTests suite, all
   3,125,000 cases; the V25's internal RAM, registers and clock divider; its macro service, DMA and serial port are not
   made, and Batsugun uses none), on a 16 MHz crystal. The 68000 copies the V25's program into the 32 KB of RAM they
-  share (210000, the odd bytes) and lets it run through bit 5 of 20001D. **The V25's program is interpreted**, in Batsugun,
-  V-Five, FixEight and Dogyuun alike: it has no translator yet, so only these games' 68000 code is translated. It plays the YM2151 (3.375 MHz) and an OKI
+  share (210000, the odd bytes) and lets it run through bit 5 of 20001D. **The V25's program is translated** to C++
+  too (`GAME=batsugun tools/translatev25.sh ROMS`; how: [NATIVE.md](NATIVE.md)), in Batsugun, V-Five, FixEight and Dogyuun alike; the table below
+  has the shares. It plays the YM2151 (3.375 MHz) and an OKI
   (4 MHz, 132 to a sample), and passes the DIP switches to the 68000 through that RAM (21F004 to 21F008).
+
+  | 20,000 frames a run | Attract show | Made-up play on coins | Out of harm, other controls |
+  |---|---|---|---|
+  | Batsugun | 100.000% of 2689 million clocks | 100.000% of 2689 million clocks | 100.000% of 2689 million clocks |
+  | Batsugun Special Version | 100.000% of 2689 million clocks | 100.000% of 2689 million clocks | 100.000% of 2689 million clocks |
+  | V-Five | 100.000% of 1681 million clocks | 100.000% of 1681 million clocks | 100.000% of 1681 million clocks |
+  | FixEight | 100.000% of 2688 million clocks | 100.000% of 2688 million clocks | 100.000% of 2688 million clocks |
+  | Dogyuun | 100.000% of 2101 million clocks | 100.000% of 2101 million clocks | 100.000% of 2101 million clocks |
+
+  In each the translated V25 gave what the interpreted one gives: every frame's hash, the sound and the state at the end.
 - **The training features** (games/batsugun/src): free play (a credit, then Start pressed again until the title takes
   it), Start at stage (stages 2 to 5: the stage word, 1013AA, set as a game begins from the player select, D2E0;
   stage 1's palettes, 2F580, faded in too, and the score bar, 1013F0, shown, which a game played that far has from

@@ -74,6 +74,7 @@ set(SPELUNK_MACHINE_SOURCES
   machine/z80.cpp
   runtime/recomp_z80.cpp
   runtime/recomp_v30.cpp
+  runtime/recomp_v25.cpp
   runtime/romset_pgm.cpp
   # Toaplan's second board (Raizing's and Eighting's games too: a 68000, the GP9001, a Z80 for sound)
   machine/toaplan2.cpp
@@ -355,6 +356,11 @@ function(spelunk_game id prefix program)
     list(APPEND gen_sources runtime/no_v30_blocks.cpp)
   endif()
   set(no_tables)
+  # (and the V25's of a game on one of Toaplan's boards with one: tools/translatev25.sh, v25_*.cpp)
+  file(GLOB v25_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/v25_table.cpp)
+  if(NOT v25_table)
+    list(APPEND no_tables runtime/no_v25_blocks.cpp)
+  endif()
   # (and the V60's of a game on Seta's SSV board: tools/translatev60.sh, v60_*.cpp)
   file(GLOB v60_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/v60_table.cpp)
   if(NOT v60_table AND HARDWARE_game STREQUAL ssv)
@@ -363,6 +369,11 @@ function(spelunk_game id prefix program)
   file(GLOB dsp_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/dsp_table.cpp)
   if(NOT dsp_table AND HARDWARE_game STREQUAL ssv)
     list(APPEND no_tables runtime/no_dsp_blocks.cpp)
+  endif()
+  # (a 68000 game with only its sound CPU's code made so far)
+  file(GLOB native_code CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/native_*.cpp)
+  if(gen_sources AND NOT native_code AND M68K_BOARD)
+    list(APPEND gen_sources runtime/no_blocks68k.cpp)
   endif()
   # (a board with neither a 68000 nor an SH: none of either)
   if(gen_sources AND HARDWARE_game MATCHES "^(seibuv30|seibucop|ssv)$")

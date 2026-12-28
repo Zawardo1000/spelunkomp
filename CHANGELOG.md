@@ -58,6 +58,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Raiden, Raiden II and Raiden DX run translated code**: their V30s' programs and their sound Z80's are made into C++ as the
   other games' are ([docs/NATIVE.md](docs/NATIVE.md)), on the same clocks as before. A build from source needs
   `tools/translatev30.sh` for them.
+- **Batsugun, V-Five, FixEight and Dogyuun run their sound CPU's program translated too** (the NEC V25's), on the same clocks as
+  before. A build from source needs `tools/translatev25.sh` for them.
 - **Storm Blade and Twin Eagle II run translated code**: the V60's program and the ST010's, at the same speed of the board as before
   and with about half the work for your computer. A build from source needs `tools/translatev60.sh` for them.
 
