@@ -75,6 +75,7 @@ set(SPELUNK_MACHINE_SOURCES
   machine/z80.cpp
   runtime/recomp_z80.cpp
   runtime/recomp_v30.cpp
+  runtime/recomp_v25.cpp
   runtime/romset_pgm.cpp
   # Toaplan's second board (Raizing's and Eighting's games too: a 68000, the GP9001, a Z80 for sound)
   machine/toaplan2.cpp
@@ -162,7 +163,8 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DI
 # The game's, for a game started on its own, and the launcher's: recomp-common/menu_buttons.h)
 set(LAUNCHER_MENU_BUTTON guide)
 include(recomp-common/switchres.cmake)
-# (Side art's pictures of the player's own, recomp-common/own_pictures.h: stb_image, downloaded)
+# (Side art's pictures of the player's own, recomp-common/own_pictures.h, and the text over the game,
+# recomp-common/overlay_letters.h: stb_image and stb_truetype, downloaded)
 include(recomp-common/own_pictures.cmake)
 
 # A game's board, from its game.cfg's text: BOARD_<out> the board's name (the hardware, and the screen width when it
@@ -302,7 +304,7 @@ function(spelunk_board cfg_text out)
     # downloaded: recomp-common/switchres.cmake)
     set(sources port/main.cpp port/scene.cpp port/crash_log.cpp port/gpu_base.cpp port/shading.cpp ${gpu} port/netplay.cpp
         port/touch.cpp recomp-common/launcher/src/online.cpp recomp-common/launcher/src/run_program.cpp
-        recomp-common/arcade_screen.cpp recomp-common/own_pictures.cpp)
+        recomp-common/arcade_screen.cpp recomp-common/own_pictures.cpp recomp-common/overlay_letters.cpp)
     if(hardware STREQUAL cv1000)
       list(APPEND sources port/soundtrack.cpp)
     endif()
@@ -355,6 +357,11 @@ function(spelunk_game id prefix program)
     list(APPEND gen_sources runtime/no_v30_blocks.cpp)
   endif()
   set(no_tables)
+  # (and the V25's of a game on one of Toaplan's boards with one: tools/translatev25.sh, v25_*.cpp)
+  file(GLOB v25_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/v25_table.cpp)
+  if(NOT v25_table)
+    list(APPEND no_tables runtime/no_v25_blocks.cpp)
+  endif()
   # (and the ARM's of a PGM game that runs one: tools/translatearm.sh, arm_*.cpp)
   file(GLOB arm_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/arm_table.cpp)
   if(NOT arm_table)

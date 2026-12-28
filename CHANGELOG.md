@@ -7,6 +7,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Overlay font** (Display): the text over the game is now in new letters at the screen's own size, outlined, with no boxes behind
+  it (High contrast has them). Retro, in square dots, or Smooth, the launcher's font. An arcade monitor keeps the pixel letters.
+  Overlay text is Normal, Large or Extra large.
 - **Your own side art can be a JPG, GIF or BMP**, not only a PNG: `left`, `right` or `split` in the game's side-art folder (Side art >
   Show side art folder), of any size. A picture that is there and not shown now says why: another kind of file, another name,
   or one for Split while it is On. With your own picture shown, nothing is said of a missing cover any more.
@@ -55,6 +58,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Raiden, Raiden II and Raiden DX run translated code**: their V30s' programs and their sound Z80's are made into C++ as the
   other games' are ([docs/NATIVE.md](docs/NATIVE.md)), on the same clocks as before. A build from source needs
   `tools/translatev30.sh` for them.
+- **Batsugun, V-Five, FixEight and Dogyuun run their sound CPU's program translated too** (the NEC V25's), on the same clocks as
+  before. A build from source needs `tools/translatev25.sh` for them.
 - **DoDonPachi II runs the program of its protection chip's ARM translated too**, on the same clocks as before. A build from source
   needs `tools/translatearm.sh` for it.
 - **Storm Blade and Twin Eagle II run translated code**: the V60's program and the ST010's, at the same speed of the board as before

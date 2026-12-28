@@ -109,6 +109,8 @@ jobs:
         run: ninja -C build/games v30-times-test && build/games/v30-times-test
       - name: The V30's translator, every form of instruction beside the interpreter (no game data)
         run: tests/v30_native_test.sh
+      - name: The V25's translator, every form of instruction beside the interpreter (no game data)
+        run: tests/v25_native_test.sh
       - name: The ARM7's translator, every form of instruction beside the interpreter (no game data)
         run: tests/arm_native_test.sh
       - name: The V60's translator, every form of instruction beside the interpreter (no game data)

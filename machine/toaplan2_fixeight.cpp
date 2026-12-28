@@ -113,7 +113,7 @@ void Toaplan2::FixeightWrite(uint32_t address, uint16_t value, uint16_t mask) {
     if (address >= 0x280000 && address < 0x290000) {
         if (mask & 0x00FF) {
             RunSoundTo(cpu.WriteTime());
-            z80.SharedRam()[(address >> 1) & 0x7FFF] = static_cast<uint8_t>(value);
+            z80.WriteSharedV25((address >> 1) & 0x7FFF, static_cast<uint8_t>(value));
         }
         return;
     }

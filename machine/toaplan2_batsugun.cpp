@@ -107,7 +107,7 @@ void Toaplan2::BatsugunWrite(uint32_t address, uint16_t value, uint16_t mask) {
         if (mask & 0x00FF) {
             // (the V25's side brought up to now first: the write lands at its time)
             RunSoundTo(cpu.WriteTime());
-            z80.SharedRam()[(address >> 1) & 0x7FFF] = static_cast<uint8_t>(value);
+            z80.WriteSharedV25((address >> 1) & 0x7FFF, static_cast<uint8_t>(value));
         }
         return;
     }
