@@ -120,6 +120,16 @@ A port whose game code still drives a register-level model of the board is mostl
     would be left to the interpreter, but no game on any board was seen to run any. Mazinger Z 2,251 instructions in 69 routines, Air Gallet 1,547 in 39;
     `tools/checkz80.sh`: both equal to the interpreter over 7,000 frames of their recipes, every frame's hash and the
     sound sample for sample.
+- **The 68000's last stretch before each interrupt: translated** where that is sure to change nothing (tools/m68k/recomp.py `surely`,
+  runtime/recomp68k.cpp `Tables::Sure`). An interrupt is taken after a given instruction (docs/SLOWDOWN.md), and translated code looks at
+  the time only where a block starts, so the interpreter did the 2,048 cycles before each one (8,192 on the PGM): 1 to 4% of a game.
+  - The translator notes the most time each block can take and all it reads and writes. In the stretch a block runs translated if it
+    must end before the interrupt and touches nothing but work RAM and the program: translated code reaches those without the board, so
+    nothing in it can hold the CPU or move an interrupt's line. Any other block is still the interpreter's there, and so are the last
+    few instructions.
+  - Blocks are cut to about 200 cycles for it (`--cut`), which makes the code about 2% larger.
+  - The check build (`tools/check68k.sh`) does the same blocks beside the interpreter and stops if one takes longer than was said,
+    or passes the interrupt.
 - **The V30 of Seibu's boards: translated** (tools/v30/recompv30.py and v30.py; runtime/recomp_v30.cpp, runtime/native_v30.h).
   `tools/translatev30.sh` takes the program from the player's set, runs the game to find what only computed jumps lead to
   (work/<id>/entries_v30.txt), and translates everything fixed jumps reach from there; the tables of a switch are read.
