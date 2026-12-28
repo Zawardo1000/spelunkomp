@@ -34,8 +34,8 @@ games whose sound is on a V25 (Batsugun, Dogyuun, V-Five, Fix Eight) after them.
 - **The 68000's code** translates as every 68000 game's does (tools/translate68k.sh, then tools/check68k.sh: the
   check passes over 7,000 frames of the recipe's play). Garegga calls through line 1010 and line 1111 exceptions
   (vectors 10 and 11): their handlers are places to start from, and the translator takes the exceptions directly.
-- **The Z80's code** below 8000 is translated (tools/translatez80.sh); its bank, above, is interpreted (about 9% of
-  its cycles). Hashes and sound are the same as with the Z80 interpreted.
+- **The Z80's code** is translated (tools/translatez80.sh): all of it is below 8000, and what the bank above shows is not code.
+  0.003% of its cycles are interpreted. Hashes and sound are the same as with the Z80 interpreted.
 - **Free play** puts a coin in for the player at Start (arcade::CoinAtStart): a credit written to its memory alone
   leaves the title at "insert coin".
 - **The training features from the game's facts**, all five (docs/TRAINING.md has how each was found): Start at

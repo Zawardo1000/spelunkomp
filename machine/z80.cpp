@@ -722,6 +722,31 @@ void Z80::ExecuteCB(unsigned prefix) {
     }
 }
 
+uint8_t Z80::InC() {
+    const uint8_t value = bus.In(BC());
+    f = static_cast<uint8_t>((f & kC) | kFlags.szp[value]);
+    return value;
+}
+
+bool Z80::BlockIn(int step, bool repeat) {
+    const uint8_t value = bus.In(BC());
+    Wr(HL(), value);
+    SetHL(static_cast<uint16_t>(HL() + step));
+    r[0]--;
+    // (the sum is with C + 1 for ini and C - 1 for ind: the step's sign)
+    f = BlockIoFlags(r[0], value, static_cast<uint8_t>(r[1] + step));
+    return repeat && r[0];
+}
+
+bool Z80::BlockOut(int step, bool repeat) {
+    const uint8_t value = Rd(HL());
+    r[0]--;
+    bus.Out(BC(), value);
+    SetHL(static_cast<uint16_t>(HL() + step));
+    f = BlockIoFlags(r[0], value, r[5]); // (the sum is with L after HL's step)
+    return repeat && r[0];
+}
+
 void Z80::ExecuteED() {
     const uint8_t op = FetchOpcode();
     BumpRefresh();
@@ -730,11 +755,10 @@ void Z80::ExecuteED() {
     if (x == 1) {
         switch (z) {
         case 0: { // in r,(c)
-            const uint8_t value = bus.In(BC());
+            const uint8_t value = InC();
             if (y != 6) {
                 r[y] = value;
             }
-            f = static_cast<uint8_t>((f & kC) | kFlags.szp[value]);
             m_cycles += 4;
             return;
         }
@@ -816,31 +840,18 @@ void Z80::ExecuteED() {
                 m_cycles += 5;
             }
             return;
-        case 2: { // ini ind inir indr
-            const uint8_t value = bus.In(BC());
-            Wr(HL(), value);
-            SetHL(static_cast<uint16_t>(HL() + step));
-            r[0]--;
-            // (the sum is with C + 1 for ini and C - 1 for ind: the step's sign)
-            f = BlockIoFlags(r[0], value, static_cast<uint8_t>(r[1] + step));
-            if (repeat && r[0]) {
+        case 2: // ini ind inir indr
+            if (BlockIn(step, repeat)) {
                 pc -= 2;
                 m_cycles += 5;
             }
             return;
-        }
-        default: { // outi outd otir otdr
-            const uint8_t value = Rd(HL());
-            r[0]--;
-            bus.Out(BC(), value);
-            SetHL(static_cast<uint16_t>(HL() + step));
-            f = BlockIoFlags(r[0], value, r[5]); // (the sum is with L after HL's step)
-            if (repeat && r[0]) {
+        default: // outi outd otir otdr
+            if (BlockOut(step, repeat)) {
                 pc -= 2;
                 m_cycles += 5;
             }
             return;
-        }
         }
     }
     // (anything else does nothing)

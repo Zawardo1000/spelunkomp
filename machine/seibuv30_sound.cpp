@@ -188,7 +188,7 @@ void SeibuV30Sound::Reset() {
     m_oki.SetHalves(1, 0, 1);
     z80.Reset();
     z80.cycles = 0;
-    z80.codeDiffers = Z80CodeDiffers(m_data[0].data());
+    Z80CodeLooked(z80, m_data[0].data());
     UpdateLine();
     out.clear();
     commands = chipWrites = 0;

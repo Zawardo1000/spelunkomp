@@ -258,7 +258,7 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
     if (!IsV25(kind) && !IsDirect(kind)) {
         std::vector<uint8_t> image;
         Image(image);
-        z80.codeDiffers = Z80CodeDiffers(image.data());
+        Z80CodeLooked(z80, image.data());
     }
     if (!cpuCycles) {
         out.clear();

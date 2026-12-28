@@ -58,6 +58,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Raiden, Raiden II and Raiden DX run translated code**: their V30s' programs and their sound Z80's are made into C++ as the
   other games' are ([docs/NATIVE.md](docs/NATIVE.md)), on the same clocks as before. A build from source needs
   `tools/translatev30.sh` for them.
+- **The sound Z80 runs translated code throughout**, in every game with one: up to 8% of its work, and DoDonPachi II's first seconds,
+  were still interpreted. Nothing sounds or runs differently. A build from source needs `tools/translatez80.sh` (or
+  `tools/translatev30.sh`) once more for each game; `tools/check_gen.sh` says which.
 - **Batsugun, V-Five, FixEight and Dogyuun run their sound CPU's program translated too** (the NEC V25's), on the same clocks as
   before. A build from source needs `tools/translatev25.sh` for them.
 - **DoDonPachi II runs the program of its protection chip's ARM translated too**, on the same clocks as before. A build from source
