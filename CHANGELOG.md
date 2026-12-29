@@ -71,6 +71,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **DonPachi (both sets) and DoDonPachi: the finger's way lost** under Touch movement 1:1 (Android), about a fifth of it at a
+  middling speed: the ship was followed by the middle of its hit box, which moves by itself as the ship leans. A replay recorded
+  in 0.15.0-beta.1 with Touch movement 1:1 in these three does not play as recorded any more.
 - **DoDonPachi II's ship did not move with a slow finger** under Touch movement 1:1 (Android): the game keeps whole pixels, and
   the finger's way past the last one was lost each frame.
 - **Raiden's ship moved in jerks under Touch movement 1:1** (Android, issue #456): four frames still, then a jump. The game keeps
