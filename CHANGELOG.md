@@ -92,6 +92,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Daioh: the finger's way lost from side to side** under Touch movement 1:1 (Android, issue #455), most of it in a quick stroke:
   the view goes after the ship, and carried it off from under the finger. The ship is now put once the view has moved.
 - **Viper Phase 1's ship trembled** by a pixel or two under Touch movement 1:1 (Android) at a middling speed.
+- **Replays of Viper Phase 1 with Touch movement 1:1 and Run-ahead** (Android) did not play as recorded: the frames run to find the
+  game's input lag changed what 1:1 keeps of the ship.
 
 ## 0.15.0-beta.1
 

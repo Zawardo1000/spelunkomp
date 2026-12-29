@@ -3268,6 +3268,7 @@ int main(int argc, char **argv) {
         controls.forced = these;
         // (the look's frame unheard: boards that hold their sound in a trade make none; the others' is taken off)
         const size_t lookSound = hw.Sound().size();
+        std::vector<uint8_t> ship = shipNow(); // (what the game keeps of the ship put, as run-ahead's frames leave it)
         hw.LookIn(way);
         board->inputs[0] = these[0];
         board->inputs[1] = these[1];
@@ -3276,6 +3277,7 @@ int main(int argc, char **argv) {
         beforeFrame();
         hw.LookFrame(step % 2);
         hw.LookOut(way);
+        shipBack(std::move(ship));
         if (hw.Sound().size() > lookSound) {
             hw.Sound().resize(lookSound);
         }
