@@ -72,6 +72,8 @@ inline constexpr recomp::i18n::Entry kSpanish[] = {
     {"Replay slot {}", "Ranura de repetición {}"},
     {"Recording time", "Tiempo de grabación"},
     {"While Record replay records, how long it has been recording: in a box at the top in the middle, in the top left corner, or not shown. That it began and that it ended are shown either way.", "Mientras Record replay graba, cuánto lleva grabando: en un recuadro arriba en el centro, en la esquina superior izquierda, o sin mostrar. Que empezó y que terminó se muestra de todos modos."},
+    {"Replay controls", "Controles de la repetición"},
+    {"While a replay plays, the stick and buttons that were pressed, over the picture. The Controls gadget is apart from this.", "Mientras se reproduce una repetición, la palanca y los botones que se pulsaron, sobre la imagen. El gadget Controls va aparte."},
     {"Replay time", "Tiempo de la repetición"},
     {"While a replay plays, how far into it you are and how long it is: in a box at the top in the middle, in the top left corner, or not shown. Its keys are shown at its start either way.", "Mientras se reproduce una repetición, cuánto llevas de ella y cuánto dura: en un recuadro arriba en el centro, en la esquina superior izquierda, o sin mostrar. Sus teclas se muestran al empezar de todos modos."},
     {"Top", "Arriba"},

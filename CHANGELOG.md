@@ -52,6 +52,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
   two (Batsugun, Batsugunsp and Dogyuun) and `SPELUNK_GP9001_SPRITE_STATS=1` to print each frame's started, truncated
   and never-started sprites and dropped 8 x 8 pieces (a second `chip2` line for the second chip). Both are off by
   default and the default path is unchanged ([docs/TOAPLAN2.md](docs/TOAPLAN2.md)).
+- **Replay controls** (Replays page): Off hides the stick and buttons drawn over the game while a replay plays.
 
 ### Changed
 
