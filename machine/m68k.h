@@ -231,6 +231,10 @@ public:
     uint32_t ramSize = 0x10000;
     const uint8_t *rom = nullptr; // the program
     uint32_t romSize = 0;
+    uint32_t farRomBase = 0, farRomSize = 0; // a second ROM with code in it (Mazinger Z's), read through the bus; size 0: none
+    bool InProgram(uint32_t address) const {
+        return address < romSize || address - farRomBase < farRomSize;
+    }
 
     bool recording = false;
     // (the places translated code should start from; with kStepPlace added, an instruction the interpreter did inside code

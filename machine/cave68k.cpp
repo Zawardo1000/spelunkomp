@@ -95,6 +95,8 @@ bool Cave68k::SetBoard(const std::string &name) {
 void Cave68k::Reset() {
     cpu.rom = program.data();
     cpu.romSize = static_cast<uint32_t>(program.size());
+    cpu.farRomBase = static_cast<uint32_t>(map && map->extraRom != 0xFF ? map->extraRom : 0) << 16;
+    cpu.farRomSize = cpu.farRomBase ? static_cast<uint32_t>(extraRom.size()) : 0;
     cpu.cycles = 0;
     cpu.Reset(true);
     sound.rom = soundRom.data();

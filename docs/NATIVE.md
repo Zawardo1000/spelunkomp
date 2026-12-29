@@ -135,6 +135,10 @@ A port whose game code still drives a register-level model of the board is mostl
     runs that look for places to translate from note them in work/<id>/entries.txt, with 80000000 added. One met later is interpreted.
   - `tests/m68k_native_test.sh` runs 3,100 forms of instruction both ways from made-up registers and memory, and compares all
     the CPU holds after them and every access with its time (no game needed; CI runs it).
+  - Mazinger Z runs code in its second ROM too (D00000; docs/CAVE68K.md). The program the headless runner writes has that ROM at its
+    place after zeros, and the translator takes it from there by the places runs reached; no guesses are made in it.
+  - In the check, a computed jump ends the block: one to a place in the middle of another block, met there for the first time, was
+    taken for a difference (Bakraid).
   - Blocks are cut to about 200 cycles for it (`--cut`), which makes the code about 2% larger.
   - The check build (`tools/check68k.sh`) does the same blocks beside the interpreter and stops if one takes longer than was said,
     passes the interrupt, or reaches anything but work RAM and the program.

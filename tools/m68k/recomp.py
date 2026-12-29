@@ -57,6 +57,20 @@ def find_tables(mem, insns, limit):
     return found
 
 
+def first_rom(mem):
+    """The end of the program's first ROM: where 1 MB or more of zeros begins, if a second ROM comes after them (Mazinger Z's board
+    has one, with code in it, at D00000); else the program's end."""
+    page = 0x1000
+    empty = bytes(page)
+    run = 0  # (where the zeros being looked at begin, by pages)
+    for at in range(0, len(mem), page):
+        if mem[at:at + page] != empty:
+            if at - run >= 0x100000:
+                return run
+            run = at + page
+    return len(mem)
+
+
 def decode(mem, addr):
     """The instruction at addr, as m68k.decode has it; but a word of 0000 (ori.b #0,d0, which does nothing) is taken
     for empty memory, never code, and left to the interpreter. Without that a guess (guess.py) in the PGM's empty
@@ -642,8 +656,9 @@ def main():
             guessed = [int(v, 16) for v in lines[1:]]
         else:
             data = open(args.data, "rb").read() if args.data and os.path.exists(args.data) else mem
-            code_end = max(insns) + 0x100 if insns else limit
-            guessed = guesser.guess(mem, data, insns, 0x400, min(limit, code_end))
+            low_end = min(limit, first_rom(mem))  # (no guesses in a second ROM: the runs' places there, and what they reach)
+            code_end = max((a for a in insns if a < low_end), default=low_end) + 0x100
+            guessed = guesser.guess(mem, data, insns, 0x400, min(low_end, code_end))
             with open(args.guess, "w") as f:
                 f.write(key + "\n" + "".join("%06X\n" % g for g in guessed))
         insns, starts, calls = discover(mem, entries + guessed, limit, not args.no_tables)

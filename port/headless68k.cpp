@@ -431,7 +431,13 @@ int main(int argc, char **argv) {
     }
     if (!programPath.empty()) {
         if (FILE *f = fopen(programPath.c_str(), "wb")) {
-            fwrite(board->program.data(), 1, board->program.size(), f);
+            // (a second ROM with code in it where the CPU has it, after zeros)
+            std::vector<uint8_t> all = board->program;
+            if (board->map && board->map->extraRom != 0xFF && !board->extraRom.empty()) {
+                all.resize(static_cast<size_t>(board->map->extraRom) << 16, 0);
+                all.insert(all.end(), board->extraRom.begin(), board->extraRom.end());
+            }
+            fwrite(all.data(), 1, all.size(), f);
             fclose(f);
         }
         return 0;
