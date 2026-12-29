@@ -714,6 +714,9 @@ bool TouchControls::Event(const SDL_Event &event) {
         }
     } else if (it->second.control == kFollowing) {
         // (steered at each frame's read: Steer)
+        if (event.type == SDL_EVENT_FINGER_MOTION) {
+            return true; // (nothing drawn goes with it: their picture is not made again each frame of a drag)
+        }
     } else if (it->second.control < 0) {
         // Eight ways: each a quarter of the way round from its neighbours, none within a fifth of the reach
         const float dx = x - m_stickX, dy = y - m_stickY, d = std::hypot(dx, dy);
@@ -1101,9 +1104,6 @@ void TouchControls::Draw() {
     for (const auto &[finger, held] : m_fingers) {
         if (held.control >= 0) {
             down[static_cast<size_t>(held.control)] = true;
-        } else if (held.control == kFollowing) {
-            // (following the finger: a faint ring about it, nothing where the ship is)
-            p.Disc(held.nowX * by, held.nowY * by, m_stickRadius * 0.3f * by, 2 * dot, 255, 255, 255, 0.3f);
         }
     }
     // (the button whose tap holds the shot, or lets it go, for a while: lit until it has, a charge seen to be on its way)

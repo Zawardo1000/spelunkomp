@@ -50,8 +50,12 @@ int main() {
         assert(pad.Read(false) == rapid);
         pad.Scripted(SDL_EVENT_FINGER_DOWN, 500, 250);
         assert(pad.Read(false) == rapid);
+        // (nothing drawn goes with it: the controls' picture is not made again as it moves)
+        std::vector<uint32_t> pixels;
+        int across = 0, down = 0;
+        assert(pad.TakePicture(pixels, across, down) && !pixels.empty());
         pad.Scripted(SDL_EVENT_FINGER_MOTION, 530, 250);
-        assert(pad.Read(false) == (rapid | 8));
+        assert(pad.Read(false) == (rapid | 8) && !pad.TakePicture(pixels, across, down));
         pad.Scripted(SDL_EVENT_FINGER_UP, 530, 250);
         // The menu: no firing, at once (its choose is the shot)
         assert(pad.Read(true) == 0);
