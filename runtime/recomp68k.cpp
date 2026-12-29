@@ -64,8 +64,9 @@ namespace {
                 return nullptr;
             }
             for (unsigned n = 0, left = sure.reads | sure.writes | sure.far; left; n++, left >>= 1) {
-                const uint32_t at = c.a[n] & 0xFFFFFF, near = sure.near + ((sure.far >> n & 1) ? 0x8000 + 128 : 0);
-                if ((left & 1) && (at < near || !held(at - near, at + near, !(sure.writes >> n & 1)))) {
+                const uint32_t at = c.a[n] & 0xFFFFFF, more = (sure.far >> n & 1) ? 0x8000 + 128 : 0;
+                const uint32_t below = (n == 7 ? sure.stackBelow : sure.below) + more, above = (n == 7 ? sure.stackAbove : sure.above) + more;
+                if ((left & 1) && (at < below || !held(at - below, at + above, !(sure.writes >> n & 1)))) {
                     return nullptr;
                 }
             }
@@ -215,6 +216,7 @@ namespace native {
 void M68K::Run(uint64_t until, Mode mode, bool exact) {
     const Tables &tables = GetTables();
     budget = until;
+    m_stopAt = ~uint64_t{0};
     // (the interpreter stops by anywhere: a development trace may hook what it likes there)
     if (!g_hooksChecked && mode == Mode::Native) {
         CheckHooks();
@@ -230,6 +232,10 @@ void M68K::Run(uint64_t until, Mode mode, bool exact) {
         if (TakeInterrupt()) {
             cycles += InterruptTime();
             Record(pc);
+        }
+        if (m_stopAt < until) {
+            until = m_stopAt;
+            exact = true;
         }
         budget = until;
         if (cycles >= until) {
@@ -327,6 +333,14 @@ namespace {
     uint64_t g_blocksUnsure = 0;
     uint64_t g_blocksChecked = 0;
     uint64_t g_sureBlocks = 0; // (of them, those in the last stretch before an interrupt)
+    bool g_sureRun = false;    // (one of those runs: all it reads and writes must be work RAM or, read, the program)
+    void HeldToRam(const M68K &c, uint32_t address, unsigned size, bool write) {
+        const uint32_t end = address + M68K::kBytes[size];
+        if (g_sureRun && !(address >= c.ramBase && end <= c.ramBase + c.ramSize) && (write || end > c.romSize)) {
+            fprintf(stderr, "a block sure to stay in work RAM just before an interrupt %s %06X, near %06X\n", write ? "wrote" : "read", address, c.pc);
+            _Exit(3);
+        }
+    }
     // (--json: every block that differed, and whether the check keeps going after one)
     std::vector<CheckMismatch> g_mismatches;
     bool g_checkContinue = false;
@@ -371,6 +385,7 @@ namespace {
 namespace native {
     uint32_t CheckRead(M68K &c, uint32_t address, unsigned size) {
         address &= size == 0 ? 0xFFFFFF : kWordMask;
+        HeldToRam(c, address, size, false);
         const uint32_t value = RawRead(c, address, size);
         if (c.bus.sideReadUnsure) {
             c.bus.sideReadUnsure = false;
@@ -389,6 +404,7 @@ namespace native {
     }
     void CheckWrite(M68K &c, uint32_t address, unsigned size, uint32_t value) {
         address &= size == 0 ? 0xFFFFFF : kWordMask;
+        HeldToRam(c, address, size, true);
         if (kOddWords && size && (address & 1)) { // (a byte at a time, as the interpreter)
             for (uint32_t i = 0; i < M68K::kBytes[size]; i++) {
                 CheckWrite(c, address + i, 0, value >> ((M68K::kBytes[size] - 1 - i) * 8));
@@ -485,6 +501,10 @@ void M68K::RunChecked(uint64_t until, bool exact) {
         if (TakeInterrupt()) {
             cycles += InterruptTime();
         }
+        if (m_stopAt < until) {
+            until = m_stopAt;
+            exact = true;
+        }
         budget = until; // (a line raised by the last block's writes has been looked at)
         if (cycles >= until) {
             return;
@@ -511,8 +531,10 @@ void M68K::RunChecked(uint64_t until, bool exact) {
             bus.sideRun = true;
             bus.sideRuns++;
             check::side = true;
+            g_sureRun = sure != nullptr;
             fn(*this);
             check::side = false;
+            g_sureRun = false;
             bus.sideRun = false;
             native = save();
             load(before);

@@ -160,10 +160,13 @@ SURE_MOST = 2000     # (a block that can take longer is not looked at)
 def surely(block, hooks):
     """What the run must know to do the block just before an interrupt (NativeEntry): the most cycles it can take, and all it
     reads and writes: [most, the address registers it reads near, those it writes near,
-    those it reads up to 32 KB from, how near, the lowest and highest fixed
-    address read, and written]. None: not known (an address of another kind, an instruction left to the interpreter)."""
+    those it reads up to 32 KB from, how far below and above them, the same for the stack's (a7), the lowest and
+    highest fixed address read, and written]. None: not known (an address of another kind, an instruction left to the interpreter)."""
     most, reads, writes, fixed = 0, 0, 0, [0, 0, 0, 0]
-    near, steps = 4, 0  # (steps: how far the block's pushes, pops and the like can have moved a register)
+    reach = {False: [0, 4], True: [0, 4]}  # (below and above the registers, and a7)
+    # How far the block's pushes, pops and the like can have moved each register so far, down and up (each move taken as one
+    # that may or may not have been done)
+    drift = {str(n): [0, 0] for n in range(8)}
     far = 0         # (the registers read at a word's index from: up to 32 KB either way)
     held = {}       # (those the block gives a fixed address)
     moved = set()  # (the registers given another address in the block)
@@ -174,11 +177,17 @@ def surely(block, hooks):
         names = {}
         lines = m68k.no_access_times(insn.emit(True)) if insn.emit else []
         if insn.flow == "call":
-            writes, steps = writes | 1 << 7, steps + 4  # (the return address: emit_routine's)
+            writes, reach[True][0] = writes | 1 << 7, max(reach[True][0], 4 - drift["7"][0])  # (the return address: emit_routine's)
         for line in lines:
             named = re.search(r"\b(\w+) = ([^;]*);", line)
             if named:
                 names[named.group(1)] = named.group(2).strip()
+            changes = re.findall(r"c\.a\[(\w+)\] (=|\+=|-=|\S=) ([^;]*);", line)
+            for register, how, by in changes:
+                small = re.fullmatch(r"(0x[0-9A-Fa-f]+|\d+)u?", by)
+                if register in drift and how in ("+=", "-=") and small and int(small.group(1), 0) <= 128:
+                    step = int(small.group(1), 0) * (1 if how == "+=" else -1)
+                    drift[register][step > 0] += step
             found = ACCESS.findall(line)
             if len(found) != len(ANY_ACCESS.findall(line)):
                 return None
@@ -196,37 +205,60 @@ def surely(block, hooks):
                         fixed[0] = min(fixed[0], low) if fixed[1] else low
                         fixed[1] = max(fixed[1], high)
                     else:
+                        down, up = drift[table.group(1)]
+                        reach[table.group(1) == "7"][0] = max(reach[table.group(1) == "7"][0], -down)
+                        reach[table.group(1) == "7"][1] = max(reach[table.group(1) == "7"][1], 4 + up)
                         far |= 1 << int(table.group(1))
                 elif number:
                     at, n = int(number.group(1), 0) & 0xFFFFFF, 2 if write else 0
                     fixed[n] = min(fixed[n], at) if fixed[n + 1] else at
                     fixed[n + 1] = max(fixed[n + 1], at + int(bits) // 8)
                 elif register and register.group(1) not in moved:
-                    near = max(near, int(register.group(3) or "0", 0) + 4)
+                    by, span = int(register.group(3) or "0", 0), reach[register.group(1) == "7"]
+                    by = -by if register.group(2) == "-" else by
+                    down, up = drift[register.group(1)]
+                    span[0], span[1] = max(span[0], -by - down), max(span[1], by + 4 + up)
                     if write:
                         writes |= 1 << int(register.group(1))
                     else:
                         reads |= 1 << int(register.group(1))
                 else:
                     return None
-            for register, how, by in re.findall(r"c\.a\[(\w+)\] (=|\+=|-=|\S=) ([^;]*);", line):
+            for register, how, by in changes:
                 small = re.fullmatch(r"(0x[0-9A-Fa-f]+|\d+)u?", by)
                 held.pop(register, None)
                 if how == "=" and small:
                     held[register] = int(small.group(1), 0) & 0xFFFFFF
-                if how not in ("+=", "-=") or not small or int(small.group(1), 0) > 8:
+                if how not in ("+=", "-=") or not small or int(small.group(1), 0) > 128:
                     moved.add(register)
-                else:
-                    steps += int(small.group(1), 0)
+            if re.search(r"\b(for|while)\b", line) and ("c.a[" in line or ANY_ACCESS.search(line)):
+                return None
             if re.search(r"c\.a\[[^\]\d]", line) or "&c.a" in line or "Set16(c.a" in line:
                 return None
-    near += steps
-    return [most, reads, writes, far, near] + fixed if most < SURE_MOST and near < 0x10000 else None
+    near = reach[False] + reach[True]
+    return [most, reads, writes, far] + near + fixed if most < SURE_MOST and max(near) < 0x10000 else None
 
 
-def cut(insns, starts, most):
+def ends_block(insn, ends):
+    """Whether the instruction writes to one of the fixed addresses `ends` ([(first, last)...])."""
+    if not ends or not insn.emit:
+        return False
+    text = "\n".join(m68k.no_access_times(insn.emit(True)))
+    names = dict(re.findall(r"\b(\w+) = ([^;]*);", text))
+    for kind, bits, where in ACCESS.findall(text):
+        number = re.fullmatch(r"(0x[0-9A-Fa-f]+|\d+)u?", names.get(where.strip(), where).strip())
+        if kind == "W" and number:
+            at = int(number.group(1), 0) & 0xFFFFFF
+            if any(at <= last and at + int(bits) // 8 > first for first, last in ends):
+                return True
+    return False
+
+
+def cut(insns, starts, most, ends=()):
     """More places for a block to start at, so that none takes more than about `most` cycles (0: every instruction).
-    The run's last stretch before an interrupt is the interpreter's (M68K::Run) and must be longer than any block."""
+    The run's last stretch before an interrupt is the interpreter's (M68K::Run) and must be longer than any block.
+    `ends`: the addresses a write to which can raise an interrupt while it lasts (game.cfg's block_ends): the block ends
+    with it, so that the interrupt is taken after it, not at the end of what followed."""
     more = set()
     for s in starts:
         if s not in insns:
@@ -241,6 +273,9 @@ def cut(insns, starts, most):
                 more.add(addr)
                 spent = 0
             spent += time
+            if insn.flow == "next" and addr + insn.length in insns and ends_block(insn, ends):
+                more.add(addr + insn.length)
+                spent = 0
             if insn.flow not in ("next", "cond", "dbcc"):
                 break
             addr += insn.length
@@ -504,6 +539,7 @@ def main():
     args = ap.parse_args()
     global ACCESS_TIMES
     ACCESS_TIMES = args.access_times
+    block_ends = []
     # (on by itself for a game on the PGM or Taito's F2: its game.cfg beside the hook sources says so)
     for folder in (args.hook_sources or "").split(os.pathsep):
         cfg = os.path.join(os.path.dirname(os.path.normpath(folder)), "game.cfg") if folder else ""
@@ -512,6 +548,11 @@ def main():
             ACCESS_TIMES = True
 
             m68k.CLEAR_READS = any(line.split("=", 1)[1].strip() == "taitof2" for line in open(cfg) if "=" in line)
+
+        # (block_ends = FIRST-LAST...: see cut)
+        for line in open(cfg) if cfg and os.path.exists(cfg) else ():
+            if line.split("=")[0].strip() == "block_ends":
+                block_ends += [tuple(int(a, 16) for a in span.split("-")) for span in line.split("=", 1)[1].split()]
 
         # (and a 68EC020's program for a game on Psikyo's first boards)
         if cfg and os.path.exists(cfg) and any(line.split("=")[0].strip() == "hardware" and line.split("=", 1)[1].strip() == "psikyo"
@@ -595,7 +636,7 @@ def main():
                 f.write(key + "\n" + "".join("%06X\n" % g for g in guessed))
         insns, starts, calls = discover(mem, entries + guessed, limit, not args.no_tables)
     natural = set(starts)
-    starts = cut(insns, natural, args.cut)
+    starts = cut(insns, natural, args.cut, block_ends)
     blocks = make_blocks(insns, starts)
     # Routines start at the reset entry and at call targets; then at whatever else nothing took in
     first = [reset] + sorted(calls - {reset})

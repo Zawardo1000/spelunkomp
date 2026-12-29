@@ -129,7 +129,13 @@ A port whose game code still drives a register-level model of the board is mostl
     few instructions.
   - Blocks are cut to about 200 cycles for it (`--cut`), which makes the code about 2% larger.
   - The check build (`tools/check68k.sh`) does the same blocks beside the interpreter and stops if one takes longer than was said,
-    or passes the interrupt.
+    passes the interrupt, or reaches anything but work RAM and the program.
+  - What stays interpreted is code just before an interrupt that uses the board's own memory and ports: a game that writes its picture's
+    memory all the time, or keeps asking a chip whether it is ready, has more of it.
+- **The same as the interpreter at every frame, not only at every block.** A block that runs on past a point where the board brings
+  something up to date can see it a few instructions early or late. So a board stops the CPU exactly wherever that can matter: at an
+  interrupt known in advance, at one due soon after (docs/SETA.md), and while a sound CPU may be about to raise one (docs/TOAPLAN2.md).
+  A write that can raise an interrupt while it lasts ends its block (game.cfg's `block_ends`).
 - **The V30 of Seibu's boards: translated** (tools/v30/recompv30.py and v30.py; runtime/recomp_v30.cpp, runtime/native_v30.h).
   `tools/translatev30.sh` takes the program from the player's set, runs the game to find what only computed jumps lead to
   (work/<id>/entries_v30.txt), and translates everything fixed jumps reach from there; the tables of a switch are read.

@@ -61,6 +61,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **The 68000's code just before each interrupt runs translated too** (1 to 4% of a game was interpreted there), with every interrupt
   taken at the same instruction as before. A build from source needs `tools/translate68k.sh` once more for each 68000 game;
   `tools/check_gen.sh` says which.
+- **Armed Police Batrider and Mad Shark: an interrupt taken a few cycles late** by the translated code now and then (the sound CPU's in
+  Batrider, a timer's in Mad Shark) is taken where the board takes it.
 - **The sound Z80 runs translated code throughout**, in every game with one: up to 8% of its work, and DoDonPachi II's first seconds,
   were still interpreted. Nothing sounds or runs differently. A build from source needs `tools/translatez80.sh` (or
   `tools/translatev30.sh`) once more for each game; `tools/check_gen.sh` says which.

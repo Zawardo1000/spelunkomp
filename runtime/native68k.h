@@ -25,12 +25,13 @@ struct NativeEntry {
     uint32_t address;
     NativeFn fn;
     // For the last stretch before an interrupt (M68K::Run): the most cycles the block can take (0: not known), and what it
-    // reads and writes: the address registers it reads and writes near (within `near` bytes of them; `far`: those it reads up to 32 KB from, by a word's index), and the fixed
-    // addresses it reads and writes (from the lowest to before the highest; 0, 0: none)
+    // reads and writes: the address registers it reads and writes near (from `below` bytes under them to before `above`,
+    // or a7's own two; `far`: those it reads up to 32 KB from as well, by a word's index), and the fixed addresses it
+    // reads and writes (from the lowest to before the highest; 0, 0: none)
     struct {
         uint16_t most = 0;
         uint8_t reads = 0, writes = 0, far = 0;
-        uint16_t near = 0;
+        uint16_t below = 0, above = 0, stackBelow = 0, stackAbove = 0;
         uint32_t readLow = 0, readHigh = 0, writeLow = 0, writeHigh = 0;
     } sure{};
 };
