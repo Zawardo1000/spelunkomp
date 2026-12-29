@@ -39,6 +39,8 @@ its facts, no code copied), not from MAME:
 - Daioh has its interrupts at line 240 (level 1) and line 112 (level 2, in which it writes its sprites and scroll), each
   over as the 68000 takes it. Mad Shark has line 240 (level 2) and its timer (level 4, its music's), each held until the
   game says it has it.
+- The timer's interrupt comes when the count ends, also where the game started the count a moment before (the CPU's run is ended
+  there: M68K::StopAt), and the 68000 stops exactly at one due soon after a step of the frame, translated code too.
 - The program's memory, the work RAM and the chips are given no waits of their own.
 
 **Not compared with the core running, or with a board.** The core is not checked against a board either, as its README

@@ -203,6 +203,8 @@ inline constexpr recomp::i18n::Entry kKorean[] = {
     {"How long Record clip records for.", "클립 녹화로 녹화할 시간입니다."},
     {"Replay slot", "리플레이 슬롯"},
     {"Which replay Record replay records into and Play replay plays.", "리플레이 녹화가 저장하고 리플레이 재생이 재생할 리플레이입니다."},
+    {"Replay controls", "리플레이 조작 표시"},
+    {"While a replay plays, the stick and buttons that were pressed, over the picture. The Controls gadget is apart from this.", "리플레이를 재생하는 동안 입력된 스틱과 버튼을 화면 위에 표시합니다. Controls 가젯과는 별개입니다."},
     {"Replay time", "리플레이 시간"},
     {"While a replay plays, how far into it you are and how long it is: in a box at the top in the middle, in the top left corner, or not shown. Its keys are shown at its start either way.", "리플레이를 재생하는 동안 현재 위치와 전체 길이를 가운데 위 상자나 왼쪽 위 구석에 표시하거나 숨깁니다. 조작 키는 어느 쪽이든 시작할 때 표시됩니다."},
     {"Top", "위"},

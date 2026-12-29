@@ -119,6 +119,11 @@ start at the lowest rank: the port does not, nor does the sim it is compared wit
   start, the course and team picked, stage 1 to 3 with the ship invulnerable): the port's work RAM is identical on
   11,727 frames; the 273 others are 244 short stretches that heal, the longest the six frames after power on and none
   after them over five. As for Sorcer Striker, the sim's frame n is the port's n-1, the port's input 2 frames earlier.
+- **Translated code and the Z80's interrupt**: the Z80 answers a command with its interrupt within 900 cycles (Bakraid's within
+  30,000 for the first after power on), often while the 68000 is still held at the write. So the translated blocks end with a write to
+  the latches (game.cfg's `block_ends`), the 68000 stops exactly at each of the Z80's steps for a while after a command, and the
+  Z80 is brought to the step passed before an answer is read. Until this, up to a quarter of the frames differed from the
+  interpreter's for a while (the interrupt taken up to 28 cycles late); now none does.
 - **The checks**: tools/check68k.sh passes over 7,000 frames of the recipe's play (143 million blocks compared); the
   Z80's code below 8000 is translated. The block check now adds a board's own holds (the latch waits: M68K::boardHeld)
   to the translated block's time: without that, a block whose write the board held differed in its time, and the

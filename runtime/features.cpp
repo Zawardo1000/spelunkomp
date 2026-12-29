@@ -325,6 +325,11 @@ namespace {
              "While a replay plays, how far into it you are and how long it is: in a box at the top in the middle, in the "
              "top left corner, or not shown. Its keys are shown at its start either way.",
              0, {"Top", "Corner", "Off"}},
+            // (only whether a replay's controls are drawn, nothing of the game)
+            {"replay_controls", "Replays", "Replay controls",
+             "While a replay plays, the stick and buttons that were pressed, over the picture. The Controls gadget is apart "
+             "from this.",
+             0, {"On", "Off"}},
             // (port/main.cpp's replayCorner too: only where a recording's clock is drawn, nothing of the game or the replay)
             {"record_clock", "Replays", "Recording time",
              "While Record replay records, how long it has been recording: in a box at the top in the middle, in the top "

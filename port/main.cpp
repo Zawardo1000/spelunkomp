@@ -4168,10 +4168,6 @@ int main(int argc, char **argv) {
             }
             at = end + 1;
         }
-        const size_t inputDisplay = FeatureIndex(ToolkitFeature::InputDisplay);
-        if (inputDisplay < features.size()) {
-            features[inputDisplay] = 1; // (what was pressed, shown while it plays; the player's own again after)
-        }
         run.path = path;
         run.playing = true;
         run.home = std::move(before);
@@ -4199,9 +4195,8 @@ int main(int argc, char **argv) {
             say(wrote ? "REPLAY SAVED" : "REPLAY NOT SAVED");
         }
         replayRun.playing = false;
-        const size_t inputDisplay = FeatureIndex(ToolkitFeature::InputDisplay);
         for (size_t i = 0; i < features.size() && i < replayRun.own.size(); i++) {
-            features[i] = replayKeeps(i) || i == inputDisplay ? replayRun.own[i] : features[i];
+            features[i] = replayKeeps(i) ? replayRun.own[i] : features[i];
         }
         if (replayShown) {
             // (played, or taken over and recorded on: the player's board back, or where the game goes on, the player's
@@ -6084,8 +6079,7 @@ int main(int argc, char **argv) {
             const uint64_t jump = static_cast<uint64_t>(10 / std::chrono::duration<double>(Hw::kFrameTime).count());
             const uint64_t end = replayRun.start + replayRun.frames.size();
             if (pressed & port::kStartBit) {
-                // (the replay's features kept while the game goes on, the player's own again at a state loaded or a reset;
-                // the input display as the player had it)
+                // (the replay's features kept while the game goes on, the player's own again at a state loaded or a reset)
                 replayRun.playing = false;
                 replayRun.home.clear(); // (the game goes on from here, as from a state loaded: the player's score table in it)
                 replayShown = false;
@@ -6094,10 +6088,6 @@ int main(int argc, char **argv) {
                     scores.PutOver(hw.ScoreRam(scoreBase), scoreBase);
                 }
                 fprintf(stderr, "replay: taken over at frame %llu\n", static_cast<unsigned long long>(board->frame));
-                const size_t inputDisplay = FeatureIndex(ToolkitFeature::InputDisplay);
-                if (inputDisplay < features.size() && inputDisplay < replayRun.own.size()) {
-                    features[inputDisplay] = replayRun.own[inputDisplay];
-                }
                 say("YOURS FROM HERE");
             } else if (pressed & 0x08) {
                 replayRun.skipTo = std::min(std::max(replayRun.skipTo, board->frame) + jump, end); // (pressed again: 10 s more)
@@ -6417,7 +6407,8 @@ int main(int argc, char **argv) {
                 noteFrames--;
                 hud.Note(note.c_str());
             }
-            if (features[FeatureIndex(ToolkitFeature::InputDisplay)]) {
+            // (what was pressed, while a replay plays: Replay controls' to say, not the player's own Input display)
+            if (replayRun.playing ? features[FeatureIndex("replay_controls")] == 0 : features[FeatureIndex(ToolkitFeature::InputDisplay)] != 0) {
                 hud.Inputs(board->inputs[0]);
             }
             if (const int readout = features[FeatureIndex(ToolkitFeature::SpeedReadout)]) {

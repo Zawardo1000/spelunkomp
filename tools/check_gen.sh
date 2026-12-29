@@ -24,6 +24,11 @@ for game in $GAMES; do
         missing="$missing $game"
         continue
     fi
+    # (and a 68000's: up to 4% of it, before each interrupt, was)
+    if [ -f "$WORK/$game/gen/native_table.cpp" ] && ! grep -q "blocks cut" "$WORK/$game/gen/native_table.cpp"; then
+        missing="$missing $game"
+        continue
+    fi
     # (Seibu's SPI board: the 386's code and the sound Z80's, both)
     if grep -Eq "^hardware *= *seibuspi" "$ROOT/games/$game/game.cfg"; then
         [ -f "$WORK/$game/gen/i386_table.cpp" ] && [ -f "$WORK/$game/gen/z80_table.cpp" ] || missing="$missing $game"

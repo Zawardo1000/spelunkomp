@@ -97,6 +97,12 @@ public:
     // (as run: more where the board's waits can make a block that long, the PGM's video memory holding an access for
     // up to a line's first 368 cycles: a block begun before the stretch would otherwise run on past `until`)
     uint64_t exactTail = kExactTail;
+    // For a board, while the CPU runs: end this run at `at`, exactly, where that is before its end (a timer the program has
+    // just started, whose interrupt is due then)
+    void StopAt(uint64_t at) {
+        m_stopAt = at;
+        budget = at > exactTail ? (budget < at - exactTail ? budget : at - exactTail) : 0;
+    }
     // For translated code: the instruction at `address` done by the interpreter (the rare ones)
     void Interpret(uint32_t address);
 
@@ -212,6 +218,7 @@ public:
     bool Returned() const {
         return m_returned;
     }
+    uint64_t m_stopAt = ~uint64_t{0}; // (StopAt's)
     uint64_t budget = 0; // translated code stops at the first block that starts at or after this
     unsigned depth = 0;  // of translated routines calling one another on the host's stack
 
