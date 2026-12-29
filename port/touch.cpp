@@ -315,6 +315,24 @@ void TouchControls::Follow(bool on) {
     Changed();
 }
 
+void TouchControls::FingersOnly(bool on) {
+    if (on != m_fingersOnly) {
+        m_fingersOnly = on;
+        m_fingers.clear();
+        m_lingering.clear();
+        m_tied = false;
+        Changed();
+    }
+}
+
+bool TouchControls::Followed() const {
+    return std::any_of(m_fingers.begin(), m_fingers.end(), [](const auto &f) { return f.second.control == kFollowing; });
+}
+
+bool TouchControls::FingersPlay() const {
+    return m_fingersOnly && m_autoShot && m_playing && !m_quiet;
+}
+
 void TouchControls::ButtonsRight(bool on) {
     if (on != m_buttonsRight) {
         m_buttonsRight = on;
@@ -381,6 +399,9 @@ bool TouchControls::TopChooses() const {
 }
 
 bool TouchControls::Hidden(size_t control) const {
+    if (FingersPlay() && (control == 0 || static_cast<int>(control) == m_bombControl)) {
+        return true;
+    }
     return control == 0 && m_autoShot && m_playing && !m_quiet && m_top == Top::kNone;
 }
 
@@ -614,8 +635,12 @@ bool TouchControls::Event(const SDL_Event &event) {
     const SDL_FingerID finger = event.tfinger.fingerID;
     if (event.type == SDL_EVENT_FINGER_UP || event.type == SDL_EVENT_FINGER_CANCELED) {
         if (auto it = m_fingers.find(finger); it != m_fingers.end()) {
-            if (it->second.control == kStray) {
+            if (it->second.control == kStray || it->second.control == kSpent) {
                 // (nothing held)
+            } else if (it->second.control == kFocusing) {
+                if (it->second.reads >= kHeldFocus && m_focused == it->second.focused) {
+                    m_focused = !m_focused;
+                }
             } else if (it->second.control == kFollowing) {
                 m_tied = false;
             } else if (it->second.control < 0) {
@@ -663,7 +688,19 @@ bool TouchControls::Event(const SDL_Event &event) {
             }
             SDL_free(down);
             if (!stick) {
-                m_fingers.emplace(finger, Finger{kStray, 0, x, y, x, y});
+                Finger second{kStray, 0, x, y, x, y};
+                if (FingersPlay() && m_bombControl >= 0) {
+                    const bool picture = x >= m_picture.x && x < m_picture.x + m_picture.w && y >= m_picture.y && y < m_picture.y + m_picture.h;
+                    if (picture) {
+                        second.control = kSpent;
+                        m_lingering.push_back({Presses(m_bombControl), kLeast});
+                    } else {
+                        second.control = kFocusing;
+                        second.focused = m_focused = !m_focused;
+                    }
+                    Changed();
+                }
+                m_fingers.emplace(finger, second);
                 return true;
             }
         }
@@ -712,8 +749,8 @@ bool TouchControls::Event(const SDL_Event &event) {
             !(TopChooses() && hit == 0)) {
             it->second = {hit, 0, it->second.x, it->second.y, x, y};
         }
-    } else if (it->second.control == kFollowing) {
-        // (steered at each frame's read: Steer)
+    } else if (it->second.control == kFollowing || it->second.control == kFocusing || it->second.control == kSpent) {
+        // (steered at each frame's read: Steer; or done as it went down)
         if (event.type == SDL_EVENT_FINGER_MOTION) {
             return true; // (nothing drawn goes with it: their picture is not made again each frame of a drag)
         }
@@ -788,7 +825,9 @@ uint32_t TouchControls::SteerNow(bool menuOpen) {
     m_sinceBomb = (m_read & (1u << (kFirstButton + m_bomb))) ? 0 : std::min(m_sinceBomb + 1, kBombFrames);
     // (nor the shot held alone from the top button: the Strikers' charge has none of the ship's shots out; nor let go)
     const bool quiet = m_playing && m_ship.firing && !m_ship.firing() && m_sinceBomb >= kBombFrames && !m_rested;
-    m_quietFor = quiet ? m_quietFor + 1 : 0;
+    // (nothing fired for want of a finger, FingersOnly: it stays as it was)
+    const bool unfired = m_fingersOnly && m_playing && !following;
+    m_quietFor = unfired ? m_quietFor : quiet ? m_quietFor + 1 : 0;
     if (const bool was = m_quiet; (m_quiet = m_playing && m_quietFor >= kQuietFrames) != was) {
         m_focused = m_focusFirst;
         Changed();
@@ -998,6 +1037,7 @@ uint32_t TouchControls::Read(bool menuOpen) {
     const bool resting = m_playing && !m_quiet &&
                          (alone || m_restLeft > 0 || (m_top == Top::kRest && topHeld) || (!m_bombRest.empty() && bombHeld));
     m_rested = resting || holding;
+    const bool unfired = m_fingersOnly && !Followed();
     if (m_holdLeft == 1 || m_restLeft == 1) {
         Changed(); // (its button lit no more: Draw)
     }
@@ -1025,7 +1065,7 @@ uint32_t TouchControls::Read(bool menuOpen) {
             bits = gap ? bits & ~second : bits | shot | second;
         } else if (holding) {
             bits |= shot;
-        } else if (resting) {
+        } else if (resting || unfired) {
             // (nothing fired)
         } else if (m_top == Top::kSwitch && m_switched) {
             bits = (bits & ~second) | (m_fireHeld ? second : kRapid2Bit);

@@ -118,6 +118,10 @@ public:
     void Direct(bool on);
     // Android's optional profile. Only offered for games with Shot and Bomb as the first two buttons.
     void AutoShot(bool on);
+    // Auto shot with no FOCUS and no BOMB on show in play: the finger followed fires as long as it is down, and nothing is
+    // fired without one. A second one pressed on the picture is BOMB; anywhere else away from the buttons, FOCUS: from a tap,
+    // until the next; held, until it is lifted
+    void FingersOnly(bool on);
     // Auto shot's FOCUS/RAPID and BOMB at the right (the left hand steers) instead of the left
     void ButtonsRight(bool on);
     // (checks: a finger put down, moved and lifted, in the window's pixels, as a touch screen's would be)
@@ -189,10 +193,17 @@ private:
         int reads;   // frames it has been read in
         float x, y;  // where it went down, and where it is now
         float nowX, nowY;
+        bool focused = false; // (kFocusing: what it chose as it went down)
     };
     // (a stray finger: one put down away from the buttons while another holds the stick or is followed, as a thumb
     // that missed its button does. It does nothing, and the other keeps steering; slid onto a button, it presses it)
     static constexpr int kFollowing = -2, kStray = -3;
+    // (FingersOnly's second finger: choosing FOCUS or back, and pressing BOMB once, neither of them anything else until it is
+    // lifted; and the frames of a hold, a choice let go with the finger)
+    static constexpr int kFocusing = -4, kSpent = -5, kHeldFocus = 15;
+    bool m_fingersOnly = false;
+    bool Followed() const; // (a finger followed now)
+    bool FingersPlay() const; // (FingersOnly's ways hold now: a ship in play that can fire)
     // Following the finger: the ship's place and the finger's when the two were tied (none yet: tied at the next
     // frame with a ship), the ship's last place, and each way (across, down) the stick's push last frame (-1, 0, 1),
     // the ship's step at a push, and the frames pushed without it moving (at the screen's edge: the finger's further

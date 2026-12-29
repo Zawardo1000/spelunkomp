@@ -580,4 +580,70 @@ int main() {
         charged = false;
         for (int i = 0; i < 20; ++i) assert(pad->Read(false) == kRapidBit);
     }
+    // Fingers only: nothing on show in play and nothing fired without a finger; the first steers and fires; a second on the
+    // picture is BOMB once, away from it FOCUS, until the next tap, or while it is held
+    {
+        TouchControls pad("Shot|Bomb|Full auto");
+        bool playing = false, out = true;
+        TouchControls::Ship ship{[](float &x, float &y) { x = y = 100; return true; },
+                                 [](float dx, float dy, float &x, float &y) { x = dx; y = dy; }, [&] { return playing; }};
+        ship.firing = [&] { return out; };
+        pad.SetShip(ship);
+        pad.AutoShot(true);
+        pad.FingersOnly(true);
+        pad.Follow(true);
+        pad.Layout(540, 1200, {0, 100, 540, 720});
+        const auto down = [&](float x, float y, SDL_FingerID f) { pad.Scripted(SDL_EVENT_FINGER_DOWN, x, y, f); };
+        const auto up = [&](float x, float y, SDL_FingerID f) { pad.Scripted(SDL_EVENT_FINGER_UP, x, y, f); };
+        const auto frames = [&](int n) { unsigned bits = 0; for (int i = 0; i < n; ++i) bits = pad.Read(false); return bits; };
+        // (before a game: the buttons there, as with Auto shot)
+        down(270, 400, 1);
+        up(270, 400, 1);
+        frames(4);
+        assert(pad.TopLabel() == "SHOT");
+        playing = true;
+        assert(frames(300) == 0); // (no finger: nothing fired, however long, and not taken for a tally)
+        assert(pad.TopLabel() == "FOCUS");
+        down(300, 1000, 1);
+        assert(frames(3) == full);
+        // BOMB: pressed once, however long the finger stays, and wherever it goes
+        down(200, 300, 2);
+        for (int i = 0; i < 4; ++i) assert(pad.Read(false) == (full | bomb));
+        assert(frames(30) == full);
+        pad.Scripted(SDL_EVENT_FINGER_MOTION, 210, 1000, 2);
+        assert(frames(3) == full);
+        up(210, 1000, 2);
+        assert(frames(3) == full);
+        // FOCUS: a tap, and another back
+        down(100, 950, 2);
+        assert(pad.Read(false) == shot);
+        up(100, 950, 2);
+        assert(frames(60) == shot);
+        down(100, 950, 2);
+        up(100, 950, 2);
+        assert(frames(3) == full);
+        // ... held: until it is lifted
+        down(100, 950, 2);
+        assert(frames(40) == shot);
+        up(100, 950, 2);
+        assert(frames(3) == full);
+        // The first lifted: nothing fired; down again it steers and fires, wherever it is
+        up(300, 1000, 1);
+        assert(frames(3) == 0);
+        down(200, 300, 1);
+        assert(frames(5) == full);
+        // A tally: the shots not out though fired: the shot's button is back, and stays with the finger lifted to press it
+        frames(240); // (a bomb's own time past)
+        out = false;
+        frames(70);
+        assert(pad.TopLabel() == "SHOT");
+        up(200, 300, 1);
+        frames(30);
+        assert(pad.TopLabel() == "SHOT");
+        out = true;
+        down(200, 300, 1);
+        frames(3);
+        assert(pad.TopLabel() == "FOCUS");
+        up(200, 300, 1);
+    }
 }
