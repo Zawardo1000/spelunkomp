@@ -35,6 +35,11 @@ struct NativeEntry {
         uint32_t readLow = 0, readHigh = 0, writeLow = 0, writeHigh = 0;
     } sure{};
 };
+// An instruction translated by itself (M68K::OneKnown), for where the CPU goes an instruction at a time
+struct NativeStep {
+    uint32_t address;
+    NativeFn fn;
+};
 struct NativeRange {
     uint32_t start, end;
 };
@@ -45,6 +50,8 @@ struct NativeCode {
     size_t rangeCount;
     const uint32_t *hooks; // the addresses at which the translated code stops by for a hook
     size_t hookCount;
+    const NativeStep *steps = nullptr;
+    size_t stepCount = 0;
 };
 // The game's translated code (generated; an empty set when there is none)
 extern const NativeCode kNativeCode;

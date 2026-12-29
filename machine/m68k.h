@@ -103,6 +103,9 @@ public:
         m_stopAt = at;
         budget = at > exactTail ? (budget < at - exactTail ? budget : at - exactTail) : 0;
     }
+    // Translated code for one instruction, the one at kAt with the words kWords, exactly as the interpreter does it, with all
+    // the interpreter leaves behind for the next look at the interrupt lines (m68k_execute.h)
+    template <uint32_t kAt, uint16_t... kWords> static void OneKnown(M68K &c);
     // For translated code: the instruction at `address` done by the interpreter (the rare ones)
     void Interpret(uint32_t address);
 
@@ -230,7 +233,10 @@ public:
     uint32_t romSize = 0;
 
     bool recording = false;
+    // (the places translated code should start from; with kStepPlace added, an instruction the interpreter did inside code
+    // that is translated, just before or after an interrupt: to be translated by itself too)
     std::vector<uint32_t> newEntries;
+    static constexpr uint32_t kStepPlace = 0x80000000;
     // (for --stats: instructions the interpreter ran while translated code was meant to, and all it ran)
     uint64_t interpreted = 0;
     // For finding out who writes somewhere (--watch): writes by the interpreter to addresses from watchLow to
@@ -452,9 +458,16 @@ private:
     };
     uint16_t Fetch();
     uint32_t Fetch32();
-    Operand Locate(unsigned mode, unsigned reg, unsigned size);
+    // (these take an instruction's words from the bus or have them as constants: m68k_execute.h)
+    struct BusWords;
+    struct KnownWords;
+    template <class Code> uint16_t Fetch(Code &code);
+    template <class Code> uint32_t Fetch32(Code &code);
+    template <class Code> Operand Locate(Code &code, unsigned mode, unsigned reg, unsigned size);
+    template <class Code> Operand LocateEa(Code &code, unsigned mode, unsigned reg, unsigned size);
+    template <class Code> void ExecuteFrom(Code &code, uint16_t op);
+    Operand Locate(unsigned mode, unsigned reg, unsigned size); // (from the bus: the 68EC020's)
     void ClearRead(const Operand &target, unsigned size);
-    Operand LocateEa(unsigned mode, unsigned reg, unsigned size);
     uint32_t Load(const Operand &operand, unsigned size);
     void Store(const Operand &operand, unsigned size, uint32_t value);
     void Push16(uint16_t value);
@@ -509,6 +522,7 @@ public:
 
 private:
     void Record(uint32_t address);
+    void RecordStep(uint32_t address);
     void RunChecked(uint64_t until, bool exact);
 };
 

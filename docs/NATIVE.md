@@ -125,13 +125,19 @@ A port whose game code still drives a register-level model of the board is mostl
   the time only where a block starts, so the interpreter did the 2,048 cycles before each one (8,192 on the PGM): 1 to 4% of a game.
   - The translator notes the most time each block can take and all it reads and writes. In the stretch a block runs translated if it
     must end before the interrupt and touches nothing but work RAM and the program: translated code reaches those without the board, so
-    nothing in it can hold the CPU or move an interrupt's line. Any other block is still the interpreter's there, and so are the last
-    few instructions.
+    nothing in it can hold the CPU or move an interrupt's line.
+  - Any other block there is done an instruction at a time, and so are the last few instructions before an interrupt and the rest of
+    the block it came back to: each is translated by itself too (`M68K::OneKnown`). What an instruction does is written once, for the
+    interpreter and for this (machine/m68k_execute.h): the interpreter takes its words from the bus, the translated one has them as
+    constants, and the compiler leaves what that one instruction does. So its clocks, the time of each access and the point where it
+    looks at the interrupt lines are the interpreter's own.
+  - Only the instructions a game was seen at there are made this way, with the rest of their blocks (2,764 of Gunfront's 65,609): the
+    runs that look for places to translate from note them in work/<id>/entries.txt, with 80000000 added. One met later is interpreted.
+  - `tests/m68k_native_test.sh` runs 3,100 forms of instruction both ways from made-up registers and memory, and compares all
+    the CPU holds after them and every access with its time (no game needed; CI runs it).
   - Blocks are cut to about 200 cycles for it (`--cut`), which makes the code about 2% larger.
   - The check build (`tools/check68k.sh`) does the same blocks beside the interpreter and stops if one takes longer than was said,
     passes the interrupt, or reaches anything but work RAM and the program.
-  - What stays interpreted is code just before an interrupt that uses the board's own memory and ports: a game that writes its picture's
-    memory all the time, or keeps asking a chip whether it is ready, has more of it.
 - **The same as the interpreter at every frame, not only at every block.** A block that runs on past a point where the board brings
   something up to date can see it a few instructions early or late. So a board stops the CPU exactly wherever that can matter: at an
   interrupt known in advance, at one due soon after (docs/SETA.md), and while a sound CPU may be about to raise one (docs/TOAPLAN2.md).

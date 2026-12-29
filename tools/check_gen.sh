@@ -24,8 +24,8 @@ for game in $GAMES; do
         missing="$missing $game"
         continue
     fi
-    # (and a 68000's: up to 4% of it, before each interrupt, was)
-    if [ -f "$WORK/$game/gen/native_table.cpp" ] && ! grep -q "blocks cut" "$WORK/$game/gen/native_table.cpp"; then
+    # (and a 68000's without its instructions translated by themselves: up to 4% of it, around each interrupt, was)
+    if [ -f "$WORK/$game/gen/native_table.cpp" ] && ! grep -q "kSteps" "$WORK/$game/gen/native_table.cpp"; then
         missing="$missing $game"
         continue
     fi
