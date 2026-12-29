@@ -143,7 +143,7 @@ namespace detail {
         for (const char *lines : {"224", "240"}) {
             for (const char *rate : {"60.018", "57.445", "59.186", "59.923", "60.000", "53.990", "59.597", "60.187", "59.411"}) {
                 Compose("For a 15 kHz CRT (CRT Emudriver on Windows, or a 15 kHz desktop): full screen at the board's {} lines and {} "
-                        "Hz, the mode made as the game starts on Windows. TV or Arcade monitor: which ranges to use.",
+                        "Hz, the mode made as the game starts (Windows, or Linux on X11). TV or Arcade monitor: which ranges to use.",
                         {lines, rate});
             }
         }
