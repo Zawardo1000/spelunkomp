@@ -7,6 +7,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **CRT output on Linux** (X11: a CRT on Batocera, say): the game makes its own mode at the board's lines and exact rate as it
+  starts, as on Windows, and puts the desktop back at the end. CRT picture works there too. Before, it only took a mode the
+  system listed.
 - **Overlay font** (Display): the text over the game is now in new letters at the screen's own size, outlined, with no boxes behind
   it (High contrast has them). Retro, in square dots, or Smooth, the launcher's font. An arcade monitor keeps the pixel letters.
   Overlay text is Normal, Large or Extra large.

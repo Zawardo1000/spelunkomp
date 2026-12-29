@@ -4501,7 +4501,7 @@ std::vector<std::string> App::host_arguments(const launcher::Online& online) con
     if (online.spectators_argument && spectators_on(online)) {
         args.push_back(online.spectators_argument);
     }
-    if (online.arcade_argument && prefs_.get("online", "arcade") == "1") {
+    if (online.arcade_argument && arcade_on(online)) {
         args.push_back(online.arcade_argument);
     }
     delay_arguments(args, online);
@@ -4530,6 +4530,11 @@ void App::delay_arguments(std::vector<std::string>& args, const launcher::Online
 bool App::spectators_on(const launcher::Online& online) const {
     const std::string on = prefs_.get("online", "spectators");
     return on.empty() ? online.spectators_default : on == "1";
+}
+
+bool App::arcade_on(const launcher::Online& online) const {
+    const std::string on = prefs_.get("online", "arcade");
+    return on.empty() ? online.arcade_default : on == "1";
 }
 
 bool App::addresses_shown() const {
@@ -4616,7 +4621,7 @@ void App::arcade_row(float width, const launcher::Online& online, bool first) {
         return;
     }
     line();
-    const bool on = prefs_.get("online", "arcade") == "1";
+    const bool on = arcade_on(online);
     row(width, "Arcade while waiting",
         "Play the game on your own until someone joins. They come into the game as it is, and press Start to challenge you.",
         42.0f, 24.0f, [&] {
@@ -5552,7 +5557,7 @@ std::vector<std::string> App::invite_arguments(const launcher::Online& online, c
     if (online.spectators_argument && spectators_on(online)) {
         args.push_back(online.spectators_argument);
     }
-    if (online.arcade_argument && prefs_.get("online", "arcade") == "1") {
+    if (online.arcade_argument && arcade_on(online)) {
         args.push_back(online.arcade_argument);
     }
     delay_arguments(args, online);
