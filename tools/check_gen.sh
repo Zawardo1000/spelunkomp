@@ -24,6 +24,11 @@ for game in $GAMES; do
         missing="$missing $game"
         continue
     fi
+    # (and a 68000's: up to 4% of it, before each interrupt, was)
+    if [ -f "$WORK/$game/gen/native_table.cpp" ] && ! grep -q "blocks cut" "$WORK/$game/gen/native_table.cpp"; then
+        missing="$missing $game"
+        continue
+    fi
     # (Seibu's SPI games have none to make: their 386 is interpreted, docs/SEIBUSPI.md)
     grep -Eq "^hardware *= *seibuspi" "$ROOT/games/$game/game.cfg" && continue
     # (Seibu's V30 boards: the V30s' code and the sound Z80's, both)

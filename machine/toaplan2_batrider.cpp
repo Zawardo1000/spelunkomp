@@ -5,6 +5,9 @@
 // raizing_batrider.cpp (BSD-3-Clause; Quench, Yochizo, David Haywood).
 #include "toaplan2.h"
 
+#include <cstdio>
+#include <cstdlib>
+
 namespace spelunk {
 
 namespace {
@@ -22,7 +25,24 @@ void Toaplan2::TakeSoundIrq() {
     }
     m_soundIrq = true;
     const uint64_t when = at * z80.CpuCyclesPerCycle();
+#ifdef SPELUNK_CHECK68K
+    if (when >= m_soundIrqBy) {
+        fprintf(stderr, "the Z80 raised its interrupt %llu cycles later than the 68000 looks for it\n",
+                static_cast<unsigned long long>(when - m_soundIrqBy));
+        _Exit(3);
+    }
+#endif
     UpdateIrq(when > cpu.cycles ? when : cpu.cycles);
+}
+
+// An answer of the Z80's, as the 68000 reads it: the Z80 brought to the last of its steps the 68000 has passed (translated
+// code can be past one, inside a block, before RunFrame comes to it)
+uint8_t Toaplan2::SoundAnswer(int which) {
+    if (!sideRun && cpu.cycles > m_frameStart) {
+        const uint64_t step = (cpu.cycles - m_frameStart) * kZ80StepsBatrider / FrameCycles();
+        RunSoundTo(m_frameStart + FrameCycles() * step / kZ80StepsBatrider);
+    }
+    return z80.BatriderAnswer(which);
 }
 
 uint16_t Toaplan2::BatriderRead16(uint32_t address) {
@@ -74,8 +94,8 @@ uint16_t Toaplan2::BatriderRead16(uint32_t address) {
         }
         case 0x04: return static_cast<uint16_t>((dips[0] & 0xFF) | ((dips[1] & 0xFF) << 8));
         case 0x06: return LineCounter(cpu.ReadTime());
-        case 0x08: return z80.BatriderAnswer(0);
-        case 0x0A: return z80.BatriderAnswer(1);
+        case 0x08: return SoundAnswer(0);
+        case 0x0A: return SoundAnswer(1);
         case 0x0C: return m_busRequest;
         default: return 0;
         }
@@ -119,6 +139,7 @@ void Toaplan2::BatriderWrite(uint32_t address, uint16_t value, uint16_t mask) {
         const bool nmi = (address & 0xFE) == 0x22 || byte == 0x55;
         const uint64_t at = cpu.WriteTime();
         RunSoundTo(at);
+        m_soundIrqBy = at + SoundIrqWindow(at);
         z80.BatriderLatch((address & 0xFE) == 0x22 ? 1 : 0, byte, nmi);
         if (!nmi) {
             return;
@@ -160,8 +181,8 @@ void Toaplan2::BatriderWrite(uint32_t address, uint16_t value, uint16_t mask) {
 // at 50001F
 uint16_t Toaplan2::BakraidRead16(uint32_t address) {
     switch (address & 0xFE) {
-    case 0x10: return z80.BatriderAnswer(0);
-    case 0x12: return z80.BatriderAnswer(1);
+    case 0x10: return SoundAnswer(0);
+    case 0x12: return SoundAnswer(1);
     case 0x18: return static_cast<uint16_t>((eeprom.DataOut() ? 0x10 : 0) | (m_busRequest & 1));
     default: return 0;
     }
@@ -179,6 +200,7 @@ bool Toaplan2::BakraidWrite(uint32_t address, uint16_t value, uint16_t mask) {
         }
         const uint64_t at = cpu.WriteTime();
         RunSoundTo(at);
+        m_soundIrqBy = at + SoundIrqWindow(at);
         if (!z80.BakraidLatch((address & 0xFE) == 0x16 ? 1 : 0, static_cast<uint8_t>(value))) {
             return true;
         }

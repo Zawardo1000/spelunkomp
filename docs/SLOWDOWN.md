@@ -846,8 +846,8 @@ tools/m68k/m68k.py what it counts itself):
   absolute address 4; MOVE, ORI, ANDI and EORI to CCR and SR 4 (the MOVEs from a register or memory
   found later, by Ketsui's bot run: docs/CAVE68K.md); UNLK 8; TAS on memory and CHK 4. Every form now looks where
   fx68k does. Where that comes inside translated code, the run's last stretch before the interrupt (2,048 cycles) is
-  done an instruction at a time, by the interpreter in every mode, so that translated code and the interpreter still
-  go alike (the PGM's 8,192: with its waits a block can take longer; docs/CAVE68K.md, "Long bot runs").
+  done an instruction at a time, by the interpreter, but for the blocks of translated code that are sure to end before it
+  (docs/NATIVE.md), so that translated code and the interpreter still go alike (the PGM's 8,192: with its waits a block can take longer; docs/CAVE68K.md, "Long bot runs").
 - An autovectored interrupt takes 36 cycles and its acknowledge, which waits for the 68000's E clock (its clock
   divided by ten, running on from power on): 13 to 22 cycles by where the E clock is when it begins
   (`M68K::InterruptTime`; it had been 44 flat). The E clock's place against the CPU's first instruction is the core's.
