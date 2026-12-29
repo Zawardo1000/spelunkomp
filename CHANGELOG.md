@@ -71,6 +71,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **DoDonPachi II's ship did not move with a slow finger** under Touch movement 1:1 (Android): the game keeps whole pixels, and
+  the finger's way past the last one was lost each frame.
 - **Raiden's ship moved in jerks under Touch movement 1:1** (Android, issue #456): four frames still, then a jump. The game keeps
   the ship's place to a sixteenth of a pixel, and the ship, not quite where the finger had it, was taken for one whose step was
   still to come, as in a slowdown.
