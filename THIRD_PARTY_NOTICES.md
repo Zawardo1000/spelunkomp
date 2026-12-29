@@ -339,6 +339,11 @@ settings, the launcher), kept by tools/sync-common.sh. Its own notices apply and
 `games/pinkswts/src/japhei_label.inc` is a small picture of two words, drawn by Japhei with the **Great Vibes** font (TypeSETit;
 SIL Open Font License 1.1). The font itself is not included.
 
+### The touch controls' large words
+
+`third_party/anybody_letters.inc` is ten letters, those of RAPID and FOCUS, of [Anybody](https://github.com/Etcetera-Type-Co/Anybody)
+(Copyright 2020 The Anybody Project Authors), under the SIL Open Font License 1.1 (`third_party/Anybody-OFL.txt`).
+
 ### Korean fonts
 
 The launcher uses [Gowun Dodum](https://github.com/yangheeryu/Gowun-Dodum), copyright 2021 The Gowun Dodum Project Authors.

@@ -86,7 +86,7 @@ fi
 cp LICENSE "$L/spelunkomp-GPL-3.0.txt"
 cp THIRD_PARTY_NOTICES.md "$L/"
 cp recomp-common/launcher/flags-LICENSE.txt "$L/flag-icons-MIT.txt"
-cp recomp-common/Jersey10-OFL.txt recomp-common/Inter-OFL.txt "$L/"
+cp recomp-common/Jersey10-OFL.txt recomp-common/Inter-OFL.txt third_party/Anybody-OFL.txt "$L/"
 for dep in imgui inter; do
     lic=$(ls "$B"/_deps/$dep-src/LICENSE* "$B"/*/_deps/$dep-src/LICENSE* build/*/_deps/$dep-src/LICENSE* 2>/dev/null | head -1 || true)
     [ -n "$lic" ] && cp "$lic" "$L/$dep-$(basename "$lic")"

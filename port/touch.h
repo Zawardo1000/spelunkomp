@@ -22,6 +22,8 @@
 // A finger is read when the game reads its controls (Feed, from the port's read), as the keys are: no frame later.
 #pragma once
 
+#include "touch_words.h"
+
 #include <SDL3/SDL.h>
 
 #include <cstdint>
@@ -120,7 +122,7 @@ public:
     void AutoShot(bool on);
     // Auto shot with no FOCUS and no BOMB on show in play: the finger followed fires as long as it is down, and nothing is
     // fired without one. A second one pressed on the picture is BOMB; anywhere else away from the buttons, FOCUS: from a tap,
-    // until the next; held, until it is lifted
+    // until the next; held, until it is lifted. The room about the picture says which of RAPID and FOCUS it is, very dark
     void FingersOnly(bool on);
     // Auto shot's FOCUS/RAPID and BOMB at the right (the left hand steers) instead of the left
     void ButtonsRight(bool on);
@@ -204,6 +206,9 @@ private:
     bool m_fingersOnly = false;
     bool Followed() const; // (a finger followed now)
     bool FingersPlay() const; // (FingersOnly's ways hold now: a ship in play that can fire)
+    TouchWord m_word;           // (RAPID or FOCUS as last drawn, and which, how tall)
+    std::string m_wordSaid;
+    float m_wordTall = 0;
     // Following the finger: the ship's place and the finger's when the two were tied (none yet: tied at the next
     // frame with a ship), the ship's last place, and each way (across, down) the stick's push last frame (-1, 0, 1),
     // the ship's step at a push, and the frames pushed without it moving (at the screen's edge: the finger's further

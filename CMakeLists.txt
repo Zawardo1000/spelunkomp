@@ -303,7 +303,7 @@ function(spelunk_board cfg_text out)
     # an arcade monitor's modes, synced to the screen: recomp-common/arcade_screen.cpp, with Switchres on Windows,
     # downloaded: recomp-common/switchres.cmake)
     set(sources port/main.cpp port/scene.cpp port/crash_log.cpp port/gpu_base.cpp port/shading.cpp ${gpu} port/netplay.cpp
-        port/touch.cpp recomp-common/launcher/src/online.cpp recomp-common/launcher/src/run_program.cpp
+        port/touch.cpp port/touch_words.cpp recomp-common/launcher/src/online.cpp recomp-common/launcher/src/run_program.cpp
         recomp-common/arcade_screen.cpp recomp-common/own_pictures.cpp recomp-common/overlay_letters.cpp)
     if(hardware STREQUAL cv1000)
       list(APPEND sources port/soundtrack.cpp)

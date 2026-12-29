@@ -534,7 +534,8 @@ const std::vector<recomp::FeatureInfo> &AllFeatures() {
             if (!GameConfigValue("touch_fingers_only").empty()) {
                 list.back().description += " Fingers only is Auto shot with no FOCUS and no BOMB on show: the first finger "
                                            "steers and fires, and nothing is fired without one. A second finger on the "
-                                           "picture is Bomb; under or beside it, FOCUS, until the next tap, or while held.";
+                                           "picture is Bomb; under or beside it, FOCUS, until the next tap, or while held. The room "
+                                           "about the picture says which it is, RAPID or FOCUS.";
                 list.back().choices.push_back("Fingers only");
             }
             list.push_back({"touch_buttons", "Controls", "Auto shot buttons",

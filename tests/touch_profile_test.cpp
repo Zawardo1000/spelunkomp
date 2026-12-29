@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
-// c++ -std=c++20 tests/touch_profile_test.cpp port/touch.cpp $(pkg-config --cflags --libs sdl3) -o /tmp/touch-test
+// c++ -std=c++20 tests/touch_profile_test.cpp port/touch.cpp port/touch_words.cpp -Ibuild/_deps/stb-src $(pkg-config --cflags --libs sdl3) -o /tmp/touch-test
 #include "../port/touch.h"
 #include "../port/bindings.h"
 #include <cassert>
@@ -644,6 +644,27 @@ int main() {
         down(200, 300, 1);
         frames(3);
         assert(pad.TopLabel() == "FOCUS");
+        // The room about the picture, RAPID's colour or FOCUS's in play, nothing out of it; and nothing on the picture
+        std::vector<uint32_t> pixels;
+        int width = 0, height = 0;
+        const auto at = [&](int x, int y) {
+            pad.Stale();
+            pad.TakePicture(pixels, width, height);
+            return pixels[static_cast<size_t>(y / 2) * width + x / 2];
+        };
+        const uint32_t rapidRoom = at(20, 860);
+        assert(rapidRoom >> 24 != 0 && at(20, 20) == rapidRoom && at(20, 150) == 0 && at(20, 810) == 0);
         up(200, 300, 1);
+        assert(at(20, 860) >> 24 < rapidRoom >> 24); // (darker with no finger down)
+        down(200, 300, 1);
+        assert(at(20, 860) == rapidRoom);
+        down(100, 950, 2);
+        up(100, 950, 2);
+        const uint32_t focusRoom = at(20, 860);
+        assert(focusRoom >> 24 != 0 && focusRoom != rapidRoom && at(20, 810) == 0);
+        up(200, 300, 1);
+        playing = false;
+        frames(12);
+        assert(at(20, 860) == 0);
     }
 }

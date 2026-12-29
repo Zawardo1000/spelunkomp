@@ -55,7 +55,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Replay controls** (Replays page): Off hides the stick and buttons drawn over the game while a replay plays.
 - **Fingers only, a touch profile with no buttons in play** (issue #396; Android, for now in Mushihimesama Futari Black Label and its
   Another Ver): the first finger steers and fires, anywhere on the screen, and lifting it stops both. A second finger on the
-  picture is Bomb; under or beside it, Focus: a tap switches to it and back, and held it lasts until you lift it.
+  picture is Bomb; under or beside it, Focus: a tap switches to it and back, and held it lasts until you lift it. The space
+  around the picture, otherwise black, says which is on, RAPID or FOCUS, very dark.
 
 ### Changed
 
