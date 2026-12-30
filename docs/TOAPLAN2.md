@@ -109,8 +109,8 @@ start at the lowest rank: the port does not, nor does the sim it is compared wit
   top three bits say which of the eight. The core fetches with the banks as they are when it draws.
 - **The video chip's registers in the other order** (400000 the scroll data, 4 the register, 8 and A the data, C the
   address); a read of the data does not move the address on, and any other read answers the last word read.
-- **The sound side**: a Z80 at 5.33 MHz, the YM2151 and two OKIs (3.2 MHz), each OKI paged by the NMK112 with its
-  table, all on the Z80's ports. The 68000 writes two latches (500020, 500022), each raising the Z80's NMI and holding
+- **The sound side**: a Z80 at 5.33 MHz, the YM2151 and two OKIs (3.2 MHz; the first's pin 7 high, a sample every 132
+  clocks, the second's low, every 165), each OKI paged by the NMK112 with its table, all on the Z80's ports. The 68000 writes two latches (500020, 500022), each raising the Z80's NMI and holding
   the 68000 until the Z80 answers at port 46 (for 500020, only when the byte written is 55, as the core has it); the Z80
   writes two answers back and raises the 68000's interrupt (level 4) through port 44, which the 68000 clears at 500026.
   The blank's interrupt is level 2; any acknowledgement clears both. The mix is the core's: the YM2151 and each OKI's
