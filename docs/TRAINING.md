@@ -283,8 +283,8 @@ tall window).
 
 | Game | Its own gadgets |
 | --- | --- |
-| Dai-Ou-Jou Black Label | RANK (the game rank, a graph), BULLET SPEED (with the hyper rank), CHAIN (the gauge, hits, best), HYPER (the gauge or the time left, items held), BEES, BEE POOL (both hidden-bee drop pools' active and eaten slots), TO THE 2ND LOOP (its activation flags, guards and branch inputs), SHIP (the NAME from the select screen), LASER DAMAGE (per-hit beam, aura, other and their sum), BOSS (main and part health), HIT PEAK; score by stage |
-| Dai-Ou-Jou | RANK (the game rank, a graph), BULLET SPEED (with the hyper rank; 10 at most), CHAIN (the gauge, hits, best), HYPER (the gauge or the time left, items held), BEES, TO THE 2ND LOOP (the game's own test); score by stage |
+| Dai-Ou-Jou Black Label | RANK (the game rank, a graph), BULLET SPEED (with the hyper rank), CHAIN (the gauge, hits, best), HYPER (the gauge or the time left, items held), BEES, TO THE 2ND LOOP (the game's own test), BOSS (its health, and the first stage's two parts'), LASER DAMAGE (a hit's, of the beam, the aura and the rest); score by stage |
+| Dai-Ou-Jou | Black Label's but for BOSS and LASER DAMAGE, at the white label's own places (its bullet speed 10 at most); its readouts too |
 | DoDonPachi | RANK (0 to 63, the byte the enemies' fire reads, a graph), CHAIN (the timer, hits, best), BEES (this stage's, the sets of 13), TO THE 2ND LOOP (the game's own test: no continue, and misses, the best chain for the ship, the score or the bees); score by stage, 1-1 to 2-7 |
 | Ketsui | CHIPS (the stock and the total, the one counted now first), LOOP; score by stage. No rank was found (the enemies' patterns are by stage, loop and difficulty), nor the second loop's test |
 | Ketsui IKD 2007 Special | Ketsui's: the same places |

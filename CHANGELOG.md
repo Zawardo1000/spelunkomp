@@ -7,10 +7,17 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- **DoDonPachi Dai-Ou-Jou Black Label's new gadgets**: BOSS (main and part health), LASER DAMAGE (per-hit beam, aura,
-  other and their sum), SHIP (the fighter and doll names from the select screen), BEE POOL (both hidden-bee drop pools'
-  active and eaten slots), HIT PEAK (the total-score peak before the HIT reset), and the second-loop gadget now shows its
-  activation flags, guards and all branch inputs. The addresses are in games/ddpdojblk/src/ddpdojblk.h.
+- **CRT output on Linux** (X11: a CRT on Batocera, say): the game makes its own mode at the board's lines and exact rate as it
+  starts, as on Windows, and puts the desktop back at the end. CRT picture works there too. Before, it only took a mode the
+  system listed.
+- **Overlay font** (Display): the text over the game is now in new letters at the screen's own size, outlined, with no boxes behind
+  it (High contrast has them). Retro, in square dots, or Smooth, the launcher's font. An arcade monitor keeps the pixel letters.
+  Overlay text is Normal, Large or Extra large.
+- **Your own side art can be a JPG, GIF or BMP**, not only a PNG: `left`, `right` or `split` in the game's side-art folder (Side art >
+  Show side art folder), of any size. A picture that is there and not shown now says why: another kind of file, another name,
+  or one for Split while it is On. With your own picture shown, nothing is said of a missing cover any more.
+- **Side art on Windows with an accent in your user name**: covers, your own pictures and the ones the launcher makes were not
+  read or not written.
 - **Developer in the launcher's Filter & Sort**: only the games by Cave, Psikyo, Toaplan, Raizing and so on, or Other for
   the makers of one game. The search finds games by their developer too.
 - **Raiden Fighters 2 and Raiden Fighters Jet**, on Raiden Fighters' board ([docs/SEIBUSPI.md](docs/SEIBUSPI.md)): with free play,
