@@ -5,6 +5,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Fixed
+
+- **Mushihimesama's ship ran off by itself for a second or two** under a finger (Android, Auto shot), as the music faded before
+  a boss and at a stage's end, and as a boss went up; in Matsuri as a boss went up, and all along in a game of two players.
+
 ## 0.16.0-beta.1
 
 Seven more versions of six games: Raiden Fighters 2, Raiden Fighters Jet and Viper Phase 1 (with its New Version) on
