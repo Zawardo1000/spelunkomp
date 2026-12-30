@@ -613,9 +613,10 @@ int main(int argc, char **argv) {
     if (lateLog) {
         fclose(lateLog);
     }
-    fprintf(stderr, "%llu frames in %.2f s (%.0f fps); pc %08X; blocks: %llu native, %llu interpreted\n", static_cast<unsigned long long>(ran), seconds,
+    const uint64_t blocks = board->cpu.nativeBlocks + board->cpu.interpretedBlocks;
+    fprintf(stderr, "%llu frames in %.2f s (%.0f fps); pc %08X; blocks: %llu native, %llu interpreted (%.4f%%)\n", static_cast<unsigned long long>(ran), seconds,
             seconds > 0 ? ran / seconds : 0.0, board->cpu.PC, static_cast<unsigned long long>(board->cpu.nativeBlocks),
-            static_cast<unsigned long long>(board->cpu.interpretedBlocks));
+            static_cast<unsigned long long>(board->cpu.interpretedBlocks), blocks ? 100.0 * board->cpu.interpretedBlocks / blocks : 0.0);
     if (!recordPath.empty()) {
         board->cpu.SaveRecording(recordPath.c_str());
     }

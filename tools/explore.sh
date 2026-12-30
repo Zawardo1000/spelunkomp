@@ -1,8 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
-# Finds the code a CV1000 game runs that its translation lacks, and translates it. The game is run on its translated
-# code in several ways side by side, each run recording the blocks the interpreter had to take (and STATIC steps of
+# Finds the code a CV1000 game, or one on an SH-2 board (Psikyo's, Kaneko's), runs that its translation lacks, and
+# translates it. The game is run on its translated code in several ways side by side, each run recording the blocks the interpreter had to take (and STATIC steps of
 # what they lead to) in work/<game>/blocks-explore-<run>.txt:
 #   attract    no one at the board: the demos, the rankings, the title, over and over
 #   test       the board's test button (S3) at boot, then made-up presses through the test menus
@@ -30,7 +30,7 @@ JOBS=${JOBS:-4}
 STATIC=${STATIC:-4}
 W=work/$GAME
 mkdir -p $W
-H=./$B/spelunk-headless
+H="./$B/spelunk-headless --cpu native"
 build() {
     cmake -S . -B $B -G Ninja -DGAME=$GAME -DCMAKE_BUILD_TYPE=Release >/dev/null
     ninja -C $B spelunk-headless >/dev/null
@@ -44,12 +44,12 @@ has out_of_harm && keep=$keep,out_of_harm
 has endless_bombs && keep=$keep,endless_bombs
 
 measure() {
-    $H --game games/$GAME/game.cfg --roms "$ROMS" --frames $FRAMES --features $keep --auto 99 2>&1 | tail -1 | sed "s/^/  long run ($keep, made-up play): /"
+    $H --game games/$GAME/game.cfg --roms "$ROMS" --frames $FRAMES --features $keep --auto 99 2>&1 | grep 'blocks: ' | sed "s/^/  long run ($keep, made-up play): /"
     case $GAME in
     mushisam) PLAY="--system 4000:5:4 --system 4100:5:0x10 --press 4300:5:0x10 --press 4400:5:0x10 --press 4500:5:0x10 --press 4700:1200:0x11" ;;
     *) PLAY="--system 4000:5:4 --system 4100:5:0x10 --press 4300:5:0x10 --press 4400:5:0x10 --press 4500:5:0x10 --press 4600:5:0x10 --press 4700:5:0x10 --press 4800:5:0x10 --press 4900:5:0x10 --press 5000:5:0x10 --press 5200:800:0x11" ;;
     esac
-    $H --game games/$GAME/game.cfg --roms "$ROMS" --frames 6000 $PLAY 2>&1 | tail -1 | sed 's/^/  the check'"'"'s run: /'
+    $H --game games/$GAME/game.cfg --roms "$ROMS" --frames 6000 $PLAY 2>&1 | grep 'blocks: ' | sed 's/^/  the check'"'"'s run: /'
 }
 if [ -n "$MEASURE" ]; then
     echo "$GAME:"
