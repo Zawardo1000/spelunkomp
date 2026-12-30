@@ -33,6 +33,7 @@ constexpr fighters::Places kPlaces{
     .score = kScoreOffset,
     .stick = kStickOffset,
     .stunned = kStunnedOffset,
+    .charge = kChargeOffset,
     .bossMusic = [](uint8_t music) { return music == kBossMusic1 || music == kBossMusic2; },
     // (some ships fly in group 11, not 2: the code just before kShipFlying picks it by the ship's kind)
     .shipGroup = [](const Board &board, uint32_t record) -> uint8_t { return board.ram[record + kShipKindOffset] == 8 ? 11 : 2; },

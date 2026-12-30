@@ -7,6 +7,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 - **Cathode shader** (Shader): Jeffrey Wilbur's slot-mask TV from [nativeshvc](https://github.com/jeff-strutb/nativeshvc). Scanlines
   widen as they brighten, colors keep their brightness, and dithered shadows turn see-through.
+- **CHARGE in the three Raiden Fighters games** (Android, Auto shot): a tap holds the shot for as long as the ship's secondary
+  weapon takes, 25 to 110 frames, no longer 1.6 to 1.9 seconds for every one; with nothing to charge the ship goes on firing.
 
 ## 0.16.1-beta.1
 

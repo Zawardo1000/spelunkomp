@@ -50,6 +50,10 @@ constexpr uint32_t kPlayer1 = 0x028B84;
 constexpr uint32_t kPlayerSize = 0x78;
 constexpr uint32_t kStateOffset = 4, kShipsOffset = 5, kBombsOffset = 6, kShipKindOffset = 7, kShipObjectOffset = 0,
                    kScoreOffset = 0x1C, kStickOffset = 0x18, kStunnedOffset = 0x4E;
+// The frames the shot has been held (a word, back to 0 as it is let go), and after it how many the ship's secondary weapon takes
+// for its special attack: from the table at 0x21CE84 by the weapon's number (+0xB, 0 to 0xF none), as it is taken; 15 fewer unless
+// the byte at 0x28927 is 1
+constexpr uint32_t kChargeOffset = 0x34;
 // The attract show's step (0 in a game; 0x21A3A6 reads the demonstration's stick while it is not)
 constexpr uint32_t kAttractStep = 0x028934;
 
