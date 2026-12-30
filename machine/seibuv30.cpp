@@ -25,6 +25,8 @@ void SeibuV30::Reset() {
     cpu.cycles = 0;
     sub.Reset();
     sub.cycles = 0;
+    cpuCode.Attach(cpu, 0, program.data(), program.size());
+    subCode.Attach(sub, 1, subProgram.data(), subProgram.size());
     frame = 0;
     pictures = 0;
     sound.Reset();

@@ -98,7 +98,7 @@ A port whose game code still drives a register-level model of the board is mostl
   - The translation keeps the bytes it was made from, and the board counts, at every write into the Z80's RAM (the
     Z80's own and the 68000's), how many of those bytes the RAM does not hold (`Z80::codeDiffers`; counted afresh at
     a reset and a loaded state). Translated code runs only while that is 0, and stops after the instruction whose
-    write made it more: another driver, or the RAM before the upload, is simply interpreted.
+    write made it more: another driver is simply interpreted.
   - It does exactly what the interpreter does, cycle for cycle, so the default needs no reference mode of its own:
     the time is looked at after every instruction (the board runs the Z80 256 cycles at a go), and translated code
     goes back to the run loop (which takes interrupts as `Z80::Step` does) after each instruction that can change
@@ -107,11 +107,91 @@ A port whose game code still drives a register-level model of the board is mostl
   - **The check** (`tools/checkz80.sh`): a run on the interpreter and one on translated code give the same hash of
     the board after every frame (with the Z80's RAM and registers) and the same sound, sample for sample. All four
     games, 7,000 frames of their recipes; DoDonPachi Dai-Ou-Jou and Ketsui also 20,000 frames of made-up play.
-    99.1-99.8% of the Z80's cycles run translated (the rest: IN/OUT, and from a place where time ran out on to the
-    next block's start).
+  - **Every instruction is a place the code can be entered at** (`--every`). The board runs the Z80 in short slices, and a slice ends
+    at any instruction: while the code could only be entered at a block's start, the interpreter went on to the next one (8.4% of
+    Battle Garegga's cycles). It makes a game's test program 2.5 to 6% larger and changes nothing in its speed. IN, OUT and the
+    block I/O are translated too, and leave for the run loop after them. Under 0.12% of the cycles are interpreted now, in all 21
+    games with a Z80 of their own set (6,000 frames of made-up play each), and each is equal to the interpreter.
+  - **The program there before the game's.** DoDonPachi II's Z80 runs the BIOS's for 5 to 13 seconds: a second set of code (`kZ80Before`),
+    made from the RAM at frame 60 where game.cfg has a `z80_driver_frame`. The one the RAM holds is the one that runs.
   - **Mazinger Z's and Air Gallet's Z80** (docs/CAVE68K.md) run the same way. Their drivers are in a ROM: 16 KB that
     are always there and the rest a 16 KB bank at a time. `tools/translatez80.sh` translates the 16 KB (`--limit
-    4000`: all the code is there, the banks hold the music), from the Z80's 64 KB as it sees them; what is in the bank
-    would be left to the interpreter. Mazinger Z 2,251 instructions in 69 routines, Air Gallet 1,547 in 39;
+    4000`: all the code is there, the banks hold the music), from the Z80's 64 KB as it sees them; code in a bank
+    would be left to the interpreter, but no game on any board was seen to run any. Mazinger Z 2,251 instructions in 69 routines, Air Gallet 1,547 in 39;
     `tools/checkz80.sh`: both equal to the interpreter over 7,000 frames of their recipes, every frame's hash and the
-    sound sample for sample, 99.6% and 99.9% of the Z80's cycles translated.
+    sound sample for sample.
+- **The 68000's last stretch before each interrupt: translated** where that is sure to change nothing (tools/m68k/recomp.py `surely`,
+  runtime/recomp68k.cpp `Tables::Sure`). An interrupt is taken after a given instruction (docs/SLOWDOWN.md), and translated code looks at
+  the time only where a block starts, so the interpreter did the 2,048 cycles before each one (8,192 on the PGM): 1 to 4% of a game.
+  - The translator notes the most time each block can take and all it reads and writes. In the stretch a block runs translated if it
+    must end before the interrupt and touches nothing but work RAM and the program: translated code reaches those without the board, so
+    nothing in it can hold the CPU or move an interrupt's line. Any other block is still the interpreter's there, and so are the last
+    few instructions.
+  - Blocks are cut to about 200 cycles for it (`--cut`), which makes the code about 2% larger.
+  - The check build (`tools/check68k.sh`) does the same blocks beside the interpreter and stops if one takes longer than was said,
+    passes the interrupt, or reaches anything but work RAM and the program.
+  - What stays interpreted is code just before an interrupt that uses the board's own memory and ports: a game that writes its picture's
+    memory all the time, or keeps asking a chip whether it is ready, has more of it.
+- **The same as the interpreter at every frame, not only at every block.** A block that runs on past a point where the board brings
+  something up to date can see it a few instructions early or late. So a board stops the CPU exactly wherever that can matter: at an
+  interrupt known in advance, at one due soon after (docs/SETA.md), and while a sound CPU may be about to raise one (docs/TOAPLAN2.md).
+  A write that can raise an interrupt while it lasts ends its block (game.cfg's `block_ends`).
+- **The V30 of Seibu's boards: translated** (tools/v30/recompv30.py and v30.py; runtime/recomp_v30.cpp, runtime/native_v30.h).
+  `tools/translatev30.sh` takes the program from the player's set, runs the game to find what only computed jumps lead to
+  (work/<id>/entries_v30.txt), and translates everything fixed jumps reach from there; the tables of a switch are read.
+  - **The clocks are the interpreter's.** An instruction's operands and its clocks (machine/v30_times.h) are constants in the
+    translated code; the queue, the bus, the flags and the ALU are the same functions the interpreter calls
+    (machine/v30_core.h). So its bytes are taken, and its reads and writes made, on the clocks they were.
+  - **It can be entered and left at every instruction.** The time is looked at after each, so Raiden's two CPUs stay in step
+    access by access, and an interrupt comes between the same two instructions. A repeated string instruction stopped part of
+    the way is gone on with as in the interpreter.
+  - It runs only for the program it was made from (a checksum), in the segment and the bank it was made for. A bank changed
+    makes it leave after that instruction.
+  - A game's hooks need no new translation: the stretch of code around one is left to the interpreter, which looks for hooks.
+  - The interpreter also has PREPARE with a level, the packed decimal strings, the bit fields, BOUND, LOCK and the coprocessor's
+    codes, and code in RAM.
+  - **The checks.** `tests/v30_native_test.sh` needs no game: every form of instruction from made-up registers, memory and
+    queues, 264,000 runs, translated beside interpreted, with the same registers, queue, clocks and accesses. `tools/checkv30.sh`
+    plays a game both ways: the same hash every frame, the same sound and the same state at the end, and the share of each CPU's
+    instructions that ran translated, which fails under 99.5%.
+  - The sound Z80 of these boards is translated by the same script, with `--every` (it can be entered at every
+    instruction: it is run in short slices).
+- **The V25 of Toaplan's boards: translated** (tools/v25/recompv25.py, runtime/native_v25.h, runtime/recomp_v25.cpp), by
+  `tools/translatev25.sh`, in the same way as the V30.
+  - **What an instruction does is written once**, in the interpreter (machine/v25_core.h). The translated code is that text made with
+    the instruction's bytes as constants. The translator only knows how long an instruction is and where it goes on to.
+  - The scrambled opcodes (V-Five, FixEight, Dogyuun) are put through the chip's table as the code is made.
+  - The program is in the RAM the 68000 fills, not in a ROM. The code carries the bytes it was made from and runs only while the RAM
+    holds just those: each write to one of them, by either CPU, is looked at.
+  - Interrupts, the timers and a register bank switch come between the same two instructions: the time is looked at after each, and
+    whatever touches the chip's registers, the interrupts' flag or the PS ends the run there.
+  - The code that was in that RAM before the game's program (a short one as the board starts, in V-Five and FixEight) is a second set,
+    made from the bytes noted as it ran.
+  - The interpreter also has LOCK, the two instructions that change the secure mode, and the trap flag's steps.
+  - **The checks.** `tests/v25_native_test.sh` needs no game: every form of instruction from made-up registers, memory, timers and
+    interrupts, 659,000 runs, translated beside interpreted. `tools/checkv25.sh` plays a game both ways, as `tools/checkv30.sh` does.
+- **The ARM7 in DoDonPachi II's IGS027A: translated** (tools/arm/recomparm.py, runtime/native_arm.h, runtime/recomp_arm.cpp), by
+  `tools/translatearm.sh`, in the same way as the V30.
+  - What an instruction does is written once, in the interpreter (machine/arm7_core.h). The translated code is that text made with
+    the instruction as a constant. The translator only knows where an instruction goes on to.
+  - The cartridge's ROM is read through a table the ARM fills as it starts. The code carries the bytes it was made from, each ROM's
+    apart, and a ROM's code runs only while it reads as those.
+  - The time is looked at after every instruction, and a branch backwards is looked at for a loop that only waits, as the interpreter
+    does (docs/PGM.md): the waits are counted alike.
+  - **The checks.** `tests/arm_native_test.sh` needs no game: every form of instruction, ARM and Thumb, from made-up registers of
+    every mode, memory and interrupt lines, translated beside interpreted. `tools/checkarm.sh` plays the game both ways, as
+    `tools/checkv30.sh` does.
+- **The V60 and the ST010 of Seta's SSV board: translated** (tools/v60/recompv60.py and v60.py, runtime/native_v60.h,
+  runtime/recomp_v60.cpp; tools/upd96050/recompdsp.py, runtime/native_dsp.h, runtime/recomp_dsp.cpp), by `tools/translatev60.sh`, in the
+  same way as the V30.
+  - The V60's tables of routines (`jsr [table[r1]]`, or an address loaded from a table a little before `jsr [r2]`) are read as far
+    as they hold places of code, and what looks like a routine's address among the constants and in any table is followed too
+    (tools/routine_guesses.py; a wrong guess only makes code that never runs). From the reset address alone that finds all of Storm Blade's
+    code that made-up play had reached and 97% of Twin Eagle II's. The rest is found by running the game (work/<id>/entries_v60.txt). The ST010's program needs only its first address.
+  - The operands' addressing modes and an instruction's length are worked out when the code is made. The values and the flags are the
+    interpreter's (third_party/v60), its two oddities with them: MULUX widens its first operand with the sign, and one way of writing
+    through an indexed pointer does not scale the index.
+  - The interpreter also has the V60's tasks, traps, I/O space, strings, bit fields, decimal and floating-point instructions.
+  - **The checks.** `tests/v60_native_test.sh` and `tests/dsp_native_test.sh` need no game: every form of the V60's instructions, 720,000
+    runs, and 390,000 of made-up ST010 code, translated beside interpreted. `tools/checkv60.sh` plays a game both ways, as
+    `tools/checkv30.sh` does.

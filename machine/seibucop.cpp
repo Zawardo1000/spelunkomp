@@ -30,6 +30,8 @@ void SeibuCop::Reset() {
     m_lines = kHeight;
     cpu.Reset();
     cpu.cycles = 0;
+    cpu.SetBank(0);
+    cpuCode.Attach(cpu, 0, program.data(), program.size());
     frame = 0;
     pictures = 0;
     unknownCommands = 0;
@@ -172,6 +174,7 @@ void SeibuCop::Written(uint32_t address, bool low, bool high) {
         if (dx) {
             m_bank.front = static_cast<uint8_t>(4 | (value >> 4 & 3));
             m_bank.program = static_cast<uint8_t>(value >> 12);
+            cpu.SetBank(m_bank.program);
         } else {
             m_bank.front = static_cast<uint8_t>(4 | value >> 14);
         }
@@ -190,6 +193,7 @@ void SeibuCop::Written(uint32_t address, bool low, bool high) {
     case 0x6CA:
         if (high && !dx) {
             m_bank.program = value >> 15; // (1: the ROM's first 128 KB at 20000)
+            cpu.SetBank(m_bank.program);
         }
         break;
     case 0x6CC:
@@ -290,6 +294,7 @@ void SeibuCop::Serialize(Archive &ar) {
         m_shown.resize(0x1000);
         m_layers.resize(0x2800);
         m_colours.resize(0x1000);
+        cpu.SetBank(m_bank.program);
     }
 }
 

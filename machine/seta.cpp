@@ -290,6 +290,9 @@ void Seta::WriteTimer(unsigned reg, uint8_t value) {
     m_timer.count = count ? count : 0x10000;
     if (!running) { // (running, the new count is taken as the old one ends)
         m_timer.riseAt = (cpu.WriteTime() / kCountCycles + 1 + m_timer.count) * kCountCycles;
+        if (!sideRun) {
+            cpu.StopAt(m_timer.riseAt); // (its interrupt there, though this run was to go on past it)
+        }
     }
 }
 
@@ -321,7 +324,7 @@ void Seta::TimerRose() {
 void Seta::RunTo(uint64_t until, bool exact) {
     while (cpu.cycles < until || m_timer.riseAt <= until) {
         const uint64_t to = std::min(until, m_timer.riseAt);
-        cpu.Run(to, mode, exact || to == m_timer.riseAt);
+        cpu.Run(to, mode, exact || m_timer.riseAt <= to + cpu.exactTail); // (nor past an interrupt soon after this run)
         while (m_timer.riseAt <= cpu.cycles) {
             TimerRose();
         }

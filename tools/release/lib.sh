@@ -312,6 +312,8 @@ add_notices() {
     cp "$DEPS/SDL3-$SDL_VERSION/LICENSE.txt" "$1/licenses/SDL3.txt"
     cp "$2/_deps/imgui-src/LICENSE.txt" "$1/licenses/DearImGui.txt"
     cp "$(find "$2/_deps/inter-src" -iname 'LICENSE*' | head -1)" "$1/licenses/Inter-OFL.txt"
+    cp "$ROOT/recomp-common/Jersey10-OFL.txt" "$1/licenses/Jersey10-OFL.txt"
+    cp "$ROOT/third_party/Anybody-OFL.txt" "$1/licenses/Anybody-OFL.txt"
     cp "$ROOT/recomp-common/launcher/flags-LICENSE.txt" "$1/licenses/flag-icons-MIT.txt"
     if [ "${NO_GAME_CODE:-}" = 1 ]; then
         # (what tells a CI build from a release: check_archive.sh)

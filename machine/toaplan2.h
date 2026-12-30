@@ -236,6 +236,14 @@ private:
     void BatriderCopyText(bool tiles);
     static uint32_t BatriderWait(const void *board, uint32_t address, uint64_t cycles, bool write);
     void TakeSoundIrq();
+    uint8_t SoundAnswer(int which);
+    // (the Z80 raises its interrupt within 900 cycles of a command, and Bakraid's within 30,000 of the first after power on:
+    // until this, the 68000 stops where the interpreter would at each of the Z80's steps, not at a block's end, so that both
+    // take it at the same instruction. The check build stops if one comes later)
+    static constexpr uint64_t SoundIrqWindow(uint64_t at) {
+        return at < 16'000'000 ? 65536 : 4096;
+    }
+    uint64_t m_soundIrqBy = 0;
     void InterruptAck(unsigned level) override;
     // (Batsugun's board: the 68000's RESET holds the V25 in reset, as the line its 20001D lets go)
     void ResetInstruction() override {

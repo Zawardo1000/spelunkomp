@@ -161,7 +161,10 @@ namespace {
     // picture, the frame after (kViewShift, before the ship's own step). So the ship's place, as 1:1 takes it, is the
     // one that move leaves it at; and while the finger holds the ship, the view still moving, the ship is kept where the
     // finger has it on the screen (beforeFrame, HoldShip), as a ship the stick steers is when the stick is held. The
-    // place is the middle of its box (HitBoxes), half a pixel on from the record's
+    // place is the middle of its box (HitBoxes), half a pixel on from the record's. The game keeps whole pixels: what the
+    // finger asked for past them is kept here (along, then across) and given with the place, or a slow finger's way would
+    // be lost each frame (only told, never put: no part of shipKept)
+    float g_part[2] = {0, 0};
     void PutWord(Board &board, uint32_t address, int value) {
         const size_t mask = board.ram.size() - 1;
         board.ram[address & mask] = static_cast<uint8_t>(value >> 8);
@@ -179,14 +182,14 @@ namespace {
         if (!Steered(board)) {
             return false;
         }
-        x = static_cast<float>(Signed(board, kShip1 + kShipX)) + 0.5f;
-        y = static_cast<float>(Signed(board, kShip1 + kShipY) + Signed(board, kViewShift)) + 0.5f;
+        x = static_cast<float>(Signed(board, kShip1 + kShipX)) + 0.5f + g_part[0];
+        y = static_cast<float>(Signed(board, kShip1 + kShipY) + Signed(board, kViewShift)) + 0.5f + g_part[1];
         return true;
     }
     // 1:1 asks each frame where the ship is to be after it (put false), then, unless it is there, puts it a step short
-    // of there, the stick pushed toward it (put true): the way pushed is the way from the one to the other. The ship is
-    // put where its own step, as the stick pushed takes it (its fraction kept by the game), and the view's move leave it
-    // at the place asked for first. The place asked for is kept, and the frame it was asked in, for HoldShip
+    // of there, the stick pushed toward it (put true): the way pushed is the way from the one's pixel to the other's. The
+    // ship is put where its own step, as the stick pushed takes it (its fraction kept by the game), and the view's move
+    // leave it at the place asked for first. The place asked for is kept, and the frame it was asked in, for HoldShip
     int g_to[2];
     bool g_asked = false;
     uint64_t g_askedIn = 0;
@@ -196,21 +199,23 @@ namespace {
             g_asked = false;
             return false;
         }
-        const int alongTo = std::clamp(static_cast<int>(std::lround(x - 0.5f)), kAlongEdges[0], kAlongEdges[1]);
-        const int acrossTo = std::clamp(static_cast<int>(std::lround(y - 0.5f)), kAcrossEdges[0], kAcrossEdges[1]);
         if (!put) {
-            x = static_cast<float>(alongTo) + 0.5f;
-            y = static_cast<float>(acrossTo) + 0.5f;
-            g_to[0] = alongTo;
-            g_to[1] = acrossTo;
+            x = std::clamp(x, static_cast<float>(kAlongEdges[0]) + 0.5f, static_cast<float>(kAlongEdges[1]) + 0.5f);
+            y = std::clamp(y, static_cast<float>(kAcrossEdges[0]) + 0.5f, static_cast<float>(kAcrossEdges[1]) + 0.5f);
+            g_to[0] = static_cast<int>(std::lround(x - 0.5f));
+            g_to[1] = static_cast<int>(std::lround(y - 0.5f));
+            g_part[0] = x - 0.5f - static_cast<float>(g_to[0]);
+            g_part[1] = y - 0.5f - static_cast<float>(g_to[1]);
             g_asked = true;
             g_askedIn = board.frame;
             return true;
         }
-        const int to[2] = {g_asked ? g_to[0] : alongTo, g_asked ? g_to[1] : acrossTo};
+        const int along = static_cast<int>(std::lround(x - 0.5f)), across = static_cast<int>(std::lround(y - 0.5f));
+        const int to[2] = {g_asked ? g_to[0] : std::clamp(along, kAlongEdges[0], kAlongEdges[1]),
+                           g_asked ? g_to[1] : std::clamp(across, kAcrossEdges[0], kAcrossEdges[1])};
         g_asked = false;
-        const auto way = [](float d) { return d > 1 / 16.0f ? 1 : d < -1 / 16.0f ? -1 : 0; };
-        const int alongWay = way(static_cast<float>(to[0]) + 0.5f - x), acrossWay = way(static_cast<float>(to[1]) + 0.5f - y);
+        const auto way = [](int d) { return (d > 0) - (d < 0); };
+        const int alongWay = way(to[0] - along), acrossWay = way(to[1] - across);
         // (the ship's own steps: the edges are not reached from the places put, the place asked for being within them)
         const auto step = [&board](int way, int fraction, int speed) {
             return way ? (Signed(board, kShip1 + fraction) + way * Word(board, kShip1 + speed)) / 256 : 0;

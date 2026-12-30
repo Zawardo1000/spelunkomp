@@ -44,6 +44,8 @@ public:
     // A picture laid over the screen by the next present and each after it (32 bits a pixel, red in the low byte, its
     // alpha as how much of it shows), over the same rectangle; none: no picture
     void SetOverlay(const uint32_t *pixels, int width, int height);
+    // The words over that, in letters of the screen's own size (port/hud.h: Letters), shown wherever the overlay is
+    void SetLetters(const uint32_t *pixels, int width, int height);
     // A picture laid over the whole window by each present after this (the touch controls: port/touch.h), stretched
     // to it, over the picture and its overlay; as SetOverlay's pixels. None: none. `sharp`: its pixels drawn as
     // squares (the gadgets, port/gadgets.h: a whole fraction of the window's size), not smoothed
@@ -184,9 +186,9 @@ private:
     std::vector<uint8_t> m_sink; // (MapUpload's, with no GPU to give memory)
     uint32_t m_uploadAt = 0; // (the upload buffer's next free byte this frame; past its end: cycled at the next map)
     void EndFrame(SDL_GPUCommandBuffer *cmd);
-    SDL_GPUTexture *m_picture = nullptr, *m_overlay = nullptr, *m_layer = nullptr;
-    int m_pictureW = 0, m_pictureH = 0, m_overlayW = 0, m_overlayH = 0, m_layerW = 0, m_layerH = 0;
-    bool m_overlayOn = false, m_layerOn = false, m_layerSharp = false;
+    SDL_GPUTexture *m_picture = nullptr, *m_overlay = nullptr, *m_letters = nullptr, *m_layer = nullptr;
+    int m_pictureW = 0, m_pictureH = 0, m_overlayW = 0, m_overlayH = 0, m_lettersW = 0, m_lettersH = 0, m_layerW = 0, m_layerH = 0;
+    bool m_overlayOn = false, m_lettersOn = false, m_layerOn = false, m_layerSharp = false;
     SDL_GPUSampler *m_linear = nullptr; // (the window's layer, stretched smoothly)
     // The backdrop (SetBackdrop): its textures (the picture's quarter, an eighth, and two a sixteenth for the blur), the
     // shader and pipeline, and what the window's pass draws from them
