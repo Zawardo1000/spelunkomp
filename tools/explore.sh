@@ -1,8 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
-# Finds the code a CV1000 game runs that its translation lacks, and translates it. The game is run on its translated
-# code in several ways side by side, each run recording the blocks the interpreter had to take (and STATIC steps of
+# Finds the code a CV1000 game, or one on an SH-2 board (Psikyo's, Kaneko's), runs that its translation lacks, and
+# translates it. The game is run on its translated code in several ways side by side, each run recording the blocks the interpreter had to take (and STATIC steps of
 # what they lead to) in work/<game>/blocks-explore-<run>.txt:
 #   attract    no one at the board: the demos, the rankings, the title, over and over
 #   test       the board's test button (S3) at boot, then made-up presses through the test menus
@@ -30,7 +30,7 @@ JOBS=${JOBS:-4}
 STATIC=${STATIC:-4}
 W=work/$GAME
 mkdir -p $W
-H=./$B/spelunk-headless
+H="./$B/spelunk-headless --cpu native"
 build() {
     cmake -S . -B $B -G Ninja -DGAME=$GAME -DCMAKE_BUILD_TYPE=Release >/dev/null
     ninja -C $B spelunk-headless >/dev/null
