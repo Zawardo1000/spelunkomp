@@ -85,6 +85,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   needs `tools/translatearm.sh` for it.
 - **Storm Blade and Twin Eagle II run translated code**: the V60's program and the ST010's, at the same speed of the board as before
   and with about half the work for your computer. A build from source needs `tools/translatev60.sh` for them.
+- **Toaplan's second board is drawn by the graphics chip**, as most other boards are: Battle Garegga, Armed Police Batrider, Battle
+  Bakraid, Batsugun and the board's other games. The picture is the same, pixel for pixel.
 - **Touch controls: no ring about the finger the ship follows** any more. It was under the finger, and with it gone the
   controls' picture is no longer made again, and given to the graphics chip, each frame the finger moves.
 
