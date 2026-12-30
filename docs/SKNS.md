@@ -35,7 +35,8 @@ The memory map, HIT chip, video layers and RLE sprite engine follow MAME's `supr
 | Sengeki Striker (`sengekis`, 1997) | `sengekis` + `skns` | Asia (`A`) | credits 0x060B186B |
 
 Both play from boot through their stages with YMZ280B sound on the interpreter and on translated code
-(`tools/check.sh` and `TIMING=1 tools/check.sh`: 3,000 frames, translated == interpreted and repeatable).
+(`tools/check.sh` and `TIMING=1 tools/check.sh`: 6,000 frames, translated == interpreted and repeatable),
+with under one block in a million left to the interpreter ([NATIVE.md](NATIVE.md)).
 
 ## The board's slowdown
 

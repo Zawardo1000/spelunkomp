@@ -87,6 +87,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
   and with about half the work for your computer. A build from source needs `tools/translatev60.sh` for them.
 - **The Raiden Fighters games and Viper Phase 1 run translated code**: the 386's program and the sound Z80's, at the same speed of the
   board as before and with about half the work for your computer. A build from source needs `tools/translatei386.sh` for them.
+- **The Psikyo and Kaneko games on SH-2 boards, and four CV1000 versions, run translated code in every stage**: Strikers 1945 II
+  and III, Dragon Blaze, Gunbird 2, Sol Divide, Space Bomber, Cyvern, Sengeki Striker, DoDonPachi Dai-Fukkatsu 1.0, Futari 1.0 and
+  the 2007 Black Label, and Mushihimesama Matsuri 1.5. Code that had not been met while they were
+  translated was interpreted. Nothing plays differently. A build from source needs `tools/explore.sh` for them, and
+  `tools/check_gen.sh` now names a game whose translation is too old to keep the board's speed.
 - **Toaplan's second board is drawn by the graphics chip**, as most other boards are: Battle Garegga, Armed Police Batrider, Battle
   Bakraid, Batsugun and the board's other games. The picture is the same, pixel for pixel.
 - **Touch controls: no ring about the finger the ship follows** any more. It was under the finger, and with it gone the

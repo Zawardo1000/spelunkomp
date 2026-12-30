@@ -72,7 +72,9 @@ int main(int argc, char **argv) {
     std::string configPath, romFolder = "rom", cpuMode = "interpreter", hashLog, wavPath, entriesPath;
     unsigned recordStatic = 0;
     uint64_t frames = 600;
-    bool rawShots = false, timingOn = false, boxesShown = false;
+    bool rawShots = false, timingOn = false, boxesShown = false, autoPlay = false;
+    uint64_t autoSeed = 0, autoFrom = 400;
+    int autoPlayers = 1;
     std::string featureList;
     std::map<uint64_t, std::string> shots, dumps;
     std::vector<Held> held;
@@ -137,6 +139,17 @@ int main(int argc, char **argv) {
                 poke.bytes = static_cast<uint32_t>(strtoul(end + 1, nullptr, 0));
             }
             pokes.push_back(poke);
+        } else if (a == "--auto") {
+            // SEED[:FROM[:PLAYERS]]: made-up play from frame FROM on, as port/headless.cpp's
+            const std::string v = next();
+            autoPlay = true;
+            autoSeed = strtoull(v.c_str(), nullptr, 0);
+            if (const size_t colon = v.find(':'); colon != std::string::npos) {
+                autoFrom = strtoull(v.c_str() + colon + 1, nullptr, 0);
+                if (const size_t again = v.find(':', colon + 1); again != std::string::npos) {
+                    autoPlayers = atoi(v.c_str() + again + 1) == 2 ? 2 : 1;
+                }
+            }
         } else if (a == "--press" || a == "--system") {
             const std::string v = next();
             unsigned long long from = 0, count = 1;
@@ -182,6 +195,13 @@ int main(int argc, char **argv) {
             cpu.watching = true;
         }
     }
+    if (featureList == "list") {
+        // (each feature's name and how many values it has: tools/explore.sh reads it)
+        for (const recomp::FeatureInfo &info : AllFeatures()) {
+            printf("%s %zu\n", info.name.c_str(), info.choices.empty() ? size_t{2} : info.choices.size());
+        }
+        return 0;
+    }
     const bool withGame = !featureList.empty() || boxesShown;
     std::vector<int> features;
     if (withGame) {
@@ -215,11 +235,38 @@ int main(int argc, char **argv) {
     const uint64_t lateFrom = getenv("SPELUNK_LATE_FROM") ? strtoull(getenv("SPELUNK_LATE_FROM"), nullptr, 0) : 0;
     const bool lateLog = getenv("SPELUNK_LATE_LOG") != nullptr;
     uint64_t late = 0;
+    uint64_t random = autoSeed * 0x9E3779B97F4A7C15ull + 0x1234567;
+    uint32_t autoStick = 0, autoLeft = 0;
     for (uint64_t f = 0; f < frames; f++) {
         board->inputs[0] = board->inputs[1] = board->system = 0;
         for (const Held &h : held) {
             if (f >= h.from && f < h.from + h.count) {
                 (h.player < 0 ? board->system : board->inputs[h.player]) |= h.bits;
+            }
+        }
+        if (autoPlay && f >= autoFrom) {
+            // (a coin and a start now and then; the stick held a while each way; the shot mostly held, a bomb seldom)
+            auto roll = [&]() {
+                random ^= random << 13;
+                random ^= random >> 7;
+                random ^= random << 17;
+                return random;
+            };
+            if (autoLeft-- == 0) {
+                static constexpr uint32_t kWays[] = {0, kInUp, kInDown, kInLeft, kInRight, kInUp | kInLeft, kInUp | kInRight, kInDown | kInLeft, kInDown | kInRight};
+                autoStick = kWays[roll() % 9];
+                autoLeft = 5 + roll() % 40;
+            }
+            board->inputs[0] |= autoStick | (roll() % 8 ? kInButton1 : 0) | (roll() % 600 == 0 ? kInButton2 : 0) | (roll() % 5 == 0 ? kInButton3 : 0);
+            const uint64_t phase = (f - autoFrom) % 240;
+            board->system |= phase < 6 ? kSysCoin1 : 0;
+            board->system |= phase >= 30 && phase < 34 ? kSysStart1 : 0;
+            if (autoPlayers == 2) {
+                // (the second player: the first's stick turned about, its own buttons)
+                const uint32_t stick = ((autoStick & (kInUp | kInLeft)) << 1) | ((autoStick & (kInDown | kInRight)) >> 1);
+                board->inputs[1] |= stick | (roll() % 8 ? kInButton1 : 0) | (roll() % 600 == 0 ? kInButton2 : 0);
+                board->system |= phase >= 60 && phase < 66 ? kSysCoin2 : 0;
+                board->system |= phase >= 90 && phase < 94 ? kSysStart2 : 0;
             }
         }
         for (const Poke &p : pokes) {
@@ -314,7 +361,9 @@ int main(int argc, char **argv) {
     if (!entriesPath.empty()) {
         cpu.SaveRecording(entriesPath.c_str());
     }
-    fprintf(stderr, "ran %llu frames, %llu late, pc %08X\n", static_cast<unsigned long long>(frames),
-            static_cast<unsigned long long>(late), cpu.PC);
+    const uint64_t blocks = cpu.nativeBlocks + cpu.interpretedBlocks;
+    fprintf(stderr, "ran %llu frames, %llu late, pc %08X; blocks: %llu native, %llu interpreted (%.4f%%)\n", static_cast<unsigned long long>(frames),
+            static_cast<unsigned long long>(late), cpu.PC, static_cast<unsigned long long>(cpu.nativeBlocks),
+            static_cast<unsigned long long>(cpu.interpretedBlocks), blocks ? 100.0 * cpu.interpretedBlocks / blocks : 0.0);
     return 0;
 }

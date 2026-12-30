@@ -54,7 +54,14 @@ for game in $GAMES; do
         [ -f "$WORK/$game/gen/native_table.cpp" ] && [ -f "$WORK/$game/gen/z80_table.cpp" ] && [ -f "$WORK/$game/gen/arm_table.cpp" ] || missing="$missing $game"
         continue
     fi
-    ls "$WORK/$game/gen/"*.cpp > /dev/null 2>&1 || missing="$missing $game"
+    ls "$WORK/$game/gen/"*.cpp > /dev/null 2>&1 || { missing="$missing $game"; continue; }
+    # (a CV1000 or SH-2 game's without the board's timing as it is now, made before 2026-12-22: with the slowdown on, as it is
+    # by default, the oldest do not keep the board's time. tools/translate.sh ROMS 0 makes it again from its recordings)
+    if ! grep -q "^hardware *=" "$ROOT/games/$game/game.cfg"; then
+        grep -q TimingSite "$WORK/$game/gen/blocks_000.cpp" 2> /dev/null || missing="$missing $game"
+    elif grep -Eq "^hardware *= *(psikyosh|skns)" "$ROOT/games/$game/game.cfg"; then
+        grep -q "c\.timing" "$WORK/$game/gen/blocks_000.cpp" 2> /dev/null || missing="$missing $game"
+    fi
 done
 if [ "$missing_only" = 1 ]; then
     [ -z "$missing" ] || echo $missing
