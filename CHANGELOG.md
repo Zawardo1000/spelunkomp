@@ -76,6 +76,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   needs `tools/translatearm.sh` for it.
 - **Storm Blade and Twin Eagle II run translated code**: the V60's program and the ST010's, at the same speed of the board as before
   and with about half the work for your computer. A build from source needs `tools/translatev60.sh` for them.
+- **The Raiden Fighters games and Viper Phase 1 run translated code**: the 386's program and the sound Z80's, at the same speed of the
+  board as before and with about half the work for your computer. A build from source needs `tools/translatei386.sh` for them.
 
 ### Fixed
 

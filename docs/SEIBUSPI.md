@@ -185,4 +185,5 @@ Not every stage and boss was run, and Viper Phase 1's first version was not meas
     ... --layers-off 1f --sprite-sheet FILE:0:20   (a layer left out, a sheet of the sprite tiles)
 
 `--layers-off` takes the layer enable register's bits (1 back, 2 middle, 4 fore, 8 text, 0x10 sprites).
-Headless speed, interpreted, on a MacBook Air: 460 to 510 frames a second in attract and play (the board's 54).
+Headless speed on a MacBook Air: 460 to 510 frames a second interpreted in attract and play (the board's 54); translated, about twice
+the interpreter's in the same runs.

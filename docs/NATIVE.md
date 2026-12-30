@@ -205,3 +205,7 @@ A port whose game code still drives a register-level model of the board is mostl
   - The sound Z80's program is what the 386 sends it, and is translated by the same script.
   - **The checks.** `tests/i386_native_test.sh` needs no game: every form of instruction, translated beside interpreted.
     `tools/checki386.sh` plays a game both ways, as `tools/checkv30.sh` does.
+  - Raiden Fighters, Raiden Fighters 2, Raiden Fighters Jet and both versions of Viper Phase 1 (2026-12-29): 99.97% or more of the 386's
+    instructions translated, in attract, in 30,000 frames of made-up play and from three later stages each, and each run equal to the
+    interpreter: every frame, the sound, and the state at the end. The three Raiden Fighters games also run a routine from work RAM
+    (36F80, 100 bytes), which is translated too.
