@@ -32,6 +32,13 @@ The build defines `SPELUNK_CAVE68K` (what every 68000 board here shares), `SPELU
 
 The PIC is not run: what it answers is written out, as MAME has it.
 
+## The test menu
+
+The games look for the test switch once, after the RAM check at power-on, and it is a DIP switch: SW2's eighth (bit 7 of
+C00005; Samurai Aces at 06B984, Gunbird at 015DFA). The JAMMA edge's test line is not what opens it. So F2 and the menu's Test
+menu start the board again with that switch on for five seconds, and Reset game leaves. The menu has only checks (monitor,
+I/O, sound): the settings are the DIP switches, on the launcher (the game's page, Board).
+
 ## Is it the board's speed?
 
 Not measured. The 68EC020's times are the MC68020 User's Manual's cache-case tables: every instruction is taken to be in

@@ -22,6 +22,7 @@ namespace {
     // instruction there is inside a translated block
     struct Tables {
         std::vector<NativeFn> fn;
+        std::vector<const NativeEntry *> entry;
         std::vector<uint8_t> covered;
         uint32_t limit = 0; // addresses below this are in the tables
         Tables() {
@@ -33,8 +34,10 @@ namespace {
             }
             fn.assign(limit / 2 + 1, nullptr);
             covered.assign(limit / 2 + 1, 0);
+            entry.assign(limit / 2 + 1, nullptr);
             for (size_t n = 0; n < kNativeCode.entryCount; n++) {
                 fn[kNativeCode.entries[n].address / 2] = kNativeCode.entries[n].fn;
+                entry[kNativeCode.entries[n].address / 2] = &kNativeCode.entries[n];
             }
             for (size_t n = 0; n < kNativeCode.rangeCount; n++) {
                 for (uint32_t at = kNativeCode.ranges[n].start; at < kNativeCode.ranges[n].end; at += 2) {
@@ -44,6 +47,30 @@ namespace {
         }
         NativeFn At(uint32_t pc) const {
             return (pc < limit && !(pc & 1)) ? fn[pc / 2] : nullptr;
+        }
+        // The block at the CPU's place, if it is sure to end before `until`: it takes less time than is left, and all it reads
+        // and writes is work RAM and (reads) the program, which translated code reaches without the board: nothing there
+        // holds the CPU or moves an interrupt's line
+        const NativeEntry *Sure(const M68K &c, uint64_t until) const {
+            const NativeEntry *e = c.pc < limit && !(c.pc & 1) ? entry[c.pc / 2] : nullptr;
+            if (!e || !e->sure.most || c.cycles + e->sure.most * (1 + c.busWait) >= until) {
+                return nullptr;
+            }
+            const auto &sure = e->sure;
+            auto held = [&](uint32_t low, uint32_t high, bool program) {
+                return (low >= c.ramBase && high <= c.ramBase + c.ramSize) || (program && high <= c.romSize);
+            };
+            if ((sure.writeHigh && !held(sure.writeLow, sure.writeHigh, false)) || (sure.readHigh && !held(sure.readLow, sure.readHigh, true))) {
+                return nullptr;
+            }
+            for (unsigned n = 0, left = sure.reads | sure.writes | sure.far; left; n++, left >>= 1) {
+                const uint32_t at = c.a[n] & 0xFFFFFF, more = (sure.far >> n & 1) ? 0x8000 + 128 : 0;
+                const uint32_t below = (n == 7 ? sure.stackBelow : sure.below) + more, above = (n == 7 ? sure.stackAbove : sure.above) + more;
+                if ((left & 1) && (at < below || !held(at - below, at + above, !(sure.writes >> n & 1)))) {
+                    return nullptr;
+                }
+            }
+            return e;
         }
         // Inside a block, not at its start: time is not looked at here
         bool Inside(uint32_t pc) const {
@@ -189,6 +216,7 @@ namespace native {
 void M68K::Run(uint64_t until, Mode mode, bool exact) {
     const Tables &tables = GetTables();
     budget = until;
+    m_stopAt = ~uint64_t{0};
     // (the interpreter stops by anywhere: a development trace may hook what it likes there)
     if (!g_hooksChecked && mode == Mode::Native) {
         CheckHooks();
@@ -204,6 +232,10 @@ void M68K::Run(uint64_t until, Mode mode, bool exact) {
         if (TakeInterrupt()) {
             cycles += InterruptTime();
             Record(pc);
+        }
+        if (m_stopAt < until) {
+            until = m_stopAt;
+            exact = true;
         }
         budget = until;
         if (cycles >= until) {
@@ -227,6 +259,17 @@ void M68K::Run(uint64_t until, Mode mode, bool exact) {
                 }
                 fn(*this);  // (which stops by at hooks itself)
                 Record(pc); // (where translated code came out, if no block starts there)
+                m_lastTail = 4;
+                continue;
+            }
+        }
+        // (but for a block that is sure to end before `until`: translated code there too)
+        if (mode == Mode::Native && single && !InterruptWaiting()) {
+            if (const NativeEntry *e = tables.Sure(*this, until)) {
+                budget = cycles + 1; // (this block alone, and no call out of it)
+                depth = native::kMaxDepth;
+                e->fn(*this);
+                Record(pc);
                 m_lastTail = 4;
                 continue;
             }
@@ -289,6 +332,15 @@ namespace {
     bool g_sideUnsure = false;
     uint64_t g_blocksUnsure = 0;
     uint64_t g_blocksChecked = 0;
+    uint64_t g_sureBlocks = 0; // (of them, those in the last stretch before an interrupt)
+    bool g_sureRun = false;    // (one of those runs: all it reads and writes must be work RAM or, read, the program)
+    void HeldToRam(const M68K &c, uint32_t address, unsigned size, bool write) {
+        const uint32_t end = address + M68K::kBytes[size];
+        if (g_sureRun && !(address >= c.ramBase && end <= c.ramBase + c.ramSize) && (write || end > c.romSize)) {
+            fprintf(stderr, "a block sure to stay in work RAM just before an interrupt %s %06X, near %06X\n", write ? "wrote" : "read", address, c.pc);
+            _Exit(3);
+        }
+    }
     // (--json: every block that differed, and whether the check keeps going after one)
     std::vector<CheckMismatch> g_mismatches;
     bool g_checkContinue = false;
@@ -333,6 +385,7 @@ namespace {
 namespace native {
     uint32_t CheckRead(M68K &c, uint32_t address, unsigned size) {
         address &= size == 0 ? 0xFFFFFF : kWordMask;
+        HeldToRam(c, address, size, false);
         const uint32_t value = RawRead(c, address, size);
         if (c.bus.sideReadUnsure) {
             c.bus.sideReadUnsure = false;
@@ -351,6 +404,7 @@ namespace native {
     }
     void CheckWrite(M68K &c, uint32_t address, unsigned size, uint32_t value) {
         address &= size == 0 ? 0xFFFFFF : kWordMask;
+        HeldToRam(c, address, size, true);
         if (kOddWords && size && (address & 1)) { // (a byte at a time, as the interpreter)
             for (uint32_t i = 0; i < M68K::kBytes[size]; i++) {
                 CheckWrite(c, address + i, 0, value >> ((M68K::kBytes[size] - 1 - i) * 8));
@@ -447,6 +501,10 @@ void M68K::RunChecked(uint64_t until, bool exact) {
         if (TakeInterrupt()) {
             cycles += InterruptTime();
         }
+        if (m_stopAt < until) {
+            until = m_stopAt;
+            exact = true;
+        }
         budget = until; // (a line raised by the last block's writes has been looked at)
         if (cycles >= until) {
             return;
@@ -460,7 +518,10 @@ void M68K::RunChecked(uint64_t until, bool exact) {
             m_lastTail = 4;
             continue;
         }
-        const NativeFn fn = single ? nullptr : tables.At(pc);
+        // (the last stretch: a block Run would do translated there must end in the time it was said to take, before `until`,
+        // with no interrupt come up in it. Its translation is compared where the block runs elsewhere, as here)
+        const NativeEntry *sure = single && !InterruptWaiting() ? tables.Sure(*this, until) : nullptr;
+        const NativeFn fn = sure ? sure->fn : single ? nullptr : tables.At(pc);
         Regs before = save(), native;
         if (fn) {
             // The translated block on the side: its writes go to a list, nothing else changes
@@ -470,8 +531,10 @@ void M68K::RunChecked(uint64_t until, bool exact) {
             bus.sideRun = true;
             bus.sideRuns++;
             check::side = true;
+            g_sureRun = sure != nullptr;
             fn(*this);
             check::side = false;
+            g_sureRun = false;
             bus.sideRun = false;
             native = save();
             load(before);
@@ -483,8 +546,21 @@ void M68K::RunChecked(uint64_t until, bool exact) {
             m_cycles = 0;
             ExecuteOne();
             cycles += m_cycles;
-        } while (!single && !stopped && !Returned() && tables.Inside(pc));
-        if (!single) {
+        } while ((!single || sure) && !stopped && !Returned() && tables.Inside(pc));
+        if (sure) {
+            if (!g_sureBlocks++) {
+                atexit([] {
+                    fprintf(stderr, "%llu blocks just before an interrupt, all ended in time\n", static_cast<unsigned long long>(g_sureBlocks));
+                });
+            }
+            if (cycles >= until || cycles - before.cycles > sure->sure.most * (1 + busWait) || InterruptWaiting() || boardHeld != heldBefore) {
+                fprintf(stderr, "block %06X was sure to end before an interrupt, and did not: %llu cycles (%u at most), %lld to the interrupt\n",
+                        before.pc, static_cast<unsigned long long>(cycles - before.cycles), sure->sure.most,
+                        static_cast<long long>(until - before.cycles));
+                _Exit(3);
+            }
+        }
+        if (!single || sure) {
             m_lastTail = 4;
         }
         check::noting = false;

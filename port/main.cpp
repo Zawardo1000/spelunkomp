@@ -98,6 +98,10 @@
 #include "hw_psikyo.h"
 #elif defined(SPELUNK_TAITOF2)
 #include "hw_taitof2.h"
+#elif defined(SPELUNK_SETA)
+#include "hw_seta.h"
+#elif defined(SPELUNK_LINDA)
+#include "hw_linda.h"
 #elif defined(SPELUNK_CAVE68K)
 #include "hw_cave68k.h"
 #define SPELUNK_VOICE_VOLUMES
@@ -191,7 +195,7 @@ int MenuRank(const std::string &name) {
     static const char *const kOrder[] = {
         "free_play", "slowdown", "run_ahead", "early_frame", "one_frame_less",                      // Game
         "autofire_1", "autofire_2", "autofire_3", "autofire_4", "autofire_5", "autofire_6",
-        "shader", "aspect", "scaling", "display_vsync", "black_frame_insertion", "overlay_opacity", "overlay_text", "fps_counter", "input_lag", // Display
+        "shader", "aspect", "scaling", "display_vsync", "black_frame_insertion", "overlay_opacity", "overlay_text", "overlay_font", "fps_counter", "input_lag", // Display
         "sound_filter",                                                                              // Sound
         "start_stage", "to_boss", "out_of_harm", "endless_ships", "endless_bombs", "practice_point", "rewind", "rewind_countdown", "fast_forward",
         "input_display", "speed_readout", "readouts", "hit_boxes",                                   // Training
@@ -432,6 +436,14 @@ struct ShipAsks {
 
 // What the frontend reads the host's devices into, when the game asks
 struct Controls {
+#if defined(SPELUNK_PSIKYO) || defined(SPELUNK_SETA) || defined(SPELUNK_LINDA)
+    // (Psikyo's 68EC020 boards, Seta's 68000 one and Face's LINDA: the test switch is a DIP switch the games
+    // look at only as they start, so a press of it starts the board again with it held)
+    static constexpr bool kTestAtPowerOn = true;
+#else
+    static constexpr bool kTestAtPowerOn = false;
+#endif
+    bool testAsked = false; // (kTestAtPowerOn: pressed, for the loop to start the board again)
     Board *board = nullptr;
     const port::BoundTable *table = nullptr;
     const recomp::Bindings *bindings = nullptr;
@@ -445,6 +457,13 @@ struct Controls {
     // the way can start the count again: at 240 frames Deathsmiles MegaBlack Label could still miss it. With 300 every
     // game's test menu opens, and stays open while the switch is still held)
     static constexpr int kTestPressFrames = 300;
+    // (kTestAtPowerOn: held until the game has looked, however long its start-up takes. Mad Shark looks after its RAM check,
+    // some time past the 300th frame, Nostradamus past its 850th; the menu stays once let go)
+#ifdef SPELUNK_PSIKYO
+    static constexpr int kTestStartFrames = kTestPressFrames;
+#else
+    static constexpr int kTestStartFrames = 1200;
+#endif
     bool nineService = true; // (9 is the service switch too, unless a control has been given it)
     uint32_t scripted[2] = {0, 0}, scriptedSystem = 0; // (checks: --press and --system)
     uint64_t reads = 0;
@@ -578,7 +597,11 @@ struct Controls {
         }
         const bool test = keys[SDL_SCANCODE_F2];
         if (test && !testHeld) {
-            testFrames = kTestPressFrames;
+            if (kTestAtPowerOn) {
+                testAsked = true;
+            } else {
+                testFrames = kTestPressFrames;
+            }
         }
         testHeld = test;
         if (test || testFrames > 0) {
@@ -1606,7 +1629,8 @@ int main(int argc, char **argv) {
     // game's folder; made, where there are none for game.cfg's moments yet, by this program run again unseen
     port::SideArt sideArt;
     SDL_Process *sideArtMaking = nullptr;
-    bool sideArtTried = false, sideArtNoCover = false; // (looked for; said that the game has no cover)
+    bool sideArtTried = false, sideArtSay = false; // (looked for; to be said why nothing, or not the player's, is shown)
+    int sideArtAsked = -1; // (Cover and Split as they were when that was last looked at)
     std::filesystem::file_time_type sideArtListed{}; // (side-art.txt as last read while they are made)
     const std::string sideArtFolder = (savesFolder.empty() ? std::string(".") : savesFolder) + "/side-art";
     const size_t touchAt = FeatureIndex("touch_controls");
@@ -1622,7 +1646,7 @@ int main(int argc, char **argv) {
             SDL_Quit();
         }
     } quitSdl{hw};
-    const bool useGpu = hw.Init(preset.empty() ? window : nullptr, softwareOnly, checkVideo);
+    bool useGpu = hw.Init(preset.empty() ? window : nullptr, softwareOnly, checkVideo);
     SDL_Renderer *renderer = nullptr;
     SDL_Texture *texture = nullptr;
     int textureW = 0, textureH = 0, lastBackdropW = 0, lastBackdropH = 0, lastBackdropStrength = 0;
@@ -1652,7 +1676,8 @@ int main(int argc, char **argv) {
         return window != nullptr;
     };
     // The preset's own settings (the menu's Shader settings page, recomp-common/shader_params.h): kept for each preset in
-    // settings.ini by its key, the Shader's choice ("crt-lottes"), Your own's preset by its name or --shader's file; set in
+    // the launcher's shader_settings.ini, the same in every game,
+    // by its key, the Shader's choice ("crt-lottes"), Your own's preset by its name or --shader's file; set in
     // the chain each time a preset is loaded. shaderValues: each parameter's value now, in Parameters()' order
     std::vector<float> shaderValues;
     bool shaderRowsStale = false; // (the menu's rows to be made again for another preset, after what the menu is doing now)
@@ -1672,12 +1697,8 @@ int main(int argc, char **argv) {
         if (!shading) {
             return;
         }
-        recomp::Ini ini(settingsPath);
-        if (!settingsPath.empty()) {
-            ini.load();
-        }
         const std::vector<recomp::shaders::Parameter> &parameters = shading->Parameters();
-        shaderValues = recomp::shaders::Values(ini, shaderKey(), parameters);
+        shaderValues = recomp::shaders::LoadValues(settingsPath, shaderKey(), parameters);
         for (size_t i = 0; i < parameters.size(); i++) {
             if (shaderValues[i] != parameters[i].initial) {
                 shading->SetParameter(parameters[i].name, shaderValues[i]);
@@ -1975,8 +1996,9 @@ int main(int argc, char **argv) {
         touch.Allow(touchAt >= features.size() || features[touchAt] != 1);
         bool follow = touchMovementAt >= features.size() || features[touchMovementAt] == 0;
 #ifdef __ANDROID__
-        const bool automatic = touchProfileAt < features.size() && features[touchProfileAt] == 1;
+        const bool automatic = touchProfileAt < features.size() && features[touchProfileAt] != 0;
         touch.AutoShot(automatic);
+        touch.FingersOnly(automatic && features[touchProfileAt] == 2);
         touch.ButtonsRight(touchButtonsAt < features.size() && features[touchButtonsAt] == 1);
         follow |= automatic;
 #else
@@ -2357,6 +2379,31 @@ int main(int argc, char **argv) {
         const size_t at = FeatureIndex("overlay_text");
         return port::OverlaySizeOf(at < features.size() ? features[at] : 0);
     };
+    // (Overlay font, as the menu has it now: the frame's words in the screen's letters, on the picture's place on it)
+    const size_t overlayFontAt = FeatureIndex("overlay_font");
+    auto overlayFont = [&]() {
+        const SDL_FRect at = place();
+        hud.Font(overlayFontAt >= features.size() || features[overlayFontAt] == 0, static_cast<int>(at.w), static_cast<int>(at.h));
+    };
+    // What is written given to what shows it, after hud.Changed (`changed`: its), or all of it again (`again`)
+    auto showWords = [&](bool changed, bool atOnce, bool again = false) {
+        if (changed || again) {
+            hw.SetOverlay(hud);
+            if (shading) {
+                shading->SetOverlay(hud.Any() ? hud.pixels.data() : nullptr, hud.width, hud.height);
+            }
+        }
+        if (again) {
+            hud.LettersLost();
+        }
+        if ((useGpu || shading) && hud.LettersChanged(SDL_GetTicks(), atOnce)) {
+            if (shading) {
+                shading->SetLetters(hud.LettersLayer(), hud.LettersWide(), hud.LettersTall());
+            } else {
+                hw.gpu.SetLetters(hud.LettersLayer(), hud.LettersWide(), hud.LettersTall());
+            }
+        }
+    };
 
     std::string note;
     int noteFrames = 0;
@@ -2660,7 +2707,8 @@ int main(int argc, char **argv) {
     const recomp::MenuCommand sideArtFolderRow{kSideArtPage, "Show side art folder",
                                                "Opens side-art beside your saves in your file manager. Put your own left.png, "
                                                "right.png or split.png there to show it in place of the cover or the game's "
-                                               "pictures: it shows as soon as it is there."};
+                                               "pictures: it shows as soon as it is there. "
+                                              "It can be a PNG, JPG, GIF or BMP of any size; a tall one fits left and right best."};
     // (the Capture tab's, after the scene's, where the game has side art and the system can run this program again: port/side_art.h)
     const recomp::MenuCommand exportRow{kScenePage, "Export pictures",
                                         "Writes the game's pictures (its title, illustrations and the like, as Side art has them) as PNG "
@@ -2679,7 +2727,7 @@ int main(int argc, char **argv) {
                                      "The picture's size and place on the CRT, set on the CRT itself: a test grid in place of the "
                                      "game, the d-pad or the arrows moving it, the shoulders or Q and E making it narrower or wider "
                                      "(the mode's own timings, never scaled). Kept for every game on this computer. Only with the "
-                                     "CRT output on, on Windows."};
+                                     "CRT output on, on Windows or Linux (X11)."};
     // (Set up buttons: recomp-common's button_panel.h, drawn over the menu, which stays open; the panel's buttons in one row,
     // as many as the game has, by the game's own names for them)
     const recomp::MenuCommand buttonSetupRow{"Controls", "Set up buttons",
@@ -2857,12 +2905,7 @@ int main(int argc, char **argv) {
                 const recomp::shaders::Parameter &parameter = shading->Parameters()[k];
                 shaderValues[k] = shaderRows[k].steps.ValueAt(v);
                 shading->SetParameter(parameter.name, shaderValues[k]);
-                if (!settingsPath.empty()) {
-                    recomp::Ini ini(settingsPath);
-                    ini.load();
-                    recomp::shaders::Keep(ini, shaderKey(), parameter, shaderValues[k]);
-                    ini.save();
-                }
+                recomp::shaders::KeepValue(settingsPath, shaderKey(), parameter, shaderValues[k]);
                 return;
             }
             if (at == ownAt) {
@@ -2934,7 +2977,7 @@ int main(int argc, char **argv) {
         // not only training)
         // (the Shader settings page under Display: the preset drawing now's own settings, recomp-common/shader_params.h;
         // with no shader it has no rows, and is not there)
-        mc.pages.push_back({recomp::shaders::kParametersPage, recomp::layout::kDisplay, recomp::shaders::kParametersPageDescription, false});
+        mc.pages.push_back({recomp::shaders::kParametersPage, recomp::layout::kDisplay, recomp::shaders::kParametersPageSharedDescription, false});
         if (ThisGame().score && ThisGame().stage) {
             mc.pages.push_back({kBestsPage, kGadgetsPage, "Your bests in this game, which Score by stage shows: clear them here.", false});
         }
@@ -2985,7 +3028,10 @@ int main(int argc, char **argv) {
         recomp::layout::Rows rows;
         rows.actions = {recomp::MenuRow(recomp::MenuRow::Action, 1, recomp::layout::kInsertCoin, "A coin into slot 1."),
                         recomp::MenuRow(recomp::MenuRow::Action, 2, recomp::layout::kTestMenu,
-                                        "The board's test switch: the game's test menu: its settings, tests and bookkeeping.")};
+                                        Controls::kTestAtPowerOn
+                                            ? "The board starts again in its screen, controls and sound checks. Its DIP switches "
+                                              "(difficulty, lives) are on the launcher: the game's page, Board."
+                                            : "The board's test switch: the game's test menu: its settings, tests and bookkeeping.")};
         rows.resetDescription = "Starts the board again from power on.";
         // (as tabs: layout::Tabbed, which lays out the pages as Standard does as well)
         recomp::layout::Tabbed(mc, rows);
@@ -3223,6 +3269,7 @@ int main(int argc, char **argv) {
         controls.forced = these;
         // (the look's frame unheard: boards that hold their sound in a trade make none; the others' is taken off)
         const size_t lookSound = hw.Sound().size();
+        std::vector<uint8_t> ship = shipNow(); // (what the game keeps of the ship put, as run-ahead's frames leave it)
         hw.LookIn(way);
         board->inputs[0] = these[0];
         board->inputs[1] = these[1];
@@ -3231,6 +3278,7 @@ int main(int argc, char **argv) {
         beforeFrame();
         hw.LookFrame(step % 2);
         hw.LookOut(way);
+        shipBack(std::move(ship));
         if (hw.Sound().size() > lookSound) {
             hw.Sound().resize(lookSound);
         }
@@ -3585,6 +3633,7 @@ int main(int argc, char **argv) {
             if (std::string stamp = port::OwnSideArtStamp(sideArtFolder); stamp != sideArtOwnStamp) {
                 sideArtOwnStamp = std::move(stamp);
                 sideArt.Load(sideArtFolder);
+                sideArtSay = true;
             }
         }
         if (sideArtMaking) {
@@ -3627,20 +3676,31 @@ int main(int argc, char **argv) {
             const bool follow = hasFollow && pick == 0;
             if (!sideArt.Any() && !sideArtMaking && !sideArtTried) {
                 sideArtTried = true;
-                // (never made here, as the game plays: only by the launcher's Tools > Make side art. Pictures made
-                // before, for an older list, are shown until then)
-                if (!cover && !sideArtPlan.moments.empty() && !port::SideArtMade(sideArtFolder, sideArtPlan)) {
-                    say("SIDE ART: MAKE IT ON THE LAUNCHER, TOOLS > MAKE SIDE ART");
-                }
                 sideArt.Load(sideArtFolder);
+                sideArtSay = true;
             }
-            if (!cover) {
-                sideArtNoCover = false;
-            } else if (!sideArt.HasCover() && !sideArtNoCover) {
-                sideArtNoCover = true; // (said once each time it is chosen)
-                say("NO COVER FOR THIS GAME: SEE THE LAUNCHER, TOOLS > COVERS");
+            // (said once each time the pictures are looked for, or Cover or Split chosen: what is wrong with the player's own;
+            // with none of theirs shown, that the game has no cover, or that its pictures are to be made: never here, as the
+            // game plays, only by the launcher's Tools > Make side art. Those made before, for an older list, are shown
+            // until then)
+            const bool split = features[at] == 2;
+            if (const int asked = cover + (split ? 4 : 0); asked != sideArtAsked) {
+                sideArtAsked = asked;
+                sideArtSay = true;
             }
-            sideArt.Choose(features[at] == 2, value("side_art_size") == 1, follow || cover ? -1 : pick - (hasFollow ? 2 : 1), follow,
+            if (sideArtSay && !sideArtMaking) {
+                sideArtSay = false;
+                const bool own = sideArt.HasOwn(split);
+                const bool has = cover ? sideArt.HasCover() : sideArtPlan.moments.empty() || port::SideArtMade(sideArtFolder, sideArtPlan);
+                const char *why = recomp::pictures::Trouble(port::SideArtPath(sideArtFolder), split, own || has);
+                if (!why && !own && !has) {
+                    why = cover ? recomp::pictures::kNoCover : "SIDE ART: MAKE IT ON THE LAUNCHER, TOOLS > MAKE SIDE ART";
+                }
+                if (why) {
+                    say(why);
+                }
+            }
+            sideArt.Choose(split, value("side_art_size") == 1, follow || cover ? -1 : pick - (hasFollow ? 2 : 1), follow,
                            !follow || !ThisGame().stage ? -1
                            : ThisGame().stagePicture  ? ThisGame().stagePicture(*board)
                                                       : ThisGame().stage(*board),
@@ -3773,7 +3833,7 @@ int main(int argc, char **argv) {
                 if (recomp::sdl::SwitchresActive()) {
                     crtPictureAsked = true;
                 } else {
-                    menu.Note("Only with the CRT output on, in full screen on the CRT, on Windows.");
+                    menu.Note("Only with the CRT output on, in full screen on the CRT, on Windows or Linux (X11).");
                     return;
                 }
             } else if (chosen.id == sceneCommand + 2) {
@@ -3799,8 +3859,12 @@ int main(int argc, char **argv) {
             if (chosen.id == 1) {
                 controls.coinFrames = 4;
             } else if (chosen.id == 2) {
-                controls.testFrames = controls.kTestPressFrames;
-                say("TEST SWITCH HELD  THE TEST MENU OPENS IN A FEW SECONDS");
+                if (Controls::kTestAtPowerOn) {
+                    controls.testAsked = true;
+                } else {
+                    controls.testFrames = controls.kTestPressFrames;
+                    say("TEST SWITCH HELD  THE TEST MENU OPENS IN A FEW SECONDS");
+                }
             }
             menu.Close();
             break;
@@ -3830,7 +3894,8 @@ int main(int argc, char **argv) {
     // host's state taken at the title instead would be some 11 MB to send on a CV1000, its VRAM full)
     const uint64_t titleFrame = config.count("title_frame") ? strtoull(config["title_frame"].c_str(), nullptr, 0) : 0;
     const size_t bootAt = FeatureIndex("boot");
-    auto skipBoot = [&]() { return titleFrame > 0 && bootAt < features.size() && features[bootAt] == 0; };
+    auto skipBoot = [&]() { return titleFrame > 0 && bootAt < features.size() && features[bootAt] != 1; }; // (1: the whole boot)
+    auto darkBoot = [&]() { return bootAt < features.size() && features[bootAt] == 2; }; // (no loading screen: black)
     bool booting = skipBoot();
     if (!startState.empty()) {
         std::vector<uint8_t> data;
@@ -4106,10 +4171,6 @@ int main(int argc, char **argv) {
             }
             at = end + 1;
         }
-        const size_t inputDisplay = FeatureIndex(ToolkitFeature::InputDisplay);
-        if (inputDisplay < features.size()) {
-            features[inputDisplay] = 1; // (what was pressed, shown while it plays; the player's own again after)
-        }
         run.path = path;
         run.playing = true;
         run.home = std::move(before);
@@ -4137,9 +4198,8 @@ int main(int argc, char **argv) {
             say(wrote ? "REPLAY SAVED" : "REPLAY NOT SAVED");
         }
         replayRun.playing = false;
-        const size_t inputDisplay = FeatureIndex(ToolkitFeature::InputDisplay);
         for (size_t i = 0; i < features.size() && i < replayRun.own.size(); i++) {
-            features[i] = replayKeeps(i) || i == inputDisplay ? replayRun.own[i] : features[i];
+            features[i] = replayKeeps(i) ? replayRun.own[i] : features[i];
         }
         if (replayShown) {
             // (played, or taken over and recorded on: the player's board back, or where the game goes on, the player's
@@ -4172,7 +4232,7 @@ int main(int argc, char **argv) {
     // speed the frames go at (called after any of them)
     auto loadingShown = std::chrono::steady_clock::time_point{};
     int loadingStep = 0;
-    auto loading = [&]() {
+    auto loading = [&](bool dark = false) {
         const auto now = std::chrono::steady_clock::now();
         const auto since = now - loadingShown;
         if (since < std::chrono::milliseconds(66)) {
@@ -4189,7 +4249,9 @@ int main(int argc, char **argv) {
             recomp::turn::TurnedSize(turn, w, h, uw, uh);
         }
         std::vector<uint32_t> upright(static_cast<size_t>(uw) * uh, 0xFF000000u);
-        port::DrawLoading(upright.data(), uw, uh, compactMenu(), loadingStep, recomp::i18n::Tr("Loading"));
+        if (!dark) {
+            port::DrawLoading(upright.data(), uw, uh, compactMenu(), loadingStep, recomp::i18n::Tr("Loading"));
+        }
         shown.resize(static_cast<size_t>(w) * h);
         if (turn) {
             recomp::turn::TurnPixels(upright.data(), uw, uh, turn, shown.data());
@@ -4221,7 +4283,7 @@ int main(int argc, char **argv) {
             if (keepAlive && board->frame % 30 == 0) {
                 keepAlive->KeepAlive();
             }
-            loading();
+            loading(darkBoot());
         }
         controls.forced = forcedBefore;
         booting = false;
@@ -4507,6 +4569,7 @@ int main(int argc, char **argv) {
         canvasSize(w, h);
         hud.Begin(w, h, menuTurnNow(), compactMenu());
         hud.Opacity(overlayOpacity());
+        overlayFont();
         hud.Size(overlaySize());
         netScreen.Wait(hud, net.get(), netEnded, tick);
         hud.Changed();
@@ -5071,19 +5134,60 @@ int main(int argc, char **argv) {
         canvasSize(w, h);
         hud.Begin(w, h, menuTurnNow(), compactMenu());
         hud.Opacity(overlayOpacity());
+        overlayFont();
         hud.Size(overlaySize());
         hud.Text(0.5f, 0.45f, 0, recomp::i18n::TrFormat("RESUMING IN {}", {std::to_string(left)}), 0xFFB469FFu); // (pink: red in the low byte)
         hud.Changed();
-        hw.SetOverlay(hud);
-        if (shading) {
-            shading->SetOverlay(hud.pixels.data(), hud.width, hud.height);
-        }
+        showWords(true, true);
         turnPicture(!useGpu && !shading);
         presentPicture();
         SDL_Delay(16);
         next = std::chrono::steady_clock::now();
         arcade.Menu(); // (held: as the menu's time)
     };
+    // The GPU's device lost (GpuBase::DeviceLost: the driver was reset): the picture's way into the window let go of, the
+    // renderer set up again on a new device and given what the board holds, and the window made again; the game itself
+    // has not noticed. Lost twice, or with no device to be had: the Software renderer for the rest of this run, so a GPU
+    // that cannot do the work does not stop the game again and again. (Before a frame only, as followShader)
+    int gpuLosses = 0;
+    bool overlayLost = false; // (the tools' writing to be given to the new renderer)
+    auto recoverGpu = [&]() {
+        gpuLosses++;
+        closePresenter();
+        hw.gpu.Shutdown();
+        bool back = false;
+        // (a driver just reset can take a moment to give a device again)
+        for (int i = 0; i < 10 && gpuLosses < 2 && !back; i++) {
+            SDL_Delay(i ? 200 : 0);
+            back = hw.Init(nullptr, false, checkVideo);
+        }
+        if (!back) {
+            hw.Init(nullptr, true, checkVideo);
+        }
+        useGpu = back;
+        hw.Attach();
+        hw.MakeTools();
+        overlayLost = true;
+        lag.look = 0; // (a look under way: let go)
+        if (!remakeWindow(!preset.empty()) || !openPresenter()) {
+            fprintf(stderr, "SDL: %s\n", SDL_GetError());
+            running = false;
+        }
+        fprintf(stderr, "gpu: lost by frame %llu; going on with %s\n", static_cast<unsigned long long>(frameCount),
+                back ? "a new device" : "the Software renderer");
+        say(back ? "GRAPHICS DRIVER RESET" : "GRAPHICS DRIVER RESET: SOFTWARE RENDERER");
+        noteFrames = 300;
+        next = std::chrono::steady_clock::now();
+    };
+    // (checks: SPELUNKOMP_TEST_GPU_LOST_AT_FRAME=N or N,M: the device lost, as far as the port can tell, after those frames)
+    std::vector<uint64_t> loseGpuAt;
+    if (const char *v = getenv("SPELUNKOMP_TEST_GPU_LOST_AT_FRAME")) {
+        for (const char *p = v; *p;) {
+            char *end = nullptr;
+            loseGpuAt.push_back(strtoull(p, &end, 10));
+            p = *end == ',' ? end + 1 : end + strlen(end);
+        }
+    }
     while (running) {
         idleMouse.Frame(menu.IsOpen() || buttonSetup.IsOpen() || crtPicture.IsOpen() || netScreen.leaving || netScreen.Typing());
         const uint64_t workFrom = SDL_GetTicksNS() - aheadPastNs; // (with an early run's time past the frame's)
@@ -5320,6 +5424,9 @@ int main(int argc, char **argv) {
             // Guide Steam has, with no other menu button, can still leave)
             netScreen.leaving = !netScreen.leaving;
         }
+        if (useGpu && hw.gpu.DeviceLost()) {
+            recoverGpu();
+        }
         followShader();
         if (!shaderProblem.empty()) {
             // (a preset that couldn't be drawn: why, over the picture for ten seconds, and in the menu if it is open)
@@ -5392,12 +5499,23 @@ int main(int argc, char **argv) {
         if (replayWanted == 3 && netOn) {
             replayWanted = 0; // (Record from power-on: not online)
         }
-        resetWanted = resetWanted || replayWanted == 3;
+        // (the test switch of a board that looks at it only at power-on. Any other reset asked for at once goes first)
+        const bool testStart = controls.testAsked && !netOn && !resetWanted;
+        controls.testAsked = false;
+        if (testStart && ThisGame().command) {
+            ThisGame().command(-1);
+        }
+        resetWanted = resetWanted || replayWanted == 3 || testStart;
         if (resetWanted) {
             resetWanted = false;
             controls.testFrames = 0; // (a press still under way is not the new board's)
             endAttract();
             resetBoard();
+            if (testStart) {
+                controls.testFrames = controls.kTestStartFrames;
+                booting = false; // (the test menu, not the title)
+                say("THE BOARD STARTS AGAIN IN ITS TEST MENU  RESET GAME LEAVES IT");
+            }
         }
         if (exportAt && frameCount == exportAt && hasPictures) {
             wantExport();
@@ -5666,13 +5784,11 @@ int main(int argc, char **argv) {
                 canvasSize(w, h);
                 hud.Begin(w, h, menuTurnNow(), compactMenu());
                 hud.Opacity(overlayOpacity());
+                overlayFont();
                 hud.Size(overlaySize());
                 hud.Note(recomp::i18n::TrFormat("STOPPED  FRAME {}", {std::to_string(frameCount)}).c_str());
                 hud.Changed();
-                hw.SetOverlay(hud);
-                if (shading) {
-                    shading->SetOverlay(hud.pixels.data(), hud.width, hud.height);
-                }
+                showWords(true, true);
                 turnPicture(!useGpu && !shading);
                 presentPicture();
             }
@@ -5966,8 +6082,7 @@ int main(int argc, char **argv) {
             const uint64_t jump = static_cast<uint64_t>(10 / std::chrono::duration<double>(Hw::kFrameTime).count());
             const uint64_t end = replayRun.start + replayRun.frames.size();
             if (pressed & port::kStartBit) {
-                // (the replay's features kept while the game goes on, the player's own again at a state loaded or a reset;
-                // the input display as the player had it)
+                // (the replay's features kept while the game goes on, the player's own again at a state loaded or a reset)
                 replayRun.playing = false;
                 replayRun.home.clear(); // (the game goes on from here, as from a state loaded: the player's score table in it)
                 replayShown = false;
@@ -5976,10 +6091,6 @@ int main(int argc, char **argv) {
                     scores.PutOver(hw.ScoreRam(scoreBase), scoreBase);
                 }
                 fprintf(stderr, "replay: taken over at frame %llu\n", static_cast<unsigned long long>(board->frame));
-                const size_t inputDisplay = FeatureIndex(ToolkitFeature::InputDisplay);
-                if (inputDisplay < features.size() && inputDisplay < replayRun.own.size()) {
-                    features[inputDisplay] = replayRun.own[inputDisplay];
-                }
                 say("YOURS FROM HERE");
             } else if (pressed & 0x08) {
                 replayRun.skipTo = std::min(std::max(replayRun.skipTo, board->frame) + jump, end); // (pressed again: 10 s more)
@@ -6180,6 +6291,9 @@ int main(int argc, char **argv) {
         }
         } // (not rewinding)
         frameCount++;
+        if (std::find(loseGpuAt.begin(), loseGpuAt.end(), frameCount) != loseGpuAt.end()) {
+            hw.gpu.TestLose();
+        }
         port::TestCrashAt(frameCount); // (only with SPELUNKOMP_TEST_CRASH_AT_FRAME set: port/crash_log.h)
         if (frameCount % 300 == 0) {
             saveKept();
@@ -6225,7 +6339,7 @@ int main(int argc, char **argv) {
             if (stopAfter && frameCount >= stopAfter && !waitingHost) {
                 running = false;
             }
-            loading(); // (the boot takes a few seconds even so)
+            loading(darkBoot()); // (the boot takes a few seconds even so)
             continue; // (straight to the title: the boot not shown; a check's picture of a frame of it still is)
         }
         // (nor stopped, a frame on at a time, slowed or faster: there the frame shown is the game's own, as cps2recomp's)
@@ -6288,6 +6402,7 @@ int main(int argc, char **argv) {
             canvasSize(canvasW, canvasH);
             hud.Begin(canvasW, canvasH, menuTurnNow(), compactMenu());
             hud.Opacity(overlayOpacity());
+            overlayFont();
             hud.Size(overlaySize());
             if (paused) {
                 hud.Note(recomp::i18n::TrFormat("STOPPED  FRAME {}", {std::to_string(frameCount)}).c_str()); // (a frame on: which it is)
@@ -6295,7 +6410,8 @@ int main(int argc, char **argv) {
                 noteFrames--;
                 hud.Note(note.c_str());
             }
-            if (features[FeatureIndex(ToolkitFeature::InputDisplay)]) {
+            // (what was pressed, while a replay plays: Replay controls' to say, not the player's own Input display)
+            if (replayRun.playing ? features[FeatureIndex("replay_controls")] == 0 : features[FeatureIndex(ToolkitFeature::InputDisplay)] != 0) {
                 hud.Inputs(board->inputs[0]);
             }
             if (const int readout = features[FeatureIndex(ToolkitFeature::SpeedReadout)]) {
@@ -6391,13 +6507,8 @@ int main(int argc, char **argv) {
             }
             followSideArt();
             const bool changed = hud.Changed();
-            if (changed) {
-                hw.SetOverlay(hud);
-            }
-            if (shading && (changed || overlayStale)) {
-                shading->SetOverlay(hud.Any() ? hud.pixels.data() : nullptr, hud.width, hud.height);
-                overlayStale = false;
-            }
+            showWords(changed, paused, overlayStale || overlayLost);
+            overlayStale = overlayLost = false;
         }
 
         // (a scene clip's frame: the picture as shown, run-ahead's too, taken apart; and what the clip's writers say)

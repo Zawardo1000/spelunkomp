@@ -19,8 +19,38 @@ WORK=${WORK:-$ROOT/work}
 ROMS=${ROMS:-path/to}
 missing=""
 for game in $GAMES; do
-    # (Seibu's and Seta's games have none to make: their V30s, 386 and V60 are interpreted, docs/SEIBUV30.md, SEIBUCOP.md, SEIBUSPI.md, SSV.md)
-    grep -Eq "^hardware *= *(seibuspi|seibuv30|seibucop|ssv)" "$ROOT/games/$game/game.cfg" && continue
+    # (a Z80's code made before 2026-12-28 could be entered at fewer places: up to 8% of it was interpreted. To be made again)
+    if [ -f "$WORK/$game/gen/z80_table.cpp" ] && ! grep -q kZ80Before "$WORK/$game/gen/z80_table.cpp"; then
+        missing="$missing $game"
+        continue
+    fi
+    # (and a 68000's: up to 4% of it, before each interrupt, was)
+    if [ -f "$WORK/$game/gen/native_table.cpp" ] && ! grep -q "blocks cut" "$WORK/$game/gen/native_table.cpp"; then
+        missing="$missing $game"
+        continue
+    fi
+    # (Seibu's SPI games have none to make: their 386 is interpreted, docs/SEIBUSPI.md)
+    grep -Eq "^hardware *= *seibuspi" "$ROOT/games/$game/game.cfg" && continue
+    # (Seibu's V30 boards: the V30s' code and the sound Z80's, both)
+    if grep -Eq "^hardware *= *(seibuv30|seibucop)" "$ROOT/games/$game/game.cfg"; then
+        [ -f "$WORK/$game/gen/v30_table.cpp" ] && [ -f "$WORK/$game/gen/z80_table.cpp" ] || missing="$missing $game"
+        continue
+    fi
+    # (Seta's SSV board: the V60's code and the ST010's, both)
+    if grep -Eq "^hardware *= *ssv" "$ROOT/games/$game/game.cfg"; then
+        [ -f "$WORK/$game/gen/v60_table.cpp" ] && [ -f "$WORK/$game/gen/dsp_table.cpp" ] || missing="$missing $game"
+        continue
+    fi
+    # (Toaplan's boards with a V25: the 68000's code and the V25's, both)
+    if grep -Eq "^board *= *(batsugun|vfive|fixeight|dogyuun)$" "$ROOT/games/$game/game.cfg"; then
+        [ -f "$WORK/$game/gen/native_table.cpp" ] && [ -f "$WORK/$game/gen/v25_table.cpp" ] || missing="$missing $game"
+        continue
+    fi
+    # (a PGM game that runs an ARM: the 68000's code, the sound Z80's and the ARM's, all three)
+    if grep -q "^arm_internal *=" "$ROOT/games/$game/game.cfg"; then
+        [ -f "$WORK/$game/gen/native_table.cpp" ] && [ -f "$WORK/$game/gen/z80_table.cpp" ] && [ -f "$WORK/$game/gen/arm_table.cpp" ] || missing="$missing $game"
+        continue
+    fi
     ls "$WORK/$game/gen/"*.cpp > /dev/null 2>&1 || missing="$missing $game"
 done
 if [ "$missing_only" = 1 ]; then
@@ -28,7 +58,7 @@ if [ "$missing_only" = 1 ]; then
     exit 0
 fi
 [ -n "$missing" ] || exit 0
-echo "error: no translated code (work/<id>/gen) for$missing" >&2
+echo "error: no translated code (work/<id>/gen), or code of an older kind, for$missing" >&2
 echo "Their programs would run on the interpreters, far slower. Translate each from its ROM set first (docs/BUILDING.md):" >&2
 for game in $missing; do
     cfg="$ROOT/games/$game/game.cfg"
@@ -36,13 +66,19 @@ for game in $missing; do
     hw=$(sed -n 's/^hardware = //p' "$cfg" | head -1)
     zip="$ROMS/${set:-$game}.zip"
     case "$hw" in
-        cave68k|pgm|toaplan2|psikyo|taitof2)
+        cave68k|pgm|toaplan2|psikyo|taitof2|seta|linda)
             cmd="GAME=$game tools/translate68k.sh $zip"
             # (a PGM game's sound driver, and the Cave 68000 games whose driver is in a ROM: tools/translatez80.sh)
             if [ "$hw" = pgm ] || grep -q '^z80 = ' "$cfg"; then
                 cmd="$cmd && GAME=$game tools/translatez80.sh $zip"
             fi
+            if grep -Eq "^board *= *(batsugun|vfive|fixeight|dogyuun)$" "$cfg"; then
+                cmd="$cmd && GAME=$game tools/translatev25.sh $ROMS"
+            fi
+            ! grep -q "^arm_internal *=" "$cfg" || cmd="$cmd && GAME=$game tools/translatearm.sh $ROMS"
             ;;
+        seibuv30|seibucop) cmd="GAME=$game tools/translatev30.sh $ROMS" ;;
+        ssv) cmd="GAME=$game tools/translatev60.sh $ROMS" ;;
         *) cmd="GAME=$game STATIC=4 FOUND=1 tools/translate.sh $zip" ;;
     esac
     echo "  $game: $cmd" >&2

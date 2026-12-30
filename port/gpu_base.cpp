@@ -115,6 +115,8 @@ bool GpuBase::Open(SDL_Window *window) {
     SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_INDIRECT_DRAW_FIRST_INSTANCE_BOOLEAN, false);
     SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_ANISOTROPY_BOOLEAN, false);
     m_device = SDL_CreateGPUDeviceWithProperties(props);
+    m_lost = m_testLose = false;
+    m_failures = 0;
     SDL_DestroyProperties(props);
     if (!m_device) {
         fprintf(stderr, "gpu: %s\n", SDL_GetError());
@@ -299,7 +301,7 @@ void GpuBase::Close() {
     }
     m_workSincePresent = 0;
     m_uploadAt = m_uploadOffset = 0;
-    for (SDL_GPUTexture *t : {m_picture, m_overlay, m_layer}) {
+    for (SDL_GPUTexture *t : {m_picture, m_overlay, m_letters, m_layer}) {
         if (t) {
             SDL_ReleaseGPUTexture(m_device, t);
         }
@@ -345,7 +347,7 @@ void GpuBase::Close() {
     SDL_DestroyGPUDevice(m_device);
     m_device = nullptr;
     m_window = nullptr;
-    m_picture = m_overlay = m_layer = nullptr;
+    m_picture = m_overlay = m_letters = m_layer = nullptr;
     m_layerOn = false;
     m_linear = nullptr;
     m_picturePipeline = m_overlayPipeline = m_screenPipeline = m_backdropPipeline = nullptr;
@@ -378,16 +380,84 @@ void *GpuBase::MapUpload(uint32_t size) {
     uint8_t *base = static_cast<uint8_t *>(SDL_MapGPUTransferBuffer(m_device, m_upload, fresh));
     m_uploadOffset = m_uploadAt;
     m_uploadAt += (size + kAlign - 1) / kAlign * kAlign;
-    return base ? base + m_uploadOffset : nullptr;
+    if (!base) {
+        // (no memory from the GPU: the caller writes its data here, and it goes nowhere)
+        Failed("the upload buffer");
+        m_sink.resize(size);
+        return m_sink.data();
+    }
+    return base + m_uploadOffset;
+}
+
+void GpuBase::Failed(const char *what) {
+    if (m_lost) {
+        return;
+    }
+    const std::string why = SDL_GetError();
+    // (a lost device says so when asked to finish its work. One that does not may have failed this once, as a window's
+    // picture can; one that goes on failing is no use either)
+    constexpr int kFailuresMost = 60;
+    if (m_testLose || !SDL_WaitForGPUIdle(m_device)) {
+        fprintf(stderr, "gpu: the device is lost: %s failed (%s; %s)\n", what, why.c_str(), SDL_GetError());
+        m_lost = true;
+    } else if (++m_failures == 1) {
+        fprintf(stderr, "gpu: %s failed (%s)\n", what, why.c_str());
+    } else if (m_failures >= kFailuresMost) {
+        fprintf(stderr, "gpu: given up after %d failures: %s (%s)\n", m_failures, what, why.c_str());
+        m_lost = true;
+    }
+}
+
+bool GpuBase::Submit(SDL_GPUCommandBuffer *cmd) {
+    if (SDL_SubmitGPUCommandBuffer(cmd) && !m_testLose) {
+        return true;
+    }
+    Failed("a submit");
+    return false;
+}
+
+SDL_GPUFence *GpuBase::SubmitFenced(SDL_GPUCommandBuffer *cmd) {
+    SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+    if (fence && m_testLose) {
+        SDL_ReleaseGPUFence(m_device, fence);
+        fence = nullptr;
+    }
+    if (!fence) {
+        Failed("a submit");
+    }
+    return fence;
+}
+
+bool GpuBase::WaitAsleep(SDL_GPUFence *fence) {
+    if (!fence || m_lost) {
+        return false;
+    }
+    if (!SDL_WaitForGPUFences(m_device, true, &fence, 1)) {
+        Failed("a wait");
+        return false;
+    }
+    return true;
 }
 
 // (the GPU's waits: with Processor between frames at Full, spun, port/keep_awake.h)
-void GpuBase::WaitFence(SDL_GPUFence *fence) {
-    if (awake::Mode() >= 2) {
-        awake::SpinWhile([&]() { return SDL_QueryGPUFence(m_device, fence); });
-    } else {
-        SDL_WaitForGPUFences(m_device, true, &fence, 1);
+bool GpuBase::WaitFence(SDL_GPUFence *fence) {
+    if (!fence || m_lost) {
+        return false;
     }
+    if (awake::Mode() >= 2) {
+        // (spun for a tenth of a second at most, far more than a frame's work: a lost device's fence is never done, and
+        // only the wait that sleeps tells that from one not done yet)
+        bool done = false;
+        const uint64_t giveUp = awake::NowNs() + 100000000ull;
+        awake::SpinWhile([&]() {
+            done = SDL_QueryGPUFence(m_device, fence);
+            return done || awake::NowNs() >= giveUp;
+        });
+        if (done) {
+            return true;
+        }
+    }
+    return WaitAsleep(fence);
 }
 bool GpuBase::AcquireSwapchain(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture **swapchain, Uint32 *w, Uint32 *h) {
     // (a window not shown gives no texture and never will, without waiting: the ordinary acquire for it)
@@ -409,7 +479,7 @@ bool GpuBase::AcquireSwapchain(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture **swapc
 }
 
 void GpuBase::EndFrame(SDL_GPUCommandBuffer *cmd) {
-    SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+    SDL_GPUFence *fence = SubmitFenced(cmd);
     SDL_GPUFence *&before = m_frameFences[m_frameAt];
     if (before) {
         WaitFence(before);
@@ -430,10 +500,10 @@ void GpuBase::SubmitWork(SDL_GPUCommandBuffer *cmd) {
     // frames are not counted (AheadWork); online rollback's frames run again, several to a present, wait at most for
     // work from earlier in the same frame)
     if (m_aheadWork || ++m_workSincePresent % kFramesInFlight != 0) {
-        SDL_SubmitGPUCommandBuffer(cmd);
+        Submit(cmd);
         return;
     }
-    SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+    SDL_GPUFence *fence = SubmitFenced(cmd);
     if (m_workFence) {
         WaitFence(m_workFence);
         SDL_ReleaseGPUFence(m_device, m_workFence);
@@ -467,6 +537,9 @@ void GpuBase::ShrinkDownload(uint32_t most) {
 }
 
 void GpuBase::Download(SDL_GPUTexture *texture, int x, int y, int w, int h, void *out, uint32_t bytes) {
+    if (m_lost) {
+        return;
+    }
     if (bytes > m_downloadSize) {
         if (m_download) {
             SDL_ReleaseGPUTransferBuffer(m_device, m_download);
@@ -492,17 +565,31 @@ void GpuBase::Download(SDL_GPUTexture *texture, int x, int y, int w, int h, void
     to.rows_per_layer = static_cast<Uint32>(h);
     SDL_DownloadFromGPUTexture(copy, &region, &to);
     SDL_EndGPUCopyPass(copy);
-    SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
-    SDL_WaitForGPUFences(m_device, true, &fence, 1);
-    SDL_ReleaseGPUFence(m_device, fence);
-    std::memcpy(out, SDL_MapGPUTransferBuffer(m_device, m_download, false), bytes);
+    FinishDownload(cmd, out, bytes);
+}
+
+bool GpuBase::FinishDownload(SDL_GPUCommandBuffer *cmd, void *out, uint32_t bytes) {
+    SDL_GPUFence *fence = SubmitFenced(cmd);
+    const bool done = WaitAsleep(fence);
+    if (fence) {
+        SDL_ReleaseGPUFence(m_device, fence);
+    }
+    const void *from = done ? SDL_MapGPUTransferBuffer(m_device, m_download, false) : nullptr;
+    if (!from) {
+        return false;
+    }
+    std::memcpy(out, from, bytes);
     SDL_UnmapGPUTransferBuffer(m_device, m_download);
+    return true;
 }
 
 void GpuBase::StartRead(int which, SDL_GPUTexture *texture, int x, int y, int w, int h, uint32_t bytes) {
+    if (m_lost) {
+        return;
+    }
     if (m_readFences[which]) {
         // (one started before and never ended: waited for, and let go)
-        SDL_WaitForGPUFences(m_device, true, &m_readFences[which], 1);
+        WaitAsleep(m_readFences[which]);
         SDL_ReleaseGPUFence(m_device, m_readFences[which]);
         m_readFences[which] = nullptr;
     }
@@ -531,17 +618,21 @@ void GpuBase::StartRead(int which, SDL_GPUTexture *texture, int x, int y, int w,
     to.rows_per_layer = static_cast<Uint32>(h);
     SDL_DownloadFromGPUTexture(copy, &region, &to);
     SDL_EndGPUCopyPass(copy);
-    m_readFences[which] = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+    m_readFences[which] = SubmitFenced(cmd);
 }
 
 bool GpuBase::EndRead(int which, void *out, uint32_t bytes) {
     if (!m_readFences[which]) {
         return false;
     }
-    SDL_WaitForGPUFences(m_device, true, &m_readFences[which], 1);
+    const bool done = WaitAsleep(m_readFences[which]);
     SDL_ReleaseGPUFence(m_device, m_readFences[which]);
     m_readFences[which] = nullptr;
-    std::memcpy(out, SDL_MapGPUTransferBuffer(m_device, m_reads[which], false), bytes);
+    const void *from = done ? SDL_MapGPUTransferBuffer(m_device, m_reads[which], false) : nullptr;
+    if (!from) {
+        return false;
+    }
+    std::memcpy(out, from, bytes);
     SDL_UnmapGPUTransferBuffer(m_device, m_reads[which]);
     return true;
 }
@@ -584,6 +675,13 @@ void GpuBase::Draw(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, bool clear
         SDL_BindGPUFragmentSamplers(pass, 0, &over, 1);
         SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
     }
+    if (overlay && m_lettersOn && m_letters) {
+        Linear();
+        SDL_BindGPUGraphicsPipeline(pass, m_overlayPipeline);
+        const SDL_GPUTextureSamplerBinding letters{m_letters, m_linear ? m_linear : m_nearest}; // (its pixels the screen's, but on a very tall one)
+        SDL_BindGPUFragmentSamplers(pass, 0, &letters, 1);
+        SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+    }
     if (whole && m_layerOn && m_layer) {
         Linear();
         const SDL_GPUViewport viewport{whole->x, whole->y, whole->w, whole->h, 0, 1};
@@ -597,6 +695,9 @@ void GpuBase::Draw(SDL_GPUCommandBuffer *cmd, SDL_GPUTexture *target, bool clear
 }
 
 void GpuBase::Present(SDL_GPUGraphicsPipeline *pipeline, SDL_GPUTexture *texture, const int32_t *params, const SDL_FRect &to, bool overlay) {
+    if (m_lost) {
+        return;
+    }
     // (every present ends a frame, whether or not there is a window to show it in: EndFrame)
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(m_device);
     SDL_GPUTexture *swapchain = nullptr;
@@ -626,7 +727,7 @@ void GpuBase::Present(SDL_GPUGraphicsPipeline *pipeline, SDL_GPUTexture *texture
                 BuildBackdrop(shot, pipeline, texture, params, to, whole);
             }
             Draw(shot, target, true, pipeline, texture, params, &to, overlay, &whole);
-            SDL_SubmitGPUCommandBuffer(shot);
+            Submit(shot);
             std::vector<uint32_t> out(static_cast<size_t>(ow) * oh);
             Download(target, 0, 0, ow, oh, out.data(), static_cast<uint32_t>(out.size() * 4));
             SDL_ReleaseGPUTexture(m_device, target);
@@ -643,11 +744,14 @@ void GpuBase::Present(SDL_GPUGraphicsPipeline *pipeline, SDL_GPUTexture *texture
 
 void GpuBase::PresentToPixels(SDL_GPUGraphicsPipeline *pipeline, SDL_GPUTexture *texture, const int32_t *params, int width, int height,
                               std::vector<uint32_t> &out) {
+    out.resize(static_cast<size_t>(width) * height);
+    if (m_lost) {
+        return;
+    }
     SDL_GPUTexture *target = MakeTexture(m_swapFormat, width, height, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER);
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(m_device);
     Draw(cmd, target, false, pipeline, texture, params, nullptr, true);
-    SDL_SubmitGPUCommandBuffer(cmd);
-    out.resize(static_cast<size_t>(width) * height);
+    Submit(cmd);
     Download(target, 0, 0, width, height, out.data(), static_cast<uint32_t>(out.size() * 4));
     SDL_ReleaseGPUTexture(m_device, target);
     // (the window's format may have blue in the low byte)
@@ -742,6 +846,9 @@ void GpuBase::BuildBackdrop(SDL_GPUCommandBuffer *cmd, SDL_GPUGraphicsPipeline *
 }
 
 void GpuBase::Upload(SDL_GPUTexture *&texture, int &haveW, int &haveH, const uint32_t *pixels, int width, int height) {
+    if (m_lost) {
+        return;
+    }
     if (!texture || width != haveW || height != haveH) {
         if (texture) {
             SDL_ReleaseGPUTexture(m_device, texture);
@@ -757,13 +864,20 @@ void GpuBase::Upload(SDL_GPUTexture *&texture, int &haveW, int &haveH, const uin
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
     UploadRows(copy, texture, 0, 0, width, height);
     SDL_EndGPUCopyPass(copy);
-    SDL_SubmitGPUCommandBuffer(cmd);
+    Submit(cmd);
 }
 
 void GpuBase::SetOverlay(const uint32_t *pixels, int width, int height) {
     m_overlayOn = pixels != nullptr;
     if (pixels) {
         Upload(m_overlay, m_overlayW, m_overlayH, pixels, width, height);
+    }
+}
+
+void GpuBase::SetLetters(const uint32_t *pixels, int width, int height) {
+    m_lettersOn = pixels != nullptr && m_device != nullptr;
+    if (m_lettersOn) {
+        Upload(m_letters, m_lettersW, m_lettersH, pixels, width, height);
     }
 }
 
@@ -781,7 +895,7 @@ void GpuBase::PresentPicture(const uint32_t *pixels, int width, int height, cons
 }
 
 void GpuBase::PresentBlack() {
-    if (!m_device) {
+    if (!m_device || m_lost) {
         return;
     }
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(m_device);
@@ -796,7 +910,7 @@ void GpuBase::PresentBlack() {
         SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(cmd, &info, 1, nullptr);
         SDL_EndGPURenderPass(pass);
     }
-    SDL_SubmitGPUCommandBuffer(cmd);
+    Submit(cmd);
 }
 
 } // namespace spelunk

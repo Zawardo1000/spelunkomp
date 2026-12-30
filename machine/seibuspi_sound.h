@@ -38,6 +38,9 @@ public:
     void LoadFlash0(const std::vector<uint8_t> &data);
     std::vector<uint8_t> FlashImage() const;
     bool PutFlashImage(const std::vector<uint8_t> &image);
+    void SetFlashRegion(uint8_t region) {
+        m_flash[0] = region;
+    }
     uint64_t flashWrites = 0;
 
     void Reset();

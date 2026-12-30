@@ -1198,6 +1198,9 @@ void M68K::Serialize(Archive &ar) {
         ar.Pod(sourceCode);
         ar.Pod(destinationCode);
     }
+    if (!ar.Saving()) {
+        writeTime = readTime = 0; // (an instruction's of the time gone back from, which may be after `cycles` now)
+    }
 }
 
 } // namespace spelunk

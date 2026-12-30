@@ -146,7 +146,7 @@ bool CheckSeibuSpiSet(const std::string &where, const GameConfig &config, std::s
         }
         missing.clear();
         bool all = true;
-        for (const char *key : {"program", "chars", "tiles", "sprites", "sound", "sound2", "flash"}) {
+        for (const char *key : {"program", "chars", "chars_region", "tiles", "sprites", "sound", "sound2", "flash"}) {
             std::istringstream list(value(key));
             std::string one, name;
             uint32_t crc = 0;
@@ -278,6 +278,12 @@ bool CheckSetFor(const char *text, const std::string &path, std::string &message
     }
     if (config["hardware"] == "ssv") {
         return CheckFiles(path, config, {"program", "program2", "sprites", "sound", "sound2", "data"}, message);
+    }
+    if (config["hardware"] == "seta") {
+        return CheckFiles(path, config, {"program", "sprites", "tiles", "tiles_low", "sound"}, message);
+    }
+    if (config["hardware"] == "linda") {
+        return CheckFiles(path, config, {"program", "z80", "layer1", "layer2", "sprites", "sound"}, message);
     }
     if (config["hardware"] == "skns") {
         return CheckSknsSet(path, config, message);

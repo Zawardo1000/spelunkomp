@@ -133,7 +133,7 @@ void PsikyoSound::Reset(Kind kind) {
     z80.SetInterruptLine(false);
     std::vector<uint8_t> image;
     Image(image);
-    z80.codeDiffers = Z80CodeDiffers(image.data());
+    Z80CodeLooked(z80, image.data());
     out.clear();
     commands = chipWrites = 0;
     peak = 0;

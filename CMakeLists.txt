@@ -68,11 +68,14 @@ set(SPELUNK_MACHINE_SOURCES
   # IGS's PGM board (a 68000 too)
   machine/pgm.cpp
   machine/arm7.cpp
+  runtime/recomp_arm.cpp
   machine/pgm_crypt.cpp
   machine/igs023.cpp
   machine/ics2115.cpp
   machine/z80.cpp
   runtime/recomp_z80.cpp
+  runtime/recomp_v30.cpp
+  runtime/recomp_v25.cpp
   runtime/romset_pgm.cpp
   # Toaplan's second board (Raizing's and Eighting's games too: a 68000, the GP9001, a Z80 for sound)
   machine/toaplan2.cpp
@@ -160,6 +163,9 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DI
 # The game's, for a game started on its own, and the launcher's: recomp-common/menu_buttons.h)
 set(LAUNCHER_MENU_BUTTON guide)
 include(recomp-common/switchres.cmake)
+# (Side art's pictures of the player's own, recomp-common/own_pictures.h, and the text over the game,
+# recomp-common/overlay_letters.h: stb_image and stb_truetype, downloaded)
+include(recomp-common/own_pictures.cmake)
 
 # A game's board, from its game.cfg's text: BOARD_<out> the board's name (the hardware, and the screen width when it
 # has its own), with its targets made the first time it is asked for:
@@ -172,7 +178,7 @@ function(spelunk_board cfg_text out)
   # The game's hardware: a CV1000 (an SH-3; game.cfg names none), one of Cave's 68000 boards (hardware = cave68k),
   # IGS's PGM (hardware = pgm: a 68000 too, so SPELUNK_CAVE68K as well), Toaplan's second board (hardware = toaplan2:
   # the same) or Psikyo's first ones (hardware = psikyo: the same, and the 68000 a 68EC020: SPELUNK_M68020),
-  # or Taito's F2 (hardware = taitof2: as Toaplan's)
+  # Taito's F2 (hardware = taitof2: as Toaplan's), Seta's (hardware = seta) or Face's (hardware = linda): the same
   string(REGEX MATCH "\nhardware = ([^\n]*)" _ "\n${cfg_text}")
   set(hardware "${CMAKE_MATCH_1}")
   if(NOT hardware)
@@ -182,7 +188,7 @@ function(spelunk_board cfg_text out)
   set(defs "")
   set(extra "")
   if(hardware STREQUAL cave68k OR hardware STREQUAL pgm OR hardware STREQUAL toaplan2 OR hardware STREQUAL psikyo OR
-     hardware STREQUAL taitof2)
+     hardware STREQUAL taitof2 OR hardware STREQUAL seta OR hardware STREQUAL linda)
     list(APPEND defs SPELUNK_CAVE68K)
   endif()
   if(hardware STREQUAL pgm)
@@ -197,6 +203,16 @@ function(spelunk_board cfg_text out)
   if(hardware STREQUAL taitof2)
     list(APPEND defs SPELUNK_TAITOF2)
   endif()
+  # (Seta's 68000 boards: the same)
+  if(hardware STREQUAL seta)
+    list(APPEND defs SPELUNK_SETA)
+    list(APPEND extra machine/seta.cpp machine/seta_video.cpp machine/seta_sound.cpp runtime/romset_seta.cpp)
+  endif()
+  # (Face's LINDA: the same)
+  if(hardware STREQUAL linda)
+    list(APPEND defs SPELUNK_LINDA)
+    list(APPEND extra machine/linda.cpp machine/linda_video.cpp machine/linda_sound.cpp runtime/romset_linda.cpp)
+  endif()
   # (Psikyo's SH-2 boards: the CPU core built as an SH-2, and the board's own sources)
   if(hardware STREQUAL psikyosh)
     list(APPEND defs SPELUNK_SH2 SPELUNK_PSIKYOSH)
@@ -209,24 +225,24 @@ function(spelunk_board cfg_text out)
     list(APPEND extra machine/i386.cpp machine/i386_ops.cpp machine/i386_0f.cpp machine/seibuspi.cpp
          machine/seibuspi_video.cpp machine/seibuspi_sound.cpp machine/ymf271.cpp runtime/romset_seibuspi.cpp)
   endif()
-  # (Seibu's two-V30 board: the V30 is interpreted)
+  # (Seibu's two-V30 board: the V30s translated by tools/v30; SPELUNK_INTERPRETED_ONLY: no 68000 or SH code to hook)
   if(hardware STREQUAL seibuv30)
     list(APPEND defs SPELUNK_SEIBUV30 SPELUNK_INTERPRETED_ONLY)
     list(APPEND extra machine/v30.cpp machine/seibuv30.cpp machine/seibuv30_video.cpp machine/seibuv30_sound.cpp
          runtime/romset_seibuv30.cpp)
   endif()
-  # (Seibu's board with the COP: one V30, interpreted; the sound side is the two-V30 board's with other chips)
+  # (Seibu's board with the COP: one V30, translated by tools/v30; the sound side is the two-V30 board's with other chips)
   if(hardware STREQUAL seibucop)
     list(APPEND defs SPELUNK_SEIBUCOP SPELUNK_INTERPRETED_ONLY)
     list(APPEND extra machine/v30.cpp machine/seibucop.cpp machine/seibucop_ops.cpp machine/seibucop_video.cpp
          machine/seibuv30_sound.cpp runtime/romset_seibucop.cpp)
   endif()
-  # (Seta's SSV board: a V60 interpreter (there is no translated code for it yet), the ES5506 and the ST010; the three
-  # cores are Japhei's standalone ports of MAME's, third_party/)
+  # (Seta's SSV board: a V60, translated by tools/v60, the ES5506 and the ST010, translated by tools/upd96050; the three
+  # interpreters are Japhei's standalone ports of MAME's, third_party/)
   if(hardware STREQUAL ssv)
     list(APPEND defs SPELUNK_SSV SPELUNK_INTERPRETED_ONLY)
     list(APPEND extra machine/ssv.cpp machine/ssv_video.cpp third_party/v60/v60_core.cpp third_party/es5506.cpp
-         third_party/upd96050.cpp runtime/romset_ssv.cpp)
+         third_party/upd96050.cpp runtime/romset_ssv.cpp runtime/recomp_v60.cpp runtime/recomp_dsp.cpp)
     set_source_files_properties(third_party/v60/v60_core.cpp third_party/es5506.cpp third_party/upd96050.cpp
                                 PROPERTIES COMPILE_OPTIONS "-w")
   endif()
@@ -241,6 +257,12 @@ function(spelunk_board cfg_text out)
   if(CMAKE_MATCH_1)
     list(APPEND defs SPELUNK_SCREEN_WIDTH=${CMAKE_MATCH_1})
     set(board ${board}_w${CMAKE_MATCH_1})
+  endif()
+  # (a Seta board that shows fewer lines than 240: Mad Shark's 224)
+  string(REGEX MATCH "\nscreen_height = ([0-9]+)" _ "\n${cfg_text}")
+  if(CMAKE_MATCH_1)
+    list(APPEND defs SPELUNK_SCREEN_HEIGHT=${CMAKE_MATCH_1})
+    set(board ${board}_h${CMAKE_MATCH_1})
   endif()
   set(BOARD_${out} ${board} PARENT_SCOPE)
   set(HARDWARE_${out} ${hardware} PARENT_SCOPE)
@@ -265,7 +287,7 @@ function(spelunk_board cfg_text out)
   if(SDL3_FOUND)
     if(hardware STREQUAL psikyosh OR hardware STREQUAL skns OR hardware STREQUAL psikyo OR hardware STREQUAL seibuspi OR hardware STREQUAL ssv OR
        hardware STREQUAL seibuv30 OR hardware STREQUAL seibucop OR
-       hardware STREQUAL taitof2)
+       hardware STREQUAL taitof2 OR hardware STREQUAL seta OR hardware STREQUAL linda)
       set(gpu port/gpu_toaplan2.cpp)
     elseif(hardware STREQUAL pgm)
       set(gpu port/gpu_pgm.cpp)
@@ -278,11 +300,11 @@ function(spelunk_board cfg_text out)
     endif()
     # (online play: port/netplay.cpp, with the launcher's own way of finding this machine's addresses and starting
     # curl; a touch screen's controls: port/touch.cpp; a crash's log: port/crash_log.cpp;
-    # an arcade monitor's modes, synced to the screen: recomp-common/arcade_screen.cpp, with Switchres on Windows,
-    # downloaded: recomp-common/switchres.cmake)
+    # an arcade monitor's modes, synced to the screen: recomp-common/arcade_screen.cpp, with Switchres on Windows
+    # and Linux, downloaded: recomp-common/switchres.cmake)
     set(sources port/main.cpp port/scene.cpp port/crash_log.cpp port/gpu_base.cpp port/shading.cpp ${gpu} port/netplay.cpp
-        port/touch.cpp recomp-common/launcher/src/online.cpp recomp-common/launcher/src/run_program.cpp
-        recomp-common/arcade_screen.cpp)
+        port/touch.cpp port/touch_words.cpp recomp-common/launcher/src/online.cpp recomp-common/launcher/src/run_program.cpp
+        recomp-common/arcade_screen.cpp recomp-common/own_pictures.cpp recomp-common/overlay_letters.cpp)
     if(hardware STREQUAL cv1000)
       list(APPEND sources port/soundtrack.cpp)
     endif()
@@ -297,6 +319,7 @@ function(spelunk_board cfg_text out)
       target_compile_definitions(${port} PRIVATE RECOMP_VERSION="${RECOMP_VERSION}"
                                  RECOMP_MENU_BUTTON_DEFAULT="${LAUNCHER_MENU_BUTTON}")
       recomp_switchres(${port})
+      recomp_own_pictures(${port})
     endforeach()
     # (no translations: the program runs the game on the interpreters, and says so as it starts and to the launcher,
     # port/build_note.h. CI's builds are these; the app's and the releases' never are, unless asked: tools/check_gen.sh)
@@ -313,7 +336,8 @@ function(spelunk_game id prefix program)
   set(board ${BOARD_game})
   set(M68K_BOARD OFF)
   if(HARDWARE_game STREQUAL cave68k OR HARDWARE_game STREQUAL pgm OR HARDWARE_game STREQUAL toaplan2 OR
-     HARDWARE_game STREQUAL psikyo OR HARDWARE_game STREQUAL taitof2)
+     HARDWARE_game STREQUAL psikyo OR HARDWARE_game STREQUAL taitof2 OR HARDWARE_game STREQUAL seta OR
+     HARDWARE_game STREQUAL linda)
     set(M68K_BOARD ON)
   endif()
 
@@ -326,13 +350,54 @@ function(spelunk_game id prefix program)
   file(GLOB z80_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/z80_table.cpp)
   if(gen_sources AND NOT z80_table)
     list(APPEND gen_sources runtime/no_z80_blocks.cpp)
+  elseif(z80_table)
+    # (code made before there could be two programs' in it)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${z80_table})
+    file(STRINGS ${z80_table} z80_before REGEX "kZ80Before")
+    if(NOT z80_before)
+      list(APPEND gen_sources runtime/no_z80_before.cpp)
+    endif()
+  endif()
+  # (and the V30s' code of a game on Seibu's V30 boards: tools/translatev30.sh, v30_*.cpp)
+  file(GLOB v30_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/v30_table.cpp)
+  if(gen_sources AND NOT v30_table)
+    list(APPEND gen_sources runtime/no_v30_blocks.cpp)
+  endif()
+  set(no_tables)
+  # (and the V25's of a game on one of Toaplan's boards with one: tools/translatev25.sh, v25_*.cpp)
+  file(GLOB v25_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/v25_table.cpp)
+  if(NOT v25_table)
+    list(APPEND no_tables runtime/no_v25_blocks.cpp)
+  endif()
+  # (and the ARM's of a PGM game that runs one: tools/translatearm.sh, arm_*.cpp)
+  file(GLOB arm_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/arm_table.cpp)
+  if(NOT arm_table)
+    list(APPEND no_tables runtime/no_arm_blocks.cpp)
+  endif()
+  # (and the V60's of a game on Seta's SSV board: tools/translatev60.sh, v60_*.cpp)
+  file(GLOB v60_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/v60_table.cpp)
+  if(NOT v60_table AND HARDWARE_game STREQUAL ssv)
+    list(APPEND no_tables runtime/no_v60_blocks.cpp)
+  endif()
+  file(GLOB dsp_table CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/dsp_table.cpp)
+  if(NOT dsp_table AND HARDWARE_game STREQUAL ssv)
+    list(APPEND no_tables runtime/no_dsp_blocks.cpp)
+  endif()
+  # (a 68000 game with only its other CPUs' code made so far)
+  file(GLOB native_code CONFIGURE_DEPENDS ${WORK_DIR}/${id}/gen/native_*.cpp)
+  if(gen_sources AND NOT native_code AND M68K_BOARD)
+    list(APPEND gen_sources runtime/no_blocks68k.cpp)
+  endif()
+  # (a board with neither a 68000 nor an SH: none of either)
+  if(gen_sources AND HARDWARE_game MATCHES "^(seibuv30|seibucop|ssv)$")
+    list(APPEND gen_sources runtime/no_blocks.cpp)
   endif()
   if(gen_sources)
-    add_library(${prefix}gen STATIC ${gen_sources} $<IF:$<BOOL:${M68K_BOARD}>,runtime/no_blocks.cpp,runtime/no_blocks68k.cpp>)
+    add_library(${prefix}gen STATIC ${gen_sources} ${no_tables} $<IF:$<BOOL:${M68K_BOARD}>,runtime/no_blocks.cpp,runtime/no_blocks68k.cpp>)
     target_include_directories(${prefix}gen PRIVATE machine runtime)
     target_compile_options(${prefix}gen PRIVATE -O2 -Wno-unused-variable -Wno-unused-label -Wno-unused-but-set-variable)
   else()
-    add_library(${prefix}gen STATIC runtime/no_blocks.cpp runtime/no_blocks68k.cpp runtime/no_z80_blocks.cpp)
+    add_library(${prefix}gen STATIC runtime/no_blocks.cpp runtime/no_blocks68k.cpp runtime/no_z80_blocks.cpp runtime/no_v30_blocks.cpp ${no_tables})
   endif()
   # (the board's runtime needs the translations' tables (kZ80Code and the rest) and the translations call the board:
   # each needs the other, so CMake links them again after each other. GNU ld, unlike Apple's, takes a symbol only from
@@ -434,6 +499,10 @@ elseif(HARDWARE STREQUAL psikyo)
   add_executable(spelunk-headless port/headless_psikyo.cpp)
 elseif(HARDWARE STREQUAL taitof2)
   add_executable(spelunk-headless port/headless_taitof2.cpp)
+elseif(HARDWARE STREQUAL seta)
+  add_executable(spelunk-headless port/headless_seta.cpp)
+elseif(HARDWARE STREQUAL linda)
+  add_executable(spelunk-headless port/headless_linda.cpp)
 elseif(HARDWARE STREQUAL cave68k)
   add_executable(spelunk-headless port/headless68k.cpp)
 else()
@@ -447,7 +516,7 @@ if(NOT HARDWARE STREQUAL cave68k)
 endif()
 
 # The ARM7 interpreter's self-test (tests/arm7_test.cpp; tools/check_arm.sh runs it): built only when asked for
-add_executable(arm7-test EXCLUDE_FROM_ALL tests/arm7_test.cpp machine/arm7.cpp)
+add_executable(arm7-test EXCLUDE_FROM_ALL tests/arm7_test.cpp machine/arm7.cpp runtime/recomp_arm.cpp runtime/no_arm_blocks.cpp)
 # Black frame insertion cadence & high-refresh mode selection tests (tests/bfi_test.cpp): built only when asked for
 add_executable(bfi-test EXCLUDE_FROM_ALL tests/bfi_test.cpp)
 target_link_libraries(bfi-test PRIVATE SDL3::SDL3)
@@ -529,6 +598,7 @@ function(game_cfg_value key out)
 endfunction()
 if(COLLECTION)
   set(LAUNCHER_COLLECTION ON)
+  set(LAUNCHER_CATALOG ${CMAKE_SOURCE_DIR}/games) # (who made each game: the Library's Developer filter)
   set(LAUNCHER_GAME_NAME "Spelunkomp")
   set(LAUNCHER_APP_ID io.github.tmcleroy.spelunkomp)
   set(LAUNCHER_DISCLAIMER "Not affiliated with Cave.")

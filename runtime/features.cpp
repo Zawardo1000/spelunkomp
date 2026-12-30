@@ -91,8 +91,8 @@ namespace {
              0, {}},
             // (one_frame_less: machine/cave68k.cpp, sprites latched and layers drawn at the end of the frame;
             // machine/igs023.h, the list just latched drawn; machine/blitter.h, the window just drawn shown)
-#if !defined(SPELUNK_SH2) && !defined(SPELUNK_INTERPRETED_ONLY)
-            // (not on Psikyo's SH-2 boards: their picture is the frame's own already, nothing to take off)
+#if !defined(SPELUNK_SH2) && !defined(SPELUNK_INTERPRETED_ONLY) && !defined(SPELUNK_SETA)
+            // (not on Psikyo's SH-2 boards, or Seta's 68000 ones: their picture is the frame's own already, nothing to take off)
             {"one_frame_less", kInputLatencyPage, "One frame less (experimental)",
 #if defined(SPELUNK_PGM)
              "The board holds the sprite list a game has made for a whole frame before it is shown. On, it is shown at once: "
@@ -114,6 +114,11 @@ namespace {
              "shown as soon as they are read: a full frame (16.7 ms) less input lag at no extra processor cost, and the game "
              "itself runs identically. The sprites are then a frame ahead of where the board has them against the background. "
              "Online too, each player's own.",
+#elif defined(SPELUNK_LINDA)
+             "The board copies the sprites a game has made at the start of the next blank, and shows them in the picture after. "
+             "On, they are copied and drawn at the end of the frame instead: a full frame (16.7 ms) less input lag at no extra "
+             "processor cost, and the game itself runs identically. The sprites are then in step with the background, which on "
+             "the board is a frame ahead of them. Online too, each player's own.",
 #elif defined(SPELUNK_CAVE68K)
              "The board normally latches the sprite list at the start of the frame, so the sprites the game writes during the "
              "frame are not shown until the next frame. On, the sprites are latched and drawn at the end of the frame instead: "
@@ -172,7 +177,12 @@ namespace {
             {"overlay_text", "Display", "Overlay text",
              "The size of what the port writes over the game: online play's names, chat and readings, and the FPS, speed and input lag "
              "readouts. A line that doesn't fit is drawn smaller.",
-             0, {"Medium", "Large", "Extra large", "Small"}},
+             0, {"Normal", "Large", "Extra large"}},
+            // (recomp-common/overlay_letters.h)
+            {"overlay_font", "Display", "Overlay font",
+             "The letters of what the port writes over the game: Retro, square dots, or Smooth, the launcher's. "
+             "An arcade monitor or a small window keeps the game's own dots.",
+             0, {"Retro", "Smooth"}},
 #ifdef __ANDROID__
             // (port/touch.h)
             {"touch_controls", "Controls", "Touch controls",
@@ -271,8 +281,9 @@ namespace {
             {"boot", "Game", "Start",
              "Straight to the title: when the game starts, and when it is reset, the board's checks, the warning and the logos "
              "are run unseen and unheard, as fast as the machine goes, and the picture comes with the title. Nothing of the "
-             "game is changed, only not shown. The whole boot: shown as the board does it.",
-             0, {"Straight to the title", "The whole boot"}},
+             "game is changed, only not shown. The whole boot: shown as the board does it. Straight, no loading screen: as the "
+             "first, the picture black until the title.",
+             0, {"Straight to the title", "The whole boot", "Straight, no loading screen"}},
 #if !defined(SPELUNK_CAVE68K) && !defined(SPELUNK_SH2) && !defined(SPELUNK_INTERPRETED_ONLY)
             {"soundtrack", "Sound", "Music",
              "Your MP3s: in the music folder beside this game's settings.ini, name each file tune-N.mp3. "
@@ -314,6 +325,11 @@ namespace {
              "While a replay plays, how far into it you are and how long it is: in a box at the top in the middle, in the "
              "top left corner, or not shown. Its keys are shown at its start either way.",
              0, {"Top", "Corner", "Off"}},
+            // (only whether a replay's controls are drawn, nothing of the game)
+            {"replay_controls", "Replays", "Replay controls",
+             "While a replay plays, the stick and buttons that were pressed, over the picture. The Controls gadget is apart "
+             "from this.",
+             0, {"On", "Off"}},
             // (port/main.cpp's replayCorner too: only where a recording's clock is drawn, nothing of the game or the replay)
             {"record_clock", "Replays", "Recording time",
              "While Record replay records, how long it has been recording: in a box at the top in the middle, in the top "
@@ -514,6 +530,14 @@ const std::vector<recomp::FeatureInfo> &AllFeatures() {
                             "Bomb are one over the other at the left (Auto shot buttons) and Menu in the middle; Full "
                             "auto has no button, the profile fires it. Other buttons still work as usual.",
                             0, {"Arcade", "Auto shot"}});
+            // (port/touch.h's FingersOnly, for a game with a shot and a bomb and no more to press)
+            if (!GameConfigValue("touch_fingers_only").empty()) {
+                list.back().description += " Fingers only is Auto shot with no FOCUS and no BOMB on show: the first finger "
+                                           "steers and fires, and nothing is fired without one. A second finger on the "
+                                           "picture is Bomb; under or beside it, FOCUS, until the next tap, or while held. The room "
+                                           "about the picture says which it is, RAPID or FOCUS.";
+                list.back().choices.push_back("Fingers only");
+            }
             list.push_back({"touch_buttons", "Controls", "Auto shot buttons",
                             "Where Auto shot puts FOCUS/RAPID and BOMB, one over the other: at the left, your right hand "
                             "steering the ship, or at the right, your left hand steering it (Coin and Start then at the left).",

@@ -2,8 +2,8 @@
 
 Unofficial native ports of 26 of Cave's arcade shooting games (32 versions), from three of the boards they ran on (the
 CV1000, Cave's 68000 board and IGS's PGM), of Raizing's and Toaplan's on Toaplan's second board, of Psikyo's on its
-68EC020 and SH-2 boards, of Kaneko's on the Super Kaneko Nova System, of Seibu's on its two-V30, COP and SPI boards, of Visco's on Seta's SSV board, and of Taito's on its F2 system, in one collection with one launcher, for macOS, Linux (the Steam Deck included), Windows and Android. Each
-game's code is translated to C++ ahead of time (Raiden's, Raiden II's, Raiden DX's, Raiden Fighters' and the SSV games' are interpreted for now) and runs on the board's hardware written fresh, with its board's speed
+68EC020 and SH-2 boards, of Kaneko's on the Super Kaneko Nova System, of Seibu's on its two-V30, COP and SPI boards, of Visco's on Seta's SSV board, of Athena's and Allumer's on Seta's 68000 board, of Taito's on its F2 system, and of Face's on its LINDA board, in one collection with one launcher, for macOS, Linux (the Steam Deck included), Windows and Android. Each
+game's code is translated to C++ ahead of time (for now, the Raiden Fighters games and Viper Phase 1 are interpreted) and runs on the board's hardware written fresh, with its board's speed
 and slowdown, and training tools on top. You supply the games.
 
 **[Join me on Discord](https://discord.gg/cyVJBEgvbE)**
@@ -92,8 +92,10 @@ The games' names are their owners' trademarks.
 | Psikyo's SH-2 board | Strikers 1945 II, Sol Divide, Space Bomber, Gunbird 2, Strikers 1945 III and Dragon Blaze ([docs/PSIKYOSH.md](docs/PSIKYOSH.md)) |
 | Seibu's two-V30 board | Raiden ([docs/SEIBUV30.md](docs/SEIBUV30.md)) |
 | Seibu's board with the COP | Raiden II and Raiden DX ([docs/SEIBUCOP.md](docs/SEIBUCOP.md)) |
-| Seibu's SPI board | Raiden Fighters ([docs/SEIBUSPI.md](docs/SEIBUSPI.md)) |
+| Seibu's SPI board | Viper Phase 1 (and its New Version), Raiden Fighters, Raiden Fighters 2 and Raiden Fighters Jet, each in any of its regions ([docs/SEIBUSPI.md](docs/SEIBUSPI.md)) |
+| Seta's 68000 board | Daioh and Mad Shark ([docs/SETA.md](docs/SETA.md)) |
 | Seta's SSV board | Storm Blade and Twin Eagle II, from Japhei's ports ([docs/SSV.md](docs/SSV.md)) |
+| Face's LINDA board | Nostradamus ([docs/LINDA.md](docs/LINDA.md)) |
 | Taito's F2 system | Gun Frontier ([docs/TAITOF2.md](docs/TAITOF2.md)) |
 | Kaneko Super Nova | Cyvern: The Dragon Weapons and Sengeki Striker ([docs/SKNS.md](docs/SKNS.md)) |
 
@@ -157,7 +159,7 @@ The games' names are their owners' trademarks.
 - **Drawn by the GPU, exact to the pixel**, with integer scaling; the picture stood up for an ordinary screen, or as
   the cabinet has it for a screen on its side; RetroArch's CRT and scanline shaders.
 - **CRTs with one setting**: set CRT output and the game goes full screen on the CRT at its own lines and exact rate, synced
-  to the screen with a frame delay; on Windows the mode made with Switchres as it starts, as GroovyMAME does, with
+  to the screen with a frame delay; on Windows and Linux (X11) the mode made with Switchres as it starts, as GroovyMAME does, with
   nothing to install, and the picture's size and place set on the CRT itself.
 - **The board's slowdown**, on unless you turn it off: the CPU's time to the cycle, the CV1000's cache, bus and
   blitter, and the PGM's video memory, so the busy scenes slow down where a board does ([Accuracy](#accuracy)). For a
@@ -219,6 +221,11 @@ boards and the FPGA cores made from them:
   Dai-Ou-Jou Black Label drop the same frames as the core; Dai-Ou-Jou's stage 5 is two frames apart in 8,250.
 - **Toaplan's second board**: run beside the Raizing FPGA core, simulated, over 20,600 frames of Battle Garegga's
   play, the port drops the same 327 frames as the core ([docs/TOAPLAN2.md](docs/TOAPLAN2.md)).
+- **Seibu's SPI board** (Viper Phase 1 and the Raiden Fighters games): unproven. Nothing here has been compared with a real
+  board, and its one FPGA core runs the 386 about twice too fast to judge slowdown by. The 386 was tested against
+  recordings of a real chip and takes the clocks of Intel's tables, but the cartridge ROM's delays are not known and
+  not counted. In 24 test runs no frame was dropped, and the busiest took 68% of the CPU's time (Raiden Fighters 2). The
+  picture and the sound follow MAME ([docs/SEIBUSPI.md](docs/SEIBUSPI.md#accuracy-what-is-known)).
 
 Not compared yet: the sound against a real board, and the input lag against a real board. The details, and how each
 number was measured, are in [docs/SLOWDOWN.md](docs/SLOWDOWN.md), [docs/BOARD-VIDEO.md](docs/BOARD-VIDEO.md) and
@@ -278,7 +285,7 @@ written for this project. See [docs/TOOLKIT.md](docs/TOOLKIT.md).
 GPL-3.0-only ([LICENSE](LICENSE)). The boards' hardware was written with MAME's drivers as the reference (BSD-3-Clause),
 and checked against Cave's and IGS's MiSTer cores (fx68k among them), ika-musume's HyperSquid3 SH-3 and buffi's
 CV1000 research and benchmark; the FM chips are Aaron Giles's ymfm; the shaders are
-RetroArch's, through librashader; the Windows programs make arcade monitor modes with Switchres; the launcher uses
+RetroArch's, through librashader; the Windows and Linux programs make arcade monitor modes with Switchres; the launcher uses
 SDL 3 and Dear ImGui. Everything taken from another project,
 and its licence, is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

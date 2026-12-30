@@ -30,9 +30,10 @@ constexpr uint32_t kEachFrame = 0x0C1E7610u;
 constexpr uint32_t kGameRecord = 0x0C4CA60Cu;    // a pointer to the game's record
 constexpr uint32_t kNextStage = 0xA4;            // (in the record: the stage to go on to, 32 bits)
 constexpr uint32_t kStage = 0x0C5F7DB0u;         // the stage being played, from 0 (32 bits)
-// Player 1's score: ten digit bytes, the lowest first (as Dai-Fukkatsu's; found 2026-12-22 by RAM dumps of a game)
+// Player 1's score: fifteen digit bytes, the lowest first (as Dai-Fukkatsu's; found 2026-12-22 by RAM dumps of a game.
+// Good play passes ten digits: with the first ten held at 9 the game counts on in the next, and with fifteen no further)
 constexpr uint32_t kScore1 = 0x0C5F99CCu;
-constexpr int kScoreDigits = 10;
+constexpr int kScoreDigits = 15;
 // 1 (32 bits) while a stage's results are up, 0 otherwise (the attract show too): set by the sequence that plays them
 // (0x0C28FB20, from its globals at 0x0C7D6344) 2 frames before kStage moves on, and 0 again after the items, the hits and
 // the no-miss bonus are paid, so what the score gains in it is still the stage's before. Found 2026-12-24 by RAM dumps

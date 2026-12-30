@@ -5,6 +5,8 @@
 // hw/sbref.cpp) has them, after MAME's ssv.cpp (BSD-3-Clause; Luca Elia and others): see THIRD_PARTY_NOTICES.md.
 #include "ssv.h"
 
+#include "../runtime/native_dsp.h"
+#include "../runtime/native_v60.h"
 #include "../runtime/state.h"
 #include "../third_party/es5506.h"
 #include "../third_party/upd96050.h"
@@ -60,11 +62,17 @@ void V60::SetHook(uint32_t pc, Hook fn, void *context) {
     }
     m_hooks.push_back({pc, fn, context});
     m_hookBits |= 1ull << (pc & 63);
+    if (code) {
+        code->hooksNew = true;
+    }
 }
 
 void V60::ClearHooks() {
     m_hooks.clear();
     m_hookBits = 0;
+    if (code) {
+        code->hooksNew = true;
+    }
 }
 
 uint32_t V60::Pc() const {
@@ -94,6 +102,10 @@ void V60::RunHooks(uint32_t pc) {
 
 // As v60_core::run, with the hooks: each instruction 8 cycles (MAME's measure), an interrupt taken after any
 void V60::Run(int cycles) {
+    if (code) {
+        code->Run(*this, cycles);
+        return;
+    }
     v60_core &c = *core;
     c.m_icount += cycles;
     if (c.m_irq_line != CLEAR_LINE) {
@@ -167,6 +179,20 @@ void Ssv::Reset() {
     m_es->m_rom1 = sound1.data();
     m_dsp = dspProgram.size() >= 0x10000 && dspData.size() >= 0x1000 ? std::make_unique<necdsp_core>(dspProgram.data(), dspData.data())
                                                                      : nullptr;
+    // (what their constructors leave as it was in memory cleared: the gaps in the voices' records and the DSP's stack are saved in a
+    // state too, and two runs' states are to be the same)
+    for (auto &voice : m_es->m_voice) {
+        const u32 control = voice.control, left = voice.lvol, right = voice.rvol;
+        const u8 index = voice.index;
+        std::memset(static_cast<void *>(&voice), 0, sizeof voice);
+        voice.control = control;
+        voice.lvol = left;
+        voice.rvol = right;
+        voice.index = index;
+    }
+    if (m_dsp) {
+        std::memset(static_cast<void *>(&m_dsp->regs), 0, sizeof m_dsp->regs);
+    }
     std::fill(m_chip.begin(), m_chip.end(), 0);
     m_chipMade = 0;
     m_chipPos = 0;
@@ -175,6 +201,12 @@ void Ssv::Reset() {
     m_core->irq_ack = [this] { return IrqVector(); };
     g_bus = this;
     m_core->reset(0xFFFFFFF0);
+    if (!cpuCode) {
+        cpuCode = std::make_unique<V60Program>();
+        dspCode = std::make_unique<DspProgram>();
+    }
+    cpuCode->Attach(cpu, program.data(), program.size());
+    dspCode->Attach(dspProgram.data(), dspProgram.size());
     std::fill(m_picture.begin(), m_picture.end(), 0xFF000000u);
 }
 
@@ -434,7 +466,7 @@ void Ssv::RunFrame() {
         m_hblank = true;
         RunCpu(cycles - visible);
         if (m_dsp) {
-            m_dsp->run(634);
+            dspCode->Run(*m_dsp, 634);
         }
     }
     SoundFrame();

@@ -54,7 +54,7 @@ struct Hw {
         : board(board) {}
 
     static void StartCpu(Ssv &b) {
-        // (the V60 is interpreted: there is no translated code for this board yet)
+        // (the V60 and the ST010 run their translated code where there is some: Ssv::Reset attaches it)
         if (ThisGame().start) {
             ThisGame().start(b);
         }

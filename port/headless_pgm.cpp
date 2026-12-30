@@ -30,6 +30,8 @@
 //                                      spins (--spin), the board's waits (PGM)
 //   --arm-steps N                      (a game with the ARM run) the ARM brought up to the 68000's time N times a
 //                                      frame instead of the board's 64 (tools/check_arm.sh: the game must not care)
+//   --arm interpreter|native   --record-arm-entries FILE   --dump-arm-program PREFIX (its two ROMs as it reads them at the
+//                                      end: PREFIX_rom.bin, PREFIX_code.bin)
 //   --arm-plain                        every round of the ARM's waiting loops run, none counted (machine/arm7.h)
 //   --ram-hash-log FILE                a line per frame: the frame and a hash of work RAM alone (the game's own
 //                                      memory: what two runs that differ only in what stands beside it must share)
@@ -47,7 +49,8 @@
 //   --record-z80-entries FILE          the places the Z80's code reached by computed jumps and interrupt vectors,
 //                                      added to FILE
 //   --z80-entries-from FRAME           noted only from that frame on (a game whose board runs another driver first:
-//                                      the PGM's BIOS has one of its own; game.cfg's z80_driver_frame)
+//                                      the PGM's BIOS has one of its own; game.cfg's z80_driver_frame); that one's places, once
+//                                      it has code of its own, are noted apart, with a B
 //   --battery FILE                     the battery-backed work RAM, as the saves folder keeps it (eeprom.bin): put in at
 //                                      power on where the file is there, written at the end
 //   --scores FILE                      the score table kept, as the saves folder keeps it (scores.bin,
@@ -131,6 +134,7 @@ int main(int argc, char **argv) {
     bool timingOn = false;
     unsigned armSteps = 0;
     bool armPlain = false;
+    std::string armMode = "native", armEntriesPath, armProgramPath;
     std::string ramHashLog, ramLog;
     uint64_t startCycle = 0;
     uint32_t spinAt = 1;
@@ -201,6 +205,12 @@ int main(int argc, char **argv) {
             timingOn = true;
         } else if (a == "--frame-log") {
             frameLog = next();
+        } else if (a == "--arm") {
+            armMode = next();
+        } else if (a == "--record-arm-entries") {
+            armEntriesPath = next();
+        } else if (a == "--dump-arm-program") {
+            armProgramPath = next();
         } else if (a == "--arm-plain") {
             armPlain = true;
         } else if (a == "--arm-steps") {
@@ -369,6 +379,8 @@ int main(int argc, char **argv) {
     board->SetBoardTiming(timingOn);
     board->armTrace = getenv("SPELUNK_TRACE_ARM") != nullptr;
     board->arm.skipWaits = !armPlain;
+    board->armProgram.mode = armMode == "interpreter" ? Arm7Program::Mode::Interpreter : Arm7Program::Mode::Native;
+    board->armProgram.recording = !armEntriesPath.empty();
     if (armSteps) {
         board->armSteps = armSteps;
     }
@@ -500,7 +512,8 @@ int main(int argc, char **argv) {
                 break;
             }
         }
-        board->z80.recording = !z80EntriesPath.empty() && f >= z80EntriesFrom;
+        // (before that only the places of the program known to be there first)
+        board->z80.recording = !z80EntriesPath.empty() && (f >= z80EntriesFrom || (board->z80.codeDiffers[0] && !board->z80.codeDiffers[1]));
         board->inputs[0] = board->inputs[1] = board->system = 0;
         for (const Held &h : held) {
             if (f >= h.from && f < h.from + h.count) {
@@ -696,28 +709,13 @@ int main(int argc, char **argv) {
     {
         const uint64_t native = board->z80.nativeCycles, interpreted = board->z80.interpretedCycles;
         fprintf(stderr, "z80 code: %s; %llu cycles run translated, %llu interpreted (%.3f%% interpreted)%s\n",
-                !HasZ80Code() ? "none translated" : board->z80.codeDiffers ? "translated, but not what the RAM holds now" : "translated, the RAM holds it",
+                !HasZ80Code() ? "none translated" : !board->z80.HoldsCode() ? "translated, but not what the RAM holds now" : "translated, the RAM holds it",
                 static_cast<unsigned long long>(native), static_cast<unsigned long long>(interpreted),
                 native + interpreted ? 100.0 * interpreted / (native + interpreted) : 0.0, z80Mode == "interpreter" ? " (--z80 interpreter)" : "");
     }
-    if (!z80EntriesPath.empty()) {
-        std::set<uint32_t> entries(board->z80.newEntries.begin(), board->z80.newEntries.end());
-        if (FILE *in = fopen(z80EntriesPath.c_str(), "r")) {
-            char line[64];
-            while (fgets(line, sizeof line, in)) {
-                if (line[0] != '#' && line[0] != '\n') {
-                    entries.insert(static_cast<uint32_t>(strtoul(line, nullptr, 16)));
-                }
-            }
-            fclose(in);
-        }
-        if (FILE *out = fopen(z80EntriesPath.c_str(), "w")) {
-            fprintf(out, "# Places the Z80's code was seen to reach in ways the translator cannot follow\n");
-            for (uint32_t e : entries) {
-                fprintf(out, "%04X\n", e);
-            }
-            fclose(out);
-        }
+    if (!z80EntriesPath.empty() && !board->z80.WriteEntries(z80EntriesPath.c_str())) {
+        fprintf(stderr, "cannot write %s\n", z80EntriesPath.c_str());
+        return 1;
     }
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
     const uint64_t ran = board->frame - first;
@@ -727,6 +725,21 @@ int main(int argc, char **argv) {
                 static_cast<unsigned long long>(board->arm.steps), static_cast<unsigned long long>(board->arm.cycles),
                 board->arm.cycles ? 100.0 * static_cast<double>(board->arm.skipped) / static_cast<double>(board->arm.cycles) : 0.0, board->armNanoseconds / 1e9,
                 seconds > 0 ? board->armNanoseconds / 1e7 / seconds : 0.0, board->arm.Pc(), board->arm.Thumb() ? " (Thumb)" : "");
+        const Arm7Program &code = board->armProgram;
+        fprintf(stderr, "arm code: %s; %llu cycles run translated, %llu interpreted\n", code.State(), static_cast<unsigned long long>(code.nativeCycles),
+                static_cast<unsigned long long>(code.interpretedCycles));
+        if (!armEntriesPath.empty() && !code.Record(armEntriesPath)) {
+            fprintf(stderr, "cannot write %s\n", armEntriesPath.c_str());
+            return 1;
+        }
+        if (!armProgramPath.empty()) {
+            for (unsigned n = 0; n < 2; n++) {
+                if (FILE *out = fopen((armProgramPath + (n ? "_code.bin" : "_rom.bin")).c_str(), "wb")) {
+                    fwrite(board->arm.code[n].bytes, 1, board->arm.code[n].size, out);
+                    fclose(out);
+                }
+            }
+        }
         fprintf(stderr, "arm: %llu writes of the 68000's came while the ARM was ahead of it\n", static_cast<unsigned long long>(board->armLateWrites));
     }
     fprintf(stderr, "%llu frames in %.2f s (%.0f fps); %u with a new sprite list; pc %06X; %llu instructions interpreted; %llu blocks checked",

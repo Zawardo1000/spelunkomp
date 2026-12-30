@@ -43,9 +43,27 @@ public:
         const bool wentBack = frame < m_frame;
         m_frame = frame;
         if (score < 0 || stage < 0) {
+            m_zero = false;
             return;
         }
-        // (the score gone down with the game going on: a new game)
+        // (the score gone down with the game going on: a new game. Down to 0, only once something is scored or it has
+        // stayed, and then from where it went to 0: a game may put its score to 0 as it ends, before it says it is over,
+        // and the lines are to stay)
+        if (wentBack) {
+            m_zero = false;
+        } else if (!m_zero && score == 0 && !m_entries.empty() && Begins(score, corrected)) {
+            m_zero = true;
+            m_zeroFrame = frame;
+            m_zeroStage = stage;
+        }
+        if (m_zero) {
+            if (score == 0 && frame - m_zeroFrame < kZeroFrames) {
+                return;
+            }
+            m_zero = m_held = false;
+            m_entries.push_back({m_zeroFrame, m_zeroStage, 0, true, false, true});
+            m_score = 0;
+        }
         const bool begins = m_entries.empty() || (!wentBack && Begins(score, corrected));
         m_score = score;
         if (begins) {
@@ -72,6 +90,7 @@ public:
         m_unknown = true;
         m_score = -1;
         m_frame = 0;
+        m_zero = false;
     }
     // The game now was helped (rewound, slowed, out of harm...): it does not count towards the bests
     void Spoil() {
@@ -105,6 +124,10 @@ private:
     uint64_t m_frame = 0;
     long long m_score = -1;
     bool m_unknown = false, m_held = false;
+    static constexpr uint64_t kZeroFrames = 60;
+    bool m_zero = false; // (the score is down to 0 since m_zeroFrame, not taken as a new game yet)
+    uint64_t m_zeroFrame = 0;
+    int m_zeroStage = 0;
 };
 
 } // namespace port

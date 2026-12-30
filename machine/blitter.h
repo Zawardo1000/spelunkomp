@@ -111,6 +111,10 @@ public:
     // the software blitter draws nothing (VRAM is then the GPU's, and `vram` is brought up to date only when asked)
     NativeList *native = nullptr;
     bool rasterize = true;
+    // With `rasterize` off, the pictures the lists upload still written to `vram`: what the GPU's VRAM is made again from
+    // should its device be lost (port/main.cpp's recoverGpu). Not what the draws make there, which the game makes anew
+    // each frame for the most part
+    bool keepUploads = false;
 
     std::vector<uint16_t> vram; // kVramWidth x kVramHeight: bit 15 opaque, then red, green, blue (5 bits each)
     uint32_t scrollX = 0, scrollY = 0, clipX = 0, clipY = 0, listAddress = 0;

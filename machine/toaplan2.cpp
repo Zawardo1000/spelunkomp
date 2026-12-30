@@ -84,6 +84,7 @@ void Toaplan2::Reset() {
     }
     m_irq = false;
     m_soundIrq = false;
+    m_soundIrqBy = 0;
     m_busRequest = 0;
     m_frameStart = 0;
     frame = 0;
@@ -145,7 +146,7 @@ void Toaplan2::RunFrame() {
             UpdateIrq(irqAt);
             irqAt = kNever;
         }
-        cpu.Run(to, mode, step == steps);
+        cpu.Run(to, mode, step == steps || cpu.cycles < m_soundIrqBy);
         RunSoundTo(to);
         TakeSoundIrq();
     }
@@ -492,6 +493,7 @@ void Toaplan2::Serialize(Archive &ar) {
         eeprom.Serialize(ar);
     }
     if (!ar.Saving()) {
+        m_soundIrqBy = m_batrider ? cpu.cycles + SoundIrqWindow(cpu.cycles) : 0;
         UpdateIrq();
     }
 }
