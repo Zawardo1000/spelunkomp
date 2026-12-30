@@ -122,6 +122,8 @@ struct Online {
     // Arcade while waiting: when the player switches it on ([online] arcade), Host adds `arcade_argument`, and the
     // host plays the game alone until the other player comes, who joins the game as it is. nullptr: no such switch.
     const char *arcade_argument = nullptr; // "--net-arcade"
+    // Whether Arcade while waiting is on until the player switches it ([online] arcade)
+    bool arcade_default = false;
     // Input delay: the host's choice of frames each player's controls wait ([online] delay, 0 to 8, under Host), which
     // Host and Invite add as `delay_argument N` when the player has chosen one (the game's own default otherwise); the
     // game tells the one joining. nullptr: no such choice.

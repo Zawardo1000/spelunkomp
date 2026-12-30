@@ -301,8 +301,8 @@ function(spelunk_board cfg_text out)
     endif()
     # (online play: port/netplay.cpp, with the launcher's own way of finding this machine's addresses and starting
     # curl; a touch screen's controls: port/touch.cpp; a crash's log: port/crash_log.cpp;
-    # an arcade monitor's modes, synced to the screen: recomp-common/arcade_screen.cpp, with Switchres on Windows,
-    # downloaded: recomp-common/switchres.cmake)
+    # an arcade monitor's modes, synced to the screen: recomp-common/arcade_screen.cpp, with Switchres on Windows
+    # and Linux, downloaded: recomp-common/switchres.cmake)
     set(sources port/main.cpp port/scene.cpp port/crash_log.cpp port/gpu_base.cpp port/shading.cpp ${gpu} port/netplay.cpp
         port/touch.cpp recomp-common/launcher/src/online.cpp recomp-common/launcher/src/run_program.cpp
         recomp-common/arcade_screen.cpp recomp-common/own_pictures.cpp recomp-common/overlay_letters.cpp)
