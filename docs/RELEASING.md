@@ -120,13 +120,9 @@ with (the script stops if there is none), the downloads, how to install on each 
    board's speed. That a game is the same as on the interpreter (`tools/check.sh`) does not say how much of it the interpreter still ran:
    `MEASURE=1 tools/explore.sh ROMS 40000` does, for the CV1000 and SH-2 games ([NATIVE.md](NATIVE.md) has every game's figure).
 
-   **For 0.16.0:**
-   - The changes to its translated code are #461 (the 386 of the Raiden Fighters games and Viper Phase 1), #477 (the 68000's instructions
-     around each interrupt) and #481 (the SH-2 and CV1000 games explored and measured). Their changelog entries belong in its section.
-   - The SH-2 games and four CV1000 versions (`ddpdfk10`, `futari10`, `futariblj`, `matsuri15`) must have been explored: their
-     `work/<id>` holds `blocks-explore-*.txt`. `tools/check_gen.sh` cannot tell, and without it much of an SH-2 game is interpreted.
-   - The profile counts for Linux and Windows made on 2026-12-22 are older than these translations: code translated since has none.
-     The build counts the files without; train again, or ship it so and say it.
+   `tools/check_gen.sh` cannot tell everything: start every game of the download once. In 0.16.0 Daioh's translation was older than
+   a hook its `game.cfg` had been given since; the check passed it, and the game stopped as it started. Nor can it tell that an
+   SH-2 or CV1000 game was explored (its `work/<id>` holds `blocks-explore-*.txt`), without which much of it is interpreted.
 
 4. **Try each download** before anyone else does: unpack it somewhere else, start the launcher, choose the ROM
    folder, play a game of each board with a gamepad and with the keyboard (the picture, the sound, a save state, the
