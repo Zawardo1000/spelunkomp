@@ -24,9 +24,12 @@ namespace {
         board.ram[address & 0xFFFF] = static_cast<uint8_t>(value >> 8);
         board.ram[(address + 1) & 0xFFFF] = static_cast<uint8_t>(value);
     }
+    // (with no game on, no ships are left to either player and none is there. In one the word of a player not in it is below 0,
+    // and with both at their last ship, one of them is there)
     bool InGame(const Board &board) {
         using namespace daioh;
-        return Word(board, kBegun) && !Word(board, kDemo) && !Word(board, kOver);
+        const bool ships = Word(board, kShips1) || Word(board, kShips2) || board.ram[kShip1 & 0xFFFF] || board.ram[kShip2 & 0xFFFF];
+        return ships && !Word(board, kDemo) && !Word(board, kOver);
     }
     bool Playing(const Board &board) {
         using namespace daioh;

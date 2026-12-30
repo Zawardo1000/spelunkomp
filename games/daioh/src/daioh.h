@@ -20,8 +20,6 @@ constexpr int kBossAt[kRound] = {0x2B92, 0x1600, 0x1670, 0x1B85, 0x1BA0, 0x1685,
 // The attract show's demonstration (a word, not 0 while it plays: 0007D2; 0 from a game's start: 00AD7C), and the game is
 // over (a word: 00BA02; 0 from a game's start: 00ADE0)
 constexpr uint32_t kDemo = 0x1067F8, kOver = 0x107494;
-// A game has begun since the board started (a word: 00ADE8)
-constexpr uint32_t kBegun = 0x10755E;
 // The stage is won (a word)
 constexpr uint32_t kStageWon = 0x10756C;
 
@@ -29,8 +27,9 @@ constexpr uint32_t kStageWon = 0x10756C;
 // stage it begins
 constexpr uint32_t kNewGame = 0x00ADFA, kStageBegins = 0x00AEDC;
 
-// The ships left besides the one flown (a word for each player, below 0 for one not in the game), the bombs (a word
-// each), the scores (a long each)
+// The ships left besides the one flown (a word for each player, below 0 for one not in the game: a game's start puts both
+// there first, 00ADFA. Both are 0 from the board's start and through the attract show), the bombs (a word each), the scores
+// (a long each)
 constexpr uint32_t kShips1 = 0x10754C, kShips2 = 0x10754E, kBombs1 = 0x107550, kScore1 = 0x107484;
 
 // Everything that moves is a record of 40 bytes: what it is (a byte, 0 for nothing, above C0 for what is not touched), its
