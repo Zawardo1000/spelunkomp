@@ -821,6 +821,65 @@ stretches. Unlike Mushihimesama's or Futari's play, it holds pictures for three 
 The videos are not kept here. To redo: `yt-dlp -f 'bv*[height<=720][fps>50]'`, then `repeats.py scan` with the crops
 above, `follow.py thumbs/track/report`, and `overlay.py read`.
 
+## A whole run and nearly the same inputs: Mushihimesama Original (IEG, 2026-12-30)
+
+IEG's no-miss Original clear with S-Power (YouTube cfJMhptWMyQ, 65,915,304, 22.6 minutes, 540x720 at 60; described as 16
+years old in 2022). A tester rebuilt its movement by hand as a replay file (power-on, Slowdown off, player 1 where IEG is
+player 2), which ends on 54,684,704 with no continue. So for the first time a board's video and a port run follow nearly
+the same route through a whole game.
+
+### It is a board, not the PS2 port
+
+- After the name entry the video shows the PASSWORD screen, as pdp80's board does (YUHjT7mh4RQ). The two PS2 runs checked
+  to the end (2N1spJB2W0U, lvgyLqh9Ee8) go from the name entry to GAME OVER.
+- The game starts from the ranking ("PRESS 1P OR 2P START", "FREE PLAY") straight into the mode select. The PS2 port
+  has NOW LOADING and a GAME SELECT menu between (qTYqC1Lr_Mo).
+- The port did not show the PASSWORD screen at the end of the replay. A board setting or another revision: not looked into.
+
+### The chain
+
+- A repeat every 16.683 s through the whole video: 59.94 pictures a second, made 60.
+- No beat of the board's 60.0184 Hz against 59.94 (a dropped frame every 12.76 s) was found. With such drops cut into
+  the same video the same search finds them clearly (z 13.8, against 4.5 as it is). So the capture probably ran on the
+  board's own sync, and the video's clock is not the board's: count held pictures here, not R·Δt − Δg.
+- A held picture changes by under 25 (`repeats.py` block change). The stage-end counting screens change so little that
+  they read as held: leave them out.
+
+### How the port was run
+
+The replay's inputs were given to the headless runner by game frame, with `--timing`. Run straight through, the timing run
+parts from the replay and the player dies. So it was run in 46 windows of 1,500 frames, each from a state of the run
+without slowdown, and its pictures compared with that run's: 14 windows still part from it before their end, some of them
+in the stretches below. Video and port were lined up by the whole picture (median correlation 0.78 over the video).
+
+### Late frames
+
+| scene | board | port |
+|---|---|---|
+| stage 1-4 boss deaths, each | 61-63 in 124-125 refreshes | 63 in 125 (stage 1's) |
+| stage 4, 640-888 s | 7 | 16 |
+| stage 3, 383-430 s | 130 | 41 |
+| stage 3, 440-482 s | 226 | 170 |
+| stage 3, 488-526 s | 67 | 55 |
+| stage 5, 965-1010 s | 317 | 297 |
+| stage 5, 1050-1062 s | 104 | 69 |
+| stage 5, 1078-1130 s | 141 | 242 |
+| the six busy stretches | 985 | 874 |
+
+- **The boss deaths match,** as on the three boards above.
+- **The six busy stretches together are within 11%,** and in stage 5 the port is late in nearly the same two-second
+  stretches as the board.
+- **Where the board is late and the port is not** (403-412, 443-445 and 468-473 s), the pictures side by side show more on
+  the board: more explosions and items at 443 s; at 468-473 s the large enemy is already blown up on the board and still
+  alive in the replay. The port's lists take 57-83% of a refresh there; it starts to be late at about 80%.
+- **At 1081 s it is the other way round:** the port's lists take up to 95% and it is late every other refresh or worse
+  where the board is not late at all.
+
+So this run shows no cost missing from the port, and no timing was changed. It does not rule out a small one either:
+at 403.6 s the two pictures look alike, the board is late 7 times in 32 and the port not once (73% at most). Blitter time
+3% dearer nearly doubles stage 3's count (docs/SLOWDOWN.md), so a hand-made route cannot settle a few percent.
+The inputs themselves, frame for frame, still would.
+
 ## What is left
 
 - **A board run of a known route** for Futari 1.5 (or any CV1000 game): the attract demo at 60 fps, or a TAS-like

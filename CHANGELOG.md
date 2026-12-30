@@ -5,6 +5,22 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Changed
+
+- **Fingers only in most games** (Android, Touch profile; issue #396), 59 more: a second finger on the picture is Bomb; under or
+  beside it, the game's other command: Focus in Cave's games, Charge in Psikyo's and the Raiden Fighters games, and so on; or
+  Bomb there, where the game has nothing else, as Raiden. The large word about the picture says which is on, or what is pressed
+  there. Five games with one command more, such as Ibara, keep one button on show for it.
+- **Auto shot has no FOCUS in Mad Shark and Viper Phase 1** (Android): the shot held only fires less there.
+
+## 0.16.0-beta.1
+
+Seven more versions of six games: Raiden Fighters 2, Raiden Fighters Jet and Viper Phase 1 (with its New Version) on
+Raiden Fighters' board, Daioh and Mad Shark on Seta's 68000 board, and Nostradamus on Face's LINDA board. The games that
+still ran on an interpreter, or did in part, run translated code. CRT output comes to Linux, the in-game menu takes your
+own colors, and the text over the game has new letters. A graphics driver reset no longer ends the game, and Touch
+movement 1:1 on Android is mended in Raiden, DoDonPachi II, DonPachi and DoDonPachi.
+
 ### Added
 
 - **CRT output on Linux** (X11: a CRT on Batocera, say): the game makes its own mode at the board's lines and exact rate as it
@@ -35,8 +51,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   shot last held; its two-button Japanese panel is a setting.
 - **Respawn in place, by Japhei**, for Daioh, Mad Shark and Nostradamus (the Mods tab, off unless chosen): a ship lost, or a
   game continued, goes on where it is.
-- **The in-game menu in your own colours**: a cog beside Resume opens eight themes and every colour of the menu, each set on
-  a colour wheel or typed as red, green and blue or hex. **Export theme** writes them to a JSON file, which works in any of
+- **The in-game menu in your own colors**: a cog beside Resume opens eight themes and every color of the menu, each set on
+  a color wheel or typed as red, green and blue or hex. **Export theme** writes them to a JSON file, which works in any of
   these ports; to import one, put it in the `menu_themes` folder or drop it on the open menu. All the games share the choice.
 - **Shader settings are the same in every game**: what you change under Display > Shader settings is kept for that shader in
   the whole collection, and no longer has to be set again in each game. Settings you had already made are taken from the
@@ -61,12 +77,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
   DAMAGE what each hit of the beam, the aura and the rest takes. TO THE 2ND LOOP follows player 2 when they play alone, as the
   game's own test does.
 - **Replay controls** (Replays page): Off hides the stick and buttons drawn over the game while a replay plays.
-- **Fingers only, a touch profile with no buttons in play** (issue #396; Android), in most games: the first finger steers and
-  fires, anywhere on the screen, and lifting it stops both. A second finger on the picture is Bomb; under or beside it, the
-  game's other command: Focus in Cave's games, Charge in Psikyo's and the Raiden Fighters games, and so on; or Bomb there, where
-  the game has nothing else, as Raiden. A tap switches Focus on and off, and held it lasts until you lift it. The space around
-  the picture, otherwise black, says in one large and very dark word which is on or what is pressed there. Five games with one
-  command more, such as Ibara, keep one button on show for it.
+- **Fingers only, a touch profile with no buttons in play** (issue #396; Android, for now in Mushihimesama Futari Black Label and its
+  Another Ver): the first finger steers and fires, anywhere on the screen, and lifting it stops both. A second finger on the
+  picture is Bomb; under or beside it, Focus: a tap switches to it and back, and held it lasts until you lift it. The space
+  around the picture, otherwise black, says which is on, RAPID or FOCUS, very dark.
 
 ### Changed
 
@@ -89,6 +103,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
   and with about half the work for your computer. A build from source needs `tools/translatev60.sh` for them.
 - **The Raiden Fighters games and Viper Phase 1 run translated code**: the 386's program and the sound Z80's, at the same speed of the
   board as before and with about half the work for your computer. A build from source needs `tools/translatei386.sh` for them.
+- **The Psikyo and Kaneko games on SH-2 boards, and four CV1000 versions, run translated code in every stage**: Strikers 1945 II
+  and III, Dragon Blaze, Gunbird 2, Sol Divide, Space Bomber, Cyvern, Sengeki Striker, DoDonPachi Dai-Fukkatsu 1.0, Futari 1.0 and
+  the 2007 Black Label, and Mushihimesama Matsuri 1.5. Code that had not been met while they were
+  translated was interpreted. Nothing plays differently. A build from source needs `tools/explore.sh` for them, and
+  `tools/check_gen.sh` now names a game whose translation is too old to keep the board's speed.
 - **Toaplan's second board is drawn by the graphics chip**, as most other boards are: Battle Garegga, Armed Police Batrider, Battle
   Bakraid, Batsugun and the board's other games. The picture is the same, pixel for pixel.
 - **Touch controls: no ring about the finger the ship follows** any more. It was under the finger, and with it gone the
@@ -125,11 +144,6 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **The training tools' check** (`tools/check_tools.sh`) passed a game whose scripted run never left the title; the state line now gives the stage and score where a game has them, and the check fails when neither shows play, with DoDonPachi SaiDaiOuJou's stage and score now purely read.
 - **CRT Royale no longer flickers** in the games made for a monitor on its side, with Scanline direction at Horizontal, or
   at Auto on a wide screen (issue #157): the shader took the taller picture for an interlaced one.
-- **Daioh: the finger's way lost from side to side** under Touch movement 1:1 (Android, issue #455), most of it in a quick stroke:
-  the view goes after the ship, and carried it off from under the finger. The ship is now put once the view has moved.
-- **Viper Phase 1's ship trembled** by a pixel or two under Touch movement 1:1 (Android) at a middling speed.
-- **Replays of Viper Phase 1 with Touch movement 1:1 and Run-ahead** (Android) did not play as recorded: the frames run to find the
-  game's input lag changed what 1:1 keeps of the ship.
 
 ## 0.15.0-beta.1
 

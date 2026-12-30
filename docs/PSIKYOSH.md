@@ -44,7 +44,8 @@ THIRD_PARTY_NOTICES.md). The YMF278B is ymfm's.
 | Dragon Blaze (`dragnblz`, 2000) | PS5V2 | credits 0x0606678C |
 
 All six play from boot to their stages with sound, on the interpreter and on translated code (`tools/check.sh`:
-6,000 frames, translated == interpreted). Their attract shows match MAME's where compared: Strikers 1945 III frame for
+6,000 frames, translated == interpreted). All but 0.002% of the blocks, at most, run translated once `tools/explore.sh` has been over a
+game ([NATIVE.md](NATIVE.md) has each one's figure). Their attract shows match MAME's where compared: Strikers 1945 III frame for
 frame at frames 700, 800, 1600 and 1700, its "GAME OVER" over the opening's clouds included (the game's own);
 Strikers 1945 II the same scenes at 1000, 1600, 2200 and 3000, a few frames apart in their animations;
 Gunbird 2 the same at 1000, 1500, 2300, 3900 and 4300, a few frames apart too; Sol Divide the same at MAME's 1400,

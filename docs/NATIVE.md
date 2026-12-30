@@ -88,6 +88,29 @@ A port whose game code still drives a register-level model of the board is mostl
     Every one under one block in 100,000 (of 1.1 to 2.3 billion). What is left is code no run has reached yet (a mode
     or ship a run did not pick, Futari Black Label's needed a third round): another `AGAIN=N tools/explore.sh ROMS
     40000 1` finds it.
+  - The five sets added after it had not been measured, and four of them had one recording of a coin and stage 1. Explored on
+    2026-12-30, blocks interpreted in the same long run: ddpdfk10 3, futari10 2, futariblj 29, matsuri15 0, pinkswtssc 1,044, of 1.4
+    to 3.8 billion. All 19 were measured again then: at most 0.001%, none in the check's run, and each the same as on the
+    interpreter, with the slowdown worked out and without.
+  - A translation made before 2026-12-22 has not the board's timing as it is now, and the oldest have none, so they do not keep the
+    board's speed. `tools/check_gen.sh` names such a game; `GAME=... STATIC=4 FOUND=1 tools/translate.sh ROMS 0` makes it again.
+  - **The SH-2 games** (Psikyo's boards and Kaneko's; their one CPU) are translated the same way, but had been recorded only over a
+    few runs and never measured. `tools/explore.sh` does them too now (2026-12-30; 20,000 frames of seed 99's play before,
+    40,000 after; "check" is the check's run):
+
+    | Game | Before | Before, check | After | After, check |
+    |---|---|---|---|---|
+    | s1945ii | 2.9% | 44.8% | 0 | 2 blocks |
+    | s1945iii | 23.2% | 74.1% | 0 | 114 (0.0003%) |
+    | dragnblz | 89.0% | 83.2% | 0 | 3 |
+    | gunbird2 | 0.9% | 0.01% | 1 block | 5 |
+    | soldivid | 0.2% | 0 | 0 | 0 |
+    | sbomber | 1.4% | 0.0001% | 0 | 0 |
+    | cyvern | 1.6% | 0.2% | 60 blocks | 1 |
+    | sengekis | 0.6% | 0.06% | 0 | 0 |
+
+    Before: the recordings there were (Cyvern and Sengeki Striker: one of 9,000 frames, theirs being lost). Each game is the same as
+    on the interpreter over the check's 6,000 frames, with the slowdown worked out and without.
   - The interpreter stays for what is new (code loaded over other code differs from what was recorded) and as the
     reference: `tools/check.sh` compares the two every frame.
 - **The PGM's Z80: translated** (tools/z80/recompz80.py and z80.py, from cps2recomp; runtime/recomp_z80.cpp,
