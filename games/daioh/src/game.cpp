@@ -85,7 +85,28 @@ namespace {
         }
     }
 
-    // Touch movement 1:1: the ship's place across the stage (its place in the picture less the view's) and up it
+    // Touch movement 1:1 (Game::moveShip, Game::shipAt). The stage is wider than the picture, and the view goes after the ship:
+    // up to two pixels a frame, once the controls are read and before the ship takes its step. So where the finger has player
+    // 1's ship is kept as the controls are read, as seen, and the ship put as the game is to take that step (kStepNext),
+    // short of there by the step itself: the view is the game's own, and the ship stays under the finger as it moves.
+    // Frames are run in between that are then taken back (run-ahead's, the input lag readout's looks): what was asked is
+    // not used up by a step. It holds for a ship where it was as it was asked, or where it was last put: not another, as
+    // that frame comes again after rewind or Reset
+    constexpr uint64_t kNever = ~uint64_t(0), kLateMost = 8; // (the game's own frame can take a few of the board's)
+    Board *g_board = nullptr;
+    uint64_t g_askedIn = kNever; // (the board's frame of the last asking)
+    int32_t g_to[2];             // (where: up the picture, and across it as seen, in the game's 65536ths of a pixel)
+    int32_t g_from[2], g_put[2]; // (the ship's places as it was asked, and as it was last put)
+    int32_t Place(const Board &board, uint32_t address) {
+        return static_cast<int32_t>(static_cast<uint32_t>(Word(board, address)) << 16 | static_cast<uint32_t>(Word(board, address + 2)));
+    }
+    void PutPlace(Board &board, uint32_t address, int32_t place) {
+        Put(board, address, place >> 16);
+        Put(board, address + 2, place);
+    }
+    int32_t View(const Board &board) {
+        return Signed(board, daioh::kView) * 65536;
+    }
     bool Steered(const Board &board) {
         using namespace daioh;
         return InGame(board) && Signed(board, kShips1) >= 0 && board.ram[kShip1 & 0xFFFF] == kShipFlown && Word(board, kShip1 + 0x14) &&
@@ -96,26 +117,46 @@ namespace {
         if (!Steered(board)) {
             return false;
         }
-        x = static_cast<float>(Signed(board, kShip1 + 0xC) + Word(board, kShip1 + 0xE) / 65536.0);
-        y = static_cast<float>(kAcross - (Signed(board, kShip1 + 8) + Word(board, kShip1 + 0xA) / 65536.0 + Signed(board, kView)));
+        x = static_cast<float>(Place(board, kShip1 + kUpOffset) / 65536.0);
+        y = static_cast<float>(kAcross - (Place(board, kShip1 + kAcrossOffset) + View(board)) / 65536.0);
         return true;
     }
+    // (put or not: where the ship is to be is all that is kept, and StepNext puts it there)
     bool MoveShip(Board &board, float &x, float &y, bool put) {
         using namespace daioh;
         if (!Steered(board)) {
+            g_askedIn = kNever;
             return false;
         }
-        x = std::clamp(x, float(kUpEdges[0]), float(kUpEdges[1]));
-        y = std::clamp(y, float(kAcross - kAcrossEdges[1]), float(kAcross - kAcrossEdges[0]));
-        if (put) {
-            const int32_t up = static_cast<int32_t>(std::lround(x * 65536.0));
-            const int32_t across = static_cast<int32_t>(std::lround((kAcross - static_cast<double>(y) - Signed(board, kView)) * 65536.0));
-            Put(board, kShip1 + 0xC, up >> 16);
-            Put(board, kShip1 + 0xE, up);
-            Put(board, kShip1 + 8, across >> 16);
-            Put(board, kShip1 + 0xA, across);
+        if (!put) {
+            x = std::clamp(x, float(kUpEdges[0]), float(kUpEdges[1]));
+            y = std::clamp(y, float(kAcross - kAcrossEdges[1]), float(kAcross - kAcrossEdges[0]));
+            g_to[0] = static_cast<int32_t>(std::lround(x * 65536.0));
+            g_to[1] = static_cast<int32_t>(std::lround((kAcross - static_cast<double>(y)) * 65536.0));
+            g_from[0] = Place(board, kShip1 + kUpOffset);
+            g_from[1] = Place(board, kShip1 + kAcrossOffset);
+            g_askedIn = board.frame;
         }
         return true;
+    }
+    bool StepNext(M68K &c) {
+        using namespace daioh;
+        Board &board = *g_board;
+        if ((c.a[4] & 0xFFFFFF) != kShip1 || !Steered(board) || g_askedIn == kNever || board.frame < g_askedIn ||
+            board.frame > g_askedIn + kLateMost) {
+            return false;
+        }
+        const auto at = [&board](const int32_t place[2]) {
+            return Place(board, kShip1 + kUpOffset) == place[0] && Place(board, kShip1 + kAcrossOffset) == place[1];
+        };
+        if (!at(g_from) && !at(g_put)) {
+            return false;
+        }
+        g_put[0] = g_to[0];
+        g_put[1] = g_to[1] - View(board);
+        PutPlace(board, kShip1 + kUpOffset, g_put[0] - Signed(board, kShip1 + kUpSpeed) * 256);
+        PutPlace(board, kShip1 + kAcrossOffset, g_put[1] - Signed(board, kShip1 + kAcrossSpeed) * 256);
+        return false; // (the game's own step goes on, and takes it there)
     }
 } // namespace
 
@@ -151,10 +192,18 @@ const Game &ThisGame() {
         static void (*const install)(Board &) = g.start;
         g.start = [](Board &board) {
             install(board);
+            g_board = &board;
             AddHook(shmup::HookAt(kShipsTested), "daioh: the ships tested", ShipsTested);
+            AddHook(shmup::HookAt(kStepNext), "daioh: a ship's step", StepNext);
             InstallRespawn();
         };
         g.moveShip = MoveShip;
+        g.shipKept = [](Archive &ar) {
+            ar.Pod(g_askedIn);
+            ar.Pod(g_to);
+            ar.Pod(g_from);
+            ar.Pod(g_put);
+        };
         g.shipAt = ShipAt;
         g.playing = [](Board &board) { return Playing(board); };
         g.score = [](const Board &board) {

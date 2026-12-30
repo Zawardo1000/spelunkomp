@@ -177,6 +177,7 @@ struct Touched {
     // from where it was put); where it was as the step began
     uint32_t ship = 0;
     int32_t across = 0, along = 0;
+    float to[2] = {0, 0}; // (where the ship was last asked to be)
 };
 inline Touched g_touched;
 inline void ShipStep(I386 &cpu, void *context) {
@@ -210,7 +211,8 @@ void CameraWent(I386 &cpu, void *context) {
         cpu.SetReg(I386::EAX, (cpu.Reg(I386::EAX) & 0xFFFF0000u) | went);
     }
 }
-// Player 1's ship put where (x, y) is in the picture. While the camera follows, it is brought toward as far along its way
+// Player 1's ship put where it was last asked to be in the picture, and not a step short of there, as the port would have it
+// put: that step is the one left out. While the camera follows, it is brought toward as far along its way
 // as the ship is across the picture (the middle and the edges are the game's own): by the part of the ship's way it has,
 // and a pixel more, so that it never jumps where the stick had left the two apart
 template <const Places &P>
@@ -222,7 +224,12 @@ bool MoveShip(Board &board, float &x, float &y, bool put) {
     const auto fixed = [](float f) { return static_cast<int32_t>(std::lround(f * 65536.0f)); };
     x = std::clamp(x, static_cast<float>(kAlongEdges[0]), static_cast<float>(kAlongEdges[1]));
     y = std::clamp(y, static_cast<float>(kAcrossEdges[0]), static_cast<float>(kAcrossEdges[1]));
-    if (put) {
+    if (!put) {
+        g_touched.to[0] = x;
+        g_touched.to[1] = y;
+    } else {
+        x = g_touched.to[0];
+        y = g_touched.to[1];
         int camera = Long(board, kCamera + kCameraAcross) >> 16;
         if (Following<P>(board)) {
             float nowX = 0, nowY = 0;
