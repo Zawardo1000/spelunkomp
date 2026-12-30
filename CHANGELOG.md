@@ -79,6 +79,14 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **DonPachi (both sets) and DoDonPachi: the finger's way lost** under Touch movement 1:1 (Android), about a fifth of it at a
+  middling speed: the ship was followed by the middle of its hit box, which moves by itself as the ship leans. A replay recorded
+  in 0.15.0-beta.1 with Touch movement 1:1 in these three does not play as recorded any more.
+- **DoDonPachi II's ship did not move with a slow finger** under Touch movement 1:1 (Android): the game keeps whole pixels, and
+  the finger's way past the last one was lost each frame.
+- **Raiden's ship moved in jerks under Touch movement 1:1** (Android, issue #456): four frames still, then a jump. The game keeps
+  the ship's place to a sixteenth of a pixel, and the ship, not quite where the finger had it, was taken for one whose step was
+  still to come, as in a slowdown.
 - **Score by stage was wiped at the end of a game** where the game puts its score to 0 just before it is over (DoDonPachi
   SaiDaiOuJou): the stages now stay until the next game.
 - **Raiden Fighters' see-through layers**: what the game draws half through was left out, the mission map's land among it.
