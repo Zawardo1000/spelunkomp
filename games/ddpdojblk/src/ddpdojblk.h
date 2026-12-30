@@ -27,6 +27,11 @@ constexpr uint32_t kStage = 0x813092; // the stage, from 0 (a word)
 // While a stage's boss is on (a word: 0 through the stage and its mid-bosses; set from its warning to the stage's
 // end; bits 3 and 4 of the high byte set as the boss is beaten, 242958)
 constexpr uint32_t kBossOn = 0x8130F8;
+// Where the boss's health is (a long's address; 0 with no boss on): a long, -1 once the boss is beaten. A different place by
+// stage (813842, 813662 and 813702 seen, the five stages' bosses fought 2026-12-29). The first stage's, at kBossHp1, has its
+// two parts' health in the two longs after it (-1 when gone); the others have something else there
+constexpr uint32_t kBossHp1 = 0x813842;
+constexpr uint32_t kBossHpPointer = 0x81B62A;
 
 // What the game is doing (a word, found 2026-11-27 by RAM logs of a whole round: the boot, the title, a ship chosen, a
 // game played to its end, the continue, the logos and the attract show): 0x0A while a stage is played, 9 as a ship is
@@ -85,6 +90,10 @@ constexpr uint32_t kLaserAura1 = 0x811892, kLaserAura2 = 0x811E92;
 constexpr uint32_t kLaser1 = 0x811EF2, kLaser2 = 0x811F12;
 constexpr int kShipLaserOn = 0x3F;
 constexpr int kLaserLength = 6, kLaserDown = 8, kLaserUp = 0xA, kLaserEnd = 0x10;
+// Per-hit laser damage (words): the beam's current damage at +0x0E (its base at +0x1C; new default 0x96 = 150, old
+// 0x94 = 148), the aura's at +0x18, and the third "other" record's at +0x18. The three passes can hit the same enemy
+// in one frame. Verified by the damage writes 2454EE (beam), 245300 (aura) and 245250 (other) (old aura 1449F2)
+constexpr int kLaserBeamDamage = 0x0E, kLaserBeamBase = 0x1C, kLaserAuraDamage = 0x18, kLaserOtherDamage = 0x18;
 
 // The hidden bees (found 2026-11-26: the laser held on one from a player's save, 2767E6 run with a6 the bee): an
 // enemy's record each (in kEnemies' 100, or the ground's), put there by the stage as the scroll comes to it, its
@@ -122,10 +131,11 @@ constexpr uint32_t kHyperRank = 0x81B646;
 // of the players' hyper ranks (a quarter of it while no hyper is on), and more at some bosses; 8 at most (15 in the
 // second loop)
 constexpr uint32_t kGameRank = 0x81309E, kBulletSpeed = 0x812950;
-// A byte that is 1 while a hyper is on, and the time it has left (a word, from kHyperFull down to 0)
+// A byte that is 1 while a hyper is on
 constexpr uint32_t kHyperOn = 0x81B659;
 // The level of the hyper on now (a byte: the items used for it; 0 again as it ends)
 constexpr uint32_t kHyperLevel = 0x81B655;
+// Time Remain: the time the hyper has left (a word, from kHyperFull down to 0)
 constexpr uint32_t kHyperLeft = 0x81B642;
 
 // The bees taken in this stage (a word: the bee's routine, 27FBF4, counts it up and gives the tenth its bonus; a
@@ -133,10 +143,12 @@ constexpr uint32_t kHyperLeft = 0x81B642;
 // ten were all taken, four for each (a word: 27FC0C; the bee's value is read from a table by it)
 constexpr uint32_t kBees = 0x817F80;
 constexpr uint32_t kBeeStages = 0x817F82;
-// What the game asks of the first loop to go on to the second (its own test, 290232): player 1's ships lost (a word,
-// 2 at most), bombs used (a word, 3 at most) or 12 in kBeeStages (three stages' bees), and none of it if the game was
-// continued (a word not 0)
-constexpr uint32_t kShipsLost = 0x812938, kBombsUsed = 0x812940, kContinued = 0x81B49A;
+// The second loop's test at the end of the first (2901E0..2902C0) looks at one player: player 1 while kShipsP1 (the word at
+// 8130BE; 0xFFFF while no one plays as player 1) is not negative, else player 2. The game goes on to the second loop if
+// that player did not continue (a word not 0) and lost 2 ships at most (a word), or used 3 bombs at most (a word), or 12 is
+// in kBeeStages (three stages' bees)
+constexpr uint32_t kShipsLost = 0x812938, kShipsLost2 = 0x81293A, kBombsUsed = 0x812940, kBombsUsed2 = 0x812942;
+constexpr uint32_t kContinued = 0x81B49A, kContinued2 = 0x81B49E, kShipsP1 = 0x8130BE;
 
 // A word negative while player 1's ship is flown (its stage is set before the ship is chosen: Begin at the stage
 // presses the shot on until it is)
