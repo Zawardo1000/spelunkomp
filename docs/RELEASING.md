@@ -114,6 +114,20 @@ with (the script stops if there is none), the downloads, how to install on each 
    profiles though the shared code changed (said, and macos.sh warns for each game whose profile is from another
    commit: what changed builds without a profile); `PGO_PLAN=1` says which games would be played, and stops.
 
+   **Which translated code to build with.** Copy each game's `work/<id>` into the build's tree as real files (`cp -RL`): the scripts
+   refuse a `gen` that is a link. `tools/check_gen.sh` must name no game. It refuses code that an older translator made: a CV1000 game's
+   from before 2026-12-22 has not the board's timing as it is now, and the oldest has none, so the game would not keep the
+   board's speed. That a game is the same as on the interpreter (`tools/check.sh`) does not say how much of it the interpreter still ran:
+   `MEASURE=1 tools/explore.sh ROMS 40000` does, for the CV1000 and SH-2 games ([NATIVE.md](NATIVE.md) has every game's figure).
+
+   **For 0.16.0:**
+   - The changes to its translated code are #461 (the 386 of the Raiden Fighters games and Viper Phase 1), #477 (the 68000's instructions
+     around each interrupt) and #481 (the SH-2 and CV1000 games explored and measured). Their changelog entries belong in its section.
+   - The SH-2 games and four CV1000 versions (`ddpdfk10`, `futari10`, `futariblj`, `matsuri15`) must have been explored: their
+     `work/<id>` holds `blocks-explore-*.txt`. `tools/check_gen.sh` cannot tell, and without it much of an SH-2 game is interpreted.
+   - The profile counts for Linux and Windows made on 2026-12-22 are older than these translations: code translated since has none.
+     The build counts the files without; train again, or ship it so and say it.
+
 4. **Try each download** before anyone else does: unpack it somewhere else, start the launcher, choose the ROM
    folder, play a game of each board with a gamepad and with the keyboard (the picture, the sound, a save state, the
    training tools). macOS on a Mac, the Linux one on a Steam Deck or Steam Machine, the Windows one on a Windows PC,
