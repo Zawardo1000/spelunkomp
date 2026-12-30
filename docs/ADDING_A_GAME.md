@@ -92,7 +92,12 @@ a header with every place found), `games/sbomber` (Psikyo SH-2), `games/sengekis
    - 68000 boards (`cave68k`, `pgm`, `toaplan2`, `psikyo`, `taitof2`, `seta`, `linda`): `GAME=<id> tools/translate68k.sh <set>.zip`, with a number
      of rounds of made-up play as its second word to find more entries.
    - A Z80 sound driver (PGM and Taito F2 games, Cave games with `z80 =`): `GAME=<id> tools/translatez80.sh <set>.zip`.
-   - Seibu's (two-V30, COP and SPI) and Seta SSV games have none: their CPUs run on interpreters (`tools/check_gen.sh` skips them).
+   - Toaplan's boards with a V25 (`board =` batsugun, vfive, fixeight, dogyuun): `GAME=<id> tools/translatev25.sh ROMS`, after the 68000's.
+   - A PGM game that runs an ARM program (DoDonPachi II): `GAME=<id> tools/translatearm.sh ROMS`, after the 68000's and the Z80's.
+   - Seibu's V30 boards (`seibuv30`, `seibucop`): `GAME=<id> tools/translatev30.sh ROMS`, the V30s and the sound Z80 together. Where each
+     stage's code is a segment of its own (Raiden DX), explore for longer: `... ROMS 2 20000`. Then check a run of 30,000 frames.
+   - Seta's SSV board (`ssv`): `GAME=<id> tools/translatev60.sh ROMS`, the V60 and the ST010 together.
+   - Seibu SPI games have none: their main CPU runs on an interpreter (`tools/check_gen.sh` skips them).
    The other boards' documents say what theirs do.
    Then `make GAME=<id>` (`docs/BUILDING.md`). Without the translated code the program still runs, in the
    interpreters, which is what CI builds.

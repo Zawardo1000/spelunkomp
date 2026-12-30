@@ -48,9 +48,47 @@ Versions follow [Semantic Versioning](https://semver.org/).
   two (Batsugun, Batsugunsp and Dogyuun) and `SPELUNK_GP9001_SPRITE_STATS=1` to print each frame's started, truncated
   and never-started sprites and dropped 8 x 8 pieces (a second `chip2` line for the second chip). Both are off by
   default and the default path is unchanged ([docs/TOAPLAN2.md](docs/TOAPLAN2.md)).
+- **DoDonPachi Dai-Ou-Jou Black Label: two new gadgets**. BOSS shows the boss's health (and the first stage's two parts'), LASER
+  DAMAGE what each hit of the beam, the aura and the rest takes. TO THE 2ND LOOP follows player 2 when they play alone, as the
+  game's own test does.
+- **Replay controls** (Replays page): Off hides the stick and buttons drawn over the game while a replay plays.
+- **Fingers only, a touch profile with no buttons in play** (issue #396; Android, for now in Mushihimesama Futari Black Label and its
+  Another Ver): the first finger steers and fires, anywhere on the screen, and lifting it stops both. A second finger on the
+  picture is Bomb; under or beside it, Focus: a tap switches to it and back, and held it lasts until you lift it. The space
+  around the picture, otherwise black, says which is on, RAPID or FOCUS, very dark.
+
+### Changed
+
+- **Raiden, Raiden II and Raiden DX run translated code**: their V30s' programs and their sound Z80's are made into C++ as the
+  other games' are ([docs/NATIVE.md](docs/NATIVE.md)), on the same clocks as before. A build from source needs
+  `tools/translatev30.sh` for them.
+- **The 68000's code just before each interrupt runs translated too** (1 to 4% of a game was interpreted there), with every interrupt
+  taken at the same instruction as before. A build from source needs `tools/translate68k.sh` once more for each 68000 game;
+  `tools/check_gen.sh` says which.
+- **Armed Police Batrider and Mad Shark: an interrupt taken a few cycles late** by the translated code now and then (the sound CPU's in
+  Batrider, a timer's in Mad Shark) is taken where the board takes it.
+- **The sound Z80 runs translated code throughout**, in every game with one: up to 8% of its work, and DoDonPachi II's first seconds,
+  were still interpreted. Nothing sounds or runs differently. A build from source needs `tools/translatez80.sh` (or
+  `tools/translatev30.sh`) once more for each game; `tools/check_gen.sh` says which.
+- **Batsugun, V-Five, FixEight and Dogyuun run their sound CPU's program translated too** (the NEC V25's), on the same clocks as
+  before. A build from source needs `tools/translatev25.sh` for them.
+- **DoDonPachi II runs the program of its protection chip's ARM translated too**, on the same clocks as before. A build from source
+  needs `tools/translatearm.sh` for it.
+- **Storm Blade and Twin Eagle II run translated code**: the V60's program and the ST010's, at the same speed of the board as before
+  and with about half the work for your computer. A build from source needs `tools/translatev60.sh` for them.
+- **Touch controls: no ring about the finger the ship follows** any more. It was under the finger, and with it gone the
+  controls' picture is no longer made again, and given to the graphics chip, each frame the finger moves.
 
 ### Fixed
 
+- **DonPachi (both sets) and DoDonPachi: the finger's way lost** under Touch movement 1:1 (Android), about a fifth of it at a
+  middling speed: the ship was followed by the middle of its hit box, which moves by itself as the ship leans. A replay recorded
+  in 0.15.0-beta.1 with Touch movement 1:1 in these three does not play as recorded any more.
+- **DoDonPachi II's ship did not move with a slow finger** under Touch movement 1:1 (Android): the game keeps whole pixels, and
+  the finger's way past the last one was lost each frame.
+- **Raiden's ship moved in jerks under Touch movement 1:1** (Android, issue #456): four frames still, then a jump. The game keeps
+  the ship's place to a sixteenth of a pixel, and the ship, not quite where the finger had it, was taken for one whose step was
+  still to come, as in a slowdown.
 - **Score by stage was wiped at the end of a game** where the game puts its score to 0 just before it is over (DoDonPachi
   SaiDaiOuJou): the stages now stay until the next game.
 - **Raiden Fighters' see-through layers**: what the game draws half through was left out, the mission map's land among it.
@@ -69,6 +107,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **The training tools' check** (`tools/check_tools.sh`) passed a game whose scripted run never left the title; the state line now gives the stage and score where a game has them, and the check fails when neither shows play, with DoDonPachi SaiDaiOuJou's stage and score now purely read.
 - **CRT Royale no longer flickers** in the games made for a monitor on its side, with Scanline direction at Horizontal, or
   at Auto on a wide screen (issue #157): the shader took the taller picture for an interlaced one.
+- **Daioh: the finger's way lost from side to side** under Touch movement 1:1 (Android, issue #455), most of it in a quick stroke:
+  the view goes after the ship, and carried it off from under the finger. The ship is now put once the view has moved.
+- **Viper Phase 1's ship trembled** by a pixel or two under Touch movement 1:1 (Android) at a middling speed.
+- **Replays of Viper Phase 1 with Touch movement 1:1 and Run-ahead** (Android) did not play as recorded: the frames run to find the
+  game's input lag changed what 1:1 keeps of the ship.
 
 ## 0.15.0-beta.1
 

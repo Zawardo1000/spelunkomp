@@ -71,6 +71,35 @@ struct Picture {
             }
         }
     }
+    // A rectangle of one colour, in place of what was there (what is behind the rest, drawn first)
+    void Fill(float left, float top, float right, float bottom, int r, int g, int b, float alpha) {
+        const int x0 = std::clamp(static_cast<int>(std::ceil(left)), 0, width), x1 = std::clamp(static_cast<int>(right), x0, width);
+        const int y0 = std::clamp(static_cast<int>(std::ceil(top)), 0, height), y1 = std::clamp(static_cast<int>(bottom), y0, height);
+        for (int y = y0; y < y1; y++) {
+            std::fill_n(pixels.begin() + static_cast<ptrdiff_t>(y) * width + x0, x1 - x0, Premultiplied(r, g, b, alpha));
+        }
+    }
+    // A word in large letters, its middle at (cx, cy)
+    void Cover(float cx, float cy, const TouchWord &word, float alpha) {
+        const int left = static_cast<int>(std::lround(cx - word.width * 0.5f)), top = static_cast<int>(std::lround(cy - word.height * 0.5f));
+        uint32_t under = 0, both = 0; // (the last pixel's, most of them as the one before: a letter's inside on one colour)
+        uint8_t cover = 0;
+        for (int y = std::max(0, -top); y < std::min(word.height, height - top); y++) {
+            for (int x = std::max(0, -left); x < std::min(word.width, width - left); x++) {
+                const uint8_t here = word.cover[static_cast<size_t>(y) * word.width + x];
+                if (here == 0) {
+                    continue;
+                }
+                uint32_t &at = pixels[static_cast<size_t>(top + y) * width + left + x];
+                if (here != cover || at != under) {
+                    cover = here;
+                    under = at;
+                    both = Over(Premultiplied(255, 255, 255, alpha * cover / 255), under);
+                }
+                at = both;
+            }
+        }
+    }
     // Text in the menu's small font, its middle at (cx, cy)
     void Text(float cx, float cy, float dot, const std::string &text, float alpha) {
         using namespace recomp::text;
@@ -134,6 +163,9 @@ uint32_t Way(float dx, float dy) {
 // The controls are drawn at half the window's size (stretched to it), their lines and letters in dots of about a
 // 260th of the window's shorter side
 constexpr float kDrawnAt = 0.5f;
+// (FingersOnly's RAPID and FOCUS about the picture: how much shows of the room's colour, and of the word on it,
+// and of the two with nothing fired)
+constexpr float kRoomAlpha = 0.09f, kWordAlpha = 0.09f, kUnfired = 0.45f;
 float Dot(float width, float height) {
     return std::max(1.0f, std::round(std::min(width, height) * kDrawnAt / 260.0f));
 }
@@ -315,6 +347,24 @@ void TouchControls::Follow(bool on) {
     Changed();
 }
 
+void TouchControls::FingersOnly(bool on) {
+    if (on != m_fingersOnly) {
+        m_fingersOnly = on;
+        m_fingers.clear();
+        m_lingering.clear();
+        m_tied = false;
+        Changed();
+    }
+}
+
+bool TouchControls::Followed() const {
+    return std::any_of(m_fingers.begin(), m_fingers.end(), [](const auto &f) { return f.second.control == kFollowing; });
+}
+
+bool TouchControls::FingersPlay() const {
+    return m_fingersOnly && m_autoShot && m_playing && !m_quiet;
+}
+
 void TouchControls::ButtonsRight(bool on) {
     if (on != m_buttonsRight) {
         m_buttonsRight = on;
@@ -381,6 +431,9 @@ bool TouchControls::TopChooses() const {
 }
 
 bool TouchControls::Hidden(size_t control) const {
+    if (FingersPlay() && (control == 0 || static_cast<int>(control) == m_bombControl)) {
+        return true;
+    }
     return control == 0 && m_autoShot && m_playing && !m_quiet && m_top == Top::kNone;
 }
 
@@ -614,8 +667,12 @@ bool TouchControls::Event(const SDL_Event &event) {
     const SDL_FingerID finger = event.tfinger.fingerID;
     if (event.type == SDL_EVENT_FINGER_UP || event.type == SDL_EVENT_FINGER_CANCELED) {
         if (auto it = m_fingers.find(finger); it != m_fingers.end()) {
-            if (it->second.control == kStray) {
+            if (it->second.control == kStray || it->second.control == kSpent) {
                 // (nothing held)
+            } else if (it->second.control == kFocusing) {
+                if (it->second.reads >= kHeldFocus && m_focused == it->second.focused) {
+                    m_focused = !m_focused;
+                }
             } else if (it->second.control == kFollowing) {
                 m_tied = false;
             } else if (it->second.control < 0) {
@@ -663,7 +720,19 @@ bool TouchControls::Event(const SDL_Event &event) {
             }
             SDL_free(down);
             if (!stick) {
-                m_fingers.emplace(finger, Finger{kStray, 0, x, y, x, y});
+                Finger second{kStray, 0, x, y, x, y};
+                if (FingersPlay() && m_bombControl >= 0) {
+                    const bool picture = x >= m_picture.x && x < m_picture.x + m_picture.w && y >= m_picture.y && y < m_picture.y + m_picture.h;
+                    if (picture) {
+                        second.control = kSpent;
+                        m_lingering.push_back({Presses(m_bombControl), kLeast});
+                    } else {
+                        second.control = kFocusing;
+                        second.focused = m_focused = !m_focused;
+                    }
+                    Changed();
+                }
+                m_fingers.emplace(finger, second);
                 return true;
             }
         }
@@ -712,8 +781,11 @@ bool TouchControls::Event(const SDL_Event &event) {
             !(TopChooses() && hit == 0)) {
             it->second = {hit, 0, it->second.x, it->second.y, x, y};
         }
-    } else if (it->second.control == kFollowing) {
-        // (steered at each frame's read: Steer)
+    } else if (it->second.control == kFollowing || it->second.control == kFocusing || it->second.control == kSpent) {
+        // (steered at each frame's read: Steer; or done as it went down)
+        if (event.type == SDL_EVENT_FINGER_MOTION) {
+            return true; // (nothing drawn goes with it: their picture is not made again each frame of a drag)
+        }
     } else if (it->second.control < 0) {
         // Eight ways: each a quarter of the way round from its neighbours, none within a fifth of the reach
         const float dx = x - m_stickX, dy = y - m_stickY, d = std::hypot(dx, dy);
@@ -785,7 +857,9 @@ uint32_t TouchControls::SteerNow(bool menuOpen) {
     m_sinceBomb = (m_read & (1u << (kFirstButton + m_bomb))) ? 0 : std::min(m_sinceBomb + 1, kBombFrames);
     // (nor the shot held alone from the top button: the Strikers' charge has none of the ship's shots out; nor let go)
     const bool quiet = m_playing && m_ship.firing && !m_ship.firing() && m_sinceBomb >= kBombFrames && !m_rested;
-    m_quietFor = quiet ? m_quietFor + 1 : 0;
+    // (nothing fired for want of a finger, FingersOnly: it stays as it was)
+    const bool unfired = m_fingersOnly && m_playing && !following;
+    m_quietFor = unfired ? m_quietFor : quiet ? m_quietFor + 1 : 0;
     if (const bool was = m_quiet; (m_quiet = m_playing && m_quietFor >= kQuietFrames) != was) {
         m_focused = m_focusFirst;
         Changed();
@@ -995,6 +1069,7 @@ uint32_t TouchControls::Read(bool menuOpen) {
     const bool resting = m_playing && !m_quiet &&
                          (alone || m_restLeft > 0 || (m_top == Top::kRest && topHeld) || (!m_bombRest.empty() && bombHeld));
     m_rested = resting || holding;
+    const bool unfired = m_fingersOnly && !Followed();
     if (m_holdLeft == 1 || m_restLeft == 1) {
         Changed(); // (its button lit no more: Draw)
     }
@@ -1022,7 +1097,7 @@ uint32_t TouchControls::Read(bool menuOpen) {
             bits = gap ? bits & ~second : bits | shot | second;
         } else if (holding) {
             bits |= shot;
-        } else if (resting) {
+        } else if (resting || unfired) {
             // (nothing fired)
         } else if (m_top == Top::kSwitch && m_switched) {
             bits = (bits & ~second) | (m_fireHeld ? second : kRapid2Bit);
@@ -1081,6 +1156,10 @@ bool TouchControls::TakePicture(std::vector<uint32_t> &pixels, int &width, int &
             pixels[i] = 0;
             continue;
         }
+        if (i > 0 && p == m_pixels[i - 1]) {
+            pixels[i] = pixels[i - 1]; // (most of a room of one colour)
+            continue;
+        }
         const auto un = [a](uint32_t c) { return std::min<uint32_t>(255, (c * 255 + a / 2) / a); };
         pixels[i] = un(p & 0xFF) | un((p >> 8) & 0xFF) << 8 | un((p >> 16) & 0xFF) << 16 | a << 24;
     }
@@ -1097,13 +1176,46 @@ void TouchControls::Draw() {
     m_pixels.assign(static_cast<size_t>(m_pictureWidth) * m_pictureHeight, 0);
     Picture p{m_pixels, m_pictureWidth, m_pictureHeight};
     const float dot = Dot(static_cast<float>(m_width), static_cast<float>(m_height));
+    if (FingersPlay()) {
+        // RAPID or FOCUS behind the rest, in all the room about the picture, each in its colour: known without being looked
+        // at, and too dark to take anything from the picture; darker yet with no finger down, nothing fired. The word under
+        // the picture, over the row of Menu, Coin and Start; or at both its sides, under it
+        const float w = static_cast<float>(m_width), h = static_cast<float>(m_height), lit = Followed() ? 1.0f : kUnfired;
+        const float right = m_picture.x + m_picture.w, foot = m_picture.y + m_picture.h;
+        const int r = m_focused ? 60 : 255, g = m_focused ? 130 : 80, b = m_focused ? 255 : 60;
+        const auto room = [&](float x0, float y0, float x1, float y1) {
+            p.Fill(x0 * by, y0 * by, x1 * by, y1 * by, r, g, b, kRoomAlpha * lit);
+        };
+        room(0, 0, w, m_picture.y);
+        room(0, foot, w, h);
+        room(0, m_picture.y, m_picture.x, foot);
+        room(right, m_picture.y, w, foot);
+        const std::string word = m_focused ? "FOCUS" : "RAPID";
+        const float widest = std::max(TouchWordWidth("RAPID"), TouchWordWidth("FOCUS")); // (the two as tall as each other)
+        const auto say = [&](float x0, float y0, float x1, float y1) {
+            const float tall = std::floor(std::min((x1 - x0) * by * 0.92f / widest, (y1 - y0) * by * 0.86f));
+            if (tall < 10 * dot) {
+                return; // (no room)
+            }
+            if (word != m_wordSaid || tall != m_wordTall) {
+                m_word = DrawTouchWord(word, tall);
+                m_wordSaid = word;
+                m_wordTall = tall;
+            }
+            p.Cover((x0 + x1) * 0.5f * by, (y0 + y1) * 0.5f * by, m_word, kWordAlpha * lit);
+        };
+        const auto menu = std::find_if(m_controls.begin(), m_controls.end(), [](const Control &c) { return c.menu; });
+        if (h > w) {
+            say(0, foot, w, menu->y - menu->radius);
+        } else {
+            say(0, menu->y + menu->radius, m_picture.x, h);
+            say(right, menu->y + menu->radius, w, h);
+        }
+    }
     std::vector<bool> down(m_controls.size(), false);
     for (const auto &[finger, held] : m_fingers) {
         if (held.control >= 0) {
             down[static_cast<size_t>(held.control)] = true;
-        } else if (held.control == kFollowing) {
-            // (following the finger: a faint ring about it, nothing where the ship is)
-            p.Disc(held.nowX * by, held.nowY * by, m_stickRadius * 0.3f * by, 2 * dot, 255, 255, 255, 0.3f);
         }
     }
     // (the button whose tap holds the shot, or lets it go, for a while: lit until it has, a charge seen to be on its way)

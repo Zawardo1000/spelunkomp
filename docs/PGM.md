@@ -177,11 +177,10 @@ frames: 99 hashes alike, and again with every packet late and some lost, `FAKE=6
 run again, 99 hashes alike; and the same with a game begun at stage 4, out of harm, bombs kept and the hit boxes
 on: 309 rollbacks, 99 hashes alike). Again after the training features and the kept credit were added: all the same.
 
-**The ARM's code is interpreted**, not translated: with the waits counted it is 3% of the frame's ARM cycles that
-are run (4% in a long run of play), and the interpreter takes about 30 microseconds a frame for them in the checks'
-play and about 100 in 30,000 frames of made-up play, on the Mac mini (M4) this was written on: 0.2% to 0.6% of a
-frame's 16.9 ms, and 2% to 5% of a headless run going as fast as it can on translated 68000 code. A translator for
-it would save next to nothing.
+**The ARM's code is translated** to C++ too, both ROMs' (`GAME=ddp2 tools/translatearm.sh ROMS`; how: [NATIVE.md](NATIVE.md)). With the
+waits counted, 3% of the frame's ARM cycles are run (4% in a long run of play). `tools/checkarm.sh` over 20,000 frames, three runs (the
+attract show, made-up play on coins, and out of harm with controls no translation was made from): 100.000% of those cycles
+translated, and the same as interpreted: every frame's hash, the sound and the state at the end.
 
 ## The frame
 
@@ -236,8 +235,8 @@ two at each stage: 0 instructions interpreted. `tools/check_arm.sh` is this game
 
 The Z80's sound driver is translated too, from the copy the 68000 puts in its RAM (docs/NATIVE.md): `GAME=<id>
 tools/translatez80.sh rom`, then `GAME=<id> tools/checkz80.sh rom` (translated == interpreted every frame, the sound
-sample for sample: all five games; DoDonPachi II's driver is 7,961 instructions, and 12% of the Z80's cycles in its
-recipe's 7,000 frames are interpreted, nearly all of them the BIOS's own driver before the game's is loaded).
+sample for sample: all five games; DoDonPachi II's driver is 7,961 instructions, and the BIOS's own, which runs before it, 3,511:
+0.01% of the Z80's cycles in 6,000 frames of its recipe are interpreted).
 
 ## The games
 
@@ -260,9 +259,9 @@ credit in it: the attract show's demonstration and opening are not seen while fr
 alone comes back to the title and, after the game's own waits (a minute or two), begins a game by itself.
 
 DoDonPachi II's sound driver is not the first in the Z80's RAM: the BIOS puts its own there for its logo, and the game
-its own some 760 frames in. `tools/translatez80.sh` notes the places the driver reaches only from game.cfg's
-`z80_driver_frame` on; before that the Z80 is interpreted (the translation runs only while the RAM holds what it was
-made from).
+its own some 760 frames in (320 when a game is begun at once). Both are translated: `tools/translatez80.sh` notes the places the
+game's reaches only from game.cfg's `z80_driver_frame` on, and those of the one before it apart. Each runs only while the RAM holds
+what it was made from.
 
 ### Zoomed sprites: the game's tables, and the core's
 

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // Touch movement 1:1 (port/touch.h's Direct): the ship where the finger says after each frame, leaning the way it
 // goes; the edge of its play, a ship lost, the menu, off.
-// c++ -std=c++20 tests/touch_direct_test.cpp port/touch.cpp $(pkg-config --cflags --libs sdl3) -o /tmp/touch-direct-test
+// c++ -std=c++20 tests/touch_direct_test.cpp port/touch.cpp port/touch_words.cpp -Ibuild/_deps/stb-src $(pkg-config --cflags --libs sdl3) -o /tmp/touch-direct-test
 #include "../port/touch.h"
 #include "../port/bindings.h"
 #include <algorithm>

@@ -4,5 +4,5 @@
 #include "native_z80.h"
 
 namespace spelunk {
-const Z80Code kZ80Code = {nullptr, 0, nullptr, 0, nullptr};
+const Z80Code kZ80Code = {nullptr, 0, nullptr, 0, nullptr}, kZ80Before = {nullptr, 0, nullptr, 0, nullptr};
 } // namespace spelunk

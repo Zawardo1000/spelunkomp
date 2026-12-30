@@ -195,7 +195,7 @@ int MenuRank(const std::string &name) {
     static const char *const kOrder[] = {
         "free_play", "slowdown", "run_ahead", "early_frame", "one_frame_less",                      // Game
         "autofire_1", "autofire_2", "autofire_3", "autofire_4", "autofire_5", "autofire_6",
-        "shader", "aspect", "scaling", "display_vsync", "black_frame_insertion", "overlay_opacity", "overlay_text", "fps_counter", "input_lag", // Display
+        "shader", "aspect", "scaling", "display_vsync", "black_frame_insertion", "overlay_opacity", "overlay_text", "overlay_font", "fps_counter", "input_lag", // Display
         "sound_filter",                                                                              // Sound
         "start_stage", "to_boss", "out_of_harm", "endless_ships", "endless_bombs", "practice_point", "rewind", "rewind_countdown", "fast_forward",
         "input_display", "speed_readout", "readouts", "hit_boxes",                                   // Training
@@ -1629,7 +1629,8 @@ int main(int argc, char **argv) {
     // game's folder; made, where there are none for game.cfg's moments yet, by this program run again unseen
     port::SideArt sideArt;
     SDL_Process *sideArtMaking = nullptr;
-    bool sideArtTried = false, sideArtNoCover = false; // (looked for; said that the game has no cover)
+    bool sideArtTried = false, sideArtSay = false; // (looked for; to be said why nothing, or not the player's, is shown)
+    int sideArtAsked = -1; // (Cover and Split as they were when that was last looked at)
     std::filesystem::file_time_type sideArtListed{}; // (side-art.txt as last read while they are made)
     const std::string sideArtFolder = (savesFolder.empty() ? std::string(".") : savesFolder) + "/side-art";
     const size_t touchAt = FeatureIndex("touch_controls");
@@ -1995,8 +1996,9 @@ int main(int argc, char **argv) {
         touch.Allow(touchAt >= features.size() || features[touchAt] != 1);
         bool follow = touchMovementAt >= features.size() || features[touchMovementAt] == 0;
 #ifdef __ANDROID__
-        const bool automatic = touchProfileAt < features.size() && features[touchProfileAt] == 1;
+        const bool automatic = touchProfileAt < features.size() && features[touchProfileAt] != 0;
         touch.AutoShot(automatic);
+        touch.FingersOnly(automatic && features[touchProfileAt] == 2);
         touch.ButtonsRight(touchButtonsAt < features.size() && features[touchButtonsAt] == 1);
         follow |= automatic;
 #else
@@ -2377,6 +2379,31 @@ int main(int argc, char **argv) {
         const size_t at = FeatureIndex("overlay_text");
         return port::OverlaySizeOf(at < features.size() ? features[at] : 0);
     };
+    // (Overlay font, as the menu has it now: the frame's words in the screen's letters, on the picture's place on it)
+    const size_t overlayFontAt = FeatureIndex("overlay_font");
+    auto overlayFont = [&]() {
+        const SDL_FRect at = place();
+        hud.Font(overlayFontAt >= features.size() || features[overlayFontAt] == 0, static_cast<int>(at.w), static_cast<int>(at.h));
+    };
+    // What is written given to what shows it, after hud.Changed (`changed`: its), or all of it again (`again`)
+    auto showWords = [&](bool changed, bool atOnce, bool again = false) {
+        if (changed || again) {
+            hw.SetOverlay(hud);
+            if (shading) {
+                shading->SetOverlay(hud.Any() ? hud.pixels.data() : nullptr, hud.width, hud.height);
+            }
+        }
+        if (again) {
+            hud.LettersLost();
+        }
+        if ((useGpu || shading) && hud.LettersChanged(SDL_GetTicks(), atOnce)) {
+            if (shading) {
+                shading->SetLetters(hud.LettersLayer(), hud.LettersWide(), hud.LettersTall());
+            } else {
+                hw.gpu.SetLetters(hud.LettersLayer(), hud.LettersWide(), hud.LettersTall());
+            }
+        }
+    };
 
     std::string note;
     int noteFrames = 0;
@@ -2680,7 +2707,8 @@ int main(int argc, char **argv) {
     const recomp::MenuCommand sideArtFolderRow{kSideArtPage, "Show side art folder",
                                                "Opens side-art beside your saves in your file manager. Put your own left.png, "
                                                "right.png or split.png there to show it in place of the cover or the game's "
-                                               "pictures: it shows as soon as it is there."};
+                                               "pictures: it shows as soon as it is there. "
+                                              "It can be a PNG, JPG, GIF or BMP of any size; a tall one fits left and right best."};
     // (the Capture tab's, after the scene's, where the game has side art and the system can run this program again: port/side_art.h)
     const recomp::MenuCommand exportRow{kScenePage, "Export pictures",
                                         "Writes the game's pictures (its title, illustrations and the like, as Side art has them) as PNG "
@@ -2699,7 +2727,7 @@ int main(int argc, char **argv) {
                                      "The picture's size and place on the CRT, set on the CRT itself: a test grid in place of the "
                                      "game, the d-pad or the arrows moving it, the shoulders or Q and E making it narrower or wider "
                                      "(the mode's own timings, never scaled). Kept for every game on this computer. Only with the "
-                                     "CRT output on, on Windows."};
+                                     "CRT output on, on Windows or Linux (X11)."};
     // (Set up buttons: recomp-common's button_panel.h, drawn over the menu, which stays open; the panel's buttons in one row,
     // as many as the game has, by the game's own names for them)
     const recomp::MenuCommand buttonSetupRow{"Controls", "Set up buttons",
@@ -3241,6 +3269,7 @@ int main(int argc, char **argv) {
         controls.forced = these;
         // (the look's frame unheard: boards that hold their sound in a trade make none; the others' is taken off)
         const size_t lookSound = hw.Sound().size();
+        std::vector<uint8_t> ship = shipNow(); // (what the game keeps of the ship put, as run-ahead's frames leave it)
         hw.LookIn(way);
         board->inputs[0] = these[0];
         board->inputs[1] = these[1];
@@ -3249,6 +3278,7 @@ int main(int argc, char **argv) {
         beforeFrame();
         hw.LookFrame(step % 2);
         hw.LookOut(way);
+        shipBack(std::move(ship));
         if (hw.Sound().size() > lookSound) {
             hw.Sound().resize(lookSound);
         }
@@ -3603,6 +3633,7 @@ int main(int argc, char **argv) {
             if (std::string stamp = port::OwnSideArtStamp(sideArtFolder); stamp != sideArtOwnStamp) {
                 sideArtOwnStamp = std::move(stamp);
                 sideArt.Load(sideArtFolder);
+                sideArtSay = true;
             }
         }
         if (sideArtMaking) {
@@ -3645,20 +3676,31 @@ int main(int argc, char **argv) {
             const bool follow = hasFollow && pick == 0;
             if (!sideArt.Any() && !sideArtMaking && !sideArtTried) {
                 sideArtTried = true;
-                // (never made here, as the game plays: only by the launcher's Tools > Make side art. Pictures made
-                // before, for an older list, are shown until then)
-                if (!cover && !sideArtPlan.moments.empty() && !port::SideArtMade(sideArtFolder, sideArtPlan)) {
-                    say("SIDE ART: MAKE IT ON THE LAUNCHER, TOOLS > MAKE SIDE ART");
-                }
                 sideArt.Load(sideArtFolder);
+                sideArtSay = true;
             }
-            if (!cover) {
-                sideArtNoCover = false;
-            } else if (!sideArt.HasCover() && !sideArtNoCover) {
-                sideArtNoCover = true; // (said once each time it is chosen)
-                say("NO COVER FOR THIS GAME: SEE THE LAUNCHER, TOOLS > COVERS");
+            // (said once each time the pictures are looked for, or Cover or Split chosen: what is wrong with the player's own;
+            // with none of theirs shown, that the game has no cover, or that its pictures are to be made: never here, as the
+            // game plays, only by the launcher's Tools > Make side art. Those made before, for an older list, are shown
+            // until then)
+            const bool split = features[at] == 2;
+            if (const int asked = cover + (split ? 4 : 0); asked != sideArtAsked) {
+                sideArtAsked = asked;
+                sideArtSay = true;
             }
-            sideArt.Choose(features[at] == 2, value("side_art_size") == 1, follow || cover ? -1 : pick - (hasFollow ? 2 : 1), follow,
+            if (sideArtSay && !sideArtMaking) {
+                sideArtSay = false;
+                const bool own = sideArt.HasOwn(split);
+                const bool has = cover ? sideArt.HasCover() : sideArtPlan.moments.empty() || port::SideArtMade(sideArtFolder, sideArtPlan);
+                const char *why = recomp::pictures::Trouble(port::SideArtPath(sideArtFolder), split, own || has);
+                if (!why && !own && !has) {
+                    why = cover ? recomp::pictures::kNoCover : "SIDE ART: MAKE IT ON THE LAUNCHER, TOOLS > MAKE SIDE ART";
+                }
+                if (why) {
+                    say(why);
+                }
+            }
+            sideArt.Choose(split, value("side_art_size") == 1, follow || cover ? -1 : pick - (hasFollow ? 2 : 1), follow,
                            !follow || !ThisGame().stage ? -1
                            : ThisGame().stagePicture  ? ThisGame().stagePicture(*board)
                                                       : ThisGame().stage(*board),
@@ -3791,7 +3833,7 @@ int main(int argc, char **argv) {
                 if (recomp::sdl::SwitchresActive()) {
                     crtPictureAsked = true;
                 } else {
-                    menu.Note("Only with the CRT output on, in full screen on the CRT, on Windows.");
+                    menu.Note("Only with the CRT output on, in full screen on the CRT, on Windows or Linux (X11).");
                     return;
                 }
             } else if (chosen.id == sceneCommand + 2) {
@@ -4129,10 +4171,6 @@ int main(int argc, char **argv) {
             }
             at = end + 1;
         }
-        const size_t inputDisplay = FeatureIndex(ToolkitFeature::InputDisplay);
-        if (inputDisplay < features.size()) {
-            features[inputDisplay] = 1; // (what was pressed, shown while it plays; the player's own again after)
-        }
         run.path = path;
         run.playing = true;
         run.home = std::move(before);
@@ -4160,9 +4198,8 @@ int main(int argc, char **argv) {
             say(wrote ? "REPLAY SAVED" : "REPLAY NOT SAVED");
         }
         replayRun.playing = false;
-        const size_t inputDisplay = FeatureIndex(ToolkitFeature::InputDisplay);
         for (size_t i = 0; i < features.size() && i < replayRun.own.size(); i++) {
-            features[i] = replayKeeps(i) || i == inputDisplay ? replayRun.own[i] : features[i];
+            features[i] = replayKeeps(i) ? replayRun.own[i] : features[i];
         }
         if (replayShown) {
             // (played, or taken over and recorded on: the player's board back, or where the game goes on, the player's
@@ -4532,6 +4569,7 @@ int main(int argc, char **argv) {
         canvasSize(w, h);
         hud.Begin(w, h, menuTurnNow(), compactMenu());
         hud.Opacity(overlayOpacity());
+        overlayFont();
         hud.Size(overlaySize());
         netScreen.Wait(hud, net.get(), netEnded, tick);
         hud.Changed();
@@ -5096,13 +5134,11 @@ int main(int argc, char **argv) {
         canvasSize(w, h);
         hud.Begin(w, h, menuTurnNow(), compactMenu());
         hud.Opacity(overlayOpacity());
+        overlayFont();
         hud.Size(overlaySize());
         hud.Text(0.5f, 0.45f, 0, recomp::i18n::TrFormat("RESUMING IN {}", {std::to_string(left)}), 0xFFB469FFu); // (pink: red in the low byte)
         hud.Changed();
-        hw.SetOverlay(hud);
-        if (shading) {
-            shading->SetOverlay(hud.pixels.data(), hud.width, hud.height);
-        }
+        showWords(true, true);
         turnPicture(!useGpu && !shading);
         presentPicture();
         SDL_Delay(16);
@@ -5748,13 +5784,11 @@ int main(int argc, char **argv) {
                 canvasSize(w, h);
                 hud.Begin(w, h, menuTurnNow(), compactMenu());
                 hud.Opacity(overlayOpacity());
+                overlayFont();
                 hud.Size(overlaySize());
                 hud.Note(recomp::i18n::TrFormat("STOPPED  FRAME {}", {std::to_string(frameCount)}).c_str());
                 hud.Changed();
-                hw.SetOverlay(hud);
-                if (shading) {
-                    shading->SetOverlay(hud.pixels.data(), hud.width, hud.height);
-                }
+                showWords(true, true);
                 turnPicture(!useGpu && !shading);
                 presentPicture();
             }
@@ -6048,8 +6082,7 @@ int main(int argc, char **argv) {
             const uint64_t jump = static_cast<uint64_t>(10 / std::chrono::duration<double>(Hw::kFrameTime).count());
             const uint64_t end = replayRun.start + replayRun.frames.size();
             if (pressed & port::kStartBit) {
-                // (the replay's features kept while the game goes on, the player's own again at a state loaded or a reset;
-                // the input display as the player had it)
+                // (the replay's features kept while the game goes on, the player's own again at a state loaded or a reset)
                 replayRun.playing = false;
                 replayRun.home.clear(); // (the game goes on from here, as from a state loaded: the player's score table in it)
                 replayShown = false;
@@ -6058,10 +6091,6 @@ int main(int argc, char **argv) {
                     scores.PutOver(hw.ScoreRam(scoreBase), scoreBase);
                 }
                 fprintf(stderr, "replay: taken over at frame %llu\n", static_cast<unsigned long long>(board->frame));
-                const size_t inputDisplay = FeatureIndex(ToolkitFeature::InputDisplay);
-                if (inputDisplay < features.size() && inputDisplay < replayRun.own.size()) {
-                    features[inputDisplay] = replayRun.own[inputDisplay];
-                }
                 say("YOURS FROM HERE");
             } else if (pressed & 0x08) {
                 replayRun.skipTo = std::min(std::max(replayRun.skipTo, board->frame) + jump, end); // (pressed again: 10 s more)
@@ -6373,6 +6402,7 @@ int main(int argc, char **argv) {
             canvasSize(canvasW, canvasH);
             hud.Begin(canvasW, canvasH, menuTurnNow(), compactMenu());
             hud.Opacity(overlayOpacity());
+            overlayFont();
             hud.Size(overlaySize());
             if (paused) {
                 hud.Note(recomp::i18n::TrFormat("STOPPED  FRAME {}", {std::to_string(frameCount)}).c_str()); // (a frame on: which it is)
@@ -6380,7 +6410,8 @@ int main(int argc, char **argv) {
                 noteFrames--;
                 hud.Note(note.c_str());
             }
-            if (features[FeatureIndex(ToolkitFeature::InputDisplay)]) {
+            // (what was pressed, while a replay plays: Replay controls' to say, not the player's own Input display)
+            if (replayRun.playing ? features[FeatureIndex("replay_controls")] == 0 : features[FeatureIndex(ToolkitFeature::InputDisplay)] != 0) {
                 hud.Inputs(board->inputs[0]);
             }
             if (const int readout = features[FeatureIndex(ToolkitFeature::SpeedReadout)]) {
@@ -6475,15 +6506,9 @@ int main(int argc, char **argv) {
                 gadgetsStale = true;
             }
             followSideArt();
-            const bool changed = hud.Changed() || overlayLost;
-            overlayLost = false;
-            if (changed) {
-                hw.SetOverlay(hud);
-            }
-            if (shading && (changed || overlayStale)) {
-                shading->SetOverlay(hud.Any() ? hud.pixels.data() : nullptr, hud.width, hud.height);
-                overlayStale = false;
-            }
+            const bool changed = hud.Changed();
+            showWords(changed, paused, overlayStale || overlayLost);
+            overlayStale = overlayLost = false;
         }
 
         // (a scene clip's frame: the picture as shown, run-ahead's too, taken apart; and what the clip's writers say)

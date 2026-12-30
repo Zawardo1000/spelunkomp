@@ -177,7 +177,12 @@ namespace {
             {"overlay_text", "Display", "Overlay text",
              "The size of what the port writes over the game: online play's names, chat and readings, and the FPS, speed and input lag "
              "readouts. A line that doesn't fit is drawn smaller.",
-             0, {"Medium", "Large", "Extra large", "Small"}},
+             0, {"Normal", "Large", "Extra large"}},
+            // (recomp-common/overlay_letters.h)
+            {"overlay_font", "Display", "Overlay font",
+             "The letters of what the port writes over the game: Retro, square dots, or Smooth, the launcher's. "
+             "An arcade monitor or a small window keeps the game's own dots.",
+             0, {"Retro", "Smooth"}},
 #ifdef __ANDROID__
             // (port/touch.h)
             {"touch_controls", "Controls", "Touch controls",
@@ -320,6 +325,11 @@ namespace {
              "While a replay plays, how far into it you are and how long it is: in a box at the top in the middle, in the "
              "top left corner, or not shown. Its keys are shown at its start either way.",
              0, {"Top", "Corner", "Off"}},
+            // (only whether a replay's controls are drawn, nothing of the game)
+            {"replay_controls", "Replays", "Replay controls",
+             "While a replay plays, the stick and buttons that were pressed, over the picture. The Controls gadget is apart "
+             "from this.",
+             0, {"On", "Off"}},
             // (port/main.cpp's replayCorner too: only where a recording's clock is drawn, nothing of the game or the replay)
             {"record_clock", "Replays", "Recording time",
              "While Record replay records, how long it has been recording: in a box at the top in the middle, in the top "
@@ -520,6 +530,14 @@ const std::vector<recomp::FeatureInfo> &AllFeatures() {
                             "Bomb are one over the other at the left (Auto shot buttons) and Menu in the middle; Full "
                             "auto has no button, the profile fires it. Other buttons still work as usual.",
                             0, {"Arcade", "Auto shot"}});
+            // (port/touch.h's FingersOnly, for a game with a shot and a bomb and no more to press)
+            if (!GameConfigValue("touch_fingers_only").empty()) {
+                list.back().description += " Fingers only is Auto shot with no FOCUS and no BOMB on show: the first finger "
+                                           "steers and fires, and nothing is fired without one. A second finger on the "
+                                           "picture is Bomb; under or beside it, FOCUS, until the next tap, or while held. The room "
+                                           "about the picture says which it is, RAPID or FOCUS.";
+                list.back().choices.push_back("Fingers only");
+            }
             list.push_back({"touch_buttons", "Controls", "Auto shot buttons",
                             "Where Auto shot puts FOCUS/RAPID and BOMB, one over the other: at the left, your right hand "
                             "steering the ship, or at the right, your left hand steering it (Coin and Start then at the left).",

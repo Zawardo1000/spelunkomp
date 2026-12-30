@@ -52,11 +52,16 @@ constexpr uint8_t kBulletKinds[] = {0x14, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x
 constexpr uint8_t kBodyKinds[] = {0x30, 0x31, 0x32, 0x33, 0x37, 0x38, 0x39, 0x3A, 0x3B, 0x43, 0x46, 0x48, 0x49, 0x4A, 0x4B,
                                   0x4C, 0x4E, 0x56, 0x69, 0x6A, 0x6B, 0x6F, 0x71, 0x72, 0x75, 0x82, 0x83, 0x8D, 0x8F, 0x9A};
 
-// Where the game keeps the ship in the picture (00F5B2), and how much of its place across is the view's (a word)
+// Where the game keeps the ship in the picture (00F5B2), and how much of its place across is the view's (a word: a value that
+// goes toward the ships' places across, 8 a frame, 00BF8A, moves it by an eighth of its way)
 constexpr uint32_t kView = 0x1075EC;
 // The game counts across from the picture's last line: this less a place is the line it is at
 constexpr int kAcross = 240;
 constexpr int kAcrossEdges[2] = {0x0F, 0xE0}, kUpEdges[2] = {0x18, 0x14F};
+// Where a ship is to take its step (its record in A4; the view has moved by then): each speed of its record (words, in
+// 256ths of a pixel) added to its place across and up, and its place in the picture and its box made from them (009EA0)
+constexpr uint32_t kStepNext = 0x00F5A6;
+constexpr uint32_t kAcrossOffset = 8, kUpOffset = 0xC, kAcrossSpeed = 0x10, kUpSpeed = 0x12;
 // (a word, not 0 while the game itself flies the ships)
 constexpr uint32_t kFlownIn = 0x107598;
 

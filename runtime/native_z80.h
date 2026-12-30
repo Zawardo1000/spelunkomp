@@ -32,11 +32,12 @@ struct Z80Code {
     size_t rangeCount;
     const uint8_t *bytes; // (each range's bytes in turn, as the RAM held them when the code was made)
 };
-// The sound driver's translated code (generated; an empty set when there is none)
-extern const Z80Code kZ80Code;
+// The sound driver's translated code (generated; an empty set when there is none), and that of the program the board runs before the
+// game puts its own there (the PGM's BIOS's: seconds of DoDonPachi II's start), empty where none was made
+extern const Z80Code kZ80Code, kZ80Before;
 bool HasZ80Code();
-// How many of the bytes the translated code was made from `ram` (the Z80's 64 KB) does not hold
-uint32_t Z80CodeDiffers(const uint8_t *ram);
+// Counts the bytes the translated code was made from that `ram` (the Z80's 64 KB) does not hold
+void Z80CodeLooked(Z80 &z80, const uint8_t *ram);
 // A byte of the Z80's RAM written (`was` before): keeps z80.codeDiffers, and stops translated code at once when the
 // code under it changes
 void Z80CodeWritten(Z80 &z80, uint16_t address, uint8_t was, uint8_t value);

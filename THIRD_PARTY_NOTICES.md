@@ -151,7 +151,9 @@ The NEC V60 (`third_party/v60/`: `v60_core.*`, `optable.hxx`, `am.*`, `am1.*`, `
 ES5506 (`third_party/es5506.cpp` and `.h`: `src/devices/sound/es5506.cpp`, Aaron Giles) and the ST010, an NEC uPD96050
 (`third_party/upd96050.cpp` and `.h`: `src/devices/cpu/upd7725/upd7725.cpp`, R. Belmont and byuu), are MAME's, as
 Japhei's Storm Blade and Twin Eagle II PC ports made them stand alone, with one change each here: the cores' state is
-public (it was private), for the save states. The board's memory map, interrupts and frame (machine/ssv.*) and its
+public (it was private), for the save states. What the translated code does with a value and its flags
+(`runtime/native_v60.h` and `recomp_v60.cpp`, `runtime/native_dsp.h`) and how its operands are read (`tools/v60/v60.py`,
+`tools/upd96050/recompdsp.py`) follow those same cores. The board's memory map, interrupts and frame (machine/ssv.*) and its
 picture (machine/ssv_video.cpp: the tiles, the sprite list's sprites and tile-layer rows, the shadows, the clipping) are
 ported from Japhei's port's board and renderer, which follow MAME's `src/mame/seta/ssv.cpp` and `ssv_v.cpp` (Luca Elia,
 David Haywood and others). Storm Blade's continue in the final stage is Japhei's.
@@ -318,17 +320,29 @@ settings, the launcher), kept by tools/sync-common.sh. Its own notices apply and
 - `recomp-common/lzma/`: the 7z decoder of Igor Pavlov's **LZMA SDK 26.06** (https://www.7-zip.org/sdk.html),
   **public domain**, its files unchanged; it reads the ROM sets kept as .7z (`recomp-common/archive.h`).
 - `recomp-common/text.h`: a generic 5x7 dot-matrix font, typed in for that project.
-- Downloaded when a Windows game program is built and inside it: **Switchres 2.2.2**
+- Downloaded when a game program is built and inside it: **stb_image 2.34** (https://github.com/nothings/stb, public domain or
+  **MIT**, Copyright (c) 2017 Sean Barrett), its JPEG, BMP and GIF readers, for the player's own side art
+  (`recomp-common/own_pictures.cmake`); and **stb_truetype 1.28**, from the same download, which draws the text over the game.
+- The letters of the text over the game (`recomp-common/overlay_letters.h`): the Latin ones of
+  [Inter](https://github.com/rsms/inter) SemiBold (Copyright 2020 The Inter Project Authors) and of
+  [Jersey 10](https://github.com/scfried/soft-type-jersey) (Copyright 2023 The Soft Type Project Authors), both SIL Open Font
+  License 1.1 (`recomp-common/Inter-OFL.txt`, `recomp-common/Jersey10-OFL.txt`).
+- Downloaded when a Windows or Linux game program is built and inside it: **Switchres 2.2.2**
   (https://github.com/antonioginer/switchres, **GPL-2.0-or-later**, used here under GPL-3.0; Copyright 2010-2021
-  Chris Kennedy, Antonio Giner, Alexandre Wodarczyk, Gil Delescluse): its common and Windows sources, as published
+  Chris Kennedy, Antonio Giner, Alexandre Wodarczyk, Gil Delescluse): its common sources and that system's, as published
   (checked against their SHA-256: `recomp-common/switchres.cmake`), compiled into the program for the Arcade monitor
   page's modes made at the board's exact rate (`recomp-common/arcade_screen.h`). Its sources state their licence
-  (it ships no licence file); the Windows download's programs are under the GPL-3.0 in its `LICENSE.txt`.
+  (it ships no licence file); the downloads' programs are under the GPL-3.0 in its `LICENSE.txt`.
 
 ### The Japhei Label's lettering
 
 `games/pinkswts/src/japhei_label.inc` is a small picture of two words, drawn by Japhei with the **Great Vibes** font (TypeSETit;
 SIL Open Font License 1.1). The font itself is not included.
+
+### The touch controls' large words
+
+`third_party/anybody_letters.inc` is ten letters, those of RAPID and FOCUS, of [Anybody](https://github.com/Etcetera-Type-Co/Anybody)
+(Copyright 2020 The Anybody Project Authors), under the SIL Open Font License 1.1 (`third_party/Anybody-OFL.txt`).
 
 ### Korean fonts
 

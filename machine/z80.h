@@ -63,6 +63,9 @@ public:
     }
     // ... or a level one: taken whenever it is up and interrupts are on, until the device drops it
     void SetInterruptLine(bool up) {
+        if (up && !m_interrupt) {
+            budget = 0; // (translated code running leaves after this instruction: a chip's register in memory can raise it)
+        }
         m_interrupt = up;
         m_level = true;
     }
@@ -103,11 +106,16 @@ public:
     uint64_t budget = 0; // translated code leaves after the first instruction that takes `cycles` to this
     unsigned depth = 0;  // of translated routines calling one another on the host's stack
     // How many bytes of RAM the translated code covers differ from what it was made from (kept by the board: no
-    // translated code runs unless 0)
-    uint32_t codeDiffers = 0;
+    // translated code runs unless 0): the game's own program, and the one some boards run before it
+    uint32_t codeDiffers[2] = {};
+    bool HoldsCode() const {
+        return !codeDiffers[0] || !codeDiffers[1];
+    }
     // Addresses reached in ways the translator cannot follow, kept when recording is on
     bool recording = false;
     std::vector<uint16_t> newEntries;
+    std::vector<uint16_t> newBefore; // (of the program there was before the game's: Z80Before)
+    bool WriteEntries(const char *path) const; // (adds them to a file of places, one a line, the earlier program's with a B)
     uint64_t interpretedCycles = 0, nativeCycles = 0; // (for the tools)
 
     // --- what instructions are made of, shared by the interpreter and translated code ---
@@ -188,6 +196,10 @@ public:
     // One step of ldi/ldd (step 1 / -1), cpi/cpd; true if a repeating one (ldir, cpir...) goes round again
     bool BlockLoad(int step, bool repeat);
     bool BlockCompare(int step, bool repeat);
+    // Ports: in r,(c) (the value, and the flags it gives); one step of ini/ind, outi/outd as BlockLoad's
+    uint8_t InC();
+    bool BlockIn(int step, bool repeat);
+    bool BlockOut(int step, bool repeat);
     void ExchangeAF();
     void Exx();
     void EnableInterrupts() {
