@@ -26,11 +26,32 @@ namespace {
         }
         return n;
     }
+    uint32_t Long(const Board &board, uint32_t address) {
+        return (static_cast<uint32_t>(Word(board, address)) << 16) | static_cast<uint32_t>(Word(board, address + 2));
+    }
     // While a player's game is played (not the attract show's demonstration, nor the title or the logos after one,
     // whose memory still holds its last game's): the readouts and the hidden bees show nothing otherwise
     bool Playing(const Board &board) {
         using namespace ddpdojblk;
         return Word(board, kMode) == kModePlayed && !Word(board, kDemoInputs) && !Word(board, kDemoInputs + 2);
+    }
+    // The second loop's terms for the player the game tests at the first loop's end (2901E0): player 1 while they play
+    // (kShipsP1 not negative), else player 2
+    struct Loop2 {
+        bool second; // (player 2 is the one tested)
+        int lost, bombs, bees;
+        bool continued, on;
+    };
+    Loop2 ReadLoop2(const Board &board) {
+        using namespace ddpdojblk;
+        Loop2 l{};
+        l.second = static_cast<int16_t>(Word(board, kShipsP1)) < 0;
+        l.lost = Word(board, l.second ? kShipsLost2 : kShipsLost);
+        l.bombs = Word(board, l.second ? kBombsUsed2 : kBombsUsed);
+        l.bees = Word(board, kBeeStages) / 4;
+        l.continued = Word(board, l.second ? kContinued2 : kContinued) != 0;
+        l.on = !l.continued && (l.lost <= 2 || l.bombs <= 3 || l.bees >= 3);
+        return l;
     }
     // The boxes the game's hit test (244D62) uses, read as it reads them
     void HitBoxes(const Board &board, std::vector<HitBox> &out) {
@@ -239,14 +260,13 @@ const Game &ThisGame() {
                  if (!Playing(board) || Word(board, kStage) >= 5) {
                      return std::string();
                  }
-                 const int lost = Word(board, kShipsLost), bombs = Word(board, kBombsUsed), bees = Word(board, kBeeStages) / 4;
-                 const bool on = !Word(board, kContinued) && (lost <= 2 || bombs <= 3 || bees >= 3);
-                 return "MISS " + std::to_string(lost) + "/2 BOMB " + std::to_string(bombs) + "/3 BEE " +
-                        std::to_string(bees) + "/3 " + (on ? "OK" : "OUT");
+                 const Loop2 l = ReadLoop2(board);
+                 return "MISS " + std::to_string(l.lost) + "/2 BOMB " + std::to_string(l.bombs) + "/3 BEE " +
+                        std::to_string(l.bees) + "/3 " + (l.on ? "OK" : "OUT");
              }},
         };
-        // (the gadgets, port/gadgets.h: the ranks over time and as meters, the chain's and the hyper's gauges,
-        // the second loop's terms; and the score, for the score by stage)
+        // (the gadgets, port/gadgets.h: the ranks over time and as meters, the chain's and the hyper's gauges, the
+        // second loop's terms, the boss's health, the laser's damage; and the score, for the score by stage)
         using Kind = Gadget::Kind;
         g.gadgets = {
             {"RANK", Kind::Graph,
@@ -312,13 +332,54 @@ const Game &ThisGame() {
                  if (!Playing(board) || Word(board, kStage) >= 5) {
                      return std::string();
                  }
-                 const int lost = Word(board, kShipsLost), bombs = Word(board, kBombsUsed), bees = Word(board, kBeeStages) / 4;
-                 const bool continued = Word(board, kContinued) != 0;
-                 const bool on = !continued && (lost <= 2 || bombs <= 3 || bees >= 3);
+                 const Loop2 l = ReadLoop2(board);
                  auto mark = [](bool ok) { return ok ? "  OK" : ""; };
-                 return std::string("ONE OF:\n") + " MISSES " + std::to_string(lost) + " / 2" + mark(lost <= 2) + "\n BOMBS  " +
-                        std::to_string(bombs) + " / 3" + mark(bombs <= 3) + "\n BEES   " + std::to_string(bees) + " / 3" + mark(bees >= 3) +
-                        "\n" + (continued ? "CONTINUED: OUT" : on ? "ON THE WAY" : "OUT");
+                 return std::string(l.second ? "PLAYER 2, " : "") + "ONE OF:\n MISSES " + std::to_string(l.lost) + " / 2" + mark(l.lost <= 2) +
+                        "\n BOMBS  " + std::to_string(l.bombs) + " / 3" + mark(l.bombs <= 3) + "\n BEES   " + std::to_string(l.bees) + " / 3" +
+                        mark(l.bees >= 3) + "\n" + (l.continued ? "CONTINUED: OUT" : l.on ? "ON THE WAY" : "OUT");
+             }},
+            // (the stage's boss's health, where the boss script's pointer says; the first stage's has two parts besides)
+            {"BOSS", Kind::Words, [](const Board &board) {
+                 const uint32_t at = Long(board, kBossHpPointer);
+                 if (!Playing(board) || !Word(board, kBossOn) || at < 0x800000 || at >= 0x820000) {
+                     return std::string();
+                 }
+                 const int32_t health = static_cast<int32_t>(Long(board, at));
+                 if (health < 0) {
+                     return std::string(); // (beaten: -1)
+                 }
+                 std::string words = "HP " + std::to_string(health);
+                 if (at == kBossHp1) {
+                     for (int part = 1; part <= 2; part++) {
+                         const int32_t left = static_cast<int32_t>(Long(board, at + 4u * static_cast<uint32_t>(part)));
+                         words += "\nPART " + std::to_string(part) + " " + (left < 0 ? std::string("GONE") : std::to_string(left));
+                     }
+                 }
+                 return words;
+             }},
+            // (what a hit of each part of a ship's laser takes, before a hyper's and the enemy's own changes, while it is on)
+            {"LASER DAMAGE", Kind::Words, [](const Board &board) {
+                 if (!Playing(board)) {
+                     return std::string();
+                 }
+                 std::string out;
+                 for (int player = 0; player < 2; player++) {
+                     const uint32_t ship = player ? kShip2 : kShip1;
+                     if (!Byte(board, ship + kShipLaserOn)) {
+                         continue;
+                     }
+                     const uint32_t beam = player ? kLaser2 : kLaser1, aura = player ? kLaserAura2 : kLaserAura1;
+                     const uint32_t other = player ? kLaserOther2 : kLaserOther1;
+                     // (signed: the beam's goes below 0 as the laser ends)
+                     const auto damage = [&board](uint32_t at) { return static_cast<int>(static_cast<int16_t>(Word(board, at))); };
+                     const int b = damage(beam + kLaserBeamDamage), a = damage(aura + kLaserAuraDamage), o = damage(other + kLaserOtherDamage);
+                     if (b <= 0) {
+                         continue;
+                     }
+                     out += std::string(out.empty() ? "" : "\n") + (player ? "P2 " : "P1 ") + std::to_string(b + a + o) + "\n BEAM  " +
+                            std::to_string(b) + "\n AURA  " + std::to_string(a) + "\n OTHER " + std::to_string(o);
+                 }
+                 return out;
              }},
         };
         g.score = [](const Board &board) -> long long {

@@ -73,6 +73,10 @@ namespace {
     uint64_t g_steeredIn = kNever, g_askedIn = kNever; // (the board's frames of the last step, and of the last asking)
     double g_to[2];                                    // (where: up the picture and across it, as seen)
     int g_from[2], g_put[2];                           // (the ship's places as it was asked, and as it was last put)
+    // The game keeps the place to a sixteenth of a pixel. What the finger asked for past it, as the ship was last put, is
+    // kept here and given with its place: the port, not finding the ship just where it was to be, would take the game to
+    // be late with its step, and wait for it (only told, never put: no part of shipKept)
+    double g_part[2] = {0, 0};
     // A place up the picture or across it, its fraction (sixteenths) with it, less the view's: as the game reads the ship's
     // controls the view has made its move of the frame, and the ship not yet its own, so that move is taken off
     double Seen(const Board &board, uint32_t place, uint32_t fraction, uint32_t view, uint32_t viewMoved) {
@@ -93,8 +97,8 @@ namespace {
         if (!Steered(board)) {
             return false;
         }
-        x = static_cast<float>(Seen(board, kUpOffset, kUpFraction, kCameraAlong, kMovedAlong) - kBoxBelow);
-        y = static_cast<float>(Seen(board, kAcrossOffset, kAcrossFraction, kCameraAcross, kMovedAcross) - kFirstLine);
+        x = static_cast<float>(Seen(board, kUpOffset, kUpFraction, kCameraAlong, kMovedAlong) + g_part[0] - kBoxBelow);
+        y = static_cast<float>(Seen(board, kAcrossOffset, kAcrossFraction, kCameraAcross, kMovedAcross) + g_part[1] - kFirstLine);
         return true;
     }
     bool MoveShip(Board &board, float &x, float &y, bool put) {
@@ -102,19 +106,16 @@ namespace {
             g_askedIn = kNever;
             return false;
         }
-        if (put) {
-            // (where kStepTaken will put it, whatever the step: to the sixteenth the game keeps)
-            x = static_cast<float>(std::lround(g_to[0] * 16) / 16.0 - kBoxBelow);
-            y = static_cast<float>(std::lround(g_to[1] * 16) / 16.0 - kFirstLine);
-            return true;
+        if (!put) {
+            g_to[0] = std::clamp(static_cast<double>(x) + kBoxBelow, double(kUpEdges[0]), double(kUpEdges[1]));
+            g_to[1] = std::clamp(static_cast<double>(y) + kFirstLine, double(kAcrossEdges[0]), double(kAcrossEdges[1]));
+            g_from[0] = Word(board, kShip1 + kUpOffset);
+            g_from[1] = Word(board, kShip1 + kAcrossOffset);
+            g_askedIn = board.frame;
         }
-        g_to[0] = std::clamp(static_cast<double>(x) + kBoxBelow, double(kUpEdges[0]), double(kUpEdges[1]));
-        g_to[1] = std::clamp(static_cast<double>(y) + kFirstLine, double(kAcrossEdges[0]), double(kAcrossEdges[1]));
+        // (put: where kStepTaken will have it, whatever the step)
         x = static_cast<float>(g_to[0] - kBoxBelow);
         y = static_cast<float>(g_to[1] - kFirstLine);
-        g_from[0] = Word(board, kShip1 + kUpOffset);
-        g_from[1] = Word(board, kShip1 + kAcrossOffset);
-        g_askedIn = board.frame;
         return true;
     }
     void StepTaken(V30 &cpu, void *context) {
@@ -123,6 +124,7 @@ namespace {
             return;
         }
         g_steeredIn = board.frame;
+        g_part[0] = g_part[1] = 0;
         const int now[2] = {Word(board, kShip1 + kUpOffset), Word(board, kShip1 + kAcrossOffset)};
         const auto about = [&now](const int at[2]) {
             return std::abs(static_cast<int16_t>(now[0] - at[0])) <= kAbout && std::abs(static_cast<int16_t>(now[1] - at[1])) <= kAbout;
@@ -131,6 +133,8 @@ namespace {
             return;
         }
         const long up = std::lround(g_to[0] * 16), across = std::lround(g_to[1] * 16);
+        g_part[0] = g_to[0] - static_cast<double>(up) / 16;
+        g_part[1] = g_to[1] - static_cast<double>(across) / 16;
         PutWord(board, kShip1 + kUpOffset, Word(board, kCameraAlong) + static_cast<int>(up >> 4));
         PutWord(board, kShip1 + kUpFraction, static_cast<int>(up & 15));
         PutWord(board, kShip1 + kAcrossOffset, Word(board, kCameraAcross) + static_cast<int>(across >> 4));

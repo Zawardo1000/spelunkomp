@@ -26,7 +26,7 @@ games whose sound is on a V25 (Batsugun, Dogyuun, V-Five, Fix Eight) after them.
 | The NEC V25 (Batsugun's and V-Five's sound CPU): the V20's instructions, its internal RAM and registers, its clock divider, the secure mode's scrambled opcodes | machine/v25.*, machine/toaplan_v25.h (MAME's tables: third_party/toaplan_v25_tables.h), tools/v25test |
 | Its translated code: the translator, how the code is run | tools/v25/, runtime/native_v25.h, recomp_v25.cpp |
 | The set: program halves, tiles (four planes from four ROMs), text, sound | runtime/romset_toaplan2.cpp |
-| The picture on the GPU: the software model's, sent each frame, turned and stretched | port/gpu_toaplan2.*, port/shaders/screen_tp2.frag |
+| The picture on the GPU: the GP9001's sprites, tile layers and text layer drawn by the GPU (Batsugun's and Dogyuun's two chips mixed before the palette), turned and stretched | port/gpu_gp9001.*, port/shaders/sprites_gp9001.*, port/shaders/compose_gp9001.frag, port/shaders/palette_gp9001.frag, port/shaders/screen_tp2.frag |
 | No window: runs, screenshots, hashes, entries, DIP switches (`--dips A:B:C`) | port/headless_toaplan2.cpp |
 
 ## Battle Garegga
@@ -369,7 +369,7 @@ describes it, read as documentation.
 
 ## Still to do
 
-- The GP9001 drawn by the GPU itself, and the scene export and side art's layers, as the other boards have.
+- The scene export and side art's layers, as the other boards have.
 - The board's timing checked against a real board (above: it is the FPGA core's).
 - V-Five's 262 lines (MAME's measure) against the shared 263, and Grind Stormer's two sets (`grindstm`, `grindstma`).
 - Batsugun's older program (MAME's `batsuguna`), and Batsugun's sound timing

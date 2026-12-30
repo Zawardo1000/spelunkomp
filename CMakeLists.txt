@@ -293,7 +293,7 @@ function(spelunk_board cfg_text out)
     elseif(hardware STREQUAL pgm)
       set(gpu port/gpu_pgm.cpp)
     elseif(hardware STREQUAL toaplan2)
-      set(gpu port/gpu_toaplan2.cpp)
+      set(gpu port/gpu_gp9001.cpp)
     elseif(hardware STREQUAL cave68k)
       set(gpu port/gpu68k.cpp)
     else()
@@ -304,7 +304,7 @@ function(spelunk_board cfg_text out)
     # an arcade monitor's modes, synced to the screen: recomp-common/arcade_screen.cpp, with Switchres on Windows
     # and Linux, downloaded: recomp-common/switchres.cmake)
     set(sources port/main.cpp port/scene.cpp port/crash_log.cpp port/gpu_base.cpp port/shading.cpp ${gpu} port/netplay.cpp
-        port/touch.cpp recomp-common/launcher/src/online.cpp recomp-common/launcher/src/run_program.cpp
+        port/touch.cpp port/touch_words.cpp recomp-common/launcher/src/online.cpp recomp-common/launcher/src/run_program.cpp
         recomp-common/arcade_screen.cpp recomp-common/own_pictures.cpp recomp-common/overlay_letters.cpp)
     if(hardware STREQUAL cv1000)
       list(APPEND sources port/soundtrack.cpp)
