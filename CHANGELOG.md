@@ -7,6 +7,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 - **Cathode shader** (Shader): Jeffrey Wilbur's slot-mask TV from [nativeshvc](https://github.com/jeff-strutb/nativeshvc). Scanlines
   widen as they brighten, colors keep their brightness, and dithered shadows turn see-through.
+- **Deathsmiles and Black Label: the ship ran off by itself once the boss was beaten** under a finger (Android), for the ten
+  seconds in which its items are picked up; in Espgaluda II for the first second of each later stage. In a game of two players
+  Auto shot saw no ship in any of the three.
 
 ## 0.16.1-beta.1
 
