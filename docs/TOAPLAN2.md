@@ -204,7 +204,7 @@ Raizing core's 263 lines).
   share (210000, the odd bytes) and lets it run through bit 5 of 20001D. **The V25's program is translated** to C++
   too (`GAME=batsugun tools/translatev25.sh ROMS`; how: [NATIVE.md](NATIVE.md)), in Batsugun, V-Five, FixEight and Dogyuun alike; the table below
   has the shares. It plays the YM2151 (3.375 MHz) and an OKI
-  (4 MHz, 132 to a sample), and passes the DIP switches to the 68000 through that RAM (21F004 to 21F008).
+  (4 MHz, pin 7 low: 165 to a sample), and passes the DIP switches to the 68000 through that RAM (21F004 to 21F008).
 
   | 20,000 frames a run | Attract show | Made-up play on coins | Out of harm, other controls |
   |---|---|---|---|
@@ -284,7 +284,7 @@ V-Five there is no FPGA core to be a reference, so the board is as MAME's truxto
 documentation.
 
 - **No sound CPU**: the 68000 at 16 MHz drives the YM2151 (3.375 MHz) at 700015/700017 and the OKI MSM6295 (4 MHz,
-  pin 7 low) at 700011 directly (`CaveZ80::Kind::Truxton2`). The 68000's program ROM (`tp024_1.bin`) is big-endian
+  pin 7 low: a sample every 165 clocks) at 700011 directly (`CaveZ80::Kind::Truxton2`). The 68000's program ROM (`tp024_1.bin`) is big-endian
   (`program_be = 1` in game.cfg).
 - **One GP9001 and a RAM text layer**: the GP9001 is at 200000 (interrupt level 2, cleared by register 0E or 0F),
   palette at 300000, text tilemap/line-select/line-scroll at 400000, and 1,024 8 x 8 text tiles in 64 KB of RAM at
@@ -319,7 +319,7 @@ read as documentation.
   level 4), palette at 400000, text tilemap at 500000, 64 KB RAM text tile graphics at 600000 (`textDx = 0x1D5`, as
   Truxton II), line counter at 800000 (with horizontal-blank `hsync` enabled for its boot RAM check), and V25 reset on
   bit 3 of 700001. The V25 runs at 16 MHz with MAME's `ts001turbo` opcode table, driving YM2151 (3.375 MHz) at
-  0000A/0000B, OKI MSM6295 (1 MHz, pin 7 high) at 0000C, and a 93C46 16-bit EEPROM (`fixeight.nv`, kept as `eeprom.bin`
+  0000A/0000B, OKI MSM6295 (1 MHz, pin 7 high: a sample every 132 clocks) at 0000C, and a 93C46 16-bit EEPROM (`fixeight.nv`, kept as `eeprom.bin`
   in saves) on port P0 (bits 4–6 CS/CLK/DI, bit 7 DO).
 - **The training features** (games/fixeight/src): free play (a coin at Start), Start at stage (all seven stages, setting
   `10067E`/`100680` at new game 001EC8), Straight to the boss (starts at each stage's pre-boss checkpoint area in
@@ -339,7 +339,7 @@ describes it, read as documentation.
 
 - **Two GP9001s and a 12.5 MHz scrambled V25**: shares Batsugun's memory map with 16 KB of work RAM, 68000 and V25 at
   12.5 MHz (`25 MHz / 2`: 800 cycles/line), V25 opcodes scrambled with MAME's `nitro` table, YM2151 (3.375 MHz) at
-  00000/00001, OKI MSM6295 (`25 MHz / 24`, pin 7 high) at 00004, and DIP switches wired with PT = SW2, P0 = SW1, P1 =
+  00000/00001, OKI MSM6295 (`25 MHz / 24`, pin 7 high: a sample every 132 clocks) at 00004, and DIP switches wired with PT = SW2, P0 = SW1, P1 =
   region jumpers. Both GP9001 tile ROM regions are 16-bit word-swapped (`tiles_swap = 1` in game.cfg), and the first
   GP9001 is drawn over the second (`vdp[0]` opaque pixels overwrite `vdp[1]`). Horizontal-blank `hsync` is enabled in
   the line counter at 700000.
@@ -366,6 +366,14 @@ describes it, read as documentation.
 - **Checked**: the translated program against the interpreter over 7,000 frames of the recipe's play; attract show
   against MAME (notice and "presented by toaplan" screens 0/76,800 differing pixels); all ten stage starts and boss
   trips; hit boxes read at 00431E explaining a real bullet hit, free play, out of harm, and endless bombs/ships.
+
+## The sample chips' rates
+
+An MSM6295 makes a sample every 132 of its clocks with its pin 7 high, and every 165 with it low. MAME has the pins: low on Batsugun
+and Truxton II (4 MHz: 24,242 samples a second), high on FixEight (1 MHz: 7,576) and Dogyuun (25/24 MHz: 7,891). Truxton II's,
+FixEight's and Dogyuun's were checked on boards, Batsugun's is not said to have been. The port had all four the wrong way round
+until 0.16.0-beta.1. The phrases decoded from each game's sample ROM, matched against 7,000 frames of its recorded sound, fit the
+rates above and not the others (Batsugun's best: 0.99 at 165, 0.06 at 132; before, 0.98 at 132).
 
 ## Still to do
 
