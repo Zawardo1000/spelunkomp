@@ -120,8 +120,11 @@ namespace {
         if (!Steered(board)) {
             return false;
         }
+        // (across, as its last step left it in the picture: the game slowed down, the controls can be read with the view
+        // already moved for the step to come)
+        const double across = Signed(board, kShip1 + kSeenAcross) + Word(board, kShip1 + kAcrossOffset + 2) / 65536.0;
         x = static_cast<float>(Place(board, kShip1 + kUpOffset) / 65536.0);
-        y = static_cast<float>(kAcross - (Place(board, kShip1 + kAcrossOffset) + View(board)) / 65536.0);
+        y = static_cast<float>(kAcross - across);
         return true;
     }
     // (put or not: where the ship is to be is all that is kept, and StepNext puts it there)

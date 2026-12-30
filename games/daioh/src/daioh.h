@@ -60,7 +60,7 @@ constexpr int kAcrossEdges[2] = {0x0F, 0xE0}, kUpEdges[2] = {0x18, 0x14F};
 // Where a ship is to take its step (its record in A4; the view has moved by then): each speed of its record (words, in
 // 256ths of a pixel) added to its place across and up, and its place in the picture and its box made from them (009EA0)
 constexpr uint32_t kStepNext = 0x00F5A6;
-constexpr uint32_t kAcrossOffset = 8, kUpOffset = 0xC, kAcrossSpeed = 0x10, kUpSpeed = 0x12;
+constexpr uint32_t kSeenAcross = 2, kAcrossOffset = 8, kUpOffset = 0xC, kAcrossSpeed = 0x10, kUpSpeed = 0x12;
 // (a word, not 0 while the game itself flies the ships)
 constexpr uint32_t kFlownIn = 0x107598;
 
