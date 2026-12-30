@@ -1614,7 +1614,7 @@ int main(int argc, char **argv) {
     const auto configured = [&](const char *key) { return config.count(key) ? config[key] : std::string(); };
     port::TouchControls touch(configured("buttons"), configured("touch_auto_shot_hides"), configured("touch_auto_shot_top"),
                               configured("touch_auto_shot_both"), configured("touch_auto_shot_bomb"),
-                              configured("touch_auto_shot_turn"), configured("touch_auto_shot_fires"));
+                              configured("touch_auto_shot_turn"), configured("touch_auto_shot_fires"), configured("touch_fingers_only"));
     Controls controls; // (set up with the bindings, below; here for the ship the touch controls put: Controls::MoveShip)
     std::vector<uint32_t> touchPicture;
     int touchW = 0, touchH = 0;

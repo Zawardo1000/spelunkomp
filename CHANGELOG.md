@@ -61,10 +61,12 @@ Versions follow [Semantic Versioning](https://semver.org/).
   DAMAGE what each hit of the beam, the aura and the rest takes. TO THE 2ND LOOP follows player 2 when they play alone, as the
   game's own test does.
 - **Replay controls** (Replays page): Off hides the stick and buttons drawn over the game while a replay plays.
-- **Fingers only, a touch profile with no buttons in play** (issue #396; Android, for now in Mushihimesama Futari Black Label and its
-  Another Ver): the first finger steers and fires, anywhere on the screen, and lifting it stops both. A second finger on the
-  picture is Bomb; under or beside it, Focus: a tap switches to it and back, and held it lasts until you lift it. The space
-  around the picture, otherwise black, says which is on, RAPID or FOCUS, very dark.
+- **Fingers only, a touch profile with no buttons in play** (issue #396; Android), in most games: the first finger steers and
+  fires, anywhere on the screen, and lifting it stops both. A second finger on the picture is Bomb; under or beside it, the
+  game's other command: Focus in Cave's games, Charge in Psikyo's and the Raiden Fighters games, and so on; or Bomb there, where
+  the game has nothing else, as Raiden. A tap switches Focus on and off, and held it lasts until you lift it. The space around
+  the picture, otherwise black, says in one large and very dark word which is on or what is pressed there. Five games with one
+  command more, such as Ibara, keep one button on show for it.
 
 ### Changed
 
