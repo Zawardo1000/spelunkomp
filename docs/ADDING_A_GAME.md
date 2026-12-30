@@ -97,7 +97,7 @@ a header with every place found), `games/sbomber` (Psikyo SH-2), `games/sengekis
    - Seibu's V30 boards (`seibuv30`, `seibucop`): `GAME=<id> tools/translatev30.sh ROMS`, the V30s and the sound Z80 together. Where each
      stage's code is a segment of its own (Raiden DX), explore for longer: `... ROMS 2 20000`. Then check a run of 30,000 frames.
    - Seta's SSV board (`ssv`): `GAME=<id> tools/translatev60.sh ROMS`, the V60 and the ST010 together.
-   - Seibu SPI games have none: their main CPU runs on an interpreter (`tools/check_gen.sh` skips them).
+   - Seibu's SPI board (`seibuspi`): `GAME=<id> tools/translatei386.sh ROMS`, the 386 and the sound Z80 together.
    The other boards' documents say what theirs do.
    Then `make GAME=<id>` (`docs/BUILDING.md`). Without the translated code the program still runs, in the
    interpreters, which is what CI builds.

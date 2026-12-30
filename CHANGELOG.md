@@ -7,6 +7,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **CRT output on Linux** (X11: a CRT on Batocera, say): the game makes its own mode at the board's lines and exact rate as it
+  starts, as on Windows, and puts the desktop back at the end. CRT picture works there too. Before, it only took a mode the
+  system listed.
 - **Overlay font** (Display): the text over the game is now in new letters at the screen's own size, outlined, with no boxes behind
   it (High contrast has them). Retro, in square dots, or Smooth, the launcher's font. An arcade monitor keeps the pixel letters.
   Overlay text is Normal, Large or Extra large.
@@ -39,6 +42,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   the whole collection, and no longer has to be set again in each game. Settings you had already made are taken from the
   first game you play with that shader.
 - **The 68000 core's header comment** now says the trace bit is stored but trace exceptions are not modelled (issue #386).
+- **Ketsui and Ketsui IKD 2007 Special: two new gadgets**. TO THE 2ND LOOP shows ships lost and bombs fired against the game's limit
+  (6 together). BOSS names each of the 21 bosses and shows its health.
 - **Start: Straight, no loading screen** (issue #100): straight to the title as before, the picture black until then instead of
   the word Loading.
 - **check68k `--json FILE`** (issue #210): with `--cpu check` in the Cave 68000 runner (`hardware = cave68k`), an opt-in
@@ -52,7 +57,14 @@ Versions follow [Semantic Versioning](https://semver.org/).
   two (Batsugun, Batsugunsp and Dogyuun) and `SPELUNK_GP9001_SPRITE_STATS=1` to print each frame's started, truncated
   and never-started sprites and dropped 8 x 8 pieces (a second `chip2` line for the second chip). Both are off by
   default and the default path is unchanged ([docs/TOAPLAN2.md](docs/TOAPLAN2.md)).
+- **DoDonPachi Dai-Ou-Jou Black Label: two new gadgets**. BOSS shows the boss's health (and the first stage's two parts'), LASER
+  DAMAGE what each hit of the beam, the aura and the rest takes. TO THE 2ND LOOP follows player 2 when they play alone, as the
+  game's own test does.
 - **Replay controls** (Replays page): Off hides the stick and buttons drawn over the game while a replay plays.
+- **Fingers only, a touch profile with no buttons in play** (issue #396; Android, for now in Mushihimesama Futari Black Label and its
+  Another Ver): the first finger steers and fires, anywhere on the screen, and lifting it stops both. A second finger on the
+  picture is Bomb; under or beside it, Focus: a tap switches to it and back, and held it lasts until you lift it. The space
+  around the picture, otherwise black, says which is on, RAPID or FOCUS, very dark.
 
 ### Changed
 
@@ -73,9 +85,23 @@ Versions follow [Semantic Versioning](https://semver.org/).
   needs `tools/translatearm.sh` for it.
 - **Storm Blade and Twin Eagle II run translated code**: the V60's program and the ST010's, at the same speed of the board as before
   and with about half the work for your computer. A build from source needs `tools/translatev60.sh` for them.
+- **The Raiden Fighters games and Viper Phase 1 run translated code**: the 386's program and the sound Z80's, at the same speed of the
+  board as before and with about half the work for your computer. A build from source needs `tools/translatei386.sh` for them.
+- **Toaplan's second board is drawn by the graphics chip**, as most other boards are: Battle Garegga, Armed Police Batrider, Battle
+  Bakraid, Batsugun and the board's other games. The picture is the same, pixel for pixel.
+- **Touch controls: no ring about the finger the ship follows** any more. It was under the finger, and with it gone the
+  controls' picture is no longer made again, and given to the graphics chip, each frame the finger moves.
 
 ### Fixed
 
+- **DonPachi (both sets) and DoDonPachi: the finger's way lost** under Touch movement 1:1 (Android), about a fifth of it at a
+  middling speed: the ship was followed by the middle of its hit box, which moves by itself as the ship leans. A replay recorded
+  in 0.15.0-beta.1 with Touch movement 1:1 in these three does not play as recorded any more.
+- **DoDonPachi II's ship did not move with a slow finger** under Touch movement 1:1 (Android): the game keeps whole pixels, and
+  the finger's way past the last one was lost each frame.
+- **Raiden's ship moved in jerks under Touch movement 1:1** (Android, issue #456): four frames still, then a jump. The game keeps
+  the ship's place to a sixteenth of a pixel, and the ship, not quite where the finger had it, was taken for one whose step was
+  still to come, as in a slowdown.
 - **Score by stage was wiped at the end of a game** where the game puts its score to 0 just before it is over (DoDonPachi
   SaiDaiOuJou): the stages now stay until the next game.
 - **Raiden Fighters' see-through layers**: what the game draws half through was left out, the mission map's land among it.
@@ -94,6 +120,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **The training tools' check** (`tools/check_tools.sh`) passed a game whose scripted run never left the title; the state line now gives the stage and score where a game has them, and the check fails when neither shows play, with DoDonPachi SaiDaiOuJou's stage and score now purely read.
 - **CRT Royale no longer flickers** in the games made for a monitor on its side, with Scanline direction at Horizontal, or
   at Auto on a wide screen (issue #157): the shader took the taller picture for an interlaced one.
+- **Daioh: the finger's way lost from side to side** under Touch movement 1:1 (Android, issue #455), most of it in a quick stroke:
+  the view goes after the ship, and carried it off from under the finger. The ship is now put once the view has moved.
+- **Viper Phase 1's ship trembled** by a pixel or two under Touch movement 1:1 (Android) at a middling speed.
+- **Replays of Viper Phase 1 with Touch movement 1:1 and Run-ahead** (Android) did not play as recorded: the frames run to find the
+  game's input lag changed what 1:1 keeps of the ship.
 
 ## 0.15.0-beta.1
 

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
-"""Finds routines that nothing fixed leads to, for the translators of processors with 32-bit addresses (tools/v60/recompv60.py): an address among an instruction's constants, one in a table of addresses, and what follows the end of
+"""Finds routines that nothing fixed leads to, for the translators of processors with 32-bit addresses (tools/i386/recompi386.py,
+tools/v60/recompv60.py): an address among an instruction's constants, one in a table of addresses, and what follows the end of
 code known. A wrong guess only makes code that never runs (what does run is made from the same bytes wherever it is entered), so a
 place is taken when it reads as code up to a jump or a return."""
 

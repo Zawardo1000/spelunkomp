@@ -30,6 +30,7 @@
 namespace spelunk {
 
 class Archive;
+class I386Program;
 
 // What the 386 is connected to
 class I386Bus {
@@ -180,7 +181,13 @@ public:
         return m_s.repCont != 0;
     }
 
-private:
+    // ---- the inside, open to the translated code (runtime/native_i386.h) and the loop that runs it (runtime/recomp_i386.cpp) ----
+    // RunTo is this function when a translation is attached (I386Program), and the interpreter's loop when none is
+    void (*m_runner)(I386 &, uint64_t) = nullptr;
+    I386Program *m_program = nullptr;
+    uint64_t m_limit = 0;    // the translated code leaves once `cycles` is here
+    bool m_hooksNew = true;  // (hooks put or cleared since the program looked)
+
     struct HookEntry {
         uint32_t eip;
         Hook fn;

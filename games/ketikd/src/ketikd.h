@@ -126,10 +126,18 @@ constexpr uint32_t kScore1 = 0x81A63E;
 // set to 0 as a game's state is cleared and counted up by the stage task as the fifth stage's end begins stage 0
 // again (0C9934; reached only from the end of stage 5: 0C98FA is never run at a new game, traced). Seen to go 0 to 1
 // when a game was flown through all five stages with no ship lost and no continue, and the tables that place the
-// enemies are chosen by it (0AE144). What decides whether the second loop is begun at all was not found: the stage
-// task asks a word, 81244E, at the fifth stage's end (1054DC: not 0 is the ending, 0 the next loop), which nothing in
-// the program's code writes but a clear, and which stayed 0 in a flown game and in games with ships lost
+// enemies are chosen by it (0AE144). Whether the second loop is begun is decided by the stage-end check (1056FA),
+// which sets kSpecialFlag for the Special Round and otherwise tests the ships lost and bombs fired below; the stage
+// task reads 81244E at the fifth stage's end (1054DC: not 0 is the ending, 0 the next loop)
 constexpr uint32_t kLoop = 0x812446;
+// The first loop's counters the stage-end check (1056FA) reads: player 1's ships lost and bombs fired (words; player 2's
+// follow at 0x8113A0 and 0x8113A8). A second loop is begun when their sum is 6 or less (the table at 10579C is
+// 6,5,4,3,2,1,0: with 7 ships lost, or more bombs than its entry, the check fails). The Special Round is 0 ships lost,
+// 0 bombs fired and at least 120,000,000 points, with the score record's +0x0A zero: the check writes 1 to kSpecialFlag
+// (105772, its only write). Found with the stage-end routine (2026-12-20)
+constexpr uint32_t kShipsLost = 0x81139E, kBombsFired = 0x8113A6;
+constexpr int kSecondLoopMost = 6;
+constexpr uint32_t kSpecialFlag = 0x81244E;
 // The chips, two words (the game's code adds a chip's value, 1 to 5, to both when one is taken: 0F5748 on, and the
 // pick-ups' routines at 0F5982, 0F5C16 ... each counting its own value's chips up in the words from kChipsByValue):
 //  - kChipStock (capped 999): the small number the picture shows below the big one. A kill (the routine at 0FD2FE,
@@ -145,6 +153,22 @@ constexpr int kChipStockMost = 999, kChipTotalMost = 9999;
 // Chips taken, by value (five words, for values 1 to 5; player 2's from 0x817190): counted up by each pick-up's
 // routine (0F59D2). In the dumps only the first counted: it equalled the chips taken
 constexpr uint32_t kChipsByValue = 0x817186;
+// --- The boss's health (found 2026-12-20 by deterministic to-boss runs, RAM dumps and the HUD's own bar registry) ---
+// The boss and its parts live in the 48-slot pool at 0x812A64 (0x50 bytes each), shared with other object kinds. A slot
+// is occupied while its first word is 0x8000 | the slot's number. Its HP longs are 32-bit big-endian: main at +0x16,
+// second bar or a part at +0x1A, and 1-2A / 2-2A's total at +0x24; further part HP longs are at +0x1E .. +0x36 (not
+// read by the gadget). The game registers each bar it draws at 0x81D16A: 8 entries of 0x18 bytes, an active word at +0,
+// the HP long's address at +8 (a long) and its width at +0x0E (floor(initial HP / 0xD0)). The entries are left behind
+// after a boss is gone (cleared only as the next boss starts), so a read checks the slot's word and the width too. The
+// boss is known by the stage (kStage), loop (kLoop) and Special flag (kSpecialFlag), and by the bar's width: the stage 5
+// boss registers two bars (482560 and 537472); Special Round's 2-5B and 2-6 are picked by the flag (0x12560E) and
+// width. The 21 bosses' names, most health, HP offsets and gates are in game.cpp's table
+constexpr uint32_t kBossPool = 0x812A64;
+constexpr int kBossSlots = 48, kBossSlotSize = 0x50;
+constexpr int kBossHp = 0x16, kBossHp2 = 0x1A, kBossHpTotal = 0x24;
+constexpr uint32_t kBossBars = 0x81D16A;
+constexpr int kBossBarSlots = 8, kBossBarSize = 0x18, kBossBarPointer = 8, kBossBarWidth = 0x0E;
+constexpr int kBossBarDivisor = 0xD0;
 // While a player's game is played: the stage task is the first of the task list (a record of 0x54 bytes from 80B0BC,
 // its first word 0x8000 or'd with its kind: 0x0A while a game is flown, the attract show's demonstration too, and
 // 0x08 at the title), the attract show's demonstration is told by 80110E (1 while it runs; set at 0C5ECA, cleared as a

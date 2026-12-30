@@ -1996,8 +1996,9 @@ int main(int argc, char **argv) {
         touch.Allow(touchAt >= features.size() || features[touchAt] != 1);
         bool follow = touchMovementAt >= features.size() || features[touchMovementAt] == 0;
 #ifdef __ANDROID__
-        const bool automatic = touchProfileAt < features.size() && features[touchProfileAt] == 1;
+        const bool automatic = touchProfileAt < features.size() && features[touchProfileAt] != 0;
         touch.AutoShot(automatic);
+        touch.FingersOnly(automatic && features[touchProfileAt] == 2);
         touch.ButtonsRight(touchButtonsAt < features.size() && features[touchButtonsAt] == 1);
         follow |= automatic;
 #else
@@ -2726,7 +2727,7 @@ int main(int argc, char **argv) {
                                      "The picture's size and place on the CRT, set on the CRT itself: a test grid in place of the "
                                      "game, the d-pad or the arrows moving it, the shoulders or Q and E making it narrower or wider "
                                      "(the mode's own timings, never scaled). Kept for every game on this computer. Only with the "
-                                     "CRT output on, on Windows."};
+                                     "CRT output on, on Windows or Linux (X11)."};
     // (Set up buttons: recomp-common's button_panel.h, drawn over the menu, which stays open; the panel's buttons in one row,
     // as many as the game has, by the game's own names for them)
     const recomp::MenuCommand buttonSetupRow{"Controls", "Set up buttons",
@@ -3268,6 +3269,7 @@ int main(int argc, char **argv) {
         controls.forced = these;
         // (the look's frame unheard: boards that hold their sound in a trade make none; the others' is taken off)
         const size_t lookSound = hw.Sound().size();
+        std::vector<uint8_t> ship = shipNow(); // (what the game keeps of the ship put, as run-ahead's frames leave it)
         hw.LookIn(way);
         board->inputs[0] = these[0];
         board->inputs[1] = these[1];
@@ -3276,6 +3278,7 @@ int main(int argc, char **argv) {
         beforeFrame();
         hw.LookFrame(step % 2);
         hw.LookOut(way);
+        shipBack(std::move(ship));
         if (hw.Sound().size() > lookSound) {
             hw.Sound().resize(lookSound);
         }
@@ -3830,7 +3833,7 @@ int main(int argc, char **argv) {
                 if (recomp::sdl::SwitchresActive()) {
                     crtPictureAsked = true;
                 } else {
-                    menu.Note("Only with the CRT output on, in full screen on the CRT, on Windows.");
+                    menu.Note("Only with the CRT output on, in full screen on the CRT, on Windows or Linux (X11).");
                     return;
                 }
             } else if (chosen.id == sceneCommand + 2) {

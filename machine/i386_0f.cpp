@@ -8,20 +8,11 @@
 // The descriptor-table instructions (LGDT, LIDT, LLDT, LTR and the loads of segment registers they feed) keep what a
 // game's start-up code needs: the table registers, a LDT, the selector of a TSS (no task switching), the control and
 // debug registers as plain storage.
-#include "i386.h"
+#include "i386_core.h"
 
 namespace spelunk {
 
-namespace {
-
-constexpr uint32_t MaskOf(unsigned size) {
-    return size == 1 ? 0xFFu : size == 2 ? 0xFFFFu : 0xFFFFFFFFu;
-}
-constexpr int32_t SignExtend(uint32_t v, unsigned size) {
-    return size == 1 ? static_cast<int8_t>(v) : size == 2 ? static_cast<int16_t>(v) : static_cast<int32_t>(v);
-}
-
-} // namespace
+using namespace i386core;
 
 void I386::Group0FBA() {
     // BT, BTS, BTR, BTC r/m, imm8 (reg field 4-7)

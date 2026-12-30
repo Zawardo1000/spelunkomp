@@ -87,6 +87,8 @@ void SeibuSpi::Reset() {
     sound.coins = 0;
     sound.Reset();
     cpu.Reset();
+    // (the program's last four bytes have the region, which a setting changes: runtime/seibuspi_region.h)
+    cpuCode.Attach(cpu, program.data(), program.size() - 4, ram.data(), ram.size());
     cpu.cycles = 0;
     cpu.SetIrq(0, false);
     frame = 0;

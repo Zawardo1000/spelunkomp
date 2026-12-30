@@ -3,7 +3,7 @@
 Unofficial native ports of 26 of Cave's arcade shooting games (32 versions), from three of the boards they ran on (the
 CV1000, Cave's 68000 board and IGS's PGM), of Raizing's and Toaplan's on Toaplan's second board, of Psikyo's on its
 68EC020 and SH-2 boards, of Kaneko's on the Super Kaneko Nova System, of Seibu's on its two-V30, COP and SPI boards, of Visco's on Seta's SSV board, of Athena's and Allumer's on Seta's 68000 board, of Taito's on its F2 system, and of Face's on its LINDA board, in one collection with one launcher, for macOS, Linux (the Steam Deck included), Windows and Android. Each
-game's code is translated to C++ ahead of time (for now, the Raiden Fighters games and Viper Phase 1 are interpreted) and runs on the board's hardware written fresh, with its board's speed
+game's code is translated to C++ ahead of time and runs on the board's hardware written fresh, with its board's speed
 and slowdown, and training tools on top. You supply the games.
 
 **[Join me on Discord](https://discord.gg/cyVJBEgvbE)**
@@ -159,7 +159,7 @@ The games' names are their owners' trademarks.
 - **Drawn by the GPU, exact to the pixel**, with integer scaling; the picture stood up for an ordinary screen, or as
   the cabinet has it for a screen on its side; RetroArch's CRT and scanline shaders.
 - **CRTs with one setting**: set CRT output and the game goes full screen on the CRT at its own lines and exact rate, synced
-  to the screen with a frame delay; on Windows the mode made with Switchres as it starts, as GroovyMAME does, with
+  to the screen with a frame delay; on Windows and Linux (X11) the mode made with Switchres as it starts, as GroovyMAME does, with
   nothing to install, and the picture's size and place set on the CRT itself.
 - **The board's slowdown**, on unless you turn it off: the CPU's time to the cycle, the CV1000's cache, bus and
   blitter, and the PGM's video memory, so the busy scenes slow down where a board does ([Accuracy](#accuracy)). For a
@@ -285,7 +285,7 @@ written for this project. See [docs/TOOLKIT.md](docs/TOOLKIT.md).
 GPL-3.0-only ([LICENSE](LICENSE)). The boards' hardware was written with MAME's drivers as the reference (BSD-3-Clause),
 and checked against Cave's and IGS's MiSTer cores (fx68k among them), ika-musume's HyperSquid3 SH-3 and buffi's
 CV1000 research and benchmark; the FM chips are Aaron Giles's ymfm; the shaders are
-RetroArch's, through librashader; the Windows programs make arcade monitor modes with Switchres; the launcher uses
+RetroArch's, through librashader; the Windows and Linux programs make arcade monitor modes with Switchres; the launcher uses
 SDL 3 and Dear ImGui. Everything taken from another project,
 and its licence, is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
