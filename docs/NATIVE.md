@@ -110,7 +110,7 @@ A port whose game code still drives a register-level model of the board is mostl
   - **Every instruction is a place the code can be entered at** (`--every`). The board runs the Z80 in short slices, and a slice ends
     at any instruction: while the code could only be entered at a block's start, the interpreter went on to the next one (8.4% of
     Battle Garegga's cycles). It makes a game's test program 2.5 to 6% larger and changes nothing in its speed. IN, OUT and the
-    block I/O are translated too, and leave for the run loop after them. Under 0.12% of the cycles are interpreted now, in all 21
+    block I/O are translated too, and leave for the run loop after them. The time the Z80 takes to accept an interrupt, with no instruction in it, is counted apart. Under 0.12% of the cycles were interpreted with it, in all 21
     games with a Z80 of their own set (6,000 frames of made-up play each), and each is equal to the interpreter.
   - **The program there before the game's.** DoDonPachi II's Z80 runs the BIOS's for 5 to 13 seconds: a second set of code (`kZ80Before`),
     made from the RAM at frame 60 where game.cfg has a `z80_driver_frame`. The one the RAM holds is the one that runs.
@@ -125,13 +125,23 @@ A port whose game code still drives a register-level model of the board is mostl
   the time only where a block starts, so the interpreter did the 2,048 cycles before each one (8,192 on the PGM): 1 to 4% of a game.
   - The translator notes the most time each block can take and all it reads and writes. In the stretch a block runs translated if it
     must end before the interrupt and touches nothing but work RAM and the program: translated code reaches those without the board, so
-    nothing in it can hold the CPU or move an interrupt's line. Any other block is still the interpreter's there, and so are the last
-    few instructions.
+    nothing in it can hold the CPU or move an interrupt's line.
+  - Any other block there is done an instruction at a time, and so are the last few instructions before an interrupt and the rest of
+    the block it came back to: each is translated by itself too (`M68K::OneKnown`). What an instruction does is written once, for the
+    interpreter and for this (machine/m68k_execute.h): the interpreter takes its words from the bus, the translated one has them as
+    constants, and the compiler leaves what that one instruction does. So its clocks, the time of each access and the point where it
+    looks at the interrupt lines are the interpreter's own.
+  - Only the instructions a game was seen at there are made this way, with the rest of their blocks (2,764 of Gunfront's 65,609): the
+    runs that look for places to translate from note them in work/<id>/entries.txt, with 80000000 added. One met later is interpreted.
+  - `tests/m68k_native_test.sh` runs 3,100 forms of instruction both ways from made-up registers and memory, and compares all
+    the CPU holds after them and every access with its time (no game needed; CI runs it).
+  - Mazinger Z runs code in its second ROM too (D00000; docs/CAVE68K.md). The program the headless runner writes has that ROM at its
+    place after zeros, and the translator takes it from there by the places runs reached; no guesses are made in it.
+  - In the check, a computed jump ends the block: one to a place in the middle of another block, met there for the first time, was
+    taken for a difference (Bakraid).
   - Blocks are cut to about 200 cycles for it (`--cut`), which makes the code about 2% larger.
   - The check build (`tools/check68k.sh`) does the same blocks beside the interpreter and stops if one takes longer than was said,
     passes the interrupt, or reaches anything but work RAM and the program.
-  - What stays interpreted is code just before an interrupt that uses the board's own memory and ports: a game that writes its picture's
-    memory all the time, or keeps asking a chip whether it is ready, has more of it.
 - **The same as the interpreter at every frame, not only at every block.** A block that runs on past a point where the board brings
   something up to date can see it a few instructions early or late. So a board stops the CPU exactly wherever that can matter: at an
   interrupt known in advance, at one due soon after (docs/SETA.md), and while a sound CPU may be about to raise one (docs/TOAPLAN2.md).

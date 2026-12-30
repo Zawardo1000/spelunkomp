@@ -8,12 +8,15 @@
 // translated code does, cycle for cycle: that is what translated code is checked against.
 #include "native68k.h"
 
+#include "../machine/m68k_execute.h"
+
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <utility>
 
 namespace spelunk {
 
@@ -23,36 +26,72 @@ namespace {
     struct Tables {
         std::vector<NativeFn> fn;
         std::vector<const NativeEntry *> entry;
+        std::vector<NativeFn> step; // (the instruction there by itself)
         std::vector<uint8_t> covered;
-        uint32_t limit = 0; // addresses below this are in the tables
+        // Addresses below `limit` are in the tables, and so are those from `farBase` to before `farEnd`, after them: a second
+        // ROM's, far above the first (Mazinger Z's), without the empty space between them
+        uint32_t limit = 0, farBase = 0, farEnd = 0;
+        static constexpr uint32_t kFar = 0x100000; // (this much without a block or an instruction: the space between two ROMs)
+        // Where the address is in the tables; the last place, where nothing is, for one that is not in them
+        size_t Place(uint32_t pc) const {
+            if (pc & 1) {
+                return fn.size() - 1;
+            }
+            if (pc < limit) {
+                return pc / 2;
+            }
+            return pc >= farBase && pc < farEnd ? (limit + (pc - farBase)) / 2 : fn.size() - 1;
+        }
         Tables() {
+            std::vector<std::pair<uint32_t, uint32_t>> parts;
             for (size_t n = 0; n < kNativeCode.rangeCount; n++) {
-                limit = std::max(limit, kNativeCode.ranges[n].end);
+                parts.push_back({kNativeCode.ranges[n].start, kNativeCode.ranges[n].end});
             }
             for (size_t n = 0; n < kNativeCode.entryCount; n++) {
-                limit = std::max(limit, kNativeCode.entries[n].address + 2);
+                parts.push_back({kNativeCode.entries[n].address, kNativeCode.entries[n].address + 2});
             }
-            fn.assign(limit / 2 + 1, nullptr);
-            covered.assign(limit / 2 + 1, 0);
-            entry.assign(limit / 2 + 1, nullptr);
+            for (size_t n = 0; n < kNativeCode.stepCount; n++) {
+                parts.push_back({kNativeCode.steps[n].address, kNativeCode.steps[n].address + 2});
+            }
+            std::sort(parts.begin(), parts.end());
+            for (const auto &[start, end] : parts) {
+                if (!farEnd && start < limit + kFar) {
+                    limit = std::max(limit, end);
+                } else {
+                    farBase = farEnd ? farBase : start;
+                    farEnd = std::max(farEnd, end);
+                }
+            }
+            limit = (limit + 1) & ~1u;
+            const size_t places = (limit + (farEnd - farBase)) / 2 + 2; // (the last one stays empty)
+            fn.assign(places, nullptr);
+            step.assign(places, nullptr);
+            for (size_t n = 0; n < kNativeCode.stepCount; n++) {
+                step[Place(kNativeCode.steps[n].address)] = kNativeCode.steps[n].fn;
+            }
+            covered.assign(places, 0);
+            entry.assign(places, nullptr);
             for (size_t n = 0; n < kNativeCode.entryCount; n++) {
-                fn[kNativeCode.entries[n].address / 2] = kNativeCode.entries[n].fn;
-                entry[kNativeCode.entries[n].address / 2] = &kNativeCode.entries[n];
+                fn[Place(kNativeCode.entries[n].address)] = kNativeCode.entries[n].fn;
+                entry[Place(kNativeCode.entries[n].address)] = &kNativeCode.entries[n];
             }
             for (size_t n = 0; n < kNativeCode.rangeCount; n++) {
                 for (uint32_t at = kNativeCode.ranges[n].start; at < kNativeCode.ranges[n].end; at += 2) {
-                    covered[at / 2] = 1;
+                    covered[Place(at)] = 1;
                 }
             }
         }
         NativeFn At(uint32_t pc) const {
-            return (pc < limit && !(pc & 1)) ? fn[pc / 2] : nullptr;
+            return fn[Place(pc)];
+        }
+        NativeFn Step(uint32_t pc) const {
+            return step[Place(pc)];
         }
         // The block at the CPU's place, if it is sure to end before `until`: it takes less time than is left, and all it reads
         // and writes is work RAM and (reads) the program, which translated code reaches without the board: nothing there
         // holds the CPU or moves an interrupt's line
         const NativeEntry *Sure(const M68K &c, uint64_t until) const {
-            const NativeEntry *e = c.pc < limit && !(c.pc & 1) ? entry[c.pc / 2] : nullptr;
+            const NativeEntry *e = entry[Place(c.pc)];
             if (!e || !e->sure.most || c.cycles + e->sure.most * (1 + c.busWait) >= until) {
                 return nullptr;
             }
@@ -74,7 +113,8 @@ namespace {
         }
         // Inside a block, not at its start: time is not looked at here
         bool Inside(uint32_t pc) const {
-            return pc < limit && !(pc & 1) && covered[pc / 2] && !fn[pc / 2];
+            const size_t place = Place(pc);
+            return covered[place] && !fn[place];
         }
     };
     const Tables &GetTables() {
@@ -184,10 +224,20 @@ bool HasNativeCode() {
 }
 
 void M68K::Record(uint32_t address) {
-    if (recording && address < romSize && !(address & 1) && !GetTables().At(address)) {
+    if (recording && InProgram(address) && !(address & 1) && !GetTables().At(address)) {
         newEntries.push_back(address);
         if (newEntries.size() > 100000) {
             // (kept small: the same places come again and again)
+            std::sort(newEntries.begin(), newEntries.end());
+            newEntries.erase(std::unique(newEntries.begin(), newEntries.end()), newEntries.end());
+        }
+    }
+}
+
+void M68K::RecordStep(uint32_t address) {
+    if (recording && !is020 && InProgram(address) && !(address & 1)) {
+        newEntries.push_back(address | kStepPlace);
+        if (newEntries.size() > 100000) {
             std::sort(newEntries.begin(), newEntries.end());
             newEntries.erase(std::unique(newEntries.begin(), newEntries.end()), newEntries.end());
         }
@@ -278,16 +328,24 @@ void M68K::Run(uint64_t until, Mode mode, bool exact) {
             m_lastTail = 4;
             continue;
         }
-        // The interpreter: one instruction; on through the rest of a block when inside one
+        // One instruction, translated by itself where it is, else by the interpreter; on through the rest of a block when
+        // inside one
         do {
-            m_cycles = 0;
-            m_jumped = false;
             if (keepHistory) {
                 Remember(pc);
             }
-            ExecuteOne();
-            cycles += m_cycles;
-            interpreted++;
+            if (const NativeFn step = mode == Mode::Native ? tables.Step(pc) : nullptr) {
+                step(*this);
+            } else {
+                m_cycles = 0;
+                m_jumped = false;
+                if (mode == Mode::Native) {
+                    RecordStep(pc);
+                }
+                ExecuteOne();
+                cycles += m_cycles;
+                interpreted++;
+            }
             if (m_jumped) {
                 Record(pc); // (a computed jump, a return, an exception: a place the translator should start from)
             }
@@ -521,7 +579,9 @@ void M68K::RunChecked(uint64_t until, bool exact) {
         // (the last stretch: a block Run would do translated there must end in the time it was said to take, before `until`,
         // with no interrupt come up in it. Its translation is compared where the block runs elsewhere, as here)
         const NativeEntry *sure = single && !InterruptWaiting() ? tables.Sure(*this, until) : nullptr;
-        const NativeFn fn = sure ? sure->fn : single ? nullptr : tables.At(pc);
+        const NativeFn fn = sure ? sure->fn : single ? tables.Step(pc) : tables.At(pc);
+        const uint32_t tailBefore = m_lastTail;
+        uint32_t nativeTail = 0;
         Regs before = save(), native;
         if (fn) {
             // The translated block on the side: its writes go to a list, nothing else changes
@@ -536,17 +596,21 @@ void M68K::RunChecked(uint64_t until, bool exact) {
             check::side = false;
             g_sureRun = false;
             bus.sideRun = false;
+            nativeTail = m_lastTail;
+            m_lastTail = tailBefore;
             native = save();
             load(before);
         }
         g_interpreterWrites.clear();
         check::noting = true;
         const uint64_t heldBefore = boardHeld;
+        // (a computed jump ends the block, also when it goes to a place inside another that no run has seen entered there)
         do {
             m_cycles = 0;
+            m_jumped = false;
             ExecuteOne();
             cycles += m_cycles;
-        } while ((!single || sure) && !stopped && !Returned() && tables.Inside(pc));
+        } while ((!single || sure) && !stopped && !m_jumped && !Returned() && tables.Inside(pc));
         if (sure) {
             if (!g_sureBlocks++) {
                 atexit([] {
@@ -572,6 +636,11 @@ void M68K::RunChecked(uint64_t until, bool exact) {
             continue;
         }
         g_blocksChecked++;
+        if (single && !sure && nativeTail != m_lastTail) {
+            fprintf(stderr, "the instruction at %06X looks at the interrupt lines %u cycles before its end, translated %u\n", before.pc,
+                    m_lastTail, nativeTail);
+            _Exit(3);
+        }
         // (the interpreter writes a long word as two words; put the translated code's the same way)
         std::vector<Access> split;
         for (const Access &w : g_nativeWrites) {

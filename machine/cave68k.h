@@ -56,7 +56,7 @@ public:
     std::vector<uint8_t> program;  // as the CPU sees it (big-endian)
     std::vector<uint8_t> soundRom, soundRom2; // (the second: the second OKI chip's)
     CaveZ80 z80;                   // (Mazinger Z's and Air Gallet's boards: the sound side, its OKIs' ROMs soundRom and soundRom2)
-    std::vector<uint8_t> extraRom; // (Mazinger Z's board: a second ROM of data, at Map::extraRom)
+    std::vector<uint8_t> extraRom; // (Mazinger Z's board: a second ROM, of data and code, at Map::extraRom)
     // The sound made, 16 bits, one channel, at 44,100 a second (the YMZ280B's, the OKI chips' or the Z80 side's)
     std::vector<int16_t> &SoundOut() {
         return map && map->z80 ? z80.out : map && map->oki ? oki.out : sound.out;
@@ -77,7 +77,7 @@ public:
         bool z80 = false;
         CaveZ80::Kind z80Kind = CaveZ80::Kind::Mazinger;
         bool blankEndIrq = false;      // a second interrupt as the blank ends, 2 ms after the first (Mazinger Z)
-        uint8_t extraRom = 0xFF;       // a second ROM of data (Mazinger Z: 512 KB at D00000)
+        uint8_t extraRom = 0xFF;       // a second ROM, of data and code (Mazinger Z: 512 KB at D00000)
         bool ramBelowPalette = false;  // RAM in the palette's 64 KB below where the palette begins (Air Gallet)
         bool tileBank = false;         // bit 0 of the EEPROM's byte pages layer 2's first 64 K tiles (Air Gallet)
         bool startupReset = false;     // the board resets the 68000 again a millisecond after power on (Air Gallet)

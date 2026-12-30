@@ -9,7 +9,7 @@
 // the overlap of one instruction's end with the next one's start and the board's memory waits are not modelled.
 // Every time is fixed by the instruction's own words, but for a branch's (taken or not): the translator
 // (tools/m68k/m68k020.py) has the same tables and writes them as constants.
-#include "m68k.h"
+#include "m68k_execute.h"
 
 #include <bit>
 #include <cstdint>

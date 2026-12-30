@@ -125,7 +125,7 @@ void Z80::Run(uint64_t until, Mode runMode) {
         m_cycles = 0;
         if (const unsigned taken = TakeInterrupt()) {
             cycles += taken;
-            interpretedCycles += taken;
+            interruptCycles += taken; // (the CPU's own time to take it, with no instruction in it: the same either way)
             Record(pc);
             continue;
         }

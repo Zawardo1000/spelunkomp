@@ -602,6 +602,7 @@ int main(int argc, char **argv) {
                 static_cast<unsigned long long>(board->z80.answers), static_cast<unsigned long long>(board->z80.fmWrites), board->z80.fmPeak,
                 static_cast<unsigned long long>(board->z80.okiWrites), board->z80.okiPeak);
         const uint64_t native = z80.nativeCycles, interpreted = z80.interpretedCycles;
+        fprintf(stderr, "z80 interrupts: %llu cycles to take them\n", static_cast<unsigned long long>(z80.interruptCycles));
         fprintf(stderr, "z80 code: %s; %llu cycles run translated, %llu interpreted (%.3f%% interpreted)%s\n",
                 !HasZ80Code() ? "none translated" : !z80.HoldsCode() ? "translated, but not what the ROM holds" : "translated, the ROM holds it",
                 static_cast<unsigned long long>(native), static_cast<unsigned long long>(interpreted),
