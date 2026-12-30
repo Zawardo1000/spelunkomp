@@ -5,6 +5,13 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Fixed
+
+- **Voices and sound effects at the wrong pitch in Batsugun (and its Special Version), Truxton II, FixEight and Dogyuun**: too
+  high by almost four semitones in Batsugun and Truxton II, too low by as much in FixEight and Dogyuun. Their sample chip's rate had been
+  taken the wrong way round (a sample every 132 or 165 clocks, by its pin 7). The music was right. Save states from before still
+  load; a replay recorded before may not play as recorded.
+
 ## 0.16.0-beta.1
 
 Seven more versions of six games: Raiden Fighters 2, Raiden Fighters Jet and Viper Phase 1 (with its New Version) on
