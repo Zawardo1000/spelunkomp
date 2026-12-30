@@ -110,7 +110,7 @@ A port whose game code still drives a register-level model of the board is mostl
   - **Every instruction is a place the code can be entered at** (`--every`). The board runs the Z80 in short slices, and a slice ends
     at any instruction: while the code could only be entered at a block's start, the interpreter went on to the next one (8.4% of
     Battle Garegga's cycles). It makes a game's test program 2.5 to 6% larger and changes nothing in its speed. IN, OUT and the
-    block I/O are translated too, and leave for the run loop after them. Under 0.12% of the cycles are interpreted now, in all 21
+    block I/O are translated too, and leave for the run loop after them. The time the Z80 takes to accept an interrupt, with no instruction in it, is counted apart. Under 0.12% of the cycles were interpreted with it, in all 21
     games with a Z80 of their own set (6,000 frames of made-up play each), and each is equal to the interpreter.
   - **The program there before the game's.** DoDonPachi II's Z80 runs the BIOS's for 5 to 13 seconds: a second set of code (`kZ80Before`),
     made from the RAM at frame 60 where game.cfg has a `z80_driver_frame`. The one the RAM holds is the one that runs.

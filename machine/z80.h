@@ -116,7 +116,7 @@ public:
     std::vector<uint16_t> newEntries;
     std::vector<uint16_t> newBefore; // (of the program there was before the game's: Z80Before)
     bool WriteEntries(const char *path) const; // (adds them to a file of places, one a line, the earlier program's with a B)
-    uint64_t interpretedCycles = 0, nativeCycles = 0; // (for the tools)
+    uint64_t interpretedCycles = 0, nativeCycles = 0, interruptCycles = 0; // (for the tools)
 
     // --- what instructions are made of, shared by the interpreter and translated code ---
 
