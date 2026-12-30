@@ -56,6 +56,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
   and never-started sprites and dropped 8 x 8 pieces (a second `chip2` line for the second chip). Both are off by
   default and the default path is unchanged ([docs/TOAPLAN2.md](docs/TOAPLAN2.md)).
 - **Replay controls** (Replays page): Off hides the stick and buttons drawn over the game while a replay plays.
+- **Fingers only, a touch profile with no buttons in play** (issue #396; Android, for now in Mushihimesama Futari Black Label and its
+  Another Ver): the first finger steers and fires, anywhere on the screen, and lifting it stops both. A second finger on the
+  picture is Bomb; under or beside it, Focus: a tap switches to it and back, and held it lasts until you lift it. The space
+  around the picture, otherwise black, says which is on, RAPID or FOCUS, very dark.
 
 ### Changed
 
@@ -76,6 +80,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   needs `tools/translatearm.sh` for it.
 - **Storm Blade and Twin Eagle II run translated code**: the V60's program and the ST010's, at the same speed of the board as before
   and with about half the work for your computer. A build from source needs `tools/translatev60.sh` for them.
+- **Touch controls: no ring about the finger the ship follows** any more. It was under the finger, and with it gone the
+  controls' picture is no longer made again, and given to the graphics chip, each frame the finger moves.
 
 ### Fixed
 

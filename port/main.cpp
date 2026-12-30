@@ -1996,8 +1996,9 @@ int main(int argc, char **argv) {
         touch.Allow(touchAt >= features.size() || features[touchAt] != 1);
         bool follow = touchMovementAt >= features.size() || features[touchMovementAt] == 0;
 #ifdef __ANDROID__
-        const bool automatic = touchProfileAt < features.size() && features[touchProfileAt] == 1;
+        const bool automatic = touchProfileAt < features.size() && features[touchProfileAt] != 0;
         touch.AutoShot(automatic);
+        touch.FingersOnly(automatic && features[touchProfileAt] == 2);
         touch.ButtonsRight(touchButtonsAt < features.size() && features[touchButtonsAt] == 1);
         follow |= automatic;
 #else
