@@ -12,8 +12,8 @@ and slowdown, and training tools on top. You supply the games.
 
 > **Beta.** Every game plays with sound and every feature below, with its board's speed and slowdown on by default.
 > The games are close to the boards, and where they have been measured the numbers are under [Accuracy](#accuracy);
-> we're working on the rest. Not every game has been played through by hand, and the Android app has run only in
-> Android's emulator, not yet on a phone. Expect rough edges, and please [tell us what you find](#tell-us-what-is-different).
+> we're working on the rest. Not every game has been played through by hand, and the Android app has been
+> played on only a few phones. Expect rough edges, and please [tell us what you find](#tell-us-what-is-different).
 
 ## Slowdown accuracy
 
