@@ -94,6 +94,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Armed Police Batrider's voices and sound effects were too high**: the board's second sample chip runs slower than its first (a
+  sample every 165 clocks, not 132), and both ran at the first's rate, so what the second plays was a quarter too fast, almost
+  four semitones up. The music was right. Save states from before still load; a replay recorded before may not play as recorded.
 - **DonPachi (both sets) and DoDonPachi: the finger's way lost** under Touch movement 1:1 (Android), about a fifth of it at a
   middling speed: the ship was followed by the middle of its hit box, which moves by itself as the ship leans. A replay recorded
   in 0.15.0-beta.1 with Touch movement 1:1 in these three does not play as recorded any more.

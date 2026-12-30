@@ -70,6 +70,21 @@ public:
         Pod(value);
         m_ok = m_ok && value == mark;
     }
+    // A mark before a part added since: false, with nothing read, for a state from before it
+    bool MarkIfThere(uint32_t mark) {
+        if (!m_saving) {
+            uint32_t value = 0;
+            if (!m_ok || m_at + sizeof(value) > m_data.size()) {
+                return false;
+            }
+            memcpy(&value, &m_data[m_at], sizeof(value));
+            if (value != mark) {
+                return false;
+            }
+        }
+        Mark(mark);
+        return true;
+    }
 
 private:
     std::vector<uint8_t> &m_data;

@@ -35,7 +35,8 @@ struct CaveZ80::Chips : public ymfm::ymfm_interface {
     uint64_t fine = 1;
     uint64_t ymScale = 1;   // the parts in one of the FM chip's clocks
     uint64_t ymCycles = 24; // the parts from one of the FM chip's samples to the next
-    uint64_t okiStep = kOkiCycles; // the parts from one of the OKIs' samples to the next
+    uint64_t okiStep = kOkiCycles; // the parts from one of the first OKI's samples to the next
+    uint64_t oki2Step = kOkiCycles; // the second's: the same, but on Batrider's board (`Second`)
 
     // What is kept in a save state
     struct Times {
@@ -52,6 +53,11 @@ struct CaveZ80::Chips : public ymfm::ymfm_interface {
         bool irq = false;
         uint8_t pad[7] = {};
     } t;
+    // The second OKI's next sample and its last. In a save state on Batrider's board only: on the others the two chips
+    // keep the same time, `t`'s
+    struct Second {
+        uint64_t at = kNever, last = 0;
+    } second;
 
     // --- ymfm_interface ---
     void ymfm_set_timer(uint32_t tnum, int32_t duration) override {
@@ -80,9 +86,10 @@ struct CaveZ80::Chips : public ymfm::ymfm_interface {
 // The chips: everything due up to the Z80's time now (timers run out, samples made)
 void CaveZ80::Chips::Run(OkiPair &oki, uint64_t now, CaveZ80::Kind kind, bool held, std::vector<int16_t> &out) {
     const bool hasOpn = kind == CaveZ80::Kind::Mazinger || kind == CaveZ80::Kind::Hotdogst;
-    const int okis = kind == CaveZ80::Kind::AirGallet || kind == CaveZ80::Kind::Batrider ? 2 : 1;
+    const bool apart = kind == CaveZ80::Kind::Batrider; // (its second OKI makes samples at a rate of its own)
+    const int okis = kind == CaveZ80::Kind::AirGallet ? 2 : 1;
     for (;;) {
-        const uint64_t at = std::min({t.timerAt[0], t.timerAt[1], t.ymAt, t.okiAt, t.outAt});
+        const uint64_t at = std::min({t.timerAt[0], t.timerAt[1], t.ymAt, t.okiAt, second.at, t.outAt});
         if (at > now) {
             break;
         }
@@ -117,15 +124,21 @@ void CaveZ80::Chips::Run(OkiPair &oki, uint64_t now, CaveZ80::Kind kind, bool he
             }
             t.okiLast = at;
             t.okiAt += okiStep;
+        } else if (second.at == at) {
+            t.okiPrev[1] = t.okiCur[1];
+            t.okiCur[1] = oki.Step(1);
+            second.last = at;
+            second.at += oki2Step;
         } else {
             // The output: the FM chip's samples since the last averaged; a line drawn between the OKIs' last two
             // (so they are a sample late)
             if (!held) {
                 const int32_t fm = t.ymCount ? static_cast<int32_t>(t.fmSum / t.ymCount) : t.fmLast;
                 const int32_t ssg = t.ymCount ? static_cast<int32_t>(t.ssgSum / t.ymCount) : t.ssgLast;
-                const int64_t span = static_cast<int64_t>(t.okiAt - t.okiLast), into = static_cast<int64_t>(at - t.okiLast);
                 int32_t okis = 0;
                 for (int which = 0; which < 2; which++) {
+                    const uint64_t last = which && apart ? second.last : t.okiLast, next = which && apart ? second.at : t.okiAt;
+                    const int64_t span = static_cast<int64_t>(next - last), into = static_cast<int64_t>(at - last);
                     okis += t.okiPrev[which] + static_cast<int32_t>((t.okiCur[which] - t.okiPrev[which]) * into / span);
                 }
                 // The mix (MAME's shares; an OKI's 12 bits are 16 times as much in 16). Mazinger Z: FM 0.6, SSG 0.2,
@@ -191,7 +204,7 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
         m->ymCycles = 64 * scale;
     }
     // (the OKI: 1.056 MHz or 2.112 MHz to the Z80's 4 or 8, 2 MHz to 4, and Sorcer Striker's 1 MHz: 528 cycles)
-    // Batrider's 3.2 MHz: 220 of its Z80's cycles)
+    // Batrider's 3.2 MHz: 220 of its Z80's cycles, and 275 for its second, whose pin 7 is low: 165 clocks to a sample)
     m->okiStep = (kind == Kind::Hotdogst || kind == Kind::Garegga ? kOkiCyclesHotdogst
                   : kind == Kind::Mahoudai                       ? 528
                   : kind == Kind::Batrider                       ? 220
@@ -201,6 +214,7 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
                   : IsDirect(kind)                               ? 528                         // (Truxton II's OKI at 4 MHz, pin 7 low, at 16 MHz 68000)
                                                                  : kOkiCycles) *
                  m->fine;
+    m->oki2Step = kind == Kind::Batrider ? 275 * m->fine : m->okiStep;
     const uint64_t z80Now = cpuCycles / CpuCyclesPerCycle();
     const uint64_t now = z80Now * m->fine;
     m->t = Chips::Times{};
@@ -208,6 +222,11 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
     m->t.ymAt = now + m->ymCycles;
     m->t.okiLast = now;
     m->t.okiAt = now + m->okiStep;
+    m->second = Chips::Second{};
+    if (kind == Kind::Batrider) {
+        m->second.last = now;
+        m->second.at = now + m->oki2Step;
+    }
     m->t.outCount = z80Now * sampleRate / m->hz;
     m->t.outAt = m->OutAt();
     // (Battle Garegga's OKI is paged as an NMK112 pages it, its phrase table a quarter with each bank; Sorcer
@@ -805,6 +824,15 @@ void CaveZ80::Serialize(Archive &ar) {
         ar.Pod(m_soundIrq);
         ar.Pod(m_soundIrqAt);
         ar.Pod(m_acknowledgedAt);
+    }
+    if (m_kind == Kind::Batrider) {
+        // (the second OKI's own time: a state from before it had one has the two chips in step)
+        if (ar.MarkIfThere(0x4F4B4933)) {
+            ar.Pod(m->second);
+        } else {
+            m->second.last = m->t.okiLast;
+            m->second.at = m->t.okiLast + m->oki2Step;
+        }
     }
     if (IsV25(m_kind)) {
         ar.Pod(m_v25Held);
