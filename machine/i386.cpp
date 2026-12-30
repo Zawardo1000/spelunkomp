@@ -13,7 +13,7 @@
 //
 // Real mode keeps the segment limit and attributes a register had (a load only sets the base to selector * 16), as the
 // 386 does, so "unreal mode" works. Protected mode is ring 0 only (see the header for what is left out).
-#include "i386.h"
+#include "i386_core.h"
 
 #include <cstring>
 
@@ -191,35 +191,6 @@ uint32_t I386::Pop(unsigned size) {
 }
 
 // ---- registers and operands -----------------------------------------------------------------------------------
-
-uint32_t I386::GetReg(int i, unsigned size) const {
-    switch (size) {
-    case 1:
-        return i < 4 ? (m_s.r[i] & 0xFF) : ((m_s.r[i - 4] >> 8) & 0xFF);
-    case 2:
-        return m_s.r[i] & 0xFFFF;
-    default:
-        return m_s.r[i];
-    }
-}
-
-void I386::SetRegSz(int i, unsigned size, uint32_t v) {
-    switch (size) {
-    case 1:
-        if (i < 4) {
-            m_s.r[i] = (m_s.r[i] & 0xFFFFFF00u) | (v & 0xFF);
-        } else {
-            m_s.r[i - 4] = (m_s.r[i - 4] & 0xFFFF00FFu) | ((v & 0xFF) << 8);
-        }
-        break;
-    case 2:
-        m_s.r[i] = (m_s.r[i] & 0xFFFF0000u) | (v & 0xFFFF);
-        break;
-    default:
-        m_s.r[i] = v;
-        break;
-    }
-}
 
 // Reads the ModR/M byte and what follows it (SIB, displacement) and works out the effective address: the offset in
 // m_eaOff and the segment register it is relative to in m_eaSeg (the default is DS, SS for addresses based on EBP or
@@ -628,11 +599,13 @@ unsigned I386::Step() {
 void I386::SetHook(uint32_t eip, Hook fn, void *context) {
     m_hooks.push_back({eip, fn, context});
     m_hookBits |= 1ull << (eip & 63);
+    m_hooksNew = true;
 }
 
 void I386::ClearHooks() {
     m_hooks.clear();
     m_hookBits = 0;
+    m_hooksNew = true;
 }
 
 void I386::RunHooks() {
@@ -645,6 +618,10 @@ void I386::RunHooks() {
 }
 
 void I386::RunTo(uint64_t until) {
+    if (m_runner) {
+        m_runner(*this, until);
+        return;
+    }
     while (cycles < until) {
         Step();
     }

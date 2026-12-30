@@ -21,7 +21,7 @@
 // others): see THIRD_PARTY_NOTICES.md.
 #pragma once
 
-#include "i386.h"
+#include "../runtime/native_i386.h"
 #include "inputs.h"
 #include "scene_tap.h"
 #include "seibuspi_sound.h"
@@ -41,6 +41,7 @@ public:
     ~SeibuSpi() override;
 
     I386 cpu;
+    I386Program cpuCode; // (its translated code, runtime/native_i386.h)
     SeibuSpiSound sound;
 
     // The set (runtime/romset_seibuspi.cpp fills these, then Reset): the program as the 386 sees it, the graphics as the

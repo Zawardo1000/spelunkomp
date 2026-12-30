@@ -4,6 +4,7 @@
 // (BSD-3-Clause; Ville Linde, hap, Nicola Salmoria): see THIRD_PARTY_NOTICES.md.
 #include "seibuspi_sound.h"
 
+#include "../runtime/native_z80.h"
 #include "../runtime/state.h"
 
 #include <algorithm>
@@ -58,6 +59,7 @@ bool SeibuSpiSound::PutFlashImage(const std::vector<uint8_t> &image) {
 void SeibuSpiSound::Reset() {
     std::fill(std::begin(m_ram), std::end(m_ram), 0);
     std::fill(m_rom.begin(), m_rom.end(), 0);
+    Z80CodeLooked(z80, m_rom.data());
     m_fifo[0] = Fifo();
     m_fifo[1] = Fifo();
     m_chips[0] = Flash();
@@ -87,7 +89,7 @@ void SeibuSpiSound::RunTo(uint64_t cpuCycles) {
         return;
     }
     while (z80.cycles < target) {
-        z80.Run(std::min(target, z80.cycles + kStep));
+        z80.Run(std::min(target, z80.cycles + kStep), z80Mode);
         chip.RunTo(z80.cycles, kZ80Hz);
     }
 }
@@ -113,6 +115,9 @@ void SeibuSpiSound::MainWrite(uint32_t address, uint8_t value) {
         break;
     case 0x688: // the Z80's program, a byte at a time
         if (m_transferPos < m_rom.size()) {
+            if (m_transferPos < 0x2000) { // (what is translated: the banks are seen from 8000 on)
+                Z80CodeWritten(z80, static_cast<uint16_t>(m_transferPos), m_rom[m_transferPos], value);
+            }
             m_rom[m_transferPos++] = value;
         }
         break;
@@ -262,6 +267,9 @@ void SeibuSpiSound::Serialize(Archive &ar) {
     ar.Pod(m_cycles386);
     ar.Pod(m_irq);
     ar.Pod(coins);
+    if (!ar.Saving()) {
+        Z80CodeLooked(z80, m_rom.data());
+    }
 }
 
 } // namespace spelunk

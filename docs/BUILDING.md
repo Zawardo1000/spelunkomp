@@ -38,6 +38,7 @@ GAME=batsugun tools/translatev25.sh path/to                             # Batsug
 GAME=ddp2 tools/translatearm.sh path/to                                 # DoDonPachi II's ARM too (the sets' folder)
 GAME=raiden tools/translatev30.sh path/to                               # a game of Seibu's V30 boards (the sets' folder)
 GAME=stmblade tools/translatev60.sh path/to                             # a game of Seta's SSV board (the same)
+GAME=rdft tools/translatei386.sh path/to                                # a game of Seibu's SPI board (the same)
 make GAME=mushisam
 ```
 
