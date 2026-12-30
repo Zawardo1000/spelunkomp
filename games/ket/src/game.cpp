@@ -20,6 +20,12 @@ namespace {
         board.ram[address & mask] = static_cast<uint8_t>(value >> 8);
         board.ram[(address + 1) & mask] = static_cast<uint8_t>(value);
     }
+    uint32_t Long(const Board &board, uint32_t address) {
+        const size_t mask = board.ram.size() - 1;
+        return (static_cast<uint32_t>(board.ram[address & mask]) << 24) |
+               (static_cast<uint32_t>(board.ram[(address + 1) & mask]) << 16) |
+               (static_cast<uint32_t>(board.ram[(address + 2) & mask]) << 8) | board.ram[(address + 3) & mask];
+    }
     // While a player's game is played, not the attract show's demonstration, nor the title (the stage task's kind: ket.h)
     bool Playing(const Board &board) {
         using namespace ket;
@@ -28,6 +34,70 @@ namespace {
     // The chips the game's kills draw on now: the small number, and from the boss's warning on the big one (ket.h)
     bool ChipsOnTotal(const Board &board) {
         return (Word(board, ket::kBossOn) & ket::kBossWarned) != 0;
+    }
+    // The boss now, from the HUD bar the game draws (ket.h): its name, health and most health. The stage, loop, Special
+    // flag, occupied pool slot and registered bar width tell its entry of the table below apart
+    bool BossNow(const Board &board, const char *&name, uint32_t &health, uint32_t &most) {
+        using namespace ket;
+        struct Boss {
+            const char *name;
+            uint32_t most;
+            uint8_t stage, loop, gate; // (gate: 0 either, 1 Special off, 2 Special on)
+            uint8_t hp;                // (offset of its HP long in its pool slot)
+        };
+        static constexpr Boss kBosses[] = {
+            {"1-1A", 60416, 0, 0, 0, kBossHp},       {"1-1B", 139776, 0, 0, 0, kBossHp},
+            {"1-2A", 209664, 1, 0, 0, kBossHpTotal}, {"1-2B", 232960, 1, 0, 0, kBossHp},
+            {"1-3A", 28672, 2, 0, 0, kBossHp},       {"1-3B", 242944, 2, 0, 0, kBossHp},
+            {"1-4A", 206336, 3, 0, 0, kBossHp},      {"1-4B", 515840, 3, 0, 0, kBossHp},
+            {"1-5A", 242944, 4, 0, 0, kBossHp},      {"1-5B", 482560, 4, 0xFF, 1, kBossHp},
+            {"2-1A", 60416, 0, 1, 0, kBossHp},       {"2-1B", 139776, 0, 1, 0, kBossHp},
+            {"2-2A", 209664, 1, 1, 0, kBossHpTotal}, {"2-2B", 232960, 1, 1, 0, kBossHp},
+            {"2-3A", 28672, 2, 1, 0, kBossHp},       {"2-3B", 242944, 2, 1, 0, kBossHp},
+            {"2-4A", 206336, 3, 1, 0, kBossHp},      {"2-4B", 515840, 3, 1, 0, kBossHp},
+            {"2-5A", 242944, 4, 1, 0, kBossHp},      {"2-5B", 399360, 4, 0xFF, 2, kBossHp},
+            {"2-6", 537472, 4, 0xFF, 2, kBossHp2},
+        };
+        if (!Playing(board)) {
+            return false;
+        }
+        const int stage = Word(board, kStage), loop = Word(board, kLoop), special = Word(board, kSpecialFlag) != 0;
+        for (int b = 0; b < kBossBarSlots; b++) {
+            const uint32_t entry = kBossBars + static_cast<uint32_t>(b) * kBossBarSize;
+            if (!Word(board, entry)) {
+                continue;
+            }
+            const uint32_t at = Long(board, entry + kBossBarPointer);
+            if (at < kBossPool || at >= kBossPool + static_cast<uint32_t>(kBossSlots * kBossSlotSize)) {
+                continue;
+            }
+            const int slot = static_cast<int>((at - kBossPool) / kBossSlotSize);
+            const uint32_t slotAt = kBossPool + static_cast<uint32_t>(slot) * kBossSlotSize;
+            if (Word(board, slotAt) != (0x8000 | slot)) {
+                continue;
+            }
+            const uint32_t hp = Long(board, at);
+            if (static_cast<int32_t>(hp) < 0) {
+                continue; // (defeated: the bar is on its way out)
+            }
+            const int offset = static_cast<int>(at - slotAt), width = Word(board, entry + kBossBarWidth);
+            for (const Boss &boss : kBosses) {
+                if (boss.stage != stage || (boss.loop != 0xFF && boss.loop != loop)) {
+                    continue;
+                }
+                if ((boss.gate == 1 && special) || (boss.gate == 2 && !special)) {
+                    continue;
+                }
+                if (boss.hp != offset || static_cast<int>(boss.most / kBossBarDivisor) != width || hp > boss.most) {
+                    continue;
+                }
+                name = boss.name;
+                health = hp;
+                most = boss.most;
+                return true;
+            }
+        }
+        return false;
     }
     // The boxes the game's hit test (0B02FC) uses, read as it reads them
     void HitBoxes(const Board &board, std::vector<HitBox> &out) {
@@ -173,7 +243,8 @@ const Game &ThisGame() {
         f.hitBoxes = HitBoxes;
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(ket::kCredits, f);
-        // (the gadgets, port/gadgets.h: the chips, the loop; and the score and stage, for the score by stage)
+        // (the gadgets, port/gadgets.h: the chips, the loop, the second loop's test and the boss's health; and the
+        // score and stage, for the score by stage)
         using Kind = Gadget::Kind;
         g.gadgets = {
             // (the stock and the total as the HUD's two numbers, the one the game is counting now first)
@@ -188,6 +259,25 @@ const Game &ThisGame() {
              }},
             {"LOOP", Kind::Words, [](const Board &board) {
                  return Playing(board) ? std::string(Word(board, ket::kLoop) ? "SECOND LOOP" : "FIRST LOOP") : std::string();
+             }},
+            // (the second loop's terms as the game's own stage-end check reads them while the first loop is played)
+            {"TO THE 2ND LOOP", Kind::Words, [](const Board &board) {
+                 using namespace ket;
+                 if (!Playing(board) || Word(board, kLoop)) {
+                     return std::string();
+                 }
+                 const int lost = Word(board, kShipsLost), bombs = Word(board, kBombsFired), total = lost + bombs;
+                 return "MISSES " + std::to_string(lost) + "\nBOMBS  " + std::to_string(bombs) + "\nTOTAL  " +
+                        std::to_string(total) + " / " + std::to_string(kSecondLoopMost) +
+                        (total <= kSecondLoopMost ? "  OK" : "  OUT");
+             }},
+            {"BOSS", Kind::Words, [](const Board &board) {
+                 const char *name = nullptr;
+                 uint32_t health = 0, most = 0;
+                 if (!BossNow(board, name, health, most)) {
+                     return std::string();
+                 }
+                 return std::string(name) + "\nHP " + std::to_string(health) + " / " + std::to_string(most);
              }},
         };
         g.score = [](const Board &board) -> long long {

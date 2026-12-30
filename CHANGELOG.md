@@ -42,6 +42,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   the whole collection, and no longer has to be set again in each game. Settings you had already made are taken from the
   first game you play with that shader.
 - **The 68000 core's header comment** now says the trace bit is stored but trace exceptions are not modelled (issue #386).
+- **Ketsui and Ketsui IKD 2007 Special: two new gadgets**. TO THE 2ND LOOP shows ships lost and bombs fired against the game's limit
+  (6 together). BOSS names each of the 21 bosses and shows its health.
 - **Start: Straight, no loading screen** (issue #100): straight to the title as before, the picture black until then instead of
   the word Loading.
 - **check68k `--json FILE`** (issue #210): with `--cpu check` in the Cave 68000 runner (`hardware = cave68k`), an opt-in
@@ -55,6 +57,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
   two (Batsugun, Batsugunsp and Dogyuun) and `SPELUNK_GP9001_SPRITE_STATS=1` to print each frame's started, truncated
   and never-started sprites and dropped 8 x 8 pieces (a second `chip2` line for the second chip). Both are off by
   default and the default path is unchanged ([docs/TOAPLAN2.md](docs/TOAPLAN2.md)).
+- **DoDonPachi Dai-Ou-Jou Black Label: two new gadgets**. BOSS shows the boss's health (and the first stage's two parts'), LASER
+  DAMAGE what each hit of the beam, the aura and the rest takes. TO THE 2ND LOOP follows player 2 when they play alone, as the
+  game's own test does.
 - **Replay controls** (Replays page): Off hides the stick and buttons drawn over the game while a replay plays.
 - **Fingers only, a touch profile with no buttons in play** (issue #396; Android, for now in Mushihimesama Futari Black Label and its
   Another Ver): the first finger steers and fires, anywhere on the screen, and lifting it stops both. A second finger on the
