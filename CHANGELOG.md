@@ -5,6 +5,14 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 0.16.0-beta.1
+
+Seven more versions of six games: Raiden Fighters 2, Raiden Fighters Jet and Viper Phase 1 (with its New Version) on
+Raiden Fighters' board, Daioh and Mad Shark on Seta's 68000 board, and Nostradamus on Face's LINDA board. The games that
+still ran on an interpreter, or did in part, run translated code. CRT output comes to Linux, the in-game menu takes your
+own colors, and the text over the game has new letters. A graphics driver reset no longer ends the game, and Touch
+movement 1:1 on Android is mended in Raiden, DoDonPachi II, DonPachi and DoDonPachi.
+
 ### Added
 
 - **CRT output on Linux** (X11: a CRT on Batocera, say): the game makes its own mode at the board's lines and exact rate as it
@@ -35,8 +43,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   shot last held; its two-button Japanese panel is a setting.
 - **Respawn in place, by Japhei**, for Daioh, Mad Shark and Nostradamus (the Mods tab, off unless chosen): a ship lost, or a
   game continued, goes on where it is.
-- **The in-game menu in your own colours**: a cog beside Resume opens eight themes and every colour of the menu, each set on
-  a colour wheel or typed as red, green and blue or hex. **Export theme** writes them to a JSON file, which works in any of
+- **The in-game menu in your own colors**: a cog beside Resume opens eight themes and every color of the menu, each set on
+  a color wheel or typed as red, green and blue or hex. **Export theme** writes them to a JSON file, which works in any of
   these ports; to import one, put it in the `menu_themes` folder or drop it on the open menu. All the games share the choice.
 - **Shader settings are the same in every game**: what you change under Display > Shader settings is kept for that shader in
   the whole collection, and no longer has to be set again in each game. Settings you had already made are taken from the
@@ -128,11 +136,6 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **The training tools' check** (`tools/check_tools.sh`) passed a game whose scripted run never left the title; the state line now gives the stage and score where a game has them, and the check fails when neither shows play, with DoDonPachi SaiDaiOuJou's stage and score now purely read.
 - **CRT Royale no longer flickers** in the games made for a monitor on its side, with Scanline direction at Horizontal, or
   at Auto on a wide screen (issue #157): the shader took the taller picture for an interlaced one.
-- **Daioh: the finger's way lost from side to side** under Touch movement 1:1 (Android, issue #455), most of it in a quick stroke:
-  the view goes after the ship, and carried it off from under the finger. The ship is now put once the view has moved.
-- **Viper Phase 1's ship trembled** by a pixel or two under Touch movement 1:1 (Android) at a middling speed.
-- **Replays of Viper Phase 1 with Touch movement 1:1 and Run-ahead** (Android) did not play as recorded: the frames run to find the
-  game's input lag changed what 1:1 keeps of the ship.
 
 ## 0.15.0-beta.1
 
