@@ -286,7 +286,7 @@ tall window).
 | Dai-Ou-Jou Black Label | RANK (the game rank, a graph), BULLET SPEED (with the hyper rank), CHAIN (the gauge, hits, best), HYPER (the gauge or the time left, items held), BEES, TO THE 2ND LOOP (the game's own test); score by stage |
 | Dai-Ou-Jou | The same as Black Label's, at the white label's own places (its bullet speed 10 at most); its readouts too |
 | DoDonPachi | RANK (0 to 63, the byte the enemies' fire reads, a graph), CHAIN (the timer, hits, best), BEES (this stage's, the sets of 13), TO THE 2ND LOOP (the game's own test: no continue, and misses, the best chain for the ship, the score or the bees); score by stage, 1-1 to 2-7 |
-| Ketsui | CHIPS (the stock and the total, the one counted now first), LOOP; score by stage. No rank was found (the enemies' patterns are by stage, loop and difficulty), nor the second loop's test |
+| Ketsui | CHIPS (the stock and the total, the one counted now first), LOOP, TO THE 2ND LOOP (ships lost and bombs fired against the limit of 6 together), BOSS (its health and most, named); score by stage. No rank was found (the enemies' patterns are by stage, loop and difficulty) |
 | Ketsui IKD 2007 Special | Ketsui's: the same places |
 | Muchi Muchi Pork! | RANK (a graph), LARD, NEXT MEDAL, BOSS (the life of the part that counts, and the phase). From wnka's MAME layout, its places checked here |
 | Pink Sweets | RANK (a graph), ZAN, NEXT DROPS (the round of eight, and the shot and option power-ups dropped), NEXT MEDAL, BOSS (life and phase). From Olifante's MAME layout, its places checked here |
