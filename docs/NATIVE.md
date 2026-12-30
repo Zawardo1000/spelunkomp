@@ -88,6 +88,12 @@ A port whose game code still drives a register-level model of the board is mostl
     Every one under one block in 100,000 (of 1.1 to 2.3 billion). What is left is code no run has reached yet (a mode
     or ship a run did not pick, Futari Black Label's needed a third round): another `AGAIN=N tools/explore.sh ROMS
     40000 1` finds it.
+  - The five sets added after it had not been measured, and four of them had one recording of a coin and stage 1. Explored on
+    2026-12-30, blocks interpreted in the same long run: ddpdfk10 3, futari10 2, futariblj 29, matsuri15 0, pinkswtssc 1,044, of 1.4
+    to 3.8 billion. All 19 were measured again then: at most 0.001%, none in the check's run, and each the same as on the
+    interpreter, with the slowdown worked out and without.
+  - A translation made before 2026-12-22 has not the board's timing as it is now, and the oldest have none, so they do not keep the
+    board's speed. `tools/check_gen.sh` names such a game; `GAME=... STATIC=4 FOUND=1 tools/translate.sh ROMS 0` makes it again.
   - **The SH-2 games** (Psikyo's boards and Kaneko's; their one CPU) are translated the same way, but had been recorded only over a
     few runs and never measured. `tools/explore.sh` does them too now (2026-12-30; 20,000 frames of seed 99's play before,
     40,000 after; "check" is the check's run):

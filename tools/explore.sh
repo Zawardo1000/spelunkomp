@@ -44,12 +44,12 @@ has out_of_harm && keep=$keep,out_of_harm
 has endless_bombs && keep=$keep,endless_bombs
 
 measure() {
-    $H --game games/$GAME/game.cfg --roms "$ROMS" --frames $FRAMES --features $keep --auto 99 2>&1 | tail -1 | sed "s/^/  long run ($keep, made-up play): /"
+    $H --game games/$GAME/game.cfg --roms "$ROMS" --frames $FRAMES --features $keep --auto 99 2>&1 | grep 'blocks: ' | sed "s/^/  long run ($keep, made-up play): /"
     case $GAME in
     mushisam) PLAY="--system 4000:5:4 --system 4100:5:0x10 --press 4300:5:0x10 --press 4400:5:0x10 --press 4500:5:0x10 --press 4700:1200:0x11" ;;
     *) PLAY="--system 4000:5:4 --system 4100:5:0x10 --press 4300:5:0x10 --press 4400:5:0x10 --press 4500:5:0x10 --press 4600:5:0x10 --press 4700:5:0x10 --press 4800:5:0x10 --press 4900:5:0x10 --press 5000:5:0x10 --press 5200:800:0x11" ;;
     esac
-    $H --game games/$GAME/game.cfg --roms "$ROMS" --frames 6000 $PLAY 2>&1 | tail -1 | sed 's/^/  the check'"'"'s run: /'
+    $H --game games/$GAME/game.cfg --roms "$ROMS" --frames 6000 $PLAY 2>&1 | grep 'blocks: ' | sed 's/^/  the check'"'"'s run: /'
 }
 if [ -n "$MEASURE" ]; then
     echo "$GAME:"
