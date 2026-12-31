@@ -92,6 +92,7 @@ rm -rf "$BUILD/symbols" && mkdir -p "$BUILD/symbols" && cp "$STAGE"/*.exe "$BUIL
 if [ "${PGO_GENERATE:-}" != 1 ]; then
     x86_64-w64-mingw32-strip "$STAGE"/*.exe
 fi
+reuse_programs "$STAGE" "" .exe
 # (linked statically but for SDL3.dll and Windows' own (WinHTTP: the launcher's requests, recomp-common); anything
 # else here is a mistake)
 if x86_64-w64-mingw32-objdump -p "$STAGE"/*.exe | grep -i 'DLL Name' | grep -viE 'SDL3|KERNEL32|bcrypt|msvcrt|USER32|SHELL32|ADVAPI32|ole32|api-ms-|GDI32|IMM32|WINMM|VERSION|SETUPAPI|OLEAUT32|COMDLG32|WS2_32|IPHLPAPI|WINHTTP'; then

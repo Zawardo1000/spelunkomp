@@ -13,7 +13,7 @@ namespace spelunk {
 
 // In the order of the menu's choices (runtime/features.cpp), and of kShaderPresets after Off (port/main.cpp)
 constexpr const char *kShaderIds[] = {"off",          "crt",           "crt-lottes",       "crt-royale",    "crt-guest",
-                                      "crt-light",    "crt-newpixie",  "crt-dos-clean", "crt-dos-dirty", "crt-dos-scanlines",
+                                      "crt-light",    "crt-newpixie",  "cathode", "crt-dos-clean", "crt-dos-dirty", "crt-dos-scanlines",
                                       "scanlines-light",  "scanlines-strong",
                                       "scanlines-ossc", "scanlines-dark", "xbrz",          "scalefx",       "your-own"};
 constexpr size_t kShaderCount = sizeof kShaderIds / sizeof kShaderIds[0];

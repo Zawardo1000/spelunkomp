@@ -123,6 +123,7 @@
 #include <filesystem>
 #include <sstream>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <memory>
 #include <string>
@@ -345,7 +346,7 @@ void MarkHitBoxes(port::Hud &hud, const Board &board, int degrees, const std::ve
 const char *const kShaderPresets[] = {
     "crt/crt-geom-mini.slangp", "crt/crt-lottes.slangp", "crt/crt-royale.slangp", "crt/crt-guest-advanced-fast.slangp",
     "crt/zfast-crt.slangp", "crt/newpixie-crt.slangp",
-    "retro-crisis/crt-dos-clean.slangp", "retro-crisis/crt-dos-dirty.slangp",
+    "cathode/cathode.slangp", "retro-crisis/crt-dos-clean.slangp", "retro-crisis/crt-dos-dirty.slangp",
     "retro-crisis/crt-dos-scanlines.slangp",
     "scanlines/scanline-fract.slangp",
     "pixel-art-scaling/sharp-bilinear-scanlines.slangp", "scanlines/ossc.slangp",
@@ -436,14 +437,19 @@ struct ShipAsks {
 
 // What the frontend reads the host's devices into, when the game asks
 struct Controls {
+    // Psikyo's 68EC020 boards, Seta's 68000 one, Face's LINDA and Toaplan's second (but FixEight's, whose test switch is a
+    // button): the test switch is a DIP switch the games look at only as they start, so a press of it starts the board
+    // again with it held
+    static bool TestAtPowerOn([[maybe_unused]] const Board &board) {
 #if defined(SPELUNK_PSIKYO) || defined(SPELUNK_SETA) || defined(SPELUNK_LINDA)
-    // (Psikyo's 68EC020 boards, Seta's 68000 one and Face's LINDA: the test switch is a DIP switch the games
-    // look at only as they start, so a press of it starts the board again with it held)
-    static constexpr bool kTestAtPowerOn = true;
+        return true;
+#elif defined(SPELUNK_TOAPLAN2)
+        return board.testDip != 0;
 #else
-    static constexpr bool kTestAtPowerOn = false;
+        return false;
 #endif
-    bool testAsked = false; // (kTestAtPowerOn: pressed, for the loop to start the board again)
+    }
+    bool testAsked = false; // (TestAtPowerOn: pressed, for the loop to start the board again)
     Board *board = nullptr;
     const port::BoundTable *table = nullptr;
     const recomp::Bindings *bindings = nullptr;
@@ -457,10 +463,12 @@ struct Controls {
     // the way can start the count again: at 240 frames Deathsmiles MegaBlack Label could still miss it. With 300 every
     // game's test menu opens, and stays open while the switch is still held)
     static constexpr int kTestPressFrames = 300;
-    // (kTestAtPowerOn: held until the game has looked, however long its start-up takes. Mad Shark looks after its RAM check,
+    // (TestAtPowerOn: held until the game has looked, however long its start-up takes. Mad Shark looks after its RAM check,
     // some time past the 300th frame, Nostradamus past its 850th; the menu stays once let go)
 #ifdef SPELUNK_PSIKYO
     static constexpr int kTestStartFrames = kTestPressFrames;
+#elif defined(SPELUNK_TOAPLAN2)
+    static constexpr int kTestStartFrames = std::numeric_limits<int>::max(); // (until Reset game: put back, Toaplan's own games leave)
 #else
     static constexpr int kTestStartFrames = 1200;
 #endif
@@ -597,7 +605,7 @@ struct Controls {
         }
         const bool test = keys[SDL_SCANCODE_F2];
         if (test && !testHeld) {
-            if (kTestAtPowerOn) {
+            if (TestAtPowerOn(*board)) {
                 testAsked = true;
             } else {
                 testFrames = kTestPressFrames;
@@ -3028,7 +3036,7 @@ int main(int argc, char **argv) {
         recomp::layout::Rows rows;
         rows.actions = {recomp::MenuRow(recomp::MenuRow::Action, 1, recomp::layout::kInsertCoin, "A coin into slot 1."),
                         recomp::MenuRow(recomp::MenuRow::Action, 2, recomp::layout::kTestMenu,
-                                        Controls::kTestAtPowerOn
+                                        Controls::TestAtPowerOn(*board)
                                             ? "The board starts again in its screen, controls and sound checks. Its DIP switches "
                                               "(difficulty, lives) are on the launcher: the game's page, Board."
                                             : "The board's test switch: the game's test menu: its settings, tests and bookkeeping.")};
@@ -3859,7 +3867,7 @@ int main(int argc, char **argv) {
             if (chosen.id == 1) {
                 controls.coinFrames = 4;
             } else if (chosen.id == 2) {
-                if (Controls::kTestAtPowerOn) {
+                if (Controls::TestAtPowerOn(*board)) {
                     controls.testAsked = true;
                 } else {
                     controls.testFrames = controls.kTestPressFrames;
@@ -3928,6 +3936,7 @@ int main(int argc, char **argv) {
             hw.CarryOver(*fresh);
             Hw::StartCpu(*fresh);
             board = std::move(fresh);
+            controls.testFrames = 0; // (a press still under way is not the new board's)
             {
                 SettingsStore store = hw.Store(); // (the Board page's settings, as they are chosen now)
                 boardSettings.Apply(store, features);
@@ -5508,7 +5517,6 @@ int main(int argc, char **argv) {
         resetWanted = resetWanted || replayWanted == 3 || testStart;
         if (resetWanted) {
             resetWanted = false;
-            controls.testFrames = 0; // (a press still under way is not the new board's)
             endAttract();
             resetBoard();
             if (testStart) {
