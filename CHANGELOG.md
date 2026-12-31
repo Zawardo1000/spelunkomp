@@ -11,6 +11,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
   high by almost four semitones in Batsugun and Truxton II, too low by as much in FixEight and Dogyuun. Their sample chip's rate had been
   taken the wrong way round (a sample every 132 or 165 clocks, by its pin 7). The music was right. Save states from before still
   load; a replay recorded before may not play as recorded.
+- **The test menu opens in the Toaplan and Raizing games**: Battle Garegga, Armed Police Batrider, Battle Bakraid, Sorcer Striker,
+  Kingdom Grandprix, Batsugun, Truxton II, Dogyuun and V-Five. F2 and the menu's Test menu pressed a button these games do not
+  open it with: their test switch is a DIP switch, looked at only as the board starts. They now start the board again with it
+  on, and Reset game leaves. FixEight's, a button, worked.
 
 ## 0.16.0-beta.1
 

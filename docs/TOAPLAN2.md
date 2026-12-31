@@ -44,6 +44,13 @@ games whose sound is on a V25 (Batsugun, Dogyuun, V-Five, Fix Eight) after them.
 - **The board's settings** are its DIP switches (`dip B:low-high` in game.cfg's board options: bank 0 is SW1, 1 SW2,
   2 SW3 and the region jumper). A new board's region is Japan.
 
+## The test menu
+
+The test switch is one of SW1's DIP switches, which the games look at only as they start: the first on Garegga's, Batrider's and
+Bakraid's boards, the third on the others. So F2 and the menu's Test menu start the board again with it on, and it stays on
+until Reset game: put back sooner, Toaplan's own games leave their test screens. FixEight's is a button, looked at all through
+the game: it opens the input check, and each press goes on to the next screen.
+
 ## The board's timing, against the FPGA core
 
 No real board's refresh rate or slowdown has been measured that we know of, so the reference is psomashekar's

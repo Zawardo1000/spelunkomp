@@ -4,6 +4,7 @@
 // chips are ymfm's (BSD-3-Clause, Aaron Giles).
 #include "cave_z80.h"
 
+#include "inputs.h"
 #include "toaplan_v25.h"
 #include "../runtime/native_z80.h"
 #include "../runtime/state.h"
@@ -936,7 +937,8 @@ uint8_t CaveZ80::V25Side::ReadPort(int which) {
     if (bank < 0 || !side.dips) {
         return 0xFF;
     }
-    return static_cast<uint8_t>(~side.dips[bank]);
+    // (the test switch is SW1's third)
+    return static_cast<uint8_t>(~(side.dips[bank] | (bank == 0 && side.system && (*side.system & kSysTest) ? 4 : 0)));
 }
 
 void CaveZ80::V25Side::WritePort(int which, uint8_t value) {

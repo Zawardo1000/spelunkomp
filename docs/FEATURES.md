@@ -66,7 +66,7 @@ Each needs its own arcade ROM set, one version of it: the launcher's page for th
 
 Always there: save states (F5 / F9, and the menu), pause (P) and a frame on (O; stopped, Tab or the right trigger too),
 the speed from 1/8 to 8x (the menu, - and =; not in an online match),
-the board's test switch (F2, or the menu's Test menu: a tap is held five seconds, as the games look for it held; on Psikyo's 68EC020 boards, Seta's 68000 one and Face's LINDA, whose games look only at power-on, the board starts again with it held) and service (F3), full screen (F11), screenshots (F12).
+the board's test switch (F2, or the menu's Test menu: a tap is held five seconds, as the games look for it held; on Psikyo's 68EC020 boards, Seta's 68000 one, Face's LINDA and Toaplan's second (but FixEight's), whose games look only at power-on, the board starts again with it held, on Toaplan's until Reset game) and service (F3), full screen (F11), screenshots (F12).
 In a window, its place and size are kept in the game's `settings.ini` (`[window]`) and put back at the next start
 where its title bar can still be grabbed on a screen; not full screen or maximised. Its shape is kept too (`shape`):
 when the picture's shape, or the side art or gadgets widen it, changed since, only the place and height are put back
