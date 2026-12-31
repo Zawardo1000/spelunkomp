@@ -1490,6 +1490,16 @@ int main(int argc, char **argv) {
         w = static_cast<int>(sw) * port::Hud::kScale;
         h = static_cast<int>(sh) * port::Hud::kScale;
     };
+    // The board's picture stood up as the game was made to be seen, whichever way the screen shows it now, in the shape and
+    // size of canvasSize: what is kept as a file (a screenshot, the last picture, a save state's). With the picture as the
+    // board sends it, on a monitor on its side, that is not the picture as shown
+    auto uprightPicture = [&](const uint32_t *screen, int &w, int &h, std::vector<uint32_t> &out) {
+        canvasSize(w, h);
+        if ((turnNow() - rotate) % 180 != 0) {
+            std::swap(w, h);
+        }
+        TurnTo(screen, rotate, w, h, out);
+    };
     // The window's size for that shape (in the display's points): `height` tall if given and that fits, else the most
     // of the display it may take, kept to the shape
     auto windowSizeFor = [&](int height, int &w, int &h) {
@@ -2564,8 +2574,7 @@ int main(int argc, char **argv) {
         std::vector<uint32_t> screen(static_cast<size_t>(Hw::kWidth) * Hw::kHeight), turned;
         readScreen(screen.data());
         int w = 0, h = 0;
-        canvasSize(w, h);
-        TurnTo(screen.data(), turnNow(), w, h, turned);
+        uprightPicture(screen.data(), w, h, turned);
         port::StateSaver::Job job;
         job.slot = slot;
         job.path = statePath(slot);
@@ -3404,7 +3413,7 @@ int main(int argc, char **argv) {
         const SDL_FRect to = place();
         return recomp::sdl::MenuPlace{to.x, to.y, to.w, to.h, menuW, menuH, menuTurn};
     };
-    // F12: the board's picture as it is shown (turned and shaped, three times the board's size; no shader, no tools'
+    // F12: the board's picture stood up (uprightPicture: turned and shaped, three times the board's size; no shader, no tools'
     // writing) into the saves folder's screenshots/, named by the game and the time
     auto screenshot = [&]() {
         namespace fs = std::filesystem;
@@ -3423,8 +3432,7 @@ int main(int argc, char **argv) {
         std::vector<uint32_t> board(static_cast<size_t>(Hw::kWidth) * Hw::kHeight), out;
         readScreen(board.data());
         int w = 0, h = 0;
-        canvasSize(w, h);
-        TurnTo(board.data(), turnNow(), w, h, out);
+        uprightPicture(board.data(), w, h, out);
         const std::string path = folder + name + ".png";
         if (WritePng(path.c_str(), out.data(), static_cast<uint32_t>(w), static_cast<uint32_t>(h))) {
             fprintf(stderr, "screenshot: %s\n", path.c_str());
@@ -3443,8 +3451,7 @@ int main(int argc, char **argv) {
         std::vector<uint32_t> board(static_cast<size_t>(Hw::kWidth) * Hw::kHeight), out;
         readScreen(board.data());
         int w = 0, h = 0;
-        canvasSize(w, h);
-        TurnTo(board.data(), turnNow(), w, h, out);
+        uprightPicture(board.data(), w, h, out);
         const std::filesystem::path path = std::filesystem::path(settingsPath).parent_path() / "picture.png";
         if (!WritePng(path.string().c_str(), out.data(), static_cast<uint32_t>(w), static_cast<uint32_t>(h))) {
             fprintf(stderr, "picture: could not write %s\n", path.string().c_str());

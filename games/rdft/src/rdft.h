@@ -129,6 +129,9 @@ constexpr int kPictureAcross = 0xE0;
 constexpr uint32_t kCameraWent = 0x20DAB8;
 constexpr uint32_t kStickOffset = 0x3C;
 constexpr uint32_t kStickLeft = 4, kStickRight = 8;
+// The frames the shot has been held (a word, back to 0 as it is let go), and after it how many the ship's secondary weapon takes
+// for its special attack: from the table at 0x20EE98 by the weapon's number (+6, 0 to 7 none), as it is taken
+constexpr uint32_t kChargeOffset = 0x14;
 // The ship's control (its object's other routine, at +0xD8): 0x21021C while the player steers it (the stick read,
 // 0x210090, then its step, 0x210420; as it flies, and through its safe time once it has come in), others as it is lost
 // and as a new one comes in from below the picture

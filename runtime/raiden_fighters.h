@@ -34,8 +34,9 @@ struct Places {
     // a game), the music playing (a byte)
     uint32_t scroll, cameraEdges[2], attractStep, music;
     // The players' records: player 1's, the size of each, and in it: what the player does (2 playing), the ships, the
-    // bombs, the ship's object, the score, the stick, and the word that counts down while the stick is left out (0: none)
-    uint32_t player1, playerSize, state, ships, bombs, shipObject, score, stick, stunned;
+    // bombs, the ship's object, the score, the stick, the word that counts down while the stick is left out (0: none), and the
+    // frames the shot has been held for the ship's special attack (a word; the next one is how many it takes)
+    uint32_t player1, playerSize, state, ships, bombs, shipObject, score, stick, stunned, charge;
     // Whether this music is a boss's
     bool (*bossMusic)(uint8_t music);
     // The group a player's ship is in as it flies (none: kShipGroup), by the player's record
@@ -233,6 +234,15 @@ void CameraWent(I386 &cpu, void *context) {
         cpu.SetReg(I386::EAX, (cpu.Reg(I386::EAX) & 0xFFFF0000u) | went);
     }
 }
+// The shot held is charged (Game::touchCharged): for as long as the ship's secondary weapon takes; or there is nothing to
+// charge, the ship with none, or one of those without a special attack (0xFFFF in the program's table, Jet's 15 fewer)
+constexpr uint16_t kNothingToCharge = 0xFF00;
+template <const Places &P>
+bool Charged(const Board &board) {
+    const uint16_t takes = Word(board, P.player1 + P.charge + 2);
+    return takes >= kNothingToCharge || Word(board, P.player1 + P.charge) >= takes;
+}
+
 // Touch movement 1:1 (Game::moveShip): player 1's ship put where (x, y) is in the picture, within the steering's
 // edges. While the camera follows, it is put as well, the ship by it: as far along its way as the ship's place
 // after the frame's step is along its own (as the stick keeps them; the stick held as the port holds it: towards a
@@ -335,6 +345,7 @@ Game MakeGame(std::vector<std::string> stages, bool (*toStage)(Board &board, int
     g.moveShip = MoveShip<P>;
     g.shipKept = [](Archive &ar) { ar.Pod(g_cameraPutIn); };
     g.shipAt = ShipAt<P>;
+    g.touchCharged = Charged<P>;
     return g;
 }
 

@@ -124,7 +124,5 @@ constexpr uint32_t kPlayersIn = 0x812866;
 // go is still taken the frame after, 15041A). Player 1's stick (up, down, left, right) is the 2nd to the 5th
 constexpr uint32_t kControls = 0x8088EA;
 constexpr int kControlSize = 4, kStickControls[2] = {1, 4};
-// The view's own pan (a word: not 0, the view moves by it, the ship not with it; 14CCDC)
-constexpr uint32_t kViewPan = 0x80EFC4;
 
 } // namespace spelunk::ddp2
