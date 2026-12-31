@@ -106,6 +106,12 @@ namespace {
         }
         return true;
     }
+    // Player 1's ship's place (Game::shipAt): as Mushihimesama's
+    bool ShipAt(const Board &board, float &x, float &y) {
+        x = Fixed(board, matsuri15::kShipAt + 4);
+        y = Fixed(board, matsuri15::kShipAt);
+        return Playing(board);
+    }
 } // namespace
 
 const Game &ThisGame() {
@@ -131,11 +137,11 @@ const Game &ThisGame() {
         };
         // (the score by stage: a real game's, from the ship's choice through the continue offer)
         g.stage = [](const Board &board) {
-            return board.ram[matsuri15::kInGame & (SH3::kRamSize - 1)] == 1 ? static_cast<int>(std::min<uint32_t>(Long(board, matsuri15::kStage), 4)) : -1;
+            return Long(board, matsuri15::kPlayersIn) & 1 ? static_cast<int>(std::min<uint32_t>(Long(board, matsuri15::kStage), 4)) : -1;
         };
         g.stagePaying = [](const Board &board) { return (Long(board, matsuri15::kResults) >> 16) == 1; };
         g.score = [](const Board &board) -> long long {
-            if (board.ram[matsuri15::kInGame & (SH3::kRamSize - 1)] != 1) {
+            if (!(Long(board, matsuri15::kPlayersIn) & 1)) {
                 return -1;
             }
             long long n = 0;
@@ -146,6 +152,7 @@ const Game &ThisGame() {
         };
         g.stageNames = f.stages;
         g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
         return g;
     }();
     return game;

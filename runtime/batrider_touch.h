@@ -5,7 +5,8 @@
 // the same way (Batrider's 02F1B8 on, Bakraid's 030018 on):
 //
 // The ship's task leans it by a word that goes 0 to 8 (4 level) while it is flown, the first index of its boxes'
-// tables (Places::shipLook1); other values are its own moves (a ship flying in, one lost). Along, the stick steps the
+// tables (Places::shipLook1), and is 0x0E as its bomb goes off, steered as ever; other values are its own moves (a ship
+// flying in, one lost). Along, the stick steps the
 // position by the ship's speed and keeps it within 0x800 to 0x8E00. Across, the field is wider than the picture, and
 // the stick moves the view with the ship: to the left by the ship's step x view / (across - 0x400), to the right by
 // its step x (0x2800 - view) / (0x9800 - across), each at most the ship's step, so that the view keeps its share of
@@ -32,23 +33,24 @@ struct TouchPlaces {
     uint32_t player2;
     bool (*inStage)(const Board &board);
 };
-constexpr int kTouchLeanMost = 8;
+constexpr int kTouchLeanMost = 8, kTouchBombing = 0x0E;
 constexpr int kTouchAlong[2] = {0x800, 0x8E00}, kTouchInView[2] = {0x400, 0x7380}, kTouchViewMost = 0x2800;
 constexpr int kTouchFieldLeft = 0x400, kTouchFieldRight = 0x9800;
 constexpr int32_t kTouchViewEdges[2] = {0, kTouchViewMost};
 constexpr int32_t kTouchLeftmost[2] = {kTouchFieldLeft, 0}, kTouchRightmost[2] = {kTouchFieldRight, kTouchViewMost}; // (the ship, the view)
 
 inline bool TouchSteered(const Board &board, const Places &at, const TouchPlaces &touch) {
-    return (Word(board, at.player1) & 0x8000) && static_cast<int>(Word(board, at.player1 + static_cast<uint32_t>(at.shipLook1))) <= kTouchLeanMost &&
-           touch.inStage(board);
+    const int look = Word(board, at.player1 + static_cast<uint32_t>(at.shipLook1));
+    return (Word(board, at.player1) & 0x8000) && (look <= kTouchLeanMost || look == kTouchBombing) && touch.inStage(board);
 }
 // From the position to the middle of the ship's first box, in 128ths (along, across): the level ship's (the box is
-// found by the lean, the first index, and moves a pixel as the ship leans: the finger goes with the ship, not its box)
+// found by the lean, the first index, and moves a pixel as the ship leans: the finger goes with the ship, not its box),
+// in its first picture (the second index, which goes past the level ship's pictures as the bomb goes off)
 constexpr int kTouchLevel = 4;
 inline void TouchMiddle(const Board &board, const Places &at, int &along, int &across) {
     uint32_t box = Long(board, at.player1 + static_cast<uint32_t>(at.shipBoxes)) & 0xFFFFFF;
     box += static_cast<uint32_t>(Signed(board, box + kTouchLevel));
-    box += static_cast<uint32_t>(Signed(board, box + Word(board, at.player1 + static_cast<uint32_t>(at.shipLook2))));
+    box += static_cast<uint32_t>(Signed(board, box));
     along = Signed(board, box + 2);
     across = Signed(board, box + 6);
 }

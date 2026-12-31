@@ -103,13 +103,14 @@ constexpr int kShipAlong = 0x2C, kShipAcross = 0x7E, kShipBoxes = 0x0A, kShipLoo
 
 // --- Touch movement 1:1 ---
 // The ship's task (029582) runs by the word at +0x14: 0 to 8 the ship flown, its lean (028814 steps it; 4 level), then
-// its own steering (02962C: 028890 across, 028982 along); 0x0C as a new ship flies in by itself, 0x12 as one is lost.
+// its own steering (02962C: 028890 across, 028982 along); 0x0E as its special weapon goes off, steered by the same two and
+// not leaned (029666); 0x0C as a new ship flies in by itself, 0x12 as one is lost.
 // Along, the stick steps the position by the word at +0xD0 and keeps it within 0x800 to 0x8E00 (028982). Across it
 // steps it by the word at +0xD2 and the view with it the same way by that times 0x50 / 0x130 (kept within 0 to 0x2800),
 // keeping the ship within 0x400 to 0x7380 of the view (028890: the view is not moved so far that the other player's
 // ship would leave the picture). The player's is in a stage: kStage 1 on (0 through the choice of ship, the attract show's
 // too, which flies a ship in player 1's record; 0x8F through its demonstration)
-constexpr int kShipFlownMost = 8;
+constexpr int kShipFlownMost = 8, kShipSpecial = 0x0E;
 constexpr int kAlongSpeed = 0xD0, kAcrossSpeed = 0xD2;
 constexpr int kEdgesAlong[2] = {0x800, 0x8E00}, kEdgesInView[2] = {0x400, 0x7380};
 constexpr int32_t kViewEdges[2] = {0, 0x2800};

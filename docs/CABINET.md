@@ -93,6 +93,7 @@ in-game menu.
 | Hotdog Storm | `hotdogst` |
 | Ibara | `ibara` |
 | Ibara Kuro | `ibarablk` |
+| Ketsui Arrange | `ketarr` |
 | Ketsui: Kizuna Jigoku Tachi | `ket` |
 | Ketsui: Kizuna Jigoku Tachi IKD 2007 Special | `ketikd` |
 | Mazinger Z | `mazinger` |

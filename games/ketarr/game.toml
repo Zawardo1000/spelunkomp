@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Its catalog entry: recomp-common/launcher/catalog/README.md
+schema = 1
+id = "ketarr"
+title = "Ketsui Arrange"
+released = "2014-07-16"
+developer = ["Cave"]
+publisher = ["AMI"]
+board = "pgm"
+genre = "shmup"
+subgenre = ["vertical", "bullet-hell"]
+players = { max = 1, simultaneous = false, coop = false, versus = false }
+orientation = "vertical"
+controls = { stick = "8-way", buttons = 4 }
+status = "beta"
+features = ["training", "side-art", "replays", "hit-boxes", "stages", "crt", "save-states"]
+mod_of = "ket"
