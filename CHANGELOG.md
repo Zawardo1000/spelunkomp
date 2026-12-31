@@ -7,6 +7,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 - **Cathode shader** (Shader): Jeffrey Wilbur's slot-mask TV from [nativeshvc](https://github.com/jeff-strutb/nativeshvc). Scanlines
   widen as they brighten, colors keep their brightness, and dithered shadows turn see-through.
+- **Armed Police Batrider's and Battle Bakraid's ship trembled as it went across** under Touch movement 1:1 (Android), by a pixel or two.
 
 ## 0.16.1-beta.1
 
