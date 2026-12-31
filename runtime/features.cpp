@@ -41,6 +41,7 @@ namespace {
              "Lottes and CRT Guest: flat monitors, sharp and bright. CRT Royale: the closest to a real "
              "monitor's glass and the slowest. CRT Light: lines and a faint mask, for a slow computer. "
              "CRT Newpixie: a light CRT look with chromatic aberration, ghosting, a little curvature and scanlines. "
+             "Cathode (by Jeffrey Wilbur): a good slot-mask TV, which blends dithered shadows as one did. "
              "CRT DOS (by Retro Crisis, for a 4K screen): a sharp computer monitor, "
              "clean, dirty (softer, the colours bleeding) or with scanlines. "
              "Scanlines: the lines alone, light, strong, as an OSSC draws them, or dark (a black line "
@@ -51,7 +52,7 @@ namespace {
              "shape and size stay as set; the shader draws its pixels in place of Scaling.",
              recomp::kFeatureMenuChoices,
              {"Off", "CRT Geom", "CRT Lottes", "CRT Royale", "CRT Guest", "CRT Light", "CRT Newpixie",
-              "CRT DOS: clean", "CRT DOS: dirty", "CRT DOS: scanlines", "Scanlines: light",
+              "Cathode", "CRT DOS: clean", "CRT DOS: dirty", "CRT DOS: scanlines", "Scanlines: light",
               "Scanlines: strong", "Scanlines: OSSC", "Scanlines: dark", "xBRZ", "ScaleFX", "Your own"},
              {kShaderIds, kShaderIds + kShaderCount},
              {kShaderNumbered, kShaderNumbered + sizeof kShaderNumbered / sizeof kShaderNumbered[0]}},

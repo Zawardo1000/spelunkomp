@@ -346,7 +346,7 @@ void MarkHitBoxes(port::Hud &hud, const Board &board, int degrees, const std::ve
 const char *const kShaderPresets[] = {
     "crt/crt-geom-mini.slangp", "crt/crt-lottes.slangp", "crt/crt-royale.slangp", "crt/crt-guest-advanced-fast.slangp",
     "crt/zfast-crt.slangp", "crt/newpixie-crt.slangp",
-    "retro-crisis/crt-dos-clean.slangp", "retro-crisis/crt-dos-dirty.slangp",
+    "cathode/cathode.slangp", "retro-crisis/crt-dos-clean.slangp", "retro-crisis/crt-dos-dirty.slangp",
     "retro-crisis/crt-dos-scanlines.slangp",
     "scanlines/scanline-fract.slangp",
     "pixel-art-scaling/sharp-bilinear-scanlines.slangp", "scanlines/ossc.slangp",
