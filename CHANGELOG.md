@@ -10,6 +10,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Deathsmiles and Black Label: the ship ran off by itself once the boss was beaten** under a finger (Android), for the ten
   seconds in which its items are picked up; in Espgaluda II for the first second of each later stage. In a game of two players
   Auto shot saw no ship in any of the three.
+- **Sol Divide: in a game of two players Auto shot found nobody to steer** (Android). And once a game had been lost, the title's
+  demonstrations were taken for one.
 
 ## 0.16.1-beta.1
 
