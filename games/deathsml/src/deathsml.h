@@ -27,8 +27,12 @@ constexpr uint32_t kPlace = 0x0C38867Cu;         // the place being played (32 b
 // The sound chip's sequences a boss comes on to: 12 as it arrives then 13 its theme, or 17 then 14 (found by listing
 // the sequences started through each place begun as above). The last places' (6 and 7: 28 and 29 there) are not known
 constexpr int kBossTunes[] = {12, 13, 17, 14};
-// 1 while the ship is flown (0 on the map and as the ship flies in; found by RAM dumps across a game)
+// 1 while the ship is flown (0 on the map and as the ship flies in; found by RAM dumps across a game), until the boss is beaten
 constexpr uint32_t kShipState = 0x0C38873Cu;
+// The ship is not the player's (32 bits: the low half 1 from a stage's opening until it has flown in, the high half from its
+// flying off at the end through the results and the map). 0 while the stick moves it, the ten seconds after the boss too, when
+// its items are picked up (found 2026-12-30: the stick held right, then left, through a stage's end, and the words each frame)
+constexpr uint32_t kShipAway = 0x0C388740u;
 
 // --- Player 1's record (kPlayer; the ship's object holds a pointer to it at +0x5C) ---
 // The life is a count of 130 a ship (a 16-bit word, 389 for three ships: 0x0C0711D0 caps it at the ships times 130,
@@ -50,6 +54,9 @@ constexpr uint32_t kSafeFrames = kPlayer + 0xAC;
 // the words equal to the object's place with the ship moved, then by writing it). The game's steering keeps it within
 // 10 to 300 across and 6 to 226 up, for every character (0x0C07F8C0, the ship handler's constants)
 constexpr uint32_t kShipAt = kPlayer + 0x54;
+// Where a ship starts, beside it (as Mushihimesama's kShipX): 0 until a game's first stage, on the choice screens and while the
+// game shows how it is played, a ship flying there too
+constexpr uint32_t kShipStart = kPlayer + 0x4C;
 constexpr float kShipAcross[2] = {10.0f, 300.0f}, kShipUp[2] = {6.0f, 226.0f};
 
 // --- What hits the ship (the game's collision kinds) ---
@@ -97,7 +104,7 @@ constexpr int kStageEntry = 8, kStageCount = 9, kLevelHighest = 3;
 // (the places' names, by number, and each level's as the map shows it)
 constexpr const char *kPlaceNames[] = {"PORT", "GRAVEYARD", "FOREST", "LAKE", "RUINS", "CAVERN", "CASTLE", "CASTLE"};
 constexpr const char *kLevelNames[] = {"", "1", "2", "3"};
-// 1 while a game is played (32 bits, kGame + 0x48: 1 through the map and the stages of a game played here, 0 through
+// How many play (32 bits, kGame + 0x48: 1 through the map and the stages of a game played here, 2 in one of two, 0 through
 // the logos, the title and the attract show's demonstration, whose ship is flown too; found by dumps of each. Not
 // seen after a game's end)
 constexpr uint32_t kGameOn = kGame + 0x48;

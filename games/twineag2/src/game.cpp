@@ -26,7 +26,8 @@ namespace {
     }
 
     bool InGame(const Board &board, uint32_t record) {
-        return Byte(board, record + kLoopOffset) != 0;
+        const int doing = Signed(board, kDoing);
+        return doing >= kDoingGame && doing <= kDoingEnding && doing != kDoingShow && Byte(board, record + kLoopOffset) != 0;
     }
 
     // --- In play: a player's ship flies (the attract show's records say so too, with no player in the game) ---
@@ -342,11 +343,9 @@ const Game &ThisGame() {
         f.hitBoxes = HitBoxes;
         // (free play is the board's switch: shmup's own, by the credits, is not used)
         Game g = shmup::MakeGame(0, f);
-        // (the score by stage: a game, its continue too; not the attract show's demonstrations, which score. The loop, which
-        // a game over leaves as it was, is asked too: the memory test at power on fills the other byte)
+        // (the score by stage: a game, its continue too; not the attract show's demonstrations, which score)
         static constexpr auto playing = [](const Board &board) {
-            const uint8_t loop = Byte(board, kPlayer1 + kLoopOffset);
-            return Byte(board, kPlayer1 + kInGameOffset) != 0 && loop >= 1 && loop <= 2;
+            return InGame(board, kPlayer1) && Byte(board, kPlayer1 + kInGameOffset) != 0 && Byte(board, kPlayer1 + kLoopOffset) <= 2;
         };
         g.score = [](const Board &board) -> long long {
             const uint32_t score = static_cast<uint32_t>(Byte(board, kScore1)) | static_cast<uint32_t>(Byte(board, kScore1 + 1)) << 8 |

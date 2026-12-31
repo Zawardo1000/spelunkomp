@@ -19,10 +19,12 @@ constexpr uint32_t kState = 0x0600BB34u;
 constexpr uint32_t kPlaying = 3, kMap = 5, kBegun = 1, kContinueCount = 10;
 // State 3's routine, entered as each stage, or part of one, begins to be played
 constexpr uint32_t kPlayStage = 0x000024D4u;
-// Not 0 in a real game, 0 in the attract show's demonstrations (a byte)
-constexpr uint32_t kPlayers = 0x0600BB28u;
+// What the program runs (a word its main loop goes by, 0x00005868): 0 the attract show, its demonstrations too, 1 a game,
+// 2 and 3 the test menu
+constexpr uint32_t kProgram = 0x06000010u;
+constexpr int kProgramGame = 1;
 // The stage (a byte) and its part (the byte after it, 0 the first). Watched over a game played to the last boss: 1, then
-// 3, 4, 5, 6 and 7
+// 3, 4, 5, 6 and 7. A game begun by two players has 0, a first stage of its own
 constexpr uint32_t kStage = 0x0600BB2Au;
 // After the first stage the players choose which of two, 3 and 4, comes first (a byte: the one chosen), and the other is
 // next (a byte: 1 as it is)
