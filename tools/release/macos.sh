@@ -46,6 +46,7 @@ APP="$OUT/$NAME.app"
 rm -rf "$APP" && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 copy_programs "$BUILD" "$APP/Contents/MacOS" ""
 strip -x "$APP/Contents/MacOS/"*
+reuse_programs "$APP/Contents/MacOS" "" ""
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@NAME@/$NAME/g" -e "s/@APP_ID@/$APP_ID/g" -e "s/@EXE@/$EXE-launcher/g" \
     "$ROOT/tools/release/Info.plist" > "$APP/Contents/Info.plist"
 add_notices "$APP/Contents/Resources" "$BUILD/launcher"

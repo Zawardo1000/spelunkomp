@@ -92,6 +92,7 @@ public:
     }
     // (Batsugun's board) the DIP switches the V25 reads at its ports (the board's: SW1, SW2, the region jumpers)
     const uint16_t *dips = nullptr;
+    const uint32_t *system = nullptr; // (and the test switch, one of SW1's: kSysTest)
     // (FixEight's board) the player inputs the V25 reads in memory and the 93C46 EEPROM on its P0 port
     const uint32_t *inputs = nullptr;
     Eeprom93c46 *eeprom = nullptr;

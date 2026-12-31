@@ -4739,7 +4739,9 @@ void App::follow_lobby(const std::string& url) {
 }
 
 const char* App::own_version() {
-#ifdef LAUNCHER_VERSION
+#ifdef LAUNCHER_ONLINE_VERSION
+    return LAUNCHER_ONLINE_VERSION;
+#elif defined(LAUNCHER_VERSION)
     return LAUNCHER_VERSION;
 #else
     return "";
@@ -7438,9 +7440,9 @@ static std::string system_text() {
 // What a report starts with: the port and its version, the game, the system, the language
 std::string App::log_about(const Slot& one) const {
     std::string text = LAUNCHER_GAME_NAME;
-    if (*own_version()) {
-        text += std::string(" ") + own_version();
-    }
+#ifdef LAUNCHER_VERSION
+    text += " " LAUNCHER_VERSION;
+#endif
     if (collection_) {
         text += " - " + one.name;
     }

@@ -552,7 +552,7 @@ private:
     void block(const std::string& id);
     // A game that can be started now (its file chosen and good, its program there, not running)
     bool can_play(size_t which) const;
-    // This launcher's version (LAUNCHER_VERSION, or ""), and whether a match's is the same (online play's must be)
+    // This launcher's version online (LAUNCHER_ONLINE_VERSION or LAUNCHER_VERSION, or ""), and whether a match's is the same (online play's must be)
     static const char* own_version();
     static bool version_matches(const std::string& version);
     void files_card(float width);

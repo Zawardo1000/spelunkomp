@@ -5,13 +5,29 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
-### Changed
-
+- **Cathode shader** (Shader): Jeffrey Wilbur's slot-mask TV from [nativeshvc](https://github.com/jeff-strutb/nativeshvc). Scanlines
+  widen as they brighten, colors keep their brightness, and dithered shadows turn see-through.
 - **Fingers only in most games** (Android, Touch profile; issue #396), 59 more: a second finger on the picture is Bomb; under or
   beside it, the game's other command: Focus in Cave's games, Charge in Psikyo's and the Raiden Fighters games, and so on; or
   Bomb there, where the game has nothing else, as Raiden. The large word about the picture says which is on, or what is pressed
   there. Five games with one command more, such as Ibara, keep one button on show for it.
 - **Auto shot has no FOCUS in Mad Shark and Viper Phase 1** (Android): the shot held only fires less there.
+
+## 0.16.1-beta.1
+
+Two fixes in the Toaplan and Raizing games: voices and sound effects at the right pitch, and the test menu opens. The other
+games are 0.16.0-beta.1's own programs, and still play online with it; online, the games fixed need 0.16.1 on both sides.
+
+### Fixed
+
+- **Voices and sound effects at the wrong pitch in Batsugun (and its Special Version), Truxton II, FixEight and Dogyuun**: too
+  high by almost four semitones in Batsugun and Truxton II, too low by as much in FixEight and Dogyuun. Their sample chip's rate had been
+  taken the wrong way round (a sample every 132 or 165 clocks, by its pin 7). The music was right. Save states from before still
+  load; a replay recorded before may not play as recorded.
+- **The test menu opens in the Toaplan and Raizing games**: Battle Garegga, Armed Police Batrider, Battle Bakraid, Sorcer Striker,
+  Kingdom Grandprix, Batsugun, Truxton II, Dogyuun and V-Five. F2 and the menu's Test menu pressed a button these games do not
+  open it with: their test switch is a DIP switch, looked at only as the board starts. They now start the board again with it
+  on, and Reset game leaves. FixEight's, a button, worked.
 
 ## 0.16.0-beta.1
 
