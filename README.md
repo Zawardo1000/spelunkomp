@@ -86,7 +86,7 @@ The games' names are their owners' trademarks.
 | --- | --- |
 | CV1000 | Mushihimesama (and its 2011 Cave Matsuri Ver 1.5), Ibara, Ibara Kuro Black Label, Espgaluda II, Pink Sweets (and Four Horsemen's Suicide Club hack of it, MAME's pinkswtssc), Mushihimesama Futari (Ver 1.0, Ver 1.5, Black Label and its 2009 Another Ver), Muchi Muchi Pork!, Deathsmiles and MegaBlack Label, DoDonPachi Dai-Fukkatsu (Ver 1.0, Ver 1.5 and Black Label), Akai Katana, DoDonPachi SaiDaiOuJou |
 | Cave's 68000 board | DonPachi (Japan Ver 1.01 and US Ver 1.12), DoDonPachi, Dangun Feveron, ESP Ra.De., Guwange (and its Blue Label / 2000 7/7 Special Ver., and Coin-Op Game Studio's Guwange: Omen, an arrangement of that made with its kit from your sets); Mazinger Z, Air Gallet and Hotdog Storm, which other companies made for it |
-| IGS's PGM | DoDonPachi Dai-Ou-Jou and Black Label (and retromeister's Blue Label hack of it, made with its patcher from your Black Label set), Ketsui (and its IKD 2007 Special, Tsuneki Ikeda's version for the 2007 Cave Matsuri), Espgaluda; DoDonPachi II: Bee Storm, which IGS made under licence from Cave |
+| IGS's PGM | DoDonPachi Dai-Ou-Jou and Black Label (and retromeister's Blue Label hack of it, made with its patcher from your Black Label set), Ketsui (and its IKD 2007 Special, Tsuneki Ikeda's version for the 2007 Cave Matsuri, and trap15's Ketsui Arrange, made with its patcher from your Ketsui set), Espgaluda; DoDonPachi II: Bee Storm, which IGS made under licence from Cave |
 | Toaplan's second board | Battle Garegga, Armed Police Batrider, Battle Bakraid, Sorcer Striker and Kingdom Grandprix (Raizing / Eighting); Toaplan's own Truxton II, FixEight, Dogyuun, Batsugun (and its Special Version) and V-Five; the first of the Raizing and Toaplan games to come (issue #240) |
 | Psikyo's 68EC020 boards | Samurai Aces, Gunbird, Strikers 1945 and Tengai ([docs/PSIKYO.md](docs/PSIKYO.md)) |
 | Psikyo's SH-2 board | Strikers 1945 II, Sol Divide, Space Bomber, Gunbird 2, Strikers 1945 III and Dragon Blaze ([docs/PSIKYOSH.md](docs/PSIKYOSH.md)) |
@@ -160,7 +160,8 @@ The games' names are their owners' trademarks.
   the cabinet has it for a screen on its side; RetroArch's CRT and scanline shaders.
 - **CRTs with one setting**: set CRT output and the game goes full screen on the CRT at its own lines and exact rate, synced
   to the screen with a frame delay; on Windows and Linux (X11) the mode made with Switchres as it starts, as GroovyMAME does, with
-  nothing to install, and the picture's size and place set on the CRT itself.
+  nothing to install, and the picture's size and place set on the CRT itself. The launcher is on the CRT too: a 240p list
+  of the games for a stick and buttons, upright or turned for a monitor on its side.
 - **The board's slowdown**, on unless you turn it off: the CPU's time to the cycle, the CV1000's cache, bus and
   blitter, and the PGM's video memory, so the busy scenes slow down where a board does ([Accuracy](#accuracy)). For a
   Steam Deck or an older PC, the CV1000 has Light and Lighter: the same cache followed, the rest averaged, within 2-4.5%
