@@ -24,7 +24,10 @@ constexpr uint32_t kNewGame = 0x0C1EFE60u;       // (stages played in r5)
 constexpr uint32_t kNewGameCaller = 0x0C2C6C10u;
 // The bosses' tunes as Deathsmiles' (listed through each place begun as above; the castles' and the canyon's not known)
 constexpr int kBossTunes[] = {12, 13, 17, 14};
-constexpr uint32_t kShipState = 0x0C660A98u;     // 1 while the ship is flown
+constexpr uint32_t kShipState = 0x0C660A98u;     // 1 while the ship is flown, until the boss is beaten
+// The ship is not the player's: 1 from its flying off at a stage's end through the results and the map; and 1 from a stage's
+// opening until it has flown in (the halves of Deathsmiles' kShipAway, a word each here; found the same way)
+constexpr uint32_t kShipAway = 0x0C660A9Cu, kShipComing = 0x0C660AA0u;
 
 // --- Player 1's record ---
 constexpr uint32_t kPlayer = 0x0C661458u;
@@ -35,7 +38,7 @@ constexpr uint32_t kBombs = 0x0C660B67u;         // (button 3; found by RAM dump
 constexpr uint32_t kSafeFrames = kPlayer + 0xD8;
 // Where the ship is (as Deathsmiles' kShipAt: 16.16, across then up from the bottom, the up 3 more than the ship's
 // object's copy; found 2026-12-21 the same way), and the same edges (the ship handler's constants, 0x0C202954)
-constexpr uint32_t kShipAt = kPlayer + 0x70;
+constexpr uint32_t kShipAt = kPlayer + 0x70, kShipStart = kPlayer + 0x68; // (and where one starts: 0 until the first stage)
 constexpr float kShipAcross[2] = {10.0f, 300.0f}, kShipUp[2] = {6.0f, 226.0f};
 
 // --- What hits the ship ---
@@ -69,7 +72,7 @@ constexpr uint32_t kStages = kGame + 0xD08, kStagesPlayed = kGame + 0x5C;
 constexpr int kStageEntry = 8, kStageCount = 9, kLevelHighest = 3;
 constexpr const char *kPlaceNames[] = {"PORT", "GRAVEYARD", "FOREST", "LAKE", "RUINS", "CAVERN", "CASTLE", "CANYON", "CASTLE"};
 constexpr const char *kLevelNames[] = {"", "1", "2", "3", "999"};
-// 1 while a game is played (32 bits, kGame + 0x4C: 1 through the map and the stage of games here, 0 through the logos,
+// How many play (32 bits, kGame + 0x4C: 1 through the map and the stage of games here, 2 in one of two, 0 through the logos,
 // the title and the attract show's demonstration, whose ship is flown too. Not seen after a game's end)
 constexpr uint32_t kGameOn = kGame + 0x4C;
 // Player 1's score (fifteen bytes at kPlayer + 0x38, a digit each, the lowest first: 0, 6, 4, 2, 4 in a dump as the picture

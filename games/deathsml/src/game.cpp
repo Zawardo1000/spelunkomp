@@ -119,17 +119,17 @@ namespace {
     }
     // While a game is played (deathsml.h's kGameOn)
     bool Playing(const Board &board) {
-        return Long(board, deathsml::kGameOn) == 1;
+        return Long(board, deathsml::kGameOn) != 0;
     }
     float Fixed(const Board &board, uint32_t address) {
         return static_cast<float>(static_cast<int32_t>(Long(board, address))) / 65536.0f;
     }
     // Player 1's ship's place exactly (Game::shipAt): the middle of the pixel it is at, as the board's pixels (down from
-    // the top); none unless the player has it (in a game, the ship flown: not on the map nor as it flies in, nor at the
+    // the top); none unless the player has it (in a game's stage: not on the map nor as it flies in or off, nor at the
     // continue, where the ship stays flown with no life left)
     bool ShipAt(const Board &board, float &x, float &y) {
         using namespace deathsml;
-        if (!Playing(board) || Long(board, kShipState) != 1 || Word(board, kLife) == 0) {
+        if (!Playing(board) || Long(board, kShipStart) == 0 || Long(board, kShipAway) != 0 || Word(board, kLife) == 0) {
             return false;
         }
         x = Fixed(board, kShipAt) + 0.5f;
