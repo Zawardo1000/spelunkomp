@@ -100,7 +100,9 @@ inline bool TouchMoveShip(Board &board, const Places &at, const TouchPlaces &tou
 inline void TouchStep(Board &board, const Places &at, const TouchPlaces &touch, uint32_t record) {
     TouchAsked &asked = g_touchAsked;
     const uint32_t alongAt = at.player1 + static_cast<uint32_t>(at.shipAlong), acrossAt = at.player1 + static_cast<uint32_t>(at.shipAcross);
-    const auto is = [&](const int place[2]) { return Word(board, alongAt) == place[0] && Word(board, acrossAt) == place[1]; };
+    const auto is = [&](const int place[2]) {
+        return static_cast<int>(Word(board, alongAt)) == place[0] && static_cast<int>(Word(board, acrossAt)) == place[1];
+    };
     if ((record & 0xFFFFFF) != at.player1 || asked.in == kTouchNever || board.frame < asked.in || board.frame > asked.in + kTouchLateMost ||
         !TouchSteered(board, at, touch) || (!is(asked.from) && !is(asked.put))) {
         return;
