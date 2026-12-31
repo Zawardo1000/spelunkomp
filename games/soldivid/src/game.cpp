@@ -34,6 +34,10 @@ constexpr Part kParts[] = {
     {"The last battle, part 3", 7, 2},
 };
 
+bool InGame(const Board &board) {
+    return psikyosh::Ram{board}.W(kProgram) == kProgramGame;
+}
+
 // A new game, its first stage about to be played: the number is put at the stage chosen, and the routine over at once, so
 // that the game goes on as from a first stage's end: by the map, which loads the stage. (Not as the game begins, state 1:
 // that sets the players up for the first stage only, and a later one would have nobody in it)
@@ -49,7 +53,7 @@ bool ToStage(Board &board, int stage) {
         byte(kSecondOfTwo) = 0; // (as was put below, and never the game's own doing)
         return false;
     }
-    if (!byte(kPlayers) || byte(kStage) != 1 || byte(kStage + 1) != 0) {
+    if (!InGame(board) || byte(kStage) != 1 || byte(kStage + 1) != 0) {
         return false;
     }
     if (stage == 0) {
@@ -102,8 +106,7 @@ uint32_t MagicMost(const Board &board) {
 bool ShipAt(const Board &board, float &x, float &y) {
     const psikyosh::Ram m{board};
     const unsigned flags = m.W(kPlayer + kFlags);
-    if (m.L(kState) != kPlaying || !board.ram[kPlayers & (SH3::kRamSize - 1)] || (flags & kSteered) != kSteered ||
-        (flags & kNotSteered)) {
+    if (m.L(kState) != kPlaying || !InGame(board) || (flags & kSteered) != kSteered || (flags & kNotSteered)) {
         return false;
     }
     x = psikyosh::Fixed(board, kPlayer + 4) + 0.5f;
@@ -189,20 +192,20 @@ const Game &ThisGame() {
         g.moveShip = MoveShip;
         g.shipKept = [](Archive &ar) { ar.Pod(g_steering); };
         g.shipAt = ShipAt;
-        // (the score by stage: a real game's (kPlayers 0 in the attract show's demonstrations, which score too), while a
+        // (the score by stage: a real game's (not the attract show's demonstrations, which score too), while a
         // stage begins or is played, the map between stages or the continue's count is up; stages by their place in the
         // game: the third and fourth come in the order the player picks)
         static constexpr auto playing = [](const Board &board) {
             const uint32_t state = psikyosh::Ram{board}.L(kState);
-            return board.ram[kPlayers & (SH3::kRamSize - 1)] != 0 && (state == kBegun || state == kPlaying || state == kMap || state == kContinueCount);
+            return InGame(board) && (state == kBegun || state == kPlaying || state == kMap || state == kContinueCount);
         };
         g.score = [](const Board &board) -> long long { return playing(board) ? static_cast<long long>(psikyosh::Ram{board}.L(kScore1)) : -1; };
         g.stage = [](const Board &board) {
             const int stage = board.ram[kStage & (SH3::kRamSize - 1)];
-            if (!playing(board) || stage < 1 || stage == 2 || stage > 7) {
+            if (!playing(board) || stage == 2 || stage > 7) {
                 return -1;
             }
-            return stage == 1 ? 0 : stage == 3 || stage == 4 ? (stage == board.ram[kFirstOfTwo & (SH3::kRamSize - 1)] ? 1 : 2) : stage - 2;
+            return stage <= 1 ? 0 : stage == 3 || stage == 4 ? (stage == board.ram[kFirstOfTwo & (SH3::kRamSize - 1)] ? 1 : 2) : stage - 2;
         };
         for (int place = 1; place <= 6; place++) {
             g.stageNames.push_back("Stage " + std::to_string(place));

@@ -33,6 +33,13 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **The ship trembled as it went across** under Touch movement 1:1 (Android) in Armed Police Batrider, Battle Bakraid, Battle Garegga,
   Ibara, Ibara Kuro, both Pink Sweets, Muchi Muchi Pork! and Hotdog Storm, by a pixel or two. In Battle Garegga the view now goes all the
   way to the field's left, too.
+- **Deathsmiles and Black Label: the ship ran off by itself once the boss was beaten** under a finger (Android), for the ten
+  seconds in which its items are picked up; in Espgaluda II for the first second of each later stage. In a game of two players
+  Auto shot saw no ship in any of the three.
+- **Sol Divide: in a game of two players Auto shot found nobody to steer** (Android). And once a game had been lost, the title's
+  demonstrations were taken for one.
+- **Twin Eagle II: once a game had been lost, the title's demonstrations were taken for one** too: Auto shot saw a ship in them
+  (Android), and the score by stage counted their points.
 
 ## 0.16.1-beta.1
 

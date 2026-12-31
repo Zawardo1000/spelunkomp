@@ -38,10 +38,14 @@ constexpr uint32_t kGemsFull = 500;
 constexpr uint32_t kSafeFrames = 0x0C37D7B0u;
 // Where the ship is (16.16, across then up from the bottom of the picture stood up: the record + 0x30; found 2026-12-21
 // as the words the ship's collision member's owner, the ship task, copies, less 4 up, and the one place written to
-// move the ship that it stays at); its box, 2 each way, is about the whole pixels of it. A byte that is 1 while the
-// player steers the ship: 0 as a game's first ship drops in, from a ship lost until the next is the player's (it drops
-// back to the bottom and waits), and at the continue (found by comparing RAM across those against play)
-constexpr uint32_t kShipAt = 0x0C37D72Cu, kSteering = 0x0C4645E7u;
+// move the ship that it stays at); its box, 2 each way, is about the whole pixels of it
+constexpr uint32_t kShipAt = 0x0C37D72Cu;
+// Where a ship starts, beside it (as Mushihimesama's kShipX): 0 until a game's first stage, on the choice screens and while the
+// game shows how it is played, a ship flying there too
+constexpr uint32_t kShipStart = 0x0C37D724u;
+// Set (0x10000) from a ship lost until the next is the player's (it drops back to the bottom and waits), and at the continue:
+// the record + 0xCC, as Mushihimesama's + 0xBC (found 2026-12-30 by comparing RAM across a loss against play)
+constexpr uint32_t kShipFalling = 0x0C37D7C8u;
 // Where the game's steering takes the ship (the middle of its box, in the board's pixels: its across the game's up,
 // its down the game's across): measured with the finger followed to each corner, 2026-12-21
 constexpr float kShipUp[2] = {22.5f, 284.5f}, kShipAcross[2] = {8.5f, 232.5f};
@@ -73,7 +77,7 @@ constexpr int kShotKindsTen[] = {4, 5, 8, 9};
 
 // --- What the gadgets read (port/gadgets.h; found 2026-11-28 by RAM logs of headless play and the code that writes
 // each, SPELUNK_WATCH and SPELUNK_BREAK on the interpreter) ---
-// 1 from Start in a real game until the title after it (32 bits; 0 through the attract show and its demonstration:
+// Who is in the game (bit 0 player 1, bit 1 player 2) from Start until the title after it (0 through the attract show:
 // found by RAM logs of the attract show, a game played to its end and the title after it), with the first byte of
 // player 1's record (kShipRecord: 1 while a game's ship is in it, 0 from the game's end and through the logos). (The
 // 32 bits at 0x0C37D390, which the new game's routine sets, go back to 0 at the same frame in two games, about 2,250
@@ -84,7 +88,8 @@ constexpr uint32_t kGameOn = 0x0C37D4E4u;
 // and 5 held 2 and 4. A stage's end played through to the next was not seen)
 constexpr uint32_t kStage = 0x0C37D428u;
 // The stage's results are on (the high half: 1 from just after kStage has moved on until they are over, 0C066026): the
-// gems and the gold are paid then, so what the score gains is still the stage's before
+// gems and the gold are paid then, so what the score gains is still the stage's before. The game has the ship from there on (it
+// takes it to the middle), and in the low half's 1, as a game's first ship drops in
 constexpr uint32_t kResults = 0x0C37D444u;
 // Kakusei on (a byte, the record + 0x0A: 1 from the press of button 2 to its end; found in the log, the gems going down
 // only while it is 1). With no gems left in it, Kakusei Overmode

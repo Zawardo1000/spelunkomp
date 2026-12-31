@@ -114,7 +114,7 @@ namespace {
     }
     // While a game is played (dsmbl.h's kGameOn)
     bool Playing(const Board &board) {
-        return Long(board, dsmbl::kGameOn) == 1;
+        return Long(board, dsmbl::kGameOn) != 0;
     }
     float Fixed(const Board &board, uint32_t address) {
         return static_cast<float>(static_cast<int32_t>(Long(board, address))) / 65536.0f;
@@ -123,7 +123,8 @@ namespace {
     // pixels; none unless the player has it (in a game, the ship flown, with life left)
     bool ShipAt(const Board &board, float &x, float &y) {
         using namespace dsmbl;
-        if (!Playing(board) || Long(board, kShipState) != 1 || Word(board, kLife) == 0) {
+        if (!Playing(board) || Long(board, kShipStart) == 0 || Long(board, kShipAway) != 0 || Long(board, kShipComing) != 0 ||
+            Word(board, kLife) == 0) {
             return false;
         }
         x = Fixed(board, kShipAt) + 0.5f;
