@@ -7,7 +7,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 - **Cathode shader** (Shader): Jeffrey Wilbur's slot-mask TV from [nativeshvc](https://github.com/jeff-strutb/nativeshvc). Scanlines
   widen as they brighten, colors keep their brightness, and dithered shadows turn see-through.
-- **Armed Police Batrider's and Battle Bakraid's ship trembled as it went across** under Touch movement 1:1 (Android), by a pixel or two.
+- **The ship trembled as it went across** under Touch movement 1:1 (Android) in Armed Police Batrider, Battle Bakraid, Battle Garegga,
+  Ibara, Ibara Kuro, both Pink Sweets, Muchi Muchi Pork! and Hotdog Storm, by a pixel or two. In Battle Garegga the view now goes all the
+  way to the field's left, too.
 
 ## 0.16.1-beta.1
 

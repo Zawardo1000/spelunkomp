@@ -111,7 +111,12 @@ constexpr int kShipAlong = 0x2C, kShipAcross = 0x7E, kShipBoxes = 0x0A, kShipLoo
 // too, which flies a ship in player 1's record; 0x8F through its demonstration)
 constexpr int kShipFlownMost = 8;
 constexpr int kAlongSpeed = 0xD0, kAcrossSpeed = 0xD2;
-constexpr int kEdgesAlong[2] = {0x800, 0x8E00}, kEdgesInView[2] = {0x400, 0x7380}, kViewMost = 0x2800;
+constexpr int kEdgesAlong[2] = {0x800, 0x8E00}, kEdgesInView[2] = {0x400, 0x7380};
+constexpr int32_t kViewEdges[2] = {0, 0x2800};
+// The view's whole pixels, which the sprites are drawn less (0039EC). The game sets it once the ships have taken their steps
+// and been drawn (0036CC), so a ship is drawn with the frame before's
+constexpr uint32_t kViewDrawn = 0x1000CC;
+constexpr int kWholePixels = 0xFF80;
 constexpr int kViewSpeedTimes = 0x50, kViewSpeedOver = 0x130;
 constexpr uint8_t kStageDemonstration = 0x80;
 // The enemies: 0x70-byte records from 1047C8, as many as kEnemyCount says, plus one. Flags in their first byte: bit 3

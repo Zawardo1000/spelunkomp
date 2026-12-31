@@ -3,6 +3,7 @@
 // Battle Garegga: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/native68k.h"
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/touch_view.h"
 #include "bgaregga.h"
 
 #include <algorithm>
@@ -210,6 +211,8 @@ namespace {
         y = static_cast<float>(static_cast<int>(Word(board, kPlayer1 + kShipAcross)) - static_cast<int>(Word(board, kView)) + across) / 128.0f;
         return true;
     }
+    TouchView g_view;
+    int g_to = 0; // (where the ship is to be in the picture once the game has moved it: asked first)
     bool MoveShip(Board &board, float &x, float &y, bool put) {
         using namespace bgaregga;
         if (!Steered(board)) {
@@ -218,27 +221,32 @@ namespace {
         int middleAlong = 0, middleAcross = 0;
         Middle(board, middleAlong, middleAcross);
         const int along = std::clamp(static_cast<int>(std::lround(x * 128.0f)) - middleAlong, kEdgesAlong[0], kEdgesAlong[1]);
-        const int view = static_cast<int>(Word(board, kView)), across = static_cast<int>(Word(board, kPlayer1 + kShipAcross));
         const int inView = std::clamp(static_cast<int>(std::lround(y * 128.0f)) - middleAcross, kEdgesInView[0], kEdgesInView[1]);
         x = static_cast<float>(along + middleAlong) / 128.0f;
         y = static_cast<float>(inView + middleAcross) / 128.0f;
-        if (put) {
-            // (the view moved by the stick's share of the way in the picture: the game moves it speed x 0x50 / 0x130 a
-            // frame while the ship goes speed across the field, so speed less that in the picture; not with player 2 in)
+        if (!put) {
+            g_to = inView;
+        } else {
+            // (the view moved by the stick's share of the way: the game moves it speed x 0x50 / 0x130 a frame while the ship
+            // goes speed across the field; not with player 2 in, nor with the ship at the picture's side already, where that
+            // step alone takes the view on)
             const int speed = Signed(board, kPlayer1 + kAcrossSpeed);
             const int viewSpeed = speed * kViewSpeedTimes / kViewSpeedOver;
-            int newView = view;
-            if (speed > viewSpeed && viewSpeed > 0 && !(Word(board, kPlayer2) & 0x8000)) {
-                const int way = inView - (across - view);
-                newView = std::clamp(view + static_cast<int>(std::lround(static_cast<double>(way) * viewSpeed / (speed - viewSpeed))), 0, kViewMost);
-            }
+            const int viewNow = Word(board, kView), inViewNow = Word(board, kPlayer1 + kShipAcross) - viewNow;
+            const bool shared = speed > viewSpeed && viewSpeed > 0 && g_to != inViewNow && !(Word(board, kPlayer2) & 0x8000);
+            const double share = shared ? static_cast<double>(viewSpeed) / speed : 0;
+            const int view = g_view.Put(g_view.Place(viewNow, 128), inViewNow, inView, g_to, share, kViewEdges, 128);
             const auto write = [&board](uint32_t at, int word) {
                 Byte(board, at) = static_cast<uint8_t>(word >> 8);
                 Byte(board, at + 1) = static_cast<uint8_t>(word);
             };
             write(kPlayer1 + kShipAlong, along);
-            write(kPlayer1 + kShipAcross, inView + newView);
-            write(kView, newView);
+            write(kPlayer1 + kShipAcross, inView + view);
+            write(kView, view);
+            // (and the ship drawn with the view as its step leaves it)
+            const int way = (g_to > inView) - (g_to < inView);
+            const int after = shared ? g_view.word : std::clamp(view + way * viewSpeed, kViewEdges[0], kViewEdges[1]);
+            write(kViewDrawn, after & kWholePixels);
         }
         return true;
     }
@@ -336,6 +344,7 @@ const Game &ThisGame() {
             }
         };
         g.moveShip = MoveShip;
+        g.shipKept = [](Archive &ar) { ar.Pod(g_view); };
         g.shipAt = ShipAt;
         return g;
     }();

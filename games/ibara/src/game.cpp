@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // Ibara: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/touch_view.h"
 #include "ibara.h"
 
 #include <algorithm>
@@ -136,6 +137,8 @@ namespace {
         y = Fixed(board, kShipRecord + 20) - Fixed(board, kCamera) + dy;
         return true;
     }
+    TouchView g_view;
+    int32_t g_to = 0; // (where the ship is to be on the screen once the game has moved it, 16.16: asked first)
     // Touch movement 1:1 (Game::moveShip): the ship's place written where the game keeps it, its box's middle where
     // it is told, within where the game's own steering takes it; and the camera moved with it as the game's steering
     // moves it (ibara.h), so the stage is seen as far to each side as with the stick
@@ -147,30 +150,22 @@ namespace {
         }
         x = std::clamp(x, kShipUp[0] + dx, kShipUp[1] + dx);
         y = std::clamp(y, kOnScreen[0] + dy, kOnScreen[1] + dy);
-        if (put) {
-            auto write = [&board](uint32_t address, float value) {
-                const uint32_t fixed = static_cast<uint32_t>(static_cast<int32_t>(std::lround(value * 65536.0f)));
+        const auto fixed = [](float value) { return static_cast<int32_t>(std::lround(value * 65536.0f)); };
+        if (!put) {
+            g_to = fixed(y - dy);
+        } else {
+            const auto write = [&board](uint32_t address, int32_t value) {
                 for (int i = 0; i < 4; i++) {
                     board.cpu.NoteRamWrite(address + i); // (kept and put back with the rest: rewind, the practice point)
-                    board.ram[(address + i) & (SH3::kRamSize - 1)] = static_cast<uint8_t>(fixed >> (24 - i * 8));
+                    board.ram[(address + i) & (SH3::kRamSize - 1)] = static_cast<uint8_t>(static_cast<uint32_t>(value) >> (24 - i * 8));
                 }
             };
-            const float across = Fixed(board, kShipRecord + 20), camera = Fixed(board, kCamera);
-            const float to = y - dy, now = across - camera; // (on the screen)
-            float moved = camera;
-            if (to != now) {
-                // (the camera's share of the ship's step: the line to the point it heads for; none where that is
-                // not below the whole step, which only a ship off those lines could ask)
-                const float *point = to < now ? kLeftmost : kRightmost;
-                float share = point[0] != across ? (point[1] - camera) / (point[0] - across) : 1.0f;
-                if (!(share >= 0.0f && share < 0.95f)) {
-                    share = 0.0f;
-                }
-                const float step = (to - now) / (1.0f - share);
-                moved = std::clamp(camera + step * share, kLeftmost[1], kRightmost[1]);
-            }
-            write(kShipRecord + 16, x - dx);
-            write(kShipRecord + 20, to + moved);
+            const int32_t cameraNow = static_cast<int32_t>(Long(board, kCamera)), camera = g_view.Place(cameraNow, 65536);
+            const int32_t now = static_cast<int32_t>(Long(board, kShipRecord + 20)) - cameraNow, at = fixed(y - dy); // (on the screen)
+            const double share = TouchViewShare(camera, now, at, g_to, kLeftmost, kRightmost);
+            const int32_t moved = g_view.Put(camera, now, at, g_to, share, kCameraEdges, 65536);
+            write(kShipRecord + 16, fixed(x - dx));
+            write(kShipRecord + 20, at + moved);
             write(kCamera, moved);
         }
         return true;
@@ -194,6 +189,7 @@ const Game &ThisGame() {
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(ibara::kCredits, f);
         g.moveShip = MoveShip;
+        g.shipKept = [](Archive &ar) { ar.Pod(g_view); };
         g.shipAt = ShipAt;
         // (the score by stage: a real game's, its stages counted from the ship's arrival; the attract show's
         // demonstrations, which score too, leave kStagesBegun 0, and between games the title's scripts play)
