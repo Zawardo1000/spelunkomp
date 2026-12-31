@@ -12,6 +12,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   Bomb there, where the game has nothing else, as Raiden. The large word about the picture says which is on, or what is pressed
   there. Five games with one command more, such as Ibara, keep one button on show for it.
 - **Auto shot has no FOCUS in Mad Shark and Viper Phase 1** (Android): the shot held only fires less there.
+- **Daioh has Auto shot and Fingers only** (Android, Touch profile): the weapon chosen, ion shot, laser or missile, fires by itself, and
+  the top button, or a second finger beside the picture, goes to the next. Bomb is that weapon's own.
 
 ## 0.16.1-beta.1
 
