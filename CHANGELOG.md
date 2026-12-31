@@ -13,6 +13,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   picture and version. A stick and buttons are all it needs. Its menu (B) turns it for a monitor on its side, sets the picture's
   size and place for a tube that hides the edges (Picture size), and opens the full launcher. The Start up card has a switch to
   turn it off.
+- **CRT picture goes further**: the picture can be made narrower, and moved, by up to 25 steps instead of 10. A place the screen's
+  mode has no room for goes back to the last step that fits.
 - **Last screens, screenshots and save states' pictures upright** on a monitor turned on its side (CRT output on, or Screen as the
   board sends it): they were saved lying on their side. The launcher turns the ones saved before.
 - **Your own covers, several of them**: `covers/<id>-2.png` to `<id>-9.png` beside `<id>.png`; Cover in the game's pane goes through
