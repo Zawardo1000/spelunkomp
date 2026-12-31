@@ -12,6 +12,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   Auto shot saw no ship in any of the three.
 - **Sol Divide: in a game of two players Auto shot found nobody to steer** (Android). And once a game had been lost, the title's
   demonstrations were taken for one.
+- **Twin Eagle II: once a game had been lost, the title's demonstrations were taken for one** too: Auto shot saw a ship in them
+  (Android), and the score by stage counted their points.
 
 ## 0.16.1-beta.1
 
