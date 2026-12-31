@@ -399,7 +399,7 @@ void App::big_picture_pads() {
 
 // A picture for Big Picture, loaded once and again when its file changes (looked at every few seconds); its blurred
 // copy made with it where `blurred`
-const App::BigPicturePicture* App::big_picture_picture(const std::filesystem::path& path, double aspect, bool blurred) {
+const App::BigPicturePicture* App::big_picture_picture(const std::filesystem::path& path, double aspect, bool blurred, int upright) {
     if (path.empty()) {
         return nullptr;
     }
@@ -426,8 +426,7 @@ const App::BigPicturePicture* App::big_picture_picture(const std::filesystem::pa
         picture.blur = nullptr;
     }
     picture.time = time;
-    const auto name = path.u8string();
-    SDL_Surface* surface = SDL_LoadPNG(reinterpret_cast<const char*>(name.c_str()));
+    SDL_Surface* surface = load_screen(path, upright);
     if (!surface) {
         return nullptr;
     }
@@ -517,7 +516,7 @@ const App::BigPicturePicture* App::big_picture_screen(size_t which) {
         big_picture_.screens[which] = {big_picture_screen_file(which), now ? now : 1};
         found = big_picture_.screens.find(which);
     }
-    if (const BigPicturePicture* picture = big_picture_picture(found->second.first, 1.0, true)) {
+    if (const BigPicturePicture* picture = big_picture_picture(found->second.first, 1.0, true, slots_[which]->upright_turn)) {
         return picture;
     }
     return big_picture_title(which);

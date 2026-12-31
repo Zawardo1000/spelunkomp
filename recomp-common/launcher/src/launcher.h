@@ -414,6 +414,9 @@ struct CollectionGame {
     // both, the Games page and the Library's Filter & Sort have a choice of which to list: all, the official releases or
     // the homebrew. A mod or a version counts as its game does: leave it false there.
     bool homebrew = false;
+    // The turn, in degrees clockwise (90, 270), that stands the board's picture up, for a game made for a monitor on its side
+    // (a "Tate" one); 0: none. A last screen or screenshot saved as the board sends it, wider than tall, is shown turned by it.
+    int upright_turn = 0;
 };
 
 // A choice of a multi-game mode's: a row of its card on the Multi game page, kept in launcher.ini under

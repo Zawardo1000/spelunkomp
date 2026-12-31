@@ -81,6 +81,9 @@ float saved_ui_scale();
 // A title picture's pixel's width over its height (the folder's side-art.txt; 1 when it does not say)
 double title_aspect(const std::filesystem::path& picture);
 
+// A game's last screen or screenshot, stood up where it was saved on its side (CollectionGame::upright_turn), or nullptr
+SDL_Surface* load_screen(const std::filesystem::path& path, int upright);
+
 class App {
 public:
     // waiting: called again and again while the games' programs are asked for their features, on the main thread
@@ -181,7 +184,7 @@ private:
     void big_picture_move(int games_by, int versions_by);
     void big_picture_play();
     int big_picture_action(SDL_Scancode key, int button) const;
-    const BigPicturePicture* big_picture_picture(const std::filesystem::path& path, double aspect, bool blurred);
+    const BigPicturePicture* big_picture_picture(const std::filesystem::path& path, double aspect, bool blurred, int upright = 0);
     const BigPicturePicture* big_picture_title(size_t which);
     const BigPicturePicture* big_picture_screen(size_t which);
     std::filesystem::path big_picture_title_file(size_t which) const;
@@ -199,16 +202,20 @@ private:
         std::vector<uint32_t> upright, turned;
         SDL_Texture* texture = nullptr;
         int texture_w = 0, texture_h = 0;
+        int fit_w = 320, fit_h = 240;  // (the picture's size when last drawn, upright)
         int least_w = 0, least_h = 0;  // (the window's least size, as it was)
         bool menu = false;
         size_t line = 0;
         int armed = -1;  // (Restart or Shut down pressed once)
+        bool sizing = false;  // (the menu's Picture size page)
     };
     CrtState crt_;
     int crt_setting(const char* name) const;
     bool crt_output_on() const;
     bool crt_launcher_wanted() const;
     int crt_turn() const;
+    launcher::crt::Edges crt_edges() const;
+    void crt_size_action(int action);
     std::vector<BigPictureGame> crt_games() const;
     void crt_move(int by, bool round);
     void crt_play();
@@ -229,6 +236,7 @@ private:
         std::string series;              // a collection's game's series (launcher::CollectionGame::series), or ""
         std::string released, added, hardware;  // (launcher::CollectionGame's: for sorting and the hardware choice)
         std::string orientation;         // (launcher::CollectionGame's: "Tate", "Yoko" or "", for the screen choice)
+        int upright_turn = 0;            // (launcher::CollectionGame's)
         bool homebrew = false;           // (launcher::CollectionGame's; a mod's or a version's: its game's)
         std::string developer;           // who made it, "||" between several (launcher::CollectionGame::developer), or ""
         std::string mod_of;              // the id of the game it is a mod or a version of (launcher::CollectionGame::mod_of,

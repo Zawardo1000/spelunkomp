@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of recomp-common: https://github.com/tmcleroy/recomp-common
 #include "app.h"
+#include "menu_turn.h"
 
 #include <algorithm>
 #include <cctype>
@@ -266,6 +267,7 @@ struct Target {
     const launcher::Description* about = nullptr;
     std::string id, name, folder_name, exe, genre, series, released, added, hardware, orientation, developer, mod_of, file_section = "game", video_section = "video"; // (folder_name: its folder's, a collection's game's)
     bool version = false, homebrew = false;
+    int upright_turn = 0;  // (CollectionGame::upright_turn)
     std::string mod_author, mod_url;
     std::string cover_name;  // (CollectionGame::cover_name, or "")
     std::filesystem::path folder;
@@ -311,6 +313,7 @@ std::vector<Target> targets() {
             target.orientation = game.orientation ? game.orientation : "";
             target.developer = game.developer ? game.developer : catalog_developer(target.id);
             target.homebrew = game.homebrew;
+            target.upright_turn = game.upright_turn;
             target.mod_of = game.mod_of ? game.mod_of : "";
             if (target.mod_of.empty() && game.version_of && *game.version_of) {
                 target.mod_of = game.version_of;  // (a version is kept with its game as a mod is)
@@ -971,6 +974,7 @@ App::App(SDL_Window* window, const std::function<void()>& waiting)
         slot->orientation = target.orientation;
         slot->developer = target.developer;
         slot->homebrew = target.homebrew;
+        slot->upright_turn = target.upright_turn;
         slot->mod_of = target.mod_of;
         slot->version = target.version;
         slot->mod_author = target.mod_author;
@@ -10085,6 +10089,32 @@ double title_aspect(const std::filesystem::path& picture) {
     return 1;
 }
 
+// A game's last screen or screenshot, read from its file: one saved as the board sends it for a monitor on its side (wider than
+// tall) stood up by `upright` (CollectionGame::upright_turn; 0: as it is)
+SDL_Surface* load_screen(const std::filesystem::path& path, int upright) {
+    const auto name = path.u8string();  // (UTF-8, as SDL takes paths)
+    SDL_Surface* surface = SDL_LoadPNG(reinterpret_cast<const char*>(name.c_str()));
+    if (!surface || upright % 180 == 0 || surface->w <= surface->h) {
+        return surface;
+    }
+    SDL_Surface* flat = SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA32);
+    SDL_Surface* stood = flat ? SDL_CreateSurface(flat->h, flat->w, SDL_PIXELFORMAT_RGBA32) : nullptr;
+    if (stood) {
+        const bool right = recomp::turn::Normal(upright) == 90;
+        for (int y = 0; y < flat->h; y++) {
+            const Uint32* from = reinterpret_cast<const Uint32*>(static_cast<const Uint8*>(flat->pixels) + static_cast<size_t>(y) * static_cast<size_t>(flat->pitch));
+            for (int x = 0; x < flat->w; x++) {
+                const int row = right ? x : flat->w - 1 - x, column = right ? flat->h - 1 - y : y;
+                reinterpret_cast<Uint32*>(static_cast<Uint8*>(stood->pixels) + static_cast<size_t>(row) * static_cast<size_t>(stood->pitch))[column] = from[x];
+            }
+        }
+        SDL_DestroySurface(surface);
+        surface = stood;
+    }
+    SDL_DestroySurface(flat);
+    return surface;
+}
+
 // A game's picture for its tile: picture.png in its saves folder (or its folder) (the game leaves its last screen there), else its newest
 // screenshot; none: the tile draws its name. Looked for again every few seconds, and loaded again when it changed.
 SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
@@ -10175,8 +10205,7 @@ SDL_Texture* App::tile_picture(size_t which, int& w, int& h) {
             picture.whole = whole;
             picture.wide = false;
             if (!best.empty()) {
-                const auto name = best.u8string();  // (UTF-8, as SDL takes paths)
-                if (SDL_Surface* surface = SDL_LoadPNG(reinterpret_cast<const char*>(name.c_str()))) {
+                if (SDL_Surface* surface = load_screen(best, title || cover ? 0 : one.upright_turn)) {
                     picture.texture = SDL_CreateTextureFromSurface(SDL_GetRenderer(window_), surface);
                     picture.w = std::max(1, static_cast<int>(std::lround(surface->w * aspect)));
                     picture.h = surface->h;

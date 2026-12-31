@@ -9,18 +9,20 @@
 //   Up and down     a game; held, they go on. LB and RB, Page Up and Page Down: a page of them
 //   Left and right  its version
 //   A, Start, Enter play it
-//   B, Back, Esc    the menu: which way up the screen stands, the launcher's other pages, Quit
+//   B, Back, Esc    the menu: which way up the screen stands, the picture's size and place, the launcher's other pages, Quit
 //
 // A port of one game has its picture alone, and the same buttons.
 //
 // launcher.ini: [crt] launcher=0 opens on the usual pages though CRT output is on; [crt] turn=90, 180, 270: the picture's top
-// to the right, down or left, for a monitor on its side.
+// to the right, down or left, for a monitor on its side; [crt] edges=TOP RIGHT BOTTOM LEFT: the steps each of the monitor's
+// edges is in from the usual (Picture size, set on the CRT).
 #include "app.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <sstream>
 
 #include "arcade_sdl.h"
 #include "covers.h"
@@ -35,7 +37,10 @@ namespace {
 
 constexpr Uint64 kPictureAfter = 130;  // ms a game is shown before its picture is read (none while the list goes by)
 
-enum class Line { Turn, Full, Restart, Shutdown, Quit, Back };
+enum class Line { Turn, Size, Full, Restart, Shutdown, Quit, Back };
+
+// The Picture size page's lines
+enum { kWidth, kHeight, kAcross, kDown, kSizeReset, kSizeBack, kSizeLines };
 
 }  // namespace
 
@@ -108,6 +113,58 @@ int App::crt_turn() const {
     return recomp::turn::Normal(std::atoi(prefs_.get("crt", "turn").c_str()));
 }
 
+// (the monitor's; one written by hand past the limits is as none)
+launcher::crt::Edges App::crt_edges() const {
+    launcher::crt::Edges edges;
+    std::istringstream in(prefs_.get("crt", "edges"));
+    if (!(in >> edges.top >> edges.right >> edges.bottom >> edges.left)) {
+        return {};
+    }
+    for (const int step : {edges.top, edges.right, edges.bottom, edges.left}) {
+        if (step < -10 || step > launcher::crt::kMostEdge - 10) {
+            return {};
+        }
+    }
+    return edges;
+}
+
+// Picture size: left and right change the line's number, a step for each press or while held
+void App::crt_size_action(int action) {
+    using namespace launcher::crt;
+    const auto keep = [&](const Edges& edges) {
+        prefs_.set("crt", "edges", edges == Edges{} ? "" : std::to_string(edges.top) + " " + std::to_string(edges.right) + " " +
+                                                               std::to_string(edges.bottom) + " " + std::to_string(edges.left));
+        prefs_.save();
+    };
+    const auto back = [&] {
+        crt_.sizing = false;
+        crt_.line = static_cast<size_t>(Line::Size);
+    };
+    switch (action) {
+        case kBigUp: crt_.line = (crt_.line + kSizeLines - 1) % kSizeLines; break;
+        case kBigDown: crt_.line = (crt_.line + 1) % kSizeLines; break;
+        case kBigLeft:
+        case kBigRight: {
+            const int by = action == kBigLeft ? -1 : 1;
+            const auto on = [&](size_t line) { return crt_.line == line ? by : 0; };
+            Edges edges = turned_edges(crt_edges(), crt_turn());
+            if (change_edges(edges, crt_.fit_w, crt_.fit_h, on(kWidth), on(kHeight), on(kAcross), on(kDown))) {
+                keep(turned_edges(edges, -crt_turn()));
+            }
+            break;
+        }
+        case kBigPlay:
+            if (crt_.line == kSizeReset) {
+                keep({});
+            } else if (crt_.line == kSizeBack) {
+                back();
+            }
+            break;
+        case kBigVersion: back(); break;
+        default: break;
+    }
+}
+
 std::vector<App::BigPictureGame> App::crt_games() const {
     std::vector<BigPictureGame> games = big_picture_games();
     // (a list of names is looked through by its letters, whatever order the Library is in)
@@ -147,7 +204,7 @@ void App::crt_play() {
 
 // The menu's lines, as they are now, and what each is
 static std::vector<Line> crt_lines(bool power) {
-    std::vector<Line> lines = {Line::Turn, Line::Full};
+    std::vector<Line> lines = {Line::Turn, Line::Size, Line::Full};
     if (power) {
         lines.insert(lines.end(), {Line::Restart, Line::Shutdown});
     }
@@ -156,6 +213,10 @@ static std::vector<Line> crt_lines(bool power) {
 }
 
 void App::crt_menu_action(int action) {
+    if (crt_.sizing) {
+        crt_size_action(action);
+        return;
+    }
     const std::vector<Line> lines = crt_lines(prefs_.get("launcher", "power_menu") == "1");
     const size_t count = lines.size();
     crt_.line = std::min(crt_.line, count - 1);
@@ -181,6 +242,10 @@ void App::crt_menu_action(int action) {
     }
     switch (line) {
         case Line::Turn: turn(90); break;
+        case Line::Size:
+            crt_.sizing = true;
+            crt_.line = 0;
+            break;
         case Line::Full: close_big_picture(); break;
         case Line::Restart:
         case Line::Shutdown:
@@ -221,6 +286,7 @@ void App::crt_action(int action) {
         case kBigPlay: crt_play(); break;
         case kBigVersion:
             crt_.menu = true;
+            crt_.sizing = false;
             crt_.line = 0;
             crt_.armed = -1;
             break;
@@ -293,7 +359,8 @@ const launcher::crt::Picture* App::crt_picture(size_t which) {
         crt_.picture_looked = now;
         double aspect = 1;
         std::filesystem::path file = big_picture_screen_file(which);
-        if (file.empty()) {
+        const bool screen = !file.empty();
+        if (!screen) {
             file = big_picture_title_file(which);
             aspect = file.empty() ? 1 : title_aspect(file);
         }
@@ -306,8 +373,7 @@ const launcher::crt::Picture* App::crt_picture(size_t which) {
             crt_.picture_file = file;
             crt_.picture_time = time;
             crt_.picture = {};
-            const auto name = file.u8string();
-            SDL_Surface* read = file.empty() ? nullptr : SDL_LoadPNG(reinterpret_cast<const char*>(name.c_str()));
+            SDL_Surface* read = file.empty() ? nullptr : load_screen(file, screen ? slots_[which]->upright_turn : 0);
             SDL_Surface* surface = read ? SDL_ConvertSurface(read, SDL_PIXELFORMAT_RGBA32) : nullptr;
             SDL_DestroySurface(read);
             if (surface) {
@@ -371,13 +437,23 @@ void App::crt_frame() {
         }
         model.picture = crt_picture(which);
     }
-    if (crt_.menu) {
+    model.edges = launcher::crt::turned_edges(crt_edges(), crt_turn());
+    if (crt_.menu && crt_.sizing) {
+        const launcher::crt::Edges& e = model.edges;
+        const auto number = [](int steps) { return (steps > 0 ? "+" : "") + std::to_string(steps); };
+        model.lines = {{Tr("Width"), number(-(e.left + e.right) / 2)},     {Tr("Height"), number(-(e.top + e.bottom) / 2)},
+                       {Tr("Left / right"), number((e.left - e.right) / 2)}, {Tr("Up / down"), number((e.top - e.bottom) / 2)},
+                       {Tr("Reset"), ""},                                   {Tr("Back"), ""}};
+        model.menu_open = model.sizing = true;
+        model.line = crt_.line;
+    } else if (crt_.menu) {
         const std::vector<Line> lines = crt_lines(prefs_.get("launcher", "power_menu") == "1");
         crt_.line = std::min(crt_.line, lines.size() - 1);
         for (size_t i = 0; i < lines.size(); i++) {
             const bool armed = crt_.armed == static_cast<int>(i);
             switch (lines[i]) {
                 case Line::Turn: model.lines.push_back({Tr("Screen"), Tr(recomp::turn::Choices()[static_cast<size_t>(crt_turn() / 90 + 1)])}); break;
+                case Line::Size: model.lines.push_back({Tr("Picture size"), ""}); break;
                 case Line::Full: model.lines.push_back({Tr("Full launcher"), ""}); break;
                 case Line::Restart: model.lines.push_back({Tr(armed ? "Press again: restart" : "Restart"), "", true}); break;
                 case Line::Shutdown: model.lines.push_back({Tr(armed ? "Press again: shut down" : "Shut down"), "", true}); break;
@@ -394,6 +470,8 @@ void App::crt_frame() {
     const float sx = std::max(density.x, 0.01f), sy = std::max(density.y, 0.01f);
     const launcher::crt::Fit fit = launcher::crt::fit_screen(static_cast<int>(std::lround(viewport->Size.x * sx)),
                                                              static_cast<int>(std::lround(viewport->Size.y * sy)), crt_turn());
+    crt_.fit_w = fit.w;
+    crt_.fit_h = fit.h;
     const size_t size = static_cast<size_t>(fit.w) * static_cast<size_t>(fit.h);
     crt_.upright.resize(size);
     crt_.turned.resize(size);

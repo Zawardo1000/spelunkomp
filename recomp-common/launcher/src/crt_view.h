@@ -24,6 +24,18 @@ struct Fit {
 };
 Fit fit_screen(int width, int height, int turn);
 
+// How far the picture stays from each edge of the screen, in its own pixels: what a tube hides differs from one to the next.
+// Kept as steps from the usual ones (usual_edges), by the monitor's own edges, so that they stay put when the picture is turned.
+struct Edges {
+    int top = 0, right = 0, bottom = 0, left = 0;
+    bool operator==(const Edges& o) const { return top == o.top && right == o.right && bottom == o.bottom && left == o.left; }
+};
+Edges usual_edges(int w, int h);                // (of an upright picture of that size)
+Edges turned_edges(const Edges& edges, int turn); // the monitor's edges as the player of a picture turned `turn` has them (-turn: back)
+// The picture made wider or higher, or moved, by a step each (its `edges` upright); false, and nothing changed, at the limits
+constexpr int kMostEdge = 48;
+bool change_edges(Edges& edges, int w, int h, int wider, int higher, int across, int down);
+
 struct Picture {
     std::vector<uint32_t> pixels; // as SDL_PIXELFORMAT_RGBA32
     int w = 0, h = 0;
@@ -50,6 +62,8 @@ struct Model {
     std::vector<MenuLine> lines;    // the menu over it, while it is open
     size_t line = 0;
     bool menu_open = false;
+    Edges edges;                    // steps from the usual ones, upright
+    bool sizing = false;            // the edges being set: a line round the picture
 };
 
 class View {

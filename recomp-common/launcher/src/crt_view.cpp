@@ -72,6 +72,29 @@ Fit fit_screen(int width, int height, int turn) {
     return fit;
 }
 
+Edges usual_edges(int w, int h) {
+    // (more at the monitor's own left and right, which are the top and bottom of one on its side)
+    return h > w ? Edges{14, 10, 14, 10} : Edges{10, 14, 10, 14};
+}
+
+Edges turned_edges(const Edges& edges, int turn) {
+    // (turned to the right, the picture's top is at the monitor's right edge)
+    const int from[4] = {edges.top, edges.right, edges.bottom, edges.left};
+    const int by = ((turn % 360) + 360) % 360 / 90;
+    return {from[by % 4], from[(1 + by) % 4], from[(2 + by) % 4], from[(3 + by) % 4]};
+}
+
+bool change_edges(Edges& edges, int w, int h, int wider, int higher, int across, int down) {
+    const Edges usual = usual_edges(w, h);
+    const Edges to{edges.top - higher + down, edges.right - wider - across, edges.bottom - higher - down, edges.left - wider + across};
+    const auto good = [](int step, int from) { return from + step >= 0 && from + step <= kMostEdge; };
+    if (!good(to.top, usual.top) || !good(to.right, usual.right) || !good(to.bottom, usual.bottom) || !good(to.left, usual.left)) {
+        return false;
+    }
+    edges = to;
+    return true;
+}
+
 // The letters: each drawn once, its dots a pixel each. A Hangul syllable is the dot font's
 struct View::Letters {
     struct Glyph {
@@ -222,10 +245,11 @@ void View::draw(const Model& model, double seconds, uint32_t* pixels, int w, int
     const auto box = [&](int x, int y, int bw, int bh, Color color) {
         canvas.Fill(static_cast<float>(x), static_cast<float>(y), static_cast<float>(bw), static_cast<float>(bh), color);
     };
-    // (the edges a CRT hides: more at the monitor's own left and right, which are the top and bottom of one on its side)
+    // (the edges a CRT hides)
     const bool tall = h > w;
-    const int mx = tall ? 10 : 14, my = tall ? 14 : 10;
-    const int left = mx, right = w - mx, top = my, bottom = h - my;
+    const Edges usual = usual_edges(w, h);
+    const int left = usual.left + model.edges.left, right = w - usual.right - model.edges.right;
+    const int top = usual.top + model.edges.top, bottom = h - usual.bottom - model.edges.bottom;
     box(left, top, right - left, bottom - top, look.panel);
 
     const size_t count = model.names.size();
@@ -377,7 +401,7 @@ void View::draw(const Model& model, double seconds, uint32_t* pixels, int w, int
         const std::vector<std::string> lines = letters.wrap(Capitals(model.empty), in_right - in_left - 8, static_cast<size_t>(std::max(1, (y1 - y0) / kRow)));
         int y = y0 + (y1 - y0 - static_cast<int>(lines.size()) * kRow) / 2;
         for (const std::string& line : lines) {
-            letters.draw(canvas, (w - letters.width(line)) / 2, y, line, look.textColor);
+            letters.draw(canvas, (left + right - letters.width(line)) / 2, y, line, look.textColor);
             y += kRow;
         }
     } else if (model.single) {
@@ -413,12 +437,19 @@ void View::draw(const Model& model, double seconds, uint32_t* pixels, int w, int
     }
 
     if (model.menu_open && !model.lines.empty()) {
-        Color shade = look.shade;
-        shade.a = 150;
-        box(0, 0, w, h, shade);
+        if (model.sizing) {
+            box(left, top, right - left, 1, look.strong);
+            box(left, bottom - 1, right - left, 1, look.strong);
+            box(left, top, 1, bottom - top, look.strong);
+            box(right - 1, top, 1, bottom - top, look.strong);
+        } else {
+            Color shade = look.shade;
+            shade.a = 150;
+            box(0, 0, w, h, shade);
+        }
         const int room = std::min(right - left - 12, 230);
         const int high = static_cast<int>(model.lines.size()) * kRow + 12;
-        const int x = (w - room) / 2, y = (h - high) / 2;
+        const int x = (left + right - room) / 2, y = (top + bottom - high) / 2;
         box(x - 1, y - 1, room + 2, high + 2, look.line);
         box(x, y, room, high, look.panel);
         for (size_t i = 0; i < model.lines.size(); i++) {
