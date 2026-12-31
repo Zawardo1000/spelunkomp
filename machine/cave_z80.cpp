@@ -4,6 +4,7 @@
 // chips are ymfm's (BSD-3-Clause, Aaron Giles).
 #include "cave_z80.h"
 
+#include "inputs.h"
 #include "toaplan_v25.h"
 #include "../runtime/native_z80.h"
 #include "../runtime/state.h"
@@ -203,15 +204,16 @@ void CaveZ80::Reset(Kind kind, uint64_t cpuCycles) {
         m->ymScale = scale;
         m->ymCycles = 64 * scale;
     }
+    // (an OKI makes a sample every 132 of its clocks with its pin 7 high, every 165 with it low)
     // (the OKI: 1.056 MHz or 2.112 MHz to the Z80's 4 or 8, 2 MHz to 4, and Sorcer Striker's 1 MHz: 528 cycles)
     // Batrider's 3.2 MHz: 220 of its Z80's cycles, and 275 for its second, whose pin 7 is low: 165 clocks to a sample)
     m->okiStep = (kind == Kind::Hotdogst || kind == Kind::Garegga ? kOkiCyclesHotdogst
                   : kind == Kind::Mahoudai                       ? 528
                   : kind == Kind::Batrider                       ? 220
-                  : kind == Kind::Fixeight                       ? 2640                        // (FixEight's OKI at 1 MHz, pin 7 high: 165 * 16)
-                  : kind == Kind::Dogyuun                        ? 1980                        // (Dogyuun's OKI at 25/24 MHz, pin 7 high: 165 * 12)
-                  : IsV25(kind)                                  ? 132 * V25Hz(kind) / 4000000 // (its OKI at 4 MHz, pin 7 low)
-                  : IsDirect(kind)                               ? 528                         // (Truxton II's OKI at 4 MHz, pin 7 low, at 16 MHz 68000)
+                  : kind == Kind::Fixeight                       ? 132 * 16                    // (FixEight's OKI at 1 MHz, pin 7 high)
+                  : kind == Kind::Dogyuun                        ? 132 * 12                    // (Dogyuun's OKI at 25/24 MHz, pin 7 high)
+                  : IsV25(kind)                                  ? 165 * V25Hz(kind) / 4000000 // (Batsugun's OKI at 4 MHz, pin 7 low)
+                  : IsDirect(kind)                               ? 165 * 4                     // (Truxton II's OKI at 4 MHz, pin 7 low, at 16 MHz 68000)
                                                                  : kOkiCycles) *
                  m->fine;
     m->oki2Step = kind == Kind::Batrider ? 275 * m->fine : m->okiStep;
@@ -935,7 +937,8 @@ uint8_t CaveZ80::V25Side::ReadPort(int which) {
     if (bank < 0 || !side.dips) {
         return 0xFF;
     }
-    return static_cast<uint8_t>(~side.dips[bank]);
+    // (the test switch is SW1's third)
+    return static_cast<uint8_t>(~(side.dips[bank] | (bank == 0 && side.system && (*side.system & kSysTest) ? 4 : 0)));
 }
 
 void CaveZ80::V25Side::WritePort(int which, uint8_t value) {

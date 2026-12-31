@@ -44,7 +44,6 @@ uint16_t Toaplan2::BatsugunRead16(uint32_t address) {
         case 0x18: {
             uint16_t held = 0;
             held |= (system & kSysService) ? 0x01 : 0;
-            held |= (system & kSysTest) ? 0x04 : 0;
             held |= (system & kSysCoin1) ? 0x08 : 0;
             held |= (system & kSysCoin2) ? 0x10 : 0;
             held |= (system & kSysStart1) ? 0x20 : 0;
