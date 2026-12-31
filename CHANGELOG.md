@@ -5,6 +5,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+- **Ketsui Arrange** (`ketarr`), trap15's arrangement of Ketsui, version 1.7: the options' formation on a fourth button, a
+  rank you can raise, new scoring and extends, one loop, one player. MAME's `ketarr` set, or made from your Ketsui set with
+  its patcher; in the Library it is in Ketsui's tile (its Version list). Training mode, hit boxes, side art and the board's
+  settings as Ketsui's.
 - **CRT launcher**: with CRT output on, the launcher opens on the CRT as a simple 240p list of the games, with the chosen one's
   picture and version. A stick and buttons are all it needs. Its menu (B) turns it for a monitor on its side, and opens the full
   launcher. The Start up card has a switch to turn it off.
