@@ -10,8 +10,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
   its patcher; in the Library it is in Ketsui's tile (its Version list). Training mode, hit boxes, side art and the board's
   settings as Ketsui's.
 - **CRT launcher**: with CRT output on, the launcher opens on the CRT as a simple 240p list of the games, with the chosen one's
-  picture and version. A stick and buttons are all it needs. Its menu (B) turns it for a monitor on its side, and opens the full
-  launcher. The Start up card has a switch to turn it off.
+  picture and version. A stick and buttons are all it needs. Its menu (B) turns it for a monitor on its side, sets the picture's
+  size and place for a tube that hides the edges (Picture size), and opens the full launcher. The Start up card has a switch to
+  turn it off.
+- **Last screens, screenshots and save states' pictures upright** on a monitor turned on its side (CRT output on, or Screen as the
+  board sends it): they were saved lying on their side. The launcher turns the ones saved before.
 - **Your own covers, several of them**: `covers/<id>-2.png` to `<id>-9.png` beside `<id>.png`; Cover in the game's pane goes through
   them.
 - **Cathode shader** (Shader): Jeffrey Wilbur's slot-mask TV from [nativeshvc](https://github.com/jeff-strutb/nativeshvc). Scanlines
