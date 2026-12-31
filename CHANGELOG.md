@@ -30,6 +30,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Daioh: 1:1 touch turned into a stick part way through a stage** (Android, issue #480), until a later weapon item was dropped:
   the port took a game for over at each third kind of item. The stage and score it reads were lost with it.
 - **Daioh: a little of the finger's way lost as the game slows down**, under Touch movement 1:1 (Android).
+- **The ship trembled as it went across** under Touch movement 1:1 (Android) in Armed Police Batrider, Battle Bakraid, Battle Garegga,
+  Ibara, Ibara Kuro, both Pink Sweets, Muchi Muchi Pork! and Hotdog Storm, by a pixel or two. In Battle Garegga the view now goes all the
+  way to the field's left, too.
 - **Deathsmiles and Black Label: the ship ran off by itself once the boss was beaten** under a finger (Android), for the ten
   seconds in which its items are picked up; in Espgaluda II for the first second of each later stage. In a game of two players
   Auto shot saw no ship in any of the three.

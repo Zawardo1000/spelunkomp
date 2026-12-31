@@ -91,9 +91,7 @@ constexpr uint32_t kShift = 0x3087B2;
 // one of eight, or 0x40 for none) at the object's +0x20 and its speed at +0x22, which 00A7CA moves it by: the direction's
 // pair from the table at 00A834 times the speed, over 32 (rounded down), added to +6 and +4. The pair for the eight
 // directions (0, 8, ... 0x38): 128 straight, 91 each way on a diagonal
-constexpr uint32_t kShipDirection = 0x20, kShipSpeed = 0x22;
-constexpr int kDirectionNone = 0x40;
-constexpr int kAcrossTimes[8] = {0, 91, 128, 91, 0, -91, -128, -91}, kAlongTimes[8] = {128, 91, 0, -91, -128, -91, 0, 91};
+constexpr uint32_t kShipSpeed = 0x22;
 constexpr int kStraight = 128, kDiagonal = 91;
 // Then (00E7D8) it is kept within edges: +4 within these, and +6 within two words that the picture's shift sets each
 // frame (00DACE: the shift x 64, plus 0x2280 and 0x5980), so that in the picture the ship stays within the same edges
