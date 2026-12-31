@@ -82,7 +82,7 @@ namespace {
     }
     // (and not the attract show's demonstration)
     bool Scoring(const Board &board) {
-        return Playing(board) && !Long(board, mushisam::kSelfFlown);
+        return Playing(board) && (Long(board, mushisam::kPlayersIn) & 1);
     }
     // Touch movement 1:1 (Game::moveShip): the ship's place written where the game keeps it (kShipAt), as the hit
     // boxes read it back (the board's across is the game's up, its down the game's across); while the player has the
@@ -108,6 +108,13 @@ namespace {
             write(kShipAt + 4, up);
         }
         return true;
+    }
+    // Player 1's ship's place (Game::shipAt): where the game keeps it, the middle of its box. The boxes themselves are read at
+    // the game's hit test, which it does not run for the two seconds a boss goes up in, the ship flown as ever
+    bool ShipAt(const Board &board, float &x, float &y) {
+        x = Fixed(board, mushisam::kShipAt + 4);
+        y = Fixed(board, mushisam::kShipAt);
+        return Playing(board);
     }
     std::string Number(uint32_t n) {
         std::string digits = std::to_string(n), out;
@@ -157,6 +164,7 @@ const Game &ThisGame() {
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(mushisam::kCredits, f);
         g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
         // (the gadgets, port/gadgets.h: the rank and what it is made of, the counter of Maniac and Ultra, the items
         // taken, the next extra ship; and the score and stage, for the score by stage)
         using Kind = Gadget::Kind;

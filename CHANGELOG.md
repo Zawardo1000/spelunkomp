@@ -21,6 +21,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   them.
 - **Cathode shader** (Shader): Jeffrey Wilbur's slot-mask TV from [nativeshvc](https://github.com/jeff-strutb/nativeshvc). Scanlines
   widen as they brighten, colors keep their brightness, and dithered shadows turn see-through.
+- **Mushihimesama's ship ran off by itself for a second or two** under a finger (Android, Auto shot), as the music faded before
+  a boss and at a stage's end, and as a boss went up; in Matsuri as a boss went up, and all along in a game of two players.
 - **The ship ran off by itself as a bomb went off** under a finger (Android), in Armed Police Batrider, Battle Bakraid, Battle
   Garegga and DoDonPachi II, up to a hundred pixels with the finger still.
 - **Daioh: 1:1 touch turned into a stick part way through a stage** (Android, issue #480), until a later weapon item was dropped:
