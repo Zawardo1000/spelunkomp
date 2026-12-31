@@ -33,6 +33,7 @@ constexpr fighters::Places kPlaces{
     .score = kScoreOffset,
     .stick = kStickOffset,
     .stunned = 0,
+    .charge = kChargeOffset,
     .bossMusic = [](uint8_t music) { return music == kBossMusic1 || music == kBossMusic2; },
 };
 

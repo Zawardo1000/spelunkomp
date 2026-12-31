@@ -13,7 +13,7 @@ before a game starts, and what is set once: the renderer, the CRT output and scr
 | --- | --- |
 | CV1000 (SH-3) | Mushihimesama (and its 2011 Cave Matsuri Ver 1.5), Ibara, Ibara Kuro Black Label, Espgaluda II, Pink Sweets (and its Suicide Club hack), Mushihimesama Futari (Ver 1.0, Ver 1.5, Black Label and its 2009 Another Ver), Muchi Muchi Pork!, Deathsmiles and MegaBlack Label, DoDonPachi Dai-Fukkatsu (Ver 1.0, Ver 1.5 and Black Label), Akai Katana, DoDonPachi SaiDaiOuJou |
 | Cave's 68000 board | DonPachi (Japan Ver 1.01 and US Ver 1.12), DoDonPachi, Dangun Feveron, ESP Ra.De., Guwange, Mazinger Z, Air Gallet |
-| IGS PGM | DoDonPachi Dai-Ou-Jou and Black Label, Ketsui (and its 2007 IKD Special), Espgaluda, DoDonPachi II: Bee Storm |
+| IGS PGM | DoDonPachi Dai-Ou-Jou and Black Label, Ketsui (and its 2007 IKD Special and trap15's Arrange), Espgaluda, DoDonPachi II: Bee Storm |
 
 Each needs its own arcade ROM set, one version of it: the launcher's page for the game names the set.
 
@@ -180,6 +180,7 @@ declarations: docs/TOOLKIT.md.
 | Ibara (`ibara`) | Difficulty 1, Difficulty 2, Extend, Player counts, Continue play, Demo sound |
 | Ibara Kuro Black Label (`ibarablk`) | Difficulty, Extend, Player counts, Continue play, Demo sound |
 | Ketsui (`ket`) | Difficulty, Extend, Ship stock, Rapid fire (shot C), Continue, Demo sound, Rank display |
+| Ketsui Arrange (`ketarr`) | Difficulty, Extend, Ship stock, Rapid fire (shot C), Continue, Demo sound, Rank display |
 | Ketsui IKD 2007 Special (`ketikd`) | Difficulty, Extend, Ship stock, Rapid fire (shot C), Continue, Demo sound, Rank display |
 | Mushihimesama Matsuri Ver 1.5 (`matsuri15`) | Difficulty, Ship stock, Rapid fire (shot C), Continue, Demo sound, Rank display |
 | Mazinger Z (`mazinger`) | Difficulty, Life gauge, Demonstration sound |
@@ -204,7 +205,7 @@ A game's ranking is kept from one launch to the next, in the game's saves folder
   see below.)
 - **Where the game forgets it** (Cave's 68000 boards: DonPachi, DoDonPachi, Dangun Feveron, ESP Ra.De., Guwange, Air
   Gallet, Mazinger Z, whose EEPROM has only the settings; Battle Garegga, whose four rankings are in work RAM; and Cave's PGM games, Dai-Ou-Jou, its Black Label and Blue
-  Label, Ketsui and its IKD 2007 Special and Espgaluda, which make their ranking anew at every power on; and Raiden, Raiden II
+  Label, Ketsui, its IKD 2007 Special and its Arrange, and Espgaluda, which make their ranking anew at every power on; and Raiden, Raiden II
   and Raiden DX, whose boards keep nothing): the port keeps the table
   (`scores.bin`) and puts it back once the game has made its own. Loading a save state leaves this table as it is.
   Delete `scores.bin` for the board's own table again. Not in an online match: both sides have the game's own table,

@@ -605,6 +605,19 @@
 		<rom name="cave_m04701b032.u17" size="4194304" crc="b46e22d1" sha1="670853dc485942fb96380568494bdf3235f446ee"/>
 		<rom name="ket_defaults.nv" size="131072" crc="3ca892d8" sha1="67430df5217e453ae8140c5653deeadfad8fa684"/>
 	</game>
+	<game name="ketarr" cloneof="ket" romof="ket">
+		<description>Ketsui: Kizuna Jigoku Tachi (2014/07/16 ARRANGE 1.7 VER) (hack)</description>
+		<year>2014</year>
+		<manufacturer>hack (trap15)</manufacturer>
+		<rom name="ketarr17_v100.u38" size="2097152" crc="2cb80b89" sha1="e1aa072b8344890486e11795e02703aa2d234bb1"/>
+		<rom name="pgm_t01s.rom" merge="pgm_t01s.rom" size="2097152" crc="1a7123a0" sha1="cc567f577bfbf45427b54d6695b11b74f2578af3"/>
+		<rom name="cave_t04701w064.u19" merge="cave_t04701w064.u19" size="8388608" crc="2665b041" sha1="fb1107778b66f2af0de77ac82e1ee2902f53a959"/>
+		<rom name="cave_a04701w064.u7" merge="cave_a04701w064.u7" size="8388608" crc="5ef1b94b" sha1="f10dfa46e0a4d297c3a856aea5b49d648f98935c"/>
+		<rom name="cave_a04702w064.u8" merge="cave_a04702w064.u8" size="8388608" crc="26d6da7f" sha1="f20e07a7994f41b5ed917f8b0119dc5542f3541c"/>
+		<rom name="cave_b04701w064.u1" merge="cave_b04701w064.u1" size="8388608" crc="1bec008d" sha1="07d117dc2eebb35727fb18a7c563acbaf25a8d36"/>
+		<rom name="cave_m04701b032.u17" merge="cave_m04701b032.u17" size="4194304" crc="b46e22d1" sha1="670853dc485942fb96380568494bdf3235f446ee"/>
+		<rom name="ket_defaults.nv" merge="ket_defaults.nv" size="131072" crc="3ca892d8" sha1="67430df5217e453ae8140c5653deeadfad8fa684"/>
+	</game>
 	<game name="ketikd" cloneof="ket" romof="ket">
 		<description>Ketsui: Kizuna Jigoku Tachi (IKD 2007 Special - 2007 Cave Matsuri Version)</description>
 		<year>2007</year>
