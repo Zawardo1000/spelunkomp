@@ -293,6 +293,7 @@ const launcher::Collection &launcher::describe_collection() {
             // (the Screen filter: Tate, the monitor stood on its side, or Yoko, as game.cfg's rotate says)
             const std::string rotate = spelunk::GameConfigValueIn(game.config, "rotate");
             one.orientation = rotate == "90" || rotate == "270" ? "Tate" : "Yoko";
+            one.upright_turn = rotate.empty() ? 0 : std::atoi(rotate.c_str());
             // (the Library's grouping: the series it is of (a pill), the game it is another version or a mod of (folded
             // into that game's tile), a mod's maker and the page its patch is had from)
             const auto value = [&](const char *key) -> const char * {

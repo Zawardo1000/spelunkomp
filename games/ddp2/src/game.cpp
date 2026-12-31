@@ -171,11 +171,11 @@ namespace {
         board.ram[(address + 1) & mask] = static_cast<uint8_t>(value);
     }
     // Player 1's ship steered by the stick: in a game (not the attract show's demonstration), player 1 alone in, the
-    // ship flown (not flown down by itself), the view not panning by itself
+    // ship flown (not flown down by itself)
     bool Steered(const Board &board) {
         using namespace ddp2;
         return board.ram[kInGame & (board.ram.size() - 1)] == 1 && Word(board, kMode) != kModeDemo && Word(board, kPlayersIn) == 1 &&
-               Word(board, kShip1 + kShipState) == 4 && Word(board, kShip1 + kShipFlownDown) != 2 && Word(board, kViewPan) == 0;
+               Word(board, kShip1 + kShipState) == 4 && Word(board, kShip1 + kShipFlownDown) != 2;
     }
     bool ShipAt(const Board &board, float &x, float &y) {
         using namespace ddp2;
