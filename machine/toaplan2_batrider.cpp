@@ -85,14 +85,13 @@ uint16_t Toaplan2::BatriderRead16(uint32_t address) {
         case 0x02: {
             uint16_t held = 0;
             held |= (system & kSysService) ? 0x01 : 0;
-            held |= (system & kSysTest) ? 0x04 : 0;
             held |= (system & kSysCoin1) ? 0x08 : 0;
             held |= (system & kSysCoin2) ? 0x10 : 0;
             held |= (system & kSysStart1) ? 0x20 : 0;
             held |= (system & kSysStart2) ? 0x40 : 0;
             return static_cast<uint16_t>(held | ((dips[2] & 0xFF) << 8));
         }
-        case 0x04: return static_cast<uint16_t>((dips[0] & 0xFF) | ((dips[1] & 0xFF) << 8));
+        case 0x04: return static_cast<uint16_t>(((dips[0] | ((system & kSysTest) ? testDip : 0)) & 0xFF) | ((dips[1] & 0xFF) << 8));
         case 0x06: return LineCounter(cpu.ReadTime());
         case 0x08: return SoundAnswer(0);
         case 0x0A: return SoundAnswer(1);
