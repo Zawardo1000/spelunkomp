@@ -96,6 +96,9 @@ public:
     uint32_t inputs[2] = {0, 0};
     uint32_t system = 0;
     uint32_t systemHeld = 0;
+    // The test switch (kSysTest) is one of SW1's, which the games look at only as they start: its first on Garegga's,
+    // Batrider's and Bakraid's boards, its third on the others. 0: FixEight's is a button
+    uint16_t testDip = 0x04;
     uint32_t featureWords[4] = {};
     // Called when the game reads player 1's port (the port's frontend polls the host's devices then)
     void (*onInputRead)(void *context) = nullptr;

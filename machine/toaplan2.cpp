@@ -36,6 +36,7 @@ bool Toaplan2::SetBoard(const std::string &name) {
     m_batsugun = name == "batsugun" || m_vfive || m_dogyuun;
     lineCycles = m_vfive ? kLineCycles * 10 / 16 : m_dogyuun ? kLineCycles * 25 / 32 : kLineCycles;
     m_batrider = name == "batrider" || m_bakraid;
+    testDip = m_fixeight ? 0 : m_batrider || name == "bgaregga" ? 0x01 : 0x04;
     eeprom.c66 = eeprom.eightBit = m_bakraid;
     cpu.ramBase = m_batrider ? 0x200000 : 0x100000;
     cpu.ramSize = m_fixeight || m_dogyuun ? 0x4000 : 0x10000;
@@ -69,6 +70,7 @@ void Toaplan2::Reset() {
     z80.ymz.rom = soundRom.data();
     z80.ymz.romSize = static_cast<uint32_t>(soundRom.size());
     z80.dips = dips;
+    z80.system = &system;
     z80.inputs = inputs;
     z80.eeprom = &eeprom;
     z80.Reset(m_fixeight ? CaveZ80::Kind::Fixeight : m_truxton2 ? CaveZ80::Kind::Truxton2 : m_dogyuun ? CaveZ80::Kind::Dogyuun : m_vfive ? CaveZ80::Kind::Vfive : m_batsugun ? CaveZ80::Kind::Batsugun : m_bakraid ? CaveZ80::Kind::Bakraid : m_batrider ? CaveZ80::Kind::Batrider : m_sstriker ? CaveZ80::Kind::Mahoudai : CaveZ80::Kind::Garegga);
@@ -229,14 +231,13 @@ uint16_t Toaplan2::Read16(uint32_t address) {
         case 0x28: {
             uint16_t held = 0;
             held |= (system & kSysService) ? 0x01 : 0;
-            held |= (system & kSysTest) ? 0x04 : 0;
             held |= (system & kSysCoin1) ? 0x08 : 0;
             held |= (system & kSysCoin2) ? 0x10 : 0;
             held |= (system & kSysStart1) ? 0x20 : 0;
             held |= (system & kSysStart2) ? 0x40 : 0;
             return held;
         }
-        case 0x2C: return dips[0];
+        case 0x2C: return dips[0] | ((system & kSysTest) ? testDip : 0);
         case 0x30: return dips[1];
         case 0x34: return dips[2];
         case 0x3C: return LineCounter(cpu.ReadTime());
