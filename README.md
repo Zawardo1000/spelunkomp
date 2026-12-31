@@ -160,7 +160,8 @@ The games' names are their owners' trademarks.
   the cabinet has it for a screen on its side; RetroArch's CRT and scanline shaders.
 - **CRTs with one setting**: set CRT output and the game goes full screen on the CRT at its own lines and exact rate, synced
   to the screen with a frame delay; on Windows and Linux (X11) the mode made with Switchres as it starts, as GroovyMAME does, with
-  nothing to install, and the picture's size and place set on the CRT itself.
+  nothing to install, and the picture's size and place set on the CRT itself. The launcher is on the CRT too: a 240p list
+  of the games for a stick and buttons, upright or turned for a monitor on its side.
 - **The board's slowdown**, on unless you turn it off: the CPU's time to the cycle, the CV1000's cache, bus and
   blitter, and the PGM's video memory, so the busy scenes slow down where a board does ([Accuracy](#accuracy)). For a
   Steam Deck or an older PC, the CV1000 has Light and Lighter: the same cache followed, the rest averaged, within 2-4.5%

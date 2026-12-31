@@ -5,6 +5,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+- **CRT launcher**: with CRT output on, the launcher opens on the CRT as a simple 240p list of the games, with the chosen one's
+  picture and version. A stick and buttons are all it needs. Its menu (B) turns it for a monitor on its side, and opens the full
+  launcher. The Start up card has a switch to turn it off.
+- **Your own covers, several of them**: `covers/<id>-2.png` to `<id>-9.png` beside `<id>.png`; Cover in the game's pane goes through
+  them.
 - **Cathode shader** (Shader): Jeffrey Wilbur's slot-mask TV from [nativeshvc](https://github.com/jeff-strutb/nativeshvc). Scanlines
   widen as they brighten, colors keep their brightness, and dithered shadows turn see-through.
 
