@@ -21,6 +21,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   them.
 - **Cathode shader** (Shader): Jeffrey Wilbur's slot-mask TV from [nativeshvc](https://github.com/jeff-strutb/nativeshvc). Scanlines
   widen as they brighten, colors keep their brightness, and dithered shadows turn see-through.
+- **The ship ran off by itself as a bomb went off** under a finger (Android), in Armed Police Batrider, Battle Bakraid, Battle
+  Garegga and DoDonPachi II, up to a hundred pixels with the finger still.
 - **Daioh: 1:1 touch turned into a stick part way through a stage** (Android, issue #480), until a later weapon item was dropped:
   the port took a game for over at each third kind of item. The stage and score it reads were lost with it.
 - **Daioh: a little of the finger's way lost as the game slows down**, under Touch movement 1:1 (Android).
