@@ -28,6 +28,12 @@ constexpr uint32_t kStageMap = 0xE37A0C;
 constexpr uint32_t kTune = 0xE21E;
 constexpr uint8_t kBossTune = 0x03, kFinalBossTune = 0x11;
 
+// What the program is doing (a 16-bit word its main loop goes by, E07D3E): 0 to 4 and 10 the title, the demonstration and the
+// rest of the attract show, 5 to 9 a game (a stage's map, its beginning, 7 as it is played, the continue's offer too), 11 its
+// ending, 12 and 13 the board's own
+constexpr uint32_t kDoing = 0xE2DB;
+constexpr int kDoingGame = 5, kDoingShow = 10, kDoingEnding = 11;
+
 // --- The players' records (0xA5 bytes each, player 2's after player 1's) ---
 constexpr uint32_t kPlayer1 = 0xE2DF, kPlayerSize = 0xA5;
 // (16-bit words, the ship's place: X up the stood-up picture, from its bottom, as the board's picture's x; Y across it,
@@ -39,10 +45,10 @@ constexpr uint32_t kStateOffset = 0x43;    // (a byte: 2 while the ship is flown
                                            // as it spins, hit by an aircraft)
 constexpr uint32_t kBombsOffset = 0x5F;    // (a 16-bit word: 3 with each ship)
 constexpr uint32_t kLoopOffset = 0x85;     // (a byte: the player's loop, 1 from a new game, 2 after the third stage;
-                                           // 0 in the attract show, whose ships fly too)
+                                           // a game over leaves it as it was)
 constexpr uint8_t kFlying = 2;
 constexpr uint32_t kInGameOffset = 0x69;   // (a byte: 7 or 23 in the game, a stage's results too, 3 at the continue's offer,
-                                           // 0 at the title and in the attract show; found 2026-12-24 by RAM dumps)
+                                           // 0 at the title, 7 in the demonstration; found 2026-12-24 by RAM dumps)
 
 // --- The collisions with the ships ---
 // Two routines test a thing against both ships (its box's centre and size, as arguments: 8[ap] x, a[ap] y, c[ap] its

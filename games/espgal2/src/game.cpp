@@ -22,7 +22,7 @@ namespace {
     // Each member of a kind's groups that the game tests (the group's word at +8, the member's at +8 and +10)
     // While a player's game is played (espgal2.h's kGameOn)
     bool Playing(const Board &board) {
-        return Long(board, espgal2::kGameOn) == 1 && board.ram[espgal2::kShipRecord & (SH3::kRamSize - 1)] != 0;
+        return (Long(board, espgal2::kGameOn) & 1) && board.ram[espgal2::kShipRecord & (SH3::kRamSize - 1)] != 0;
     }
     // In Kakusei (Overmode and Zesshikai too); a Zesshikai on (the game's test, 0x0C066E10: either player's), and the
     // multiplier's most then
@@ -67,7 +67,7 @@ namespace {
     // is in (the board's across is the game's up, its down the game's across); none unless the player steers it
     bool ShipAt(const Board &board, float &x, float &y) {
         using namespace espgal2;
-        if (!Playing(board) || board.ram[kSteering & (SH3::kRamSize - 1)] != 1) {
+        if (!Playing(board) || Long(board, kShipStart) == 0 || Long(board, kResults) != 0 || Long(board, kShipFalling) != 0) {
             return false;
         }
         x = static_cast<float>(static_cast<int32_t>(Long(board, kShipAt + 4))) / 65536.0f + 0.5f;
