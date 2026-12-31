@@ -272,6 +272,25 @@ copy_programs() {
         cp "$1/game-$game/$game$3" "$2/"
     done
 }
+# A small release (docs/RELEASING.md): REUSE=folder holds the programs of the release before, unpacked, and every game not in
+# $GAMES is that release's own program, put in $1 as it is (the start and end of a program's name: $2, $3). From here on
+# $GAMES is every game. Called once the programs built are stripped: the others are already
+reuse_programs() {
+    [ -n "${REUSE:-}" ] || return 0
+    [ -n "${REUSE_VERSION:-}" ] || { echo "error: REUSE needs REUSE_VERSION, the version its programs are of" >&2; exit 1; }
+    built=" $(echo $GAMES) " every="" reused=0
+    for cfg in "$ROOT"/games/*/game.cfg; do
+        game=$(basename "$(dirname "$cfg")")
+        every="$every $game"
+        case "$built" in *" $game "*) continue ;; esac
+        [ -f "$REUSE/$2$game$3" ] || { echo "error: no $2$game$3 in $REUSE" >&2; exit 1; }
+        cp -p "$REUSE/$2$game$3" "$1/"
+        reused=$((reused + 1))
+    done
+    echo "built:$(echo "$built" | sed 's/ $//'); the other $reused games are $REUSE_VERSION's programs"
+    REUSED_BESIDE=$(echo $GAMES)
+    GAMES=$(echo $every)
+}
 check_archive() { # the archive
     if [ "${NO_GAME_CODE:-}" = 1 ]; then
         GAMES="$GAMES" "$ROOT/tools/release/check_archive.sh" --no-game-code "$1"
@@ -320,6 +339,10 @@ add_notices() {
         echo "Built with no translated code: the games run on the interpreters. Not a release." > "$1/NO-GAME-CODE.txt"
     fi
     printf 'Source for this version (GPL-3.0): https://github.com/tmcleroy/spelunkomp/tree/v%s\n' "$VERSION" > "$1/SOURCE.txt"
+    if [ -n "${REUSED_BESIDE:-}" ]; then
+        printf 'The programs of the games other than %s are those of %s: https://github.com/tmcleroy/spelunkomp/tree/v%s\n' \
+            "$REUSED_BESIDE" "$REUSE_VERSION" "$REUSE_VERSION" >> "$1/SOURCE.txt"
+    fi
 }
 # What the launcher updates itself from (recomp-common/launcher/src/update.h): $OUT/update-$1.txt, the manifest of
 # the archive $3 (its SHA-256 and size) and of every file in $2 (the app, or the folder at the archive's top) with
