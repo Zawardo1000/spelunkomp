@@ -22,10 +22,10 @@ constexpr uint32_t kNewGameCaller = 0x0C0D988Cu;
 constexpr uint32_t kNewGame = 0x0C05C590u;    // (stage in r4)
 constexpr uint32_t kBeginStage = 0x0C05DBC0u; // (stage in r5)
 constexpr uint32_t kStage = 0x0C1FB588u;      // the stage being played, from 0 (32 bits; found as Start at stage's 1-4 left it)
-// A real game is on (a byte: 1 from the ship's choice through the continue offer; 0 through the attract show, whose
-// demonstrations score too, and between games), and player 1's score (ten digit bytes, the lowest first); found
-// 2026-12-22 by RAM dumps of the attract show and of a game
-constexpr uint32_t kInGame = 0x0C1FB6D3u;
+// Who is in the game (bit 0 player 1, bit 1 player 2: Mushihimesama's kPlayersIn; from the ship's choice through the continue
+// offer, 0 through the attract show, whose demonstrations score too, and between games), and player 1's score (ten digit
+// bytes, the lowest first); found 2026-12-22 by RAM dumps of the attract show and of a game, the second bit 2026-12-30
+constexpr uint32_t kPlayersIn = 0x0C1FB6D0u;
 constexpr uint32_t kScore1 = 0x0C1FBC30u;
 constexpr int kScoreDigits = 10;
 // The stage's results are on (the high half: 1 from kStage moving on, the boss's last items still coming in, until they

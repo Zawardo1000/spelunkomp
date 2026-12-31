@@ -189,8 +189,8 @@ namespace {
     bool Steered(const Board &board) {
         using namespace bgaregga;
         const uint8_t stage = board.ram[kStage & 0xFFFF];
-        return (Word(board, kPlayer1) & 0x8000) && static_cast<int>(Word(board, kPlayer1 + kShipLook1)) <= kShipFlownMost && stage != 0 &&
-               !(stage & kStageDemonstration);
+        const int look = Word(board, kPlayer1 + kShipLook1);
+        return (Word(board, kPlayer1) & 0x8000) && (look <= kShipFlownMost || look == kShipSpecial) && stage != 0 && !(stage & kStageDemonstration);
     }
     // From the position to the box's middle, in 128ths (along, across)
     void Middle(const Board &board, int &along, int &across) {
