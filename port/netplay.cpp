@@ -39,6 +39,11 @@ using namespace spelunk;
 #ifndef RECOMP_VERSION
 #define RECOMP_VERSION "dev"
 #endif
+// What the lobby is told, which it and the launcher match by: the release before's in a small release (CMakeLists.txt's
+// ONLINE_VERSION), whose other games say that one. Two players' programs still compare RECOMP_VERSION as they connect
+#ifndef RECOMP_ONLINE_VERSION
+#define RECOMP_ONLINE_VERSION RECOMP_VERSION
+#endif
 
 namespace port {
 
@@ -717,7 +722,7 @@ bool Netplay::Introduce(uint64_t now, std::string &error) {
         });
     };
     const auto answered = [&] { return asking.valid() && asking.wait_for(std::chrono::seconds(0)) == std::future_status::ready; };
-    const std::string about = "\"game\":\"" + gameId + "\",\"title\":\"" + gameTitle + "\",\"version\":\"" RECOMP_VERSION "\",\"protocol\":" +
+    const std::string about = "\"game\":\"" + gameId + "\",\"title\":\"" + gameTitle + "\",\"version\":\"" RECOMP_ONLINE_VERSION "\",\"protocol\":" +
                               std::to_string(Netplay::kLobbyProtocol) +
                               ",\"build\":\"" + std::to_string(build) + "\"";
     if (getenv("SPELUNK_NET_DEBUG")) {

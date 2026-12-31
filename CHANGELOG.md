@@ -8,7 +8,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
 ## 0.16.1-beta.1
 
 Two fixes in the Toaplan and Raizing games: voices and sound effects at the right pitch, and the test menu opens. The other
-games are 0.16.0-beta.1's own programs, and still play online with it.
+games are 0.16.0-beta.1's own programs, and still play online with it; online, the games fixed need 0.16.1 on both sides.
 
 ### Fixed
 

@@ -234,6 +234,8 @@ build_programs() {
     build=$1; shift
     setup_ccache "$(basename "$build")"
     translate_games
+    # (a small release, reuse_programs: the version the reused games say online, for the lobby and the launcher too)
+    online="${ONLINE_VERSION:-${REUSE_VERSION:-}}"
     empty="$build/no-game-code"
     mkdir -p "$empty"
     work="$ROOT/work"
@@ -248,7 +250,7 @@ build_programs() {
     # (every game in one folder, $1/games/, each board's code compiled once for all of them; each program put in
     # $1/game-<id>/. HEADLESS=1: each game's headless runner too, which is built for one game, in its own folder)
     cmake -S "$ROOT" -B "$build/games" -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAMES="$GAMES" -DGAMES_OUT="$build/games-out" \
-        -DWORK_DIR="$work" $CCACHE_ARGS "$@" >/dev/null
+        -DWORK_DIR="$work" -DONLINE_VERSION="$online" $CCACHE_ARGS "$@" >/dev/null
     cmake --build "$build/games" --target $GAMES
     for game in $GAMES; do
         mkdir -p "$build/game-$game"
@@ -262,7 +264,7 @@ build_programs() {
     done
     first=$(echo $GAMES | cut -d' ' -f1)
     cmake -S "$ROOT" -B "$build/launcher" -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME="$first" -DWORK_DIR="$empty" \
-        -DCOLLECTION=ON -DCOLLECTION_VERSION="$VERSION" $CCACHE_ARGS "$@" >/dev/null
+        -DCOLLECTION=ON -DCOLLECTION_VERSION="$VERSION" -DONLINE_VERSION="$online" $CCACHE_ARGS "$@" >/dev/null
     cmake --build "$build/launcher" --target launcher
 }
 # Every game's program and the launcher, from $1 (build_programs') into $2 (the end of a program's name: $3)

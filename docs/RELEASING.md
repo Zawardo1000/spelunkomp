@@ -127,7 +127,9 @@ with (the script stops if there is none), the downloads, how to install on each 
    **A small release**, a fix or two in a few games: `GAMES="a b" REUSE=folder REUSE_VERSION=0.16.0-beta.1` before a system's script
    builds those games and the launcher, and takes every other game's program from the release before (`folder`: where its archive's
    programs are, unpacked; for Android the APK's `lib/arm64-v8a`). Only when what changed since does nothing in the other games:
-   they keep the version they were built as, which online play compares. `SOURCE.txt` says which are which.
+   they keep the version they were built as, and the launcher and the games built say that one to the lobby too (a second small
+   release in a row: `ONLINE_VERSION=` the last full release's). The programs of two players compare their real version as they
+   connect, so a game that was built needs the new release on both sides. `SOURCE.txt` says which are which.
 
 4. **Try each download** before anyone else does: unpack it somewhere else, start the launcher, choose the ROM
    folder, play a game of each board with a gamepad and with the keyboard (the picture, the sound, a save state, the
