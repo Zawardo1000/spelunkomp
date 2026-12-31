@@ -19,6 +19,9 @@
 #   LAUNCHER_UPDATE_REPO  owner/name                optional: the launcher updates its own folder from this
 #   LAUNCHER_VERSION      0.5.0                     GitHub repository's releases (src/update.h); the version
 #                                                   alone (no updates: an Android app) is shown and matched online
+#   LAUNCHER_ONLINE_VERSION 0.4.0                   optional: the version matched online, where it is not
+#                                                   LAUNCHER_VERSION: a small release, most of whose games are still
+#                                                   the programs of the release before, which say that one's
 #   LAUNCHER_MESSAGES_URL https://.../messages.json optional, with LAUNCHER_UPDATE_REPO: the maintainer's messages to
 #                                                   the players (src/messages.h). recomp-common's own when not set, for
 #                                                   its maintainer's ports only; OFF: none
@@ -154,6 +157,9 @@ if(WIN32)
 endif()
 if(LAUNCHER_VERSION)
     target_compile_definitions(launcher PRIVATE LAUNCHER_VERSION="${LAUNCHER_VERSION}")
+endif()
+if(LAUNCHER_ONLINE_VERSION)
+    target_compile_definitions(launcher PRIVATE LAUNCHER_ONLINE_VERSION="${LAUNCHER_ONLINE_VERSION}")
 endif()
 if(NOT LAUNCHER_ISSUES_REPO AND LAUNCHER_UPDATE_REPO)
     set(LAUNCHER_ISSUES_REPO ${LAUNCHER_UPDATE_REPO})

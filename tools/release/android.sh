@@ -94,6 +94,7 @@ for game in $GAMES; do
     cp "$BUILD/game-$game/lib$game.so" "$LIBS/"
 done
 "$STRIP" --strip-unneeded "$LIBS"/*.so
+reuse_programs "$LIBS" lib .so
 add_notices "$STAGED/assets" "$BUILD/launcher"
 # (the Graphics page's shaders, port/shading.h: librashader, with OpenGL ES, and the presets, which GameActivity.java
 # unpacks into the app's folder)
