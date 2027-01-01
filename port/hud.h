@@ -11,6 +11,7 @@
 #include "../recomp-common/text.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -88,9 +89,11 @@ public:
         m_drawn = false;
         m_under.clear();
         m_marks.clear();
+        m_shapes.clear();
         m_showInputs = false;
         m_showCorner = false;
         m_showLine = false;
+        m_bar = -1;
         m_texts.clear();
     }
     // The Overlay font (the feature "overlay_font"): the frame's words in letters of the screen's own size
@@ -183,6 +186,26 @@ public:
         m_words += "M:" + std::to_string(x0) + "," + std::to_string(y0) + "," + std::to_string(x1) + "," + std::to_string(y1) + "," +
                    std::to_string(fill) + "\n";
     }
+    // A triangle under the boxes (the ghost), in this picture's pixels: each in its color over those before it, none of it
+    // blended, so that one of no color (0) opens what is under it
+    struct Point {
+        float x, y;
+    };
+    void Triangle(Point a, Point b, Point c, uint32_t color) {
+        m_shapes.push_back({{a, b, c}, color});
+    }
+    // (after the last of them: whether they differ from the last frame's)
+    void ShapesDone() {
+        uint64_t hash = 0xCBF29CE484222325ull;
+        for (const Shape &s : m_shapes) {
+            for (const Point &c : s.at) {
+                hash = (hash ^ static_cast<uint64_t>(static_cast<int64_t>(c.x * 4))) * 0x100000001B3ull;
+                hash = (hash ^ static_cast<uint64_t>(static_cast<int64_t>(c.y * 4))) * 0x100000001B3ull;
+            }
+            hash = (hash ^ s.color) * 0x100000001B3ull;
+        }
+        m_words += "G:" + std::to_string(hash) + "\n";
+    }
     // A picture under all the rest (Game::drawOver), of w x h pixels, already turned as the picture is: stretched over
     // the whole of this one, each pixel as it is (the Overlay opacity is not its)
     void Under(const std::vector<uint32_t> &picture, int w, int h) {
@@ -211,6 +234,16 @@ public:
         m_words += '\n';
         m_line = words;
         m_showLine = true;
+    }
+    // A replay's bar along the top: how much of it is behind (0 to 1), and where its stages begin
+    void Bar(float done, const std::vector<float> &begun) {
+        m_bar = done;
+        m_barBegun = begun;
+        m_words += "B:" + std::to_string(static_cast<int>(done * 2000));
+        for (const float at : begun) {
+            m_words += "," + std::to_string(static_cast<int>(at * 2000));
+        }
+        m_words += "\n";
     }
     // The Overlay text the frame's words are written in (a change draws them again)
     void Size(recomp::overlay::Size size) {
@@ -254,10 +287,13 @@ public:
         out.assign(pixels.size(), 0);
         std::vector<MarkBox> marks;
         marks.swap(m_marks);
+        std::vector<Shape> shapes;
+        shapes.swap(m_shapes);
         std::string note;
         note.swap(m_note);
         DrawInto(out);
         marks.swap(m_marks);
+        shapes.swap(m_shapes);
         note.swap(m_note);
     }
     // Blended into a picture of the same size (the software path)
@@ -302,6 +338,9 @@ private:
         m_to = pixels.data();
         m_toW = width;
         m_toH = height;
+        for (const Shape &s : m_shapes) {
+            Fill(s);
+        }
         for (const MarkBox &m : m_marks) {
             Box(m.x0, m.y0, m.x1 - m.x0, m.y1 - m.y0, Faded(m.fill, m_opacity.ink, 232, 254));
             if (m.edge >> 24) {
@@ -388,6 +427,15 @@ private:
     // The words (all but the marks) on the picture m_to is (width x height: this one's, or the turned screen's)
     void Words(int width, int height) {
         const recomp::text::Canvas canvas{m_to, width, height};
+        if (m_bar >= 0) {
+            const int x = width / 24, w = width - 2 * x, y = height / 48, h = std::max(height / 120, 4);
+            Box(x - 2, y - 2, w + 4, h + 4, 0xC0000000u);
+            Box(x, y, w, h, 0xFF605048u);
+            Box(x, y, static_cast<int>(static_cast<float>(w) * m_bar), h, 0xFFFFD278u);
+            for (const float at : m_barBegun) {
+                Box(x + static_cast<int>(static_cast<float>(w - 3) * at), y - h / 2, 3, 2 * h, 0xFFFFFFFFu);
+            }
+        }
         if (!m_note.empty() && m_words.find("N:") != std::string::npos) {
             // (a long one, a shader's error say, in lines across the picture)
             const float dot = Dot(), most = static_cast<float>(width) - 48;
@@ -526,6 +574,32 @@ private:
         uint32_t fill, edge;
     };
     std::vector<MarkBox> m_marks;
+    struct Shape {
+        Point at[3];
+        uint32_t color;
+    };
+    std::vector<Shape> m_shapes;
+    // (each row's pixels whose middles are in it)
+    void Fill(const Shape &s) {
+        const float top = std::min({s.at[0].y, s.at[1].y, s.at[2].y}), end = std::max({s.at[0].y, s.at[1].y, s.at[2].y});
+        for (int y = std::max(static_cast<int>(std::ceil(top - 0.5f)), 0); y < m_toH && static_cast<float>(y) + 0.5f < end; y++) {
+            const float at = static_cast<float>(y) + 0.5f;
+            float from = 1e9f, to = -1e9f;
+            for (int i = 0; i < 3; i++) {
+                const Point &a = s.at[i], &b = s.at[(i + 1) % 3];
+                if ((a.y <= at) == (b.y <= at)) {
+                    continue;
+                }
+                const float x = a.x + (b.x - a.x) * (at - a.y) / (b.y - a.y);
+                from = std::min(from, x);
+                to = std::max(to, x);
+            }
+            const int x0 = std::max(static_cast<int>(std::ceil(from - 0.5f)), 0), x1 = std::min(static_cast<int>(std::ceil(to - 0.5f)), m_toW);
+            if (x0 < x1) {
+                std::fill_n(m_to + static_cast<size_t>(y) * m_toW + x0, x1 - x0, s.color);
+            }
+        }
+    }
     std::vector<uint32_t> m_under; // (Under's: empty, none)
     int m_underW = 0, m_underH = 0;
     struct TextAt {
@@ -587,6 +661,8 @@ private:
     }
     bool m_drawn = false, m_showInputs = false, m_showCorner = false, m_showLine = false;
     std::string m_corner, m_line;
+    float m_bar = -1; // (under 0: none)
+    std::vector<float> m_barBegun;
     uint32_t m_inputs = 0;
     int m_turn = 0;
     std::vector<uint32_t> m_upright, m_turned; // (the words upright, and turned: m_turn)

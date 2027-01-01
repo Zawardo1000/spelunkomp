@@ -215,6 +215,8 @@ const Game &ThisGame() {
             return state != 0 && !(state & kStateAttract);
         };
         g.score = [](const Board &board) -> long long { return playing(board) ? FromBcd(Long(board, kScore1)) * 10 : -1; };
+        // (a lost ship goes back to a checkpoint: where it is, for the ghost)
+        g.place = [](const Board &board) { return static_cast<int64_t>(Long(board, kScroll)); };
         g.stage = [](const Board &board) {
             if (!playing(board)) {
                 return -1;

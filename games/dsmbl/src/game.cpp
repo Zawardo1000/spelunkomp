@@ -179,6 +179,7 @@ const Game &ThisGame() {
         f.stageArguments = {{dsmbl::kNewGame, 5, dsmbl::kNewGameCaller}};
         f.ships = dsmbl::kLife;
         f.shipsBytes = 2;
+        f.lifePerShip = dsmbl::kLifePerShip;
         f.shipsKept = 2 * dsmbl::kLifePerShip - 1;
         f.bombs = dsmbl::kBombs;
         f.bombsHeld = 3;
@@ -255,6 +256,17 @@ const Game &ThisGame() {
             }
             const uint32_t place = Long(board, dsmbl::kStages + static_cast<uint32_t>(StageNow(board) * dsmbl::kStageEntry));
             return place < std::size(dsmbl::kPlaceNames) ? static_cast<int>(place) : -1;
+        };
+        // (the ship's object, the owner of its collision member less 4: 0x80 to the right, 0x180 to the left)
+        g.turned = [](const Board &board) {
+            int way = 0;
+            Members(board, dsmbl::kShipKind, [&](uint32_t m) {
+                if (const uint32_t owner = Long(board, m + 60); owner && !way) way = Long(board, owner - 4 + dsmbl::kTurned) == 0x180 ? -1 : 1;
+            });
+            return way;
+        };
+        g.stageLevel = [](const Board &board) {
+            return Playing(board) ? static_cast<int>(Long(board, dsmbl::kStages + static_cast<uint32_t>(StageNow(board) * dsmbl::kStageEntry) + 4)) : 0;
         };
         return g;
     }();

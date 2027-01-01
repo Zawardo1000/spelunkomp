@@ -90,11 +90,47 @@ bool LoadSet(const std::string &where, const GameConfig &config, Toaplan2 &board
             }
             return true;
         };
+        auto otherRegion = [&](std::vector<std::vector<uint8_t>> &into) {
+            std::istringstream wanted(value("program")), others(value("program_regions"));
+            std::string one, name;
+            uint32_t crc = 0, otherCrc = 0;
+            wanted >> one;
+            if (!ParseFile(one, name, crc)) {
+                return false;
+            }
+            std::vector<uint8_t> data;
+            while (others >> one) {
+                std::string otherName;
+                if (!ParseFile(one, otherName, otherCrc) || !source.FindAny(otherCrc, data) || data.empty()) {
+                    continue;
+                }
+                data[0] = static_cast<uint8_t>(strtoul(value("program_region").c_str(), nullptr, 16));
+                if (static_cast<uint32_t>(crc32(0, data.data(), static_cast<uInt>(data.size()))) != crc) {
+                    continue;
+                }
+                into.clear();
+                into.push_back(std::move(data));
+                while (wanted >> one) { // (the rest of the program is the same in every region's set)
+                    std::vector<uint8_t> rest;
+                    if (!ParseFile(one, name, crc) || !source.FindAny(crc, rest)) {
+                        missing = name;
+                        return false;
+                    }
+                    into.push_back(std::move(rest));
+                }
+                return true;
+            }
+            return false;
+        };
         // The program: the even bytes and the odd; or one 16-bit ROM, each word's low byte first (Sorcer Striker's,
         // V-Five's) or high byte first when `program_be = 1` (Truxton II's)
         std::vector<std::vector<uint8_t>> halves;
         if (!files("program", halves)) {
-            continue;
+            // (another region's set: its first ROM is the one wanted but for the region, its first byte: `program_regions`)
+            if (value("program_regions").empty() || !otherRegion(halves)) {
+                continue;
+            }
+            missing.clear();
         }
         if (halves.size() == 1 && halves[0].size() % 2 == 0) {
             board.program = halves[0];
@@ -178,6 +214,7 @@ bool LoadSet(const std::string &where, const GameConfig &config, Toaplan2 &board
                 }
             }
         }
+        board.setRegion = board.program.empty() ? 0 : board.program[0];
         board.Reset();
         return true;
     }

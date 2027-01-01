@@ -210,6 +210,7 @@ const Game &ThisGame() {
         f.safeFramesHeld = 232;
         f.ships = akatana::kShips;
         f.shipsBytes = 4;
+        f.lifePerShip = akatana::kLifePerShip;
         f.shipsKept = 2 * akatana::kLifePerShip; // (two ships: one lost leaves one)
         f.bombs = akatana::kBombs;
         f.bombsMax = akatana::kBombsMax;

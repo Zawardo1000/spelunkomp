@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Arcade Laoban. Part of spelunkomp.
 // runtime/ghost.h, with a made-up game: enemies come at set moments of a stage, on set ways; two runs kill different
 // ones and slow down at different moments. The ghost must be at the same moment of the stage as the player.
+#include "../port/ghost_files.h"
 #include "../runtime/ghost.h"
 
 #include <cstdio>
@@ -74,8 +75,49 @@ static void Damaged() {
     }
 }
 
+// The ghosts folder's files (port/ghost_files.h): what they carry after the track comes off, and a game finds its own
+void Folder() {
+    namespace files = port::ghost_files;
+    const std::string track = "spkswitch ghost 1 game 3\ntrack", note = "Player: Someone (SO), traced\nScore: 5", replay = "the replay";
+    std::vector<uint8_t> file(track.begin(), track.end());
+    auto put = [&](const std::string &inside, const char *mark) {
+        const uint64_t size = inside.size();
+        file.insert(file.end(), inside.begin(), inside.end());
+        for (int i = 0; i < 8; i++) file.push_back(static_cast<uint8_t>(size >> (8 * i)));
+        file.insert(file.end(), mark, mark + 8);
+    };
+    std::vector<uint8_t> plain = file;
+    CHECK(files::TakeExtras(plain).replay.empty() && plain == file);
+    put(note, "SPKNOTES");
+    put(replay, "SPKGHOST");
+    put("places", "SPKJUMPS");
+    const std::vector<uint8_t> whole = file;
+    const files::Extras extras = files::TakeExtras(file);
+    CHECK(extras.player == "Someone" && std::string(extras.replay.begin(), extras.replay.end()) == replay);
+    CHECK(file == plain);
+    // (damaged: a size past the file's start is left where it is, and no end of it reads outside)
+    for (size_t n = 0; n < whole.size(); n++) {
+        std::vector<uint8_t> cut(whole.begin(), whole.begin() + static_cast<std::ptrdiff_t>(n));
+        files::TakeExtras(cut);
+        cut.assign(whole.end() - static_cast<std::ptrdiff_t>(n), whole.end());
+        files::TakeExtras(cut);
+    }
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "spelunk-ghost-test";
+    std::filesystem::remove_all(folder);
+    std::filesystem::create_directories(folder / "1CC");
+    for (const auto &[name, id] : {std::pair<std::string, std::string>{"1CC/B run.ghost", "game"}, {"A.ghost", "game"}, {"other.ghost", "game2"}, {"no.txt", "game"}}) {
+        FILE *f = fopen((folder / name).string().c_str(), "wb");
+        fprintf(f, "spkswitch ghost 1 %s 3\ntrack", id.c_str());
+        fclose(f);
+    }
+    CHECK((files::Find(folder, "game") == std::vector<std::string>{"1CC/B run.ghost", "A.ghost"}));
+    CHECK(files::Label("1CC/B run.ghost") == "B run" && files::Find(folder / "none", "game").empty());
+    std::filesystem::remove_all(folder);
+}
+
 int main() {
     Damaged();
+    Folder();
     Play a(1, 7);
     GhostTrack t;
     std::vector<int> ticks;

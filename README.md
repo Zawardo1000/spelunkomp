@@ -139,6 +139,7 @@ The games' names are their owners' trademarks.
 
 ## Features
 
+- **Ghost**: play against a recorded run. Its ship flies over your game, in step with you in every stage, to race or to learn from.
 - **Training mode in every game**: a practice point (the game kept as it is and brought back at once, as often as you
   like) with a replay of your last attempt, rewind through the last half minute, fast forward, an input display.
   From each game's own memory: a start at any stage or straight at its boss, a ship nothing can hit, bombs and ships
@@ -255,7 +256,10 @@ Please don't attach ROM sets, save states or anything else from the game.
 | In-game menu | Esc or F1 | Guide, or Start and Select together |
 | Save, load a state | F5, F9 | (the menu) |
 | Record a replay or end it, play one | F8, Shift+F8 | (the menu) |
-| While a replay plays: 10 s back, 10 s on, take over | left, right, Start (F8: take over and record on) | d-pad left, right, Start |
+| While a replay plays: 10 s back, on; slower, faster | left, right; down, up | d-pad |
+| ... stop, and then a frame back, on | Button 1; left, right | Button 1; d-pad left, right |
+| ... the stage before, the next | Button 2 with left, right | Button 2 with d-pad left, right |
+| ... take over | Start (F8: and record on) | Start |
 | Pause, a frame on | P, O | (stopped) right trigger |
 | Set the practice point, back to it, replay | `\`, Backspace, `]` | right shoulder, left shoulder, right stick click |
 | Rewind (hold), fast forward (hold) | R, Tab | left trigger, right trigger |
