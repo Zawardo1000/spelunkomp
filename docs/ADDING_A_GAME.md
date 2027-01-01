@@ -145,6 +145,7 @@ a header with every place found), `games/sbomber` (Psikyo SH-2), `games/sengekis
    - `dat/spelunkomp.dat`, the ROM manager's list of every set, is made from the `game.cfg` files: `tools/romdat.py`
      (`--roms FOLDER` where the sets are). CI runs `tools/romdat.py --check`, which fails if it is out of date.
    - The README's table of boards and games, and `CHANGELOG.md` under Unreleased.
+   - The README's picture of every title screen: `tools/make_titles.py`, with the new game's program and your sets.
    - The board's document: add the game, and what you found that the next game will want.
    - `THIRD_PARTY_NOTICES.md`, if you added another project's code (CONTRIBUTING.md, rule 4).
 
