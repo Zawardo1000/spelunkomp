@@ -5,6 +5,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+- **Armed Police Batrider: the Japanese version**, and every other region: Region on the Board page, taken as the game starts. One
+  ROM set plays them all, and a set of the Japanese B version, or the European, Korean or Chinese one, now works by itself.
 - **Title pictures for every game**: Make side art (Tools) made none for 29 games, all but Battle Garegga of the Toaplan 2 games and
   every Psikyo, Kaneko, Seta, Taito F2 and Face game, and the first Raiden Fighters. Run it again to make the missing ones; the
   others are kept.

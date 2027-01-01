@@ -62,8 +62,9 @@ def sets():
     for path in sorted(glob.glob(os.path.join(ROOT, "games", "*", "game.cfg"))):
         cfg = config(path)
         for key, value in cfg.items():
-            # (a new key that names files must be added to FILE_KEYS, or its files would be left out)
-            if key not in FILE_KEYS and any(WORD.match(word) for word in value.split()) and not key.startswith(("side_art", "board_option")):
+            # (a new key that names files must be added to FILE_KEYS, or its files would be left out; program_regions names other
+            # sets' files that do in place of this one's)
+            if key not in FILE_KEYS and any(WORD.match(word) for word in value.split()) and not key.startswith(("side_art", "board_option")) and key != "program_regions":
                 sys.exit("romdat.py: %s: %s names files but is not in FILE_KEYS" % (path, key))
         one = found.setdefault(cfg["rom_set"], {"description": cfg.get("rom_name", cfg.get("name", "")),
                                                 "parent": cfg.get("rom_parent", ""), "author": cfg.get("mod_author", ""),

@@ -136,6 +136,12 @@ start at the lowest rank: the port does not, nor does the sim it is compared wit
   to the translated block's time: without that, a block whose write the board held differed in its time, and the
 block check stopped there.
 
+- **The region** is the program's first byte, which the game copies to 20FD51 as it starts (0003BE); nothing else reads it. MAME's
+  B version sets (batrider, batrideru, batriderj, batriderk, batriderc) differ in nothing else (compared 2027-01-01), and every
+  program has the names and warnings of all 25 regions (018168, 01819A). So **Region** on the Board page puts the byte in as the
+  board starts, and any of those sets is loaded as the USA's (game.cfg's `program_regions`). Japan (0) is in Japanese, and reads SW3's
+  switches for the guests, the player select and the Special course the other way round (01549E): the three settings are put
+  in so that On is on there too. The first version's sets (batriderja, batriderhk, batridert) are another program: not played.
 - **The training features** (games/batrider/src): Start at stage at all seven (the script's first stage command, as
   Garegga's, moved on to the chosen stage's: the attract show's demonstration, which plays the same script, is left
   alone), Out of harm (the board's own invulnerability switch as the game reads it, 20F9FE, given back when the feature

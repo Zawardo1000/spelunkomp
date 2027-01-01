@@ -11,6 +11,12 @@ namespace spelunk::batrider {
 // at a start; 20FA21 counts the coins too, but is not spent)
 constexpr uint32_t kCredits = 0x203400;
 
+// The regions, by their code: the program's first byte, which the game copies to 20FD51 as it starts (0003BE). Their names are
+// those of its table at 018168; each has its warning (01819A). 0 is the Japanese game, in Japanese
+constexpr const char *kRegions[] = {"Japan", "USA", "Europe", "Asia", "Germany", "Austria", "Belgium", "Denmark", "Finland",
+                                    "France", "Great Britain", "Greece", "Holland", "Italy", "Norway", "Portugal", "Spain",
+                                    "Sweden", "Switzerland", "Australia", "New Zealand", "Taiwan", "Hong Kong", "Korea", "China"};
+
 // Player 1's record (player 2's follows at 2041F2): what follows is at its offsets (found 2026-12-17, by its code)
 constexpr uint32_t kPlayer1 = 0x204062;
 // The pilot flown: a word, one of the team's (below), bit 0 of its low byte clear
