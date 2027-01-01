@@ -352,6 +352,9 @@ namespace {
                            "A replay slot's ship flies over your game, in step with you in each stage it played. An older replay gets its "
                            "ghost once you have played it to its end. Not online.",
                            0, slots});
+            all.push_back({"ghost_from", "Replays", "Ghost: start at",
+                           "The stage of the ghost's run that Play against the ghost begins at.", 0,
+                           {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"}});
             all.push_back({"ghost_shows", "Replays", "Ghost shows",
                            "The ghost's ship alone; its path, bombs and lost ships too; or its shots as well.", 1,
                            {"Ship only", "Ship and path", "Everything"}});
