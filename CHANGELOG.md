@@ -6,10 +6,12 @@ Versions follow [Semantic Versioning](https://semver.org/).
 ## Unreleased
 
 - **Ghost** (Capture, Replays): a recorded run's ship flies over your game, in step with you in every stage it played, with its path, bombs
-  and lost ships, and its shots if you like. Record replay makes one beside the replay; choose its slot under Ghost. An older replay
+  and lost ships, and its shots if you like. Record replay makes one beside the replay. An older replay
   gets its ghost once it has been played to its end. Off unless chosen, not online. By Arcade Laoban, from the Switch port.
 - **Play against the ghost** (Capture, Replays): puts you where its run begins, or at a later stage of it (Ghost: start at), with its ship
   and power yours and the ghost beside you.
+- **Ghosts folder**: put ghost files there (Show ghosts folder, in Capture, Replays) and choose one by name under Ghost. Each game lists
+  its own, and says who played it. Ghosts made for the Switch port work, and so does Play against the ghost with the run inside them.
 - **Replays went wrong where Start was pressed** in a frame in which the game reads no controls, as on Truxton II's title: the press was
   recorded a frame late. Replays recorded before stay as they are.
 - **Title pictures for every game**: Make side art (Tools) made none for 29 games, all but Battle Garegga of the Toaplan 2 games and
