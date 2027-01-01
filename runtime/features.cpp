@@ -92,8 +92,9 @@ namespace {
              0, {}},
             // (one_frame_less: machine/cave68k.cpp, sprites latched and layers drawn at the end of the frame;
             // machine/igs023.h, the list just latched drawn; machine/blitter.h, the window just drawn shown)
-#if !defined(SPELUNK_SH2) && !defined(SPELUNK_INTERPRETED_ONLY) && !defined(SPELUNK_SETA)
-            // (not on Psikyo's SH-2 boards, or Seta's 68000 ones: their picture is the frame's own already, nothing to take off)
+#if !defined(SPELUNK_SH2) && (!defined(SPELUNK_INTERPRETED_ONLY) || defined(SPELUNK_SEIBUV30)) && !defined(SPELUNK_SETA)
+            // (not on Psikyo's SH-2 boards, or Seta's 68000 ones: their picture is the frame's own already, nothing to take off.
+            // Of Seibu's boards only the two-V30 one has it: port/hw_seibuv30.h)
             {"one_frame_less", kInputLatencyPage, "One frame less (experimental)",
 #if defined(SPELUNK_PGM)
              "The board holds the sprite list a game has made for a whole frame before it is shown. On, it is shown at once: "
@@ -110,6 +111,10 @@ namespace {
              "On, they are copied and drawn at the end of the frame instead: a full frame (16.7 ms) less input lag at no extra "
              "processor cost, and the game itself runs identically. The sprites are then in step with the background, which on "
              "the board is a frame ahead of them. Online too, each player's own.",
+#elif defined(SPELUNK_SEIBUV30)
+             "The board copies the sprites a game has made as the next frame begins, so they are shown a frame late. On, the "
+             "picture is drawn at the end of the frame with the sprites just made: a full frame (16.8 ms) less input lag at "
+             "little extra processor cost, and the game itself runs identically. Online too, each player's own.",
 #elif defined(SPELUNK_TAITOF2)
              "The board's sprite chip reads the sprites a game has made during one frame, and shows them in the next. On, they are "
              "shown as soon as they are read: a full frame (16.7 ms) less input lag at no extra processor cost, and the game "
