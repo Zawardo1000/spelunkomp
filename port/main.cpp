@@ -23,6 +23,8 @@
 #include "../recomp-common/start_launcher.h"
 #include "auto_ahead.h"
 #include "early_frame.h"
+#include "ghost_keeper.h"
+#include "ghost_shown.h"
 #include "keep_awake.h"
 #include "../machine/read_file.h"
 #include "../machine/board.h"
@@ -273,6 +275,17 @@ void Turn(const uint32_t *in, int degrees, int scale, std::vector<uint32_t> &out
 // (Hw::kPictureLag: a CV1000's draw list is drawn the frame after it is made and shown the frame after that), so the
 // boxes are kept by the board's frame and those of the frame the picture is from given (a frame not kept, after a
 // rewind or a state loaded: the boxes as they are now)
+uint64_t PictureLagNow([[maybe_unused]] const Board &board) {
+#if defined(SPELUNK_SH2) || defined(SPELUNK_INTERPRETED_ONLY)
+    return Hw::kPictureLag;
+#elif defined(SPELUNK_PGM)
+    return Hw::kPictureLag; // (One frame less rests while the boxes are shown: beforeFrame)
+#elif defined(SPELUNK_CAVE68K)
+    return board.oneFrameLess ? 0 : Hw::kPictureLag;
+#else
+    return Hw::kPictureLag - (board.blitter.oneFrameLess ? 1 : 0);
+#endif
+}
 const std::vector<HitBox> &ShownHitBoxes(const Board &board) {
     struct Kept {
         uint64_t frame = ~0ull;
@@ -283,15 +296,7 @@ const std::vector<HitBox> &ShownHitBoxes(const Board &board) {
     now.frame = board.frame;
     now.boxes.clear();
     ThisGame().hitBoxes(board, now.boxes);
-#if defined(SPELUNK_SH2) || defined(SPELUNK_INTERPRETED_ONLY)
-    const uint64_t picLag = Hw::kPictureLag;
-#elif defined(SPELUNK_PGM)
-    const uint64_t picLag = Hw::kPictureLag; // (One frame less rests while the boxes are shown: beforeFrame)
-#elif defined(SPELUNK_CAVE68K)
-    const uint64_t picLag = board.oneFrameLess ? 0 : Hw::kPictureLag;
-#else
-    const uint64_t picLag = Hw::kPictureLag - (board.blitter.oneFrameLess ? 1 : 0);
-#endif
+    const uint64_t picLag = PictureLagNow(board);
     const Kept &then = kept[(board.frame - picLag) % 8];
     return then.frame == board.frame - picLag ? then.boxes : now.boxes;
 }
@@ -337,6 +342,21 @@ void MarkHitBoxes(port::Hud &hud, const Board &board, int degrees, const std::ve
         }
         hud.Mark(px0, py0, px1, py1, paint, edge[b.kind]);
     }
+}
+
+// The ghost (port/ghost_shown.h) drawn on the tools' picture, turned and at its scale as the hit boxes are
+void DrawGhost(port::Hud &hud, const port::GhostShown &ghost, const Board &board, int degrees, int rotate, port::GhostShown::Shows shows) {
+    const float w = Hw::kWidth, h = Hw::kHeight;
+    const float sx = static_cast<float>(hud.width) / (degrees % 180 ? h : w), sy = static_cast<float>(hud.height) / (degrees % 180 ? w : h);
+    const int lead = static_cast<int>(static_cast<int64_t>(board.frame) - static_cast<int64_t>(PictureLagNow(board)) - static_cast<int64_t>(ghost.Frame()));
+    ghost.Draw(hud, lead, shows, rotate, Hw::kWidth, Hw::kHeight, ShownHitBoxes(board), board.frame, [=](float x, float y) {
+        switch (degrees) {
+        case 90: return port::Hud::Point{(h - y) * sx, x * sy};
+        case 180: return port::Hud::Point{(w - x) * sx, (h - y) * sy};
+        case 270: return port::Hud::Point{y * sx, (w - x) * sy};
+        default: return port::Hud::Point{x * sx, y * sy};
+        }
+    });
 }
 
 // The Display page's Shader's presets, in the order of its choices after Off (the folders and files of RetroArch's
@@ -690,7 +710,7 @@ int main(int argc, char **argv) {
     // (--record-replay FRAME:FILE, --play-replay FRAME:FILE: a replay file recorded from FRAME until the program ends,
     // or played from FRAME: checks)
     std::string replayRecordFile, replayPlayFile;
-    uint64_t replayRecordAt = 0, replayPlayAt = 0;
+    uint64_t replayRecordAt = 0, replayPlayAt = 0, ghostStartAt = 0;
     bool replayAtLaunch = false; // (--replay FILE: the player has played nothing yet, so nothing of theirs is written first)
     struct Held {
         uint64_t from, count;
@@ -789,6 +809,8 @@ int main(int argc, char **argv) {
             const std::string v = argv[++i];
             (a == "--record-replay" ? replayRecordAt : replayPlayAt) = strtoull(v.substr(0, v.find(':')).c_str(), nullptr, 0);
             (a == "--record-replay" ? replayRecordFile : replayPlayFile) = v.substr(v.find(':') + 1);
+        } else if (a == "--ghost-start" && i + 1 < argc) { // (Play against the ghost, at this frame)
+            ghostStartAt = strtoull(argv[++i], nullptr, 0);
         } else if (a == "--window-shot" && i + 1 < argc) {
             const std::string v = argv[++i];
             windowShots[strtoull(v.substr(0, v.find(':')).c_str(), nullptr, 0)] = v.substr(v.find(':') + 1);
@@ -2376,10 +2398,15 @@ int main(int argc, char **argv) {
         std::vector<uint64_t> blocks; // (playing: the recording's)
         bool differs = false;         // (playing: a block not as recorded, said once)
         uint64_t skipTo = 0;          // (playing: run on unseen to this board frame, a jump forward)
+        uint64_t handOver = 0;        // (playing: taken over by itself at this board frame: Play against the ghost)
         uint32_t hostBefore = ~0u;    // (playing: the host's controls the frame before: a press is a jump or taking over)
         uint32_t hintFrames = 0;      // (playing: how long the keys' hint has been shown)
     } replayRun;
-    int replayWanted = 0;            // (1: recording begun or ended, 2: played, 3: recorded from power-on; at the next frame the game runs)
+    port::GhostKeeper ghosts;        // (the ghost made of it as it runs, written beside it: port/ghost_keeper.h)
+    port::GhostShown ghostShown;     // (the one chosen on the Replays page, over the game: port/ghost_shown.h)
+    int ghostSlot = 0;               // (its slot as last read: 0 none; -1: to be read again)
+    const size_t ghostAt = FeatureIndex("ghost"), ghostShowsAt = FeatureIndex("ghost_shows");
+    int replayWanted = 0;            // (1: recording begun or ended, 2: played, 3: recorded from power-on, 4: played to where the ghost begins and taken over; at the next frame the game runs)
     std::string replayWantedPath;
     uint32_t unseenFrames = 0;
     std::chrono::steady_clock::time_point jumpSince{}; // (when a replay's jump forward under way began)
@@ -2432,6 +2459,7 @@ int main(int argc, char **argv) {
     };
     int rendererNoted = rendererAtStart; // (the Renderer setting as last seen: a change in the menu is said once)
     const bool toolTimes = getenv("SPELUNK_TOOL_TIMES") != nullptr;
+    const bool ghostLog = getenv("SPELUNK_GHOST_LOG") != nullptr; // (a check's: each frame, which of the ghost's it is)
     auto timed = [&](const char *what, auto &&fn) {
         const auto t0 = std::chrono::steady_clock::now();
         fn();
@@ -2457,6 +2485,7 @@ int main(int argc, char **argv) {
             bool late;          // (it had no new picture: the speed readout's)
             uint64_t frame = 0, hash = 0; // (the board's frame and state hash after it: --state-log's)
             port::StageScores::Reading scored; // (the score and stage after it: the gadgets')
+            port::GhostKeeper::Seen seen;      // (what the ghosts read of it)
             std::vector<int16_t> sound;
         };
         std::deque<Frame> frames; // (the frames run ahead of the game's own, oldest first; the board after the last)
@@ -2707,6 +2736,10 @@ int main(int argc, char **argv) {
     const recomp::MenuCommand replayFolderRow{kReplaysPage, "Show replays folder",
                                               "Opens the folder kept replays are in. Copy one to replayN.bin in the saves folder to "
                                               "play it from slot N."};
+    // (the Ghost's: its replay gone through unseen to where the stage chosen begins, and taken over there)
+    const recomp::MenuCommand ghostStartRow{kReplaysPage, "Play against the ghost",
+                                            "Puts you where the ghost's run begins the stage chosen below (Ghost: start at), its ship and "
+                                            "power yours, the ghost beside you. The game you are in is left."};
     // (the Scene export page's: port/scene.h)
     const recomp::MenuCommand sceneRow{kScenePage, "Save scene",
                                        "Saves the picture as it is now, and each of the board's layers by itself (its tile layers and its "
@@ -2758,7 +2791,7 @@ int main(int argc, char **argv) {
     const bool hasPictures = !sideArtPlan.moments.empty();
 #endif
     bool hostWanted = false, attractWanted = false;
-    int firstGameCommand = 0, attractCommand = -1, replayCommand = -1, sceneCommand = -1, picturesCommand = -1, crtCommand = -1;
+    int firstGameCommand = 0, attractCommand = -1, replayCommand = -1, replayFolderCommand = -1, ghostCommand = -1, sceneCommand = -1, picturesCommand = -1, crtCommand = -1;
     bool crtPictureAsked = false; // (the Arcade monitor page's CRT picture, opened at the loop's next turn)
     int buttonSetupCommand = -1, bestsCommand = -1;
     uint64_t clearBestsAsked = 0; // (when Clear my best scores was chosen: chosen again soon after, it does)
@@ -2778,7 +2811,12 @@ int main(int argc, char **argv) {
         menuConfig.commands.push_back(replayPlayRow);
         menuConfig.commands.push_back(replayPowerOnRow);
         menuConfig.commands.push_back(replayKeepRow);
+        if (ghostAt < features.size()) {
+            ghostCommand = static_cast<int>(menuConfig.commands.size());
+            menuConfig.commands.push_back(ghostStartRow);
+        }
 #ifndef __ANDROID__
+        replayFolderCommand = static_cast<int>(menuConfig.commands.size());
         menuConfig.commands.push_back(replayFolderRow); // (a phone has no file manager to show it in)
 #endif
         sceneCommand = static_cast<int>(menuConfig.commands.size());
@@ -2860,6 +2898,24 @@ int main(int argc, char **argv) {
             if (menuFeature(at) == FeatureIndex("replay_slot")) {
                 for (size_t c = 0; c < menuConfig.features[at].choices.size(); c++) {
                     menuConfig.features[at].choices[c] = replaySlotLabel(static_cast<int>(c) + 1);
+                }
+            }
+            if (menuFeature(at) == FeatureIndex("ghost_from")) { // (the chosen one's stages)
+                for (size_t c = 0; c < menuConfig.features[at].choices.size(); c++) {
+                    const int stage = ghostShown.StageOf(static_cast<int>(c));
+                    const auto &names = ThisGame().stageNames;
+                    menuConfig.features[at].choices[c] = stage < 0 ? std::to_string(c + 1) + "  -"
+                        : std::to_string(c + 1) + "  " + (static_cast<size_t>(stage) < names.size() ? recomp::i18n::Tr(names[static_cast<size_t>(stage)])
+                                                                                   : recomp::i18n::TrFormat("Stage {}", {std::to_string(stage + 1)}));
+                }
+            }
+            if (menuFeature(at) == ghostAt) { // (those with a ghost, named as their replays)
+                for (size_t c = 1; c < menuConfig.features[at].choices.size(); c++) {
+                    FILE *f = OpenFile(port::GhostKeeper::PathOf(replayPath(static_cast<int>(c))), "rb");
+                    menuConfig.features[at].choices[c] = f ? replaySlotLabel(static_cast<int>(c)) : recomp::i18n::TrFormat("{}  (no ghost)", {std::to_string(c)});
+                    if (f) {
+                        fclose(f);
+                    }
                 }
             }
         }
@@ -3606,6 +3662,10 @@ int main(int argc, char **argv) {
         const auto u8 = [](const std::string &s) { return std::filesystem::path(std::u8string(s.begin(), s.end())); };
         std::filesystem::create_directories(u8(folder), error);
         std::filesystem::copy_file(u8(from), u8(folder + name), std::filesystem::copy_options::overwrite_existing, error);
+        if (std::error_code none; !error && std::filesystem::exists(u8(port::GhostKeeper::PathOf(from)), none)) { // (its ghost with it)
+            std::filesystem::copy_file(u8(port::GhostKeeper::PathOf(from)), u8(port::GhostKeeper::PathOf(folder + name)),
+                                       std::filesystem::copy_options::overwrite_existing, none);
+        }
         fprintf(stderr, "replay: %s kept as %s%s%s\n", from.c_str(), folder.c_str(), name.c_str(), error ? " (NOT copied)" : "");
         say(error ? "REPLAY NOT KEPT" : recomp::i18n::TrFormat("REPLAY KEPT  {}", {name}));
     };
@@ -3861,7 +3921,9 @@ int main(int argc, char **argv) {
                 replayAsk(3); // (power-on: the board made anew, then recorded from there)
             } else if (chosen.id == replayCommand + 3) {
                 keepReplay();
-            } else if (chosen.id == replayCommand + 4) {
+            } else if (chosen.id == ghostCommand) {
+                replayWanted = 4;
+            } else if (chosen.id == replayFolderCommand) {
                 showFolder(replaysFolder());
             } else if (chosen.id >= firstGameCommand) {
                 gameCommandWanted = chosen.id - firstGameCommand;
@@ -3992,6 +4054,7 @@ int main(int argc, char **argv) {
         replayRun.table = scores.Kept();
         replayRun.path = path;
         replayRun.recording = true;
+        ghosts.Begin();
     };
     auto replayWrite = [&]() {
         std::vector<uint8_t> body;
@@ -4197,6 +4260,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "replay: the player's board kept at frame %llu (%016llx)\n", static_cast<unsigned long long>(homeFrame),
                 static_cast<unsigned long long>(homeHash));
         replayRun = std::move(run);
+        ghosts.Begin();
         replayShown = true;
         setTiming();
         return true;
@@ -4211,6 +4275,10 @@ int main(int argc, char **argv) {
             const bool wrote = replayWrite();
             fprintf(stderr, "replay: %llu frames %s %s\n", static_cast<unsigned long long>(replayRun.frames.size()),
                     wrote ? "written to" : "NOT written to", replayRun.path.c_str());
+            if (wrote && ghosts.Write(replayRun.path, gameId, replayRun.frames.size())) {
+                fprintf(stderr, "ghost: %llu frames written beside it\n", static_cast<unsigned long long>(replayRun.frames.size()));
+            }
+            ghostSlot = -1;
             say(wrote ? "REPLAY SAVED" : "REPLAY NOT SAVED");
         }
         replayRun.playing = false;
@@ -4243,6 +4311,42 @@ int main(int argc, char **argv) {
         setTiming();
         replayRun.own.clear();
         replayRun.lost = false;
+        ghosts.End();
+    };
+    // (one playing taken over by the player)
+    auto replayTakeOver = [&]() {
+        // (the replay's features kept while the game goes on, the player's own again at a state loaded or a reset)
+        replayRun.playing = false;
+        replayRun.handOver = replayRun.skipTo = 0;
+        ghosts.End();
+        replayRun.home.clear(); // (the game goes on from here, as from a state loaded: the player's score table in it)
+        replayShown = false;
+        scores.Keep(std::move(replayRun.ownTable));
+        if (scores.Any()) {
+            scores.PutOver(hw.ScoreRam(scoreBase), scoreBase);
+        }
+        fprintf(stderr, "replay: taken over at frame %llu\n", static_cast<unsigned long long>(board->frame));
+    };
+    // (Play against the ghost: what to tell the player)
+    auto ghostStart = [&]() -> const char * {
+        const int slot = ghostAt < features.size() ? features[ghostAt] : 0;
+        if (!slot || !ghostShown.On()) {
+            return "CHOOSE A GHOST FIRST";
+        }
+        const size_t fromAt = FeatureIndex("ghost_from");
+        const int64_t first = ghostShown.From(fromAt < features.size() ? features[fromAt] : 0);
+        if (first < 0) {
+            return "THE GHOST HAS NO SUCH STAGE";
+        }
+        if (!replayPlay(replayPath(slot))) {
+            return "THE GHOST HAS NO REPLAY IN ITS SLOT (OR ONE FROM ANOTHER VERSION)";
+        }
+        if (replayRun.frames.size() != ghostShown.Frames()) {
+            replayStop(false);
+            return "THE REPLAY IN THAT SLOT IS NOT THE GHOST'S";
+        }
+        replayRun.handOver = replayRun.skipTo = replayRun.start + static_cast<uint64_t>(first);
+        return "GOING TO WHERE THE GHOST STARTS";
     };
     // The loading screen, while the game is run unseen to where something begins: drawn a few times a second whatever the
     // speed the frames go at (called after any of them)
@@ -4865,6 +4969,7 @@ int main(int argc, char **argv) {
             ThisGame().afterFrame(*board, features);
         }
         f.scored = port::Gadgets::ReadScores(ThisGame(), *board);
+        f.seen = ghosts.Look(*board);
         controls.forced = nullptr;
         controls.forcedAutofire = false;
         f.sound.assign(hw.Sound().begin() + static_cast<std::ptrdiff_t>(soundBefore), hw.Sound().end());
@@ -5988,6 +6093,10 @@ int main(int argc, char **argv) {
             replayWanted = 1;
             replayWantedPath = replayRecordFile;
         }
+        if (ghostStartAt && frameCount >= ghostStartAt) {
+            ghostStartAt = 0;
+            replayWanted = 4;
+        }
         if (replayPlayAt && frameCount >= replayPlayAt) {
             replayPlayAt = 0;
             replayWanted = 2;
@@ -6077,6 +6186,8 @@ int main(int argc, char **argv) {
                 replayStop(true);
                 if (wanted == 2) {
                     say(replayPlay(replayWantedPath) ? "REPLAY" : "NO REPLAY IN THAT SLOT (OR ONE FROM ANOTHER VERSION)");
+                } else if (wanted == 4) {
+                    say(ghostStart());
                 } else if (wanted == 3) {
                     replayBegin(replayWantedPath); // (the board just made anew: the replay begins at power-on)
                     say("RECORDING FROM POWER-ON");
@@ -6096,16 +6207,13 @@ int main(int argc, char **argv) {
             replayRun.hostBefore = host;
             const uint64_t jump = static_cast<uint64_t>(10 / std::chrono::duration<double>(Hw::kFrameTime).count());
             const uint64_t end = replayRun.start + replayRun.frames.size();
-            if (pressed & port::kStartBit) {
-                // (the replay's features kept while the game goes on, the player's own again at a state loaded or a reset)
-                replayRun.playing = false;
-                replayRun.home.clear(); // (the game goes on from here, as from a state loaded: the player's score table in it)
-                replayShown = false;
-                scores.Keep(std::move(replayRun.ownTable));
-                if (scores.Any()) {
-                    scores.PutOver(hw.ScoreRam(scoreBase), scoreBase);
-                }
-                fprintf(stderr, "replay: taken over at frame %llu\n", static_cast<unsigned long long>(board->frame));
+            if (replayRun.handOver && board->frame >= replayRun.handOver) {
+                const bool differs = replayRun.differs;
+                replayTakeOver();
+                say(differs ? "YOURS FROM HERE  (THE REPLAY DID NOT RUN AS RECORDED)" : "YOURS FROM HERE");
+            } else if (replayRun.handOver) { // (on the way there: its keys are not asked)
+            } else if (pressed & port::kStartBit) {
+                replayTakeOver();
                 say("YOURS FROM HERE");
             } else if (pressed & 0x08) {
                 replayRun.skipTo = std::min(std::max(replayRun.skipTo, board->frame) + jump, end); // (pressed again: 10 s more)
@@ -6146,6 +6254,11 @@ int main(int argc, char **argv) {
             fprintf(stderr, "replay: ended at frame %llu%s\n", static_cast<unsigned long long>(board->frame),
                     !atEnd ? "" : exact ? ", exactly as recorded" : ", NOT as recorded");
             say(!atEnd ? "REPLAY ENDED" : exact ? "REPLAY ENDED" : "REPLAY ENDED  (NOT AS RECORDED)");
+            // (one recorded before replays had ghosts: made now that all of it has been played)
+            if (exact && ghosts.Write(replayRun.path, gameId, replayRun.frames.size(), true)) {
+                fprintf(stderr, "ghost: made of the replay played\n");
+                ghostSlot = -1;
+            }
             replayStop(false);
         }
         replayCorner.clear();
@@ -6295,14 +6408,44 @@ int main(int argc, char **argv) {
             controls.Read(); // (a frame in which the game read nothing: the switches still follow the host)
             // (and the ship may have been put: kept with this frame, after which a replay asks it too)
             for (auto [kept, on] : {std::pair{&attempt, point.IsSet()}, std::pair{&replayRun.frames, replayRun.recording}}) {
-                if (on && !kept->empty() && controls.asks.count) {
-                    kept->back().asks = controls.asks;
+                if (on && !kept->empty()) {
+                    // (and what was read is what the next frame finds: kept as it is now, or a Start pressed here is a frame late)
+                    kept->back().held[0] = board->inputs[0];
+                    kept->back().held[1] = board->inputs[1];
+                    kept->back().held[2] = board->system;
+                    if (controls.asks.count) {
+                        kept->back().asks = controls.asks;
+                    }
                 }
             }
         }
         controls.forcedAsks = nullptr;
         if (!netOn && !frameTaken && ThisGame().afterFrame) {
             ThisGame().afterFrame(*board, features);
+        }
+        if (!netOn && !rollbackTest) {
+            if (const int wanted = ghostAt < features.size() ? features[ghostAt] : 0; wanted != ghostSlot) {
+                const bool again = ghostSlot < 0;
+                ghostSlot = wanted;
+                ghostShown.None();
+                if (wanted && !ghostShown.Choose(port::GhostKeeper::PathOf(replayPath(wanted)), gameId) && !again) {
+                    say("NO GHOST IN THAT SLOT");
+                }
+                ghosts.watched = ghostShown.On();
+            }
+            const port::GhostKeeper::Seen seen = frameTaken ? std::move(aheadKept.took.seen) : ghosts.Look(*board);
+            ghosts.Ran(seen);
+            if (const char *told = ghostShown.Ran(seen, ghosts); *told && !attract && !unseen && !booting) {
+                say(told);
+            }
+            if (ghostLog && ghostShown.On()) {
+                fprintf(stderr, "ghost: frame %llu stage %d %s %lld ship %d,%d\n", static_cast<unsigned long long>(seen.frame), seen.stage,
+                        ghostShown.Known() ? "at" : "-", static_cast<long long>(ghostShown.At(0)), seen.ship.x, seen.ship.y);
+            }
+            if ((replayRun.recording || replayRun.playing) && !frameTaken && board->frame > replayRun.start &&
+                board->frame - replayRun.start <= replayRun.frames.size()) {
+                ghosts.Keep(seen, board->frame - replayRun.start - 1);
+            }
         }
         } // (not rewinding)
         frameCount++;
@@ -6466,6 +6609,10 @@ int main(int argc, char **argv) {
             }
             if (hitBoxesAt < features.size() && features[hitBoxesAt] && ThisGame().hitBoxes) {
                 MarkHitBoxes(hud, *board, turnNow(), features);
+            }
+            if (ghostShown.On() && !netOn && !attract) {
+                DrawGhost(hud, ghostShown, *board, turnNow(), rotate,
+                          static_cast<port::GhostShown::Shows>(ghostShowsAt < features.size() ? features[ghostShowsAt] : 1));
             }
             // (the scoring readouts: the game's hidden counters, down the left side (1) or the right (2), under the
             // tools' notes and the FPS)
@@ -6995,6 +7142,7 @@ int main(int argc, char **argv) {
                                     }
                                     if (replayRun.recording && replayRun.frames.size() > early.replaySize) {
                                         replayRun.frames.back() = {{players[0], players[1], players[2]}, {}};
+                                        ghosts.Keep(ghosts.Look(*board), replayRun.frames.size() - 1); // (run again: as it is now)
                                     }
                                 }
                                 bool amendAheadBegun = false;

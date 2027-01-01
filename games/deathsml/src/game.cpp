@@ -184,6 +184,7 @@ const Game &ThisGame() {
         f.stageArguments = {{deathsml::kNewGame, 5, deathsml::kNewGameCaller}};
         f.ships = deathsml::kLife;
         f.shipsBytes = 2;
+        f.lifePerShip = deathsml::kLifePerShip;
         f.shipsKept = 2 * deathsml::kLifePerShip - 1; // (two ships: one lost leaves one)
         f.bombs = deathsml::kBombs;
         f.bombsHeld = 3;
@@ -262,6 +263,17 @@ const Game &ThisGame() {
             }
             const uint32_t place = Long(board, deathsml::kStages + static_cast<uint32_t>(StageNow(board) * deathsml::kStageEntry));
             return place < std::size(deathsml::kPlaceNames) ? static_cast<int>(place) : -1;
+        };
+        // (the ship's object, the owner of its collision member less 4: 0x80 to the right, 0x180 to the left)
+        g.turned = [](const Board &board) {
+            int way = 0;
+            Members(board, deathsml::kShipKind, [&](uint32_t m) {
+                if (const uint32_t owner = Long(board, m + 60); owner && !way) way = Long(board, owner - 4 + 0x194) == 0x180 ? -1 : 1;
+            });
+            return way;
+        };
+        g.stageLevel = [](const Board &board) {
+            return Playing(board) ? static_cast<int>(Long(board, deathsml::kStages + static_cast<uint32_t>(StageNow(board) * deathsml::kStageEntry) + 4)) : 0;
         };
         return g;
     }();

@@ -169,6 +169,17 @@ struct Game {
     // (false: `stage` is the place in the game and no stagePicture says which stage is there, as where the game
     // shuffles its stages: no Follow the stage)
     bool stageFollowed = true;
+    // What the ghost keeps of a run besides its hit boxes (runtime/ghost.h); each only reads, none: not known.
+    // Player 1's ships and bombs left, as the game counts them
+    int (*ships)(const Board &board) = nullptr;
+    int (*bombs)(const Board &board) = nullptr;
+    // Where in the level it is, in a game that goes back to a checkpoint as a ship is lost: a number that goes one way as
+    // the level does
+    int64_t (*place)(const Board &board) = nullptr;
+    // Which way player 1's ship is turned, in a game with a shot for each way: -1 left, 1 right, 0 not there
+    int (*turned)(const Board &board) = nullptr;
+    // The level chosen for the stage played, from 1, in a game whose stages are chosen on a map (0: none yet)
+    int (*stageLevel)(const Board &board) = nullptr;
 };
 // The game's own (games/<id>/src)
 const Game &ThisGame();

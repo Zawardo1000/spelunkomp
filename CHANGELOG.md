@@ -7,6 +7,13 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 - **Armed Police Batrider: the Japanese version**, and every other region: Region on the Board page, taken as the game starts. One
   ROM set plays them all, and a set of the Japanese B version, or the European, Korean or Chinese one, now works by itself.
+- **Ghost** (Capture, Replays): a recorded run's ship flies over your game, in step with you in every stage it played, with its path, bombs
+  and lost ships, and its shots if you like. Record replay makes one beside the replay; choose its slot under Ghost. An older replay
+  gets its ghost once it has been played to its end. Off unless chosen, not online. By Arcade Laoban, from the Switch port.
+- **Play against the ghost** (Capture, Replays): puts you where its run begins, or at a later stage of it (Ghost: start at), with its ship
+  and power yours and the ghost beside you.
+- **Replays went wrong where Start was pressed** in a frame in which the game reads no controls, as on Truxton II's title: the press was
+  recorded a frame late. Replays recorded before stay as they are.
 - **Title pictures for every game**: Make side art (Tools) made none for 29 games, all but Battle Garegga of the Toaplan 2 games and
   every Psikyo, Kaneko, Seta, Taito F2 and Face game, and the first Raiden Fighters. Run it again to make the missing ones; the
   others are kept.

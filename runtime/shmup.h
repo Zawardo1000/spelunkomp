@@ -96,6 +96,8 @@ struct Facts {
     int shipsKept = 1;
     // The ships' count's size in bytes (1, 2 or 4: Deathsmiles keeps its life as a 16-bit word), and so shipsKept's
     int shipsBytes = 1;
+    // How much of the count is one ship, where it is a life that hits take from a part at a time (the ghost counts ships)
+    int lifePerShip = 1;
     // A second count raised with the first, by as much (0: none; its size is shipsBytes too): Guwange's lives are a
     // ceiling (ships) and the life left under it, which its hits take from a part at a time; a ship lost takes a
     // whole ship from both

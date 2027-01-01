@@ -125,6 +125,8 @@ const Game &ThisGame() {
         g.score = [](const Board &board) -> long long {
             return playing(board) ? FromBcd(static_cast<uint32_t>(Word(board, kScore1)) << 16 | Word(board, kScore1 + 2)) : -1;
         };
+        // (a lost ship goes back to a checkpoint: where it is, for the ghost)
+        g.place = [](const Board &board) { return static_cast<int64_t>(Word(board, kScroll) << 16 | Word(board, kScroll + 2)); };
         g.stage = [](const Board &board) { return playing(board) && Word(board, kStage) < kStages ? static_cast<int>(Word(board, kStage)) : -1; };
         g.stageNames = f.stages;
         static const size_t respawnAt = g.features.size();

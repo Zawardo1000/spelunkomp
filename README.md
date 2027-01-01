@@ -139,6 +139,7 @@ The games' names are their owners' trademarks.
 
 ## Features
 
+- **Ghost**: play against a recorded run. Its ship flies over your game, in step with you in every stage, to race or to learn from.
 - **Training mode in every game**: a practice point (the game kept as it is and brought back at once, as often as you
   like) with a replay of your last attempt, rewind through the last half minute, fast forward, an input display.
   From each game's own memory: a start at any stage or straight at its boss, a ship nothing can hit, bombs and ships

@@ -115,6 +115,7 @@ const Game &ThisGame() {
         f.ships = guwanges::kLives;
         f.shipsAlso = guwanges::kLife;
         f.shipsBytes = 2;
+        f.lifePerShip = guwanges::kShipSize;
         f.shipsKept = 2 * guwanges::kShipSize;
         f.bossWord = guwanges::kBossOn;
         f.bombs = guwanges::kBombs;
