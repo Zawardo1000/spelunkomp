@@ -42,6 +42,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
   Bomb there, where the game has nothing else, as Raiden. The large word about the picture says which is on, or what is pressed
   there. Five games with one command more, such as Ibara, keep one button on show for it.
 - **Auto shot has no FOCUS in Mad Shark and Viper Phase 1** (Android): the shot held only fires less there.
+- **Nostradamus closed as soon as it began with Auto shot** (Android): it has one button, and the profile looked for a second.
 
 ## 0.16.1-beta.1
 

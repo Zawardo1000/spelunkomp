@@ -521,9 +521,10 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
             const float above = between.size() == 1 ? 2.0f : 1.0f;
             const float first = std::min(middle - apart * 0.5f, h - bomb * 1.4f - lower - apart * above);
             // (the big one the first two together where the game has no bomb: touch_auto_shot_both, Sol Divide's MAGIC;
-            // or nothing, the shot let go meanwhile, Pink Sweets' ROSE)
+            // or nothing, the shot let go meanwhile, Pink Sweets' ROSE. None in a game of one button, Nostradamus)
+            const bool hasBig = m_bothBig || !m_bombRest.empty() || m_bomb < count;
             const uint32_t big = m_bothBig ? both : !m_bombRest.empty() ? 0u : 1u << (kFirstButton + m_bomb);
-            const std::string bigLabel = m_bothBig ? m_bothName : !m_bombRest.empty() ? m_bombRest : label(m_bomb);
+            const std::string bigLabel = m_bothBig ? m_bothName : !m_bombRest.empty() ? m_bombRest : hasBig ? label(m_bomb) : "";
             // (the first button even where the shot is another: it chooses, before a game. Named the shot there, its own
             // name or that of the button Auto shot fires: Suicide Club's third)
             const bool shotFirst = !m_names.empty() && m_names[0] == "SHOT";
@@ -535,9 +536,11 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
                 m_controls.push_back(between[0]);
             }
             const float bombY = first + apart * (1 + static_cast<float>(between.size())) + lower;
-            m_bombControl = static_cast<int>(m_controls.size());
-            m_bothControl = m_bothBig ? m_bombControl : m_bothControl;
-            m_controls.push_back({bombX, bombY, bomb, big, bigLabel});
+            if (hasBig) {
+                m_bombControl = static_cast<int>(m_controls.size());
+                m_bothControl = m_bothBig ? m_bombControl : m_bothControl;
+                m_controls.push_back({bombX, bombY, bomb, big, bigLabel});
+            }
             const int one = between.size() == 1 ? 1 : -1; // (between's)
             if (m_zones.size() == 3) {
                 // (by its label; the top button's is another out of play)

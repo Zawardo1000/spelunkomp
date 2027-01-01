@@ -101,6 +101,22 @@ int main() {
         pad.Layout(1000, 500, {300, 0, 400, 500});
         assert(pad.Read(false) == 0);
     }
+    // A game of one button (Nostradamus): the shot's, and no BOMB under it
+    {
+        TouchControls pad("Shot");
+        pad.SetShip({[](float &x, float &y) { x = y = 100; return true; },
+                     [](float dx, float dy, float &x, float &y) { x = dx; y = dy; }, [] { return true; }});
+        pad.AutoShot(true);
+        pad.Follow(true);
+        pad.Layout(1000, 500, {300, 0, 400, 500});
+        // (a finger on the picture, then one where BOMB would be: nothing but the shot)
+        for (const auto &[x, y] : {std::pair{500.0f, 250.0f}, std::pair{72.0f, 418.0f}}) {
+            pad.Scripted(SDL_EVENT_FINGER_DOWN, x, y);
+            pad.Scripted(SDL_EVENT_FINGER_UP, x, y);
+            for (int i = 0; i < 4; ++i) assert((pad.Read(false) & ~kRapidBit) == 0);
+            assert(pad.Read(false) == kRapidBit);
+        }
+    }
     // A boss's end and a stage's tally: the ship there and the shot held, but its shots not out for a second (the game
     // does not let it fire): the top button the shot, held while touched, to hurry the tally on; FOCUS again once they
     // are out, from the shot
