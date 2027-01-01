@@ -32,7 +32,7 @@ struct FnGame : NetGame {
     std::function<void()> coming, reset;
     std::function<void(int)> keepAt, back, drop;
     std::function<void()> keepEarly, backEarly, dropEarly;
-    std::function<void(const uint16_t *, bool)> step;
+    std::function<void(const NetControls *, bool)> step;
     std::function<uint32_t()> hash;
     std::vector<int> *features = nullptr;
 
@@ -55,7 +55,7 @@ struct FnGame : NetGame {
     void KeepEarly() override { if (keepEarly) keepEarly(); }
     void BackEarly() override { if (backEarly) backEarly(); }
     void DropEarly() override { if (dropEarly) dropEarly(); }
-    void Step(const uint16_t players[2], bool shown) override { step(players, shown); }
+    void Step(const NetControls players[2], bool shown) override { step(players, shown); }
     uint32_t StateHash() override { return hash(); }
     double FrameSeconds() const override { return frameSeconds; }
     int MostAhead() const override { return mostAhead; }
@@ -131,6 +131,7 @@ class OnlineScreen {
 public:
     static constexpr uint64_t kChatTicks = 6 * 60; // (how long a line of the chat stays)
 
+    bool byTouch = false; // (the touch controls' first two buttons are its answers: port/main.cpp)
     bool leaving = false; // (Esc in a match: "Leave the match?" over the game, which goes on)
     bool resetAsked = false; // (... and R or a gamepad's X there: Reset game, taken by port/main.cpp, which asks Netplay::AskReset)
 
@@ -148,7 +149,8 @@ public:
         if (!key && !button) {
             return typing && (e.type == SDL_EVENT_KEY_UP);
         }
-        const int code = key ? e.key.scancode : -1;
+        // (a phone's Back is its Esc)
+        const int code = !key ? -1 : e.key.scancode == SDL_SCANCODE_AC_BACK ? SDL_SCANCODE_ESCAPE : e.key.scancode;
         const int pad = button ? e.gbutton.button : -1;
         if (typing) {
             if (code == SDL_SCANCODE_RETURN || code == SDL_SCANCODE_KP_ENTER) {
@@ -254,7 +256,11 @@ public:
         if (!localIn) {
             hud.Text(0.5f, 0.55f, 0, recomp::i18n::Tr("PRESS START TO JOIN"), (tick / 30) % 2 ? 0xFFFFFFFFu : 0xFF40FFFFu);
         }
-        if (leaving) {
+        if (leaving && byTouch) {
+            // (large, over the game dimmed: small words are lost in it, and it does not answer the fingers meanwhile)
+            hud.Mark(0, 0, hud.width, hud.height, 0xB0000000u, 0);
+            hud.Text(0.5f, 0.40f, 0, recomp::i18n::Tr("LEAVE THE MATCH?"), 0xFF40FFFFu, Hud::kLargest);
+        } else if (leaving) {
             hud.Text(0.5f, 0.40f, 0, recomp::i18n::Tr("LEAVE THE MATCH?"), 0xFF40FFFFu);
             hud.Text(0.5f, 0.46f, 0, recomp::i18n::Tr("ENTER: LEAVE    ESC: STAY"));
             hud.Text(0.5f, 0.52f, 0, recomp::i18n::Tr("R: RESET GAME (FOR BOTH)"));
@@ -278,13 +284,20 @@ public:
         }
     }
     // While no match is on: what is being waited for, the match's code to give, or why the match ended
-    void Wait(Hud &hud, Netplay *net, const std::string &ended, uint64_t tick) {
+    // (`touched`: the touch controls in use, with no Esc to press)
+    void Wait(Hud &hud, Netplay *net, const std::string &ended, uint64_t tick, bool touched) {
         static const char *const kDots[] = {"", ".", "..", "..."};
         if (!ended.empty()) {
             hud.Text(0.5f, 0.40f, 0, recomp::i18n::Tr(ended), 0xFF40FFFFu);
-            hud.Text(0.5f, 0.50f, 0, recomp::i18n::Tr("ESC: QUIT"));
+            endedAt = endedAt ? endedAt : tick;
+            if (!touched) {
+                hud.Text(0.5f, 0.50f, 0, recomp::i18n::Tr("ESC: QUIT"));
+            } else if (TapCloses(tick)) {
+                hud.Text(0.5f, 0.50f, 0, recomp::i18n::Tr("TAP TO CLOSE"));
+            }
             return;
         }
+        endedAt = 0;
         if (!net) {
             return;
         }
@@ -301,7 +314,11 @@ public:
                                                          : recomp::i18n::TrFormat("Invited {}", {net->Invited()}));
             }
         }
-        hud.Text(0.5f, 0.70f, 0, recomp::i18n::Tr("ESC: GIVE UP"), 0xFFB0B0B0u);
+        hud.Text(0.5f, 0.70f, 0, recomp::i18n::Tr(touched ? "BACK: GIVE UP" : "ESC: GIVE UP"), 0xFFB0B0B0u);
+    }
+    // Whether a tap closes why the match ended: once it has been there a second (the fingers were playing)
+    bool TapCloses(uint64_t tick) const {
+        return endedAt && tick - endedAt >= 60;
     }
 
 private:
@@ -312,6 +329,7 @@ private:
     };
     std::vector<ChatLine> chat;
     bool typing = false, hintShown = false;
+    uint64_t endedAt = 0; // (when why the match ended was first shown)
     std::string line;
     void Stop(SDL_Window *window) {
         typing = false;

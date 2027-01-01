@@ -100,6 +100,16 @@ struct Game {
     // within where the game's own steering takes the ship, and given back so; with `put` false only that, the ship
     // left where it is. False: not now (no ship the player's: one lost and falling, the title)
     bool (*moveShip)(Board &board, float &x, float &y, bool put) = nullptr;
+    // For a moveShip that knows where the view goes only by the one ship: whether the other player is in the game too. The finger
+    // is followed then as without 1:1
+    bool (*twoIn)(const Board &board) = nullptr;
+    // What each player has of their own in the board's memory, alike: where player 1's is, where player 2's, how many bytes. With
+    // these exchanged while they are asked, shipAt, hitBoxes' first ship, moveShip and the touch controls' questions below are of
+    // player 2 (runtime/as_player.h). None: player 2's ship is not known
+    struct Own {
+        uint32_t first, second, bytes;
+    };
+    std::vector<Own> playersOwn;
     // What moveShip and the port's part in the game's own step after it keep from one frame to the next, outside the
     // board (none: nothing): written or read, kept and put back beside the board (a replay's start, rewind, the practice
     // point), so that the game goes on from there as it did

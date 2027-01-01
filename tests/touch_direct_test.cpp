@@ -216,4 +216,106 @@ int main() {
             slowFrame(every);
         }
     }
+
+    // In an online match (docs/ONLINE.md) the game has what is said two frames after: the ship goes where the finger was then,
+    // exactly and without going past it; nothing is put here, both sides do it from what is said
+    {
+        constexpr int kLate = 2;
+        struct Said {
+            bool put = false;
+            float to[2] = {}, place[2] = {};
+            uint32_t bits = 0;
+        };
+        TouchControls match("Shot|Bomb");
+        float x = 100, y = 100;
+        Said now, coming[kLate + 1];
+        TouchControls::Ship s = ship;
+        s.where = [&](float &atX, float &atY) {
+            atX = x;
+            atY = y;
+            return true;
+        };
+        s.moveTo = [&](float &, float &, bool put) {
+            assert(!put);
+            return true;
+        };
+        s.late = [] { return kLate; };
+        s.go = [&](const float *to, const float *place) {
+            now = {};
+            if (to && place) {
+                now = {true, {to[0], to[1]}, {place[0], place[1]}, 0};
+            }
+            return true;
+        };
+        match.SetShip(s);
+        match.Follow(true);
+        match.Direct(true);
+        match.Layout(1000, 500, {300, 0, 400, 500});
+        // (`reads`: whether the game reads its controls in this frame)
+        auto matchFrame = [&](bool reads = true) {
+            now = {};
+            now.bits = match.Read(false);
+            std::copy_backward(coming, coming + kLate, coming + kLate + 1);
+            coming[0] = now;
+            const Said &said = coming[kLate];
+            if (reads) {
+                if (said.put) {
+                    x = said.place[0];
+                    y = said.place[1];
+                }
+                const float step = (said.bits & (kUp | kDown)) && (said.bits & (kLeft | kRight)) ? 1.875f : 2.625f;
+                x += said.bits & kRight ? step : said.bits & kLeft ? -step : 0;
+                y += said.bits & kDown ? step : said.bits & kUp ? -step : 0;
+            }
+        };
+        match.Scripted(SDL_EVENT_FINGER_DOWN, 500, 250);
+        for (int i = 0; i < 6; i++) {
+            matchFrame();
+            assert(near(x, 100) && near(y, 100));
+        }
+        // (moving on steadily: two frames behind the finger, no more)
+        for (int i = 1; i <= 40; i++) {
+            match.Scripted(SDL_EVENT_FINGER_MOTION, 500 + 5.0f * i, 250);
+            matchFrame();
+            assert(x <= 100 + 5.0f * i + 0.01f);
+            assert(i < 10 || near(x, 100 + 5.0f * (i - kLate)));
+        }
+        for (int i = 0; i < 8; i++) {
+            matchFrame();
+        }
+        assert(near(x, 300) && near(y, 100));
+        // (a frame in which the game does not read: made good by the next)
+        for (int i = 1; i <= 30; i++) {
+            match.Scripted(SDL_EVENT_FINGER_MOTION, 700 - 4.0f * i, 250 + 2.0f * i);
+            matchFrame(i % 7 != 0);
+        }
+        for (int i = 0; i < 8; i++) {
+            matchFrame();
+        }
+        assert(near(x, 180) && near(y, 160));
+        // (moved by the other player's ship, the view going with it, for a frame: back where the finger has it)
+        x += 9;
+        for (int i = 0; i < 8; i++) {
+            matchFrame();
+        }
+        assert(near(x, 180) && near(y, 160));
+        // (not 1:1: the stick toward the finger, its pushes yet to come counted in: there, and still)
+        match.Scripted(SDL_EVENT_FINGER_UP, 580, 310);
+        matchFrame();
+        match.Direct(false);
+        match.Scripted(SDL_EVENT_FINGER_DOWN, 500, 250);
+        for (int i = 0; i < 6; i++) {
+            matchFrame();
+        }
+        match.Scripted(SDL_EVENT_FINGER_MOTION, 560, 250);
+        for (int i = 0; i < 60; i++) {
+            matchFrame();
+        }
+        const float there = x;
+        assert(near(there, 240, 3.0f));
+        for (int i = 0; i < 20; i++) {
+            matchFrame();
+            assert(near(x, there));
+        }
+    }
 }

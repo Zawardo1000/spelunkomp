@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <iterator>
+#include <numeric>
 
 namespace port {
 
@@ -153,7 +154,7 @@ bool OnScreen(const SDL_TouchFingerEvent &finger) {
 
 // The stick's eight ways, by the angle of (dx, dy) (down the screen positive): each a quarter of the way round from
 // its neighbours
-uint32_t Way(float dx, float dy) {
+uint32_t EightWays(float dx, float dy) {
     const float angle = std::atan2(-dy, dx) * 180.0f / 3.14159265f; // (0 right, 90 up)
     const int way = static_cast<int>(std::floor((angle + 360.0f + 22.5f) / 45.0f)) % 8;
     static const uint32_t kWays[8] = {kRight, kUp | kRight, kUp, kUp | kLeft, kLeft, kDown | kLeft, kDown, kDown | kRight};
@@ -792,7 +793,7 @@ bool TouchControls::Event(const SDL_Event &event) {
         const float reach = std::min(d, m_stickRadius);
         m_knobX = d > 0 ? m_stickX + dx / d * reach : m_stickX;
         m_knobY = d > 0 ? m_stickY + dy / d * reach : m_stickY;
-        m_stick = d > m_stickRadius * 0.2f ? Way(dx, dy) : 0;
+        m_stick = d > m_stickRadius * 0.2f ? EightWays(dx, dy) : 0;
     } else if (event.type == SDL_EVENT_FINGER_MOTION) {
         // (a finger slid from one button onto another presses that one instead, as on a panel; not onto or off the
         // menu's, which is pressed once, where the finger goes down)
@@ -815,6 +816,7 @@ uint32_t TouchControls::SteerNow(bool menuOpen) {
         // The game slowed down, its own frame taking two or more of the screen's: all as it was until it is done. The ship
         // is seen where it is, and may be put, only between the game's frames
         m_steering = "the game still at its frame";
+        Sent({});
         return m_steered;
     }
     const Finger *following = nullptr;
@@ -882,7 +884,7 @@ uint32_t TouchControls::SteerNow(bool menuOpen) {
             const float wx = dx, wy = dy;
             m_ship.fromWindow(wx, wy, dx, dy);
         }
-        return Way(dx, dy);
+        return EightWays(dx, dy);
     }
     // The ship and the finger tied (where the finger went down, or where it was when the ship came back)
     if (!m_tied) {
@@ -893,6 +895,10 @@ uint32_t TouchControls::SteerNow(bool menuOpen) {
         m_axis[0].anchor = m_axis[0].last = sx;
         m_axis[1].anchor = m_axis[1].last = sy;
         m_axis[0].push = m_axis[1].push = 0;
+        for (Axis &axis : m_axis) {
+            std::fill(std::begin(axis.sent), std::end(axis.sent), 0);
+        }
+        std::fill(std::begin(m_sent), std::end(m_sent), Way{});
         m_against = 0;
     }
     float moved[2];
@@ -911,16 +917,41 @@ uint32_t TouchControls::SteerNow(bool menuOpen) {
         // frames in a row (a game holding the ship still, not slowed down): as ever
         constexpr int kLateMost = 4;
         char line[160];
+        // In an online match both sides put the ship, at the frame the controls read now are for (Ship::go): what the last frame was to
+        // do was said that many frames before it. A frame that came to nothing is made good by the next, which says a place too
+        const bool match = m_ship.go && m_ship.go(nullptr, nullptr);
+        if (match) {
+            // (or a frame or two before that: a game whose step comes after its controls are read, or one slowed down)
+            const int due = std::clamp(m_ship.late ? m_ship.late() : 0, 0, kBehindMost);
+            int came = due;
+            const auto there = [&](const Way &way) {
+                return way.put && std::fabs(now[0] - way.to[0]) < 1 / 64.0f && std::fabs(now[1] - way.to[1]) < 1 / 64.0f;
+            };
+            while (came < std::min(due + 2, kBehindMost) && !there(m_sent[came])) {
+                came++;
+            }
+            const Way &last = m_sent[there(m_sent[came]) ? came : due];
+            m_put = last.put;
+            for (int a = 0; a < 2; a++) {
+                m_putAt[a] = last.to[a];
+                m_wrote[a] = last.place[a];
+                m_pushed[a] = last.push[a];
+            }
+        }
         const auto at = [&](float x, float y) { return std::fabs(now[0] - x) < 1 / 64.0f && std::fabs(now[1] - y) < 1 / 64.0f; };
-        if (m_put && m_late < kLateMost && !at(m_putAt[0], m_putAt[1]) &&
-            (at(m_axis[0].last, m_axis[1].last) || at(m_wrote[0], m_wrote[1]))) {
-            m_late++;
+        const bool late = m_put && m_late < kLateMost && !at(m_putAt[0], m_putAt[1]) &&
+                          (at(m_axis[0].last, m_axis[1].last) || at(m_wrote[0], m_wrote[1]));
+        m_late = late ? m_late + 1 : 0;
+        if (late && !match) {
             snprintf(line, sizeof line, "ship %.1f,%.1f late (the game's step to come)", sx, sy);
             m_steering = line;
             return m_steered;
         }
-        m_late = 0;
+        m_put = m_put && !late; // (nor tied again)
         const bool acrossBefore = m_pushed[0] && m_pushed[1];
+        // (in a match one frame elsewhere is not the game moving it: the places said since are on their way, and bring it there)
+        constexpr int kStrayMost = 3;
+        bool stray = false;
         float to[2];
         int push[2];
         for (int a = 0; a < 2; a++) {
@@ -938,16 +969,22 @@ uint32_t TouchControls::SteerNow(bool menuOpen) {
             // (nor one held against the side, the view going on that way taking it back from there)
             const float off = m_put ? std::fabs(now[a] - m_putAt[a]) : 0;
             if (off > slack && !(a == m_ship.sides && m_against && off < 16.0f)) {
-                m_axis[a].anchor = now[a] - moved[a];
+                stray = true;
+                if (!match || m_stray + 1 >= kStrayMost) {
+                    m_axis[a].anchor = now[a] - moved[a];
+                }
             }
             to[a] = m_axis[a].anchor + moved[a];
             m_axis[a].last = now[a];
             m_axis[a].push = 0;
         }
+        m_stray = stray && m_stray + 1 < kStrayMost ? m_stray + 1 : 0;
         const float wanted[2] = {to[0], to[1]};
+        float from[2];
         if (!m_ship.moveTo(to[0], to[1], false)) {
             // (not now: the game's own, a ship lost and falling; tied again where it is once it can be put)
             m_tied = m_put = false;
+            Sent({});
             m_pushed[0] = m_pushed[1] = 0;
             snprintf(line, sizeof line, "ship %.1f,%.1f not put", sx, sy);
             m_steering = line;
@@ -963,7 +1000,9 @@ uint32_t TouchControls::SteerNow(bool menuOpen) {
             } else if (a == m_ship.sides && std::fabs(to[a] - m_edge) > 1 / 64.0f) {
                 m_against = 0;
             }
-            push[a] = to[a] - now[a] > kLean ? 1 : to[a] - now[a] < -kLean ? -1 : 0;
+            // (from where the ship will be then: in a match, the place said last)
+            from[a] = match && m_sent[0].put ? m_sent[0].to[a] : now[a];
+            push[a] = to[a] - from[a] > kLean ? 1 : to[a] - from[a] < -kLean ? -1 : 0;
         }
         // Held against the field's side, the stick still pushed that way, as a player's is: in a game whose field is wider
         // than the picture the view goes on to the side only so
@@ -972,9 +1011,18 @@ uint32_t TouchControls::SteerNow(bool menuOpen) {
         }
         const bool across = push[0] && push[1];
         float place[2] = {to[0] - static_cast<float>(push[0]) * m_step[0][across], to[1] - static_cast<float>(push[1]) * m_step[1][across]};
-        const bool still = !push[0] && !push[1] && std::fabs(to[0] - now[0]) < 1 / 64.0f && std::fabs(to[1] - now[1]) < 1 / 64.0f;
+        // (not in a match: the view can go with the other's ship, and a ship held still is put by it as any other)
+        const bool still = !match && !push[0] && !push[1] && at(to[0], to[1]) && std::fabs(to[0] - from[0]) < 1 / 64.0f && std::fabs(to[1] - from[1]) < 1 / 64.0f;
+        if (match) {
+            // (in the parts of a pixel that are sent, port/netplay.h's NetControls)
+            for (int a = 0; a < 2; a++) {
+                to[a] = std::round(to[a] * 128.0f) / 128.0f;
+                place[a] = still ? to[a] : std::round(place[a] * 128.0f) / 128.0f;
+            }
+            Sent({true, {to[0], to[1]}, {place[0], place[1]}, {push[0], push[1]}});
+        }
         uint32_t bits = 0;
-        if (still || m_ship.moveTo(place[0], place[1], true)) {
+        if (still || (match ? m_ship.go(to, place) : m_ship.moveTo(place[0], place[1], true))) {
             m_put = true;
             for (int a = 0; a < 2; a++) {
                 m_putAt[a] = to[a];
@@ -992,14 +1040,18 @@ uint32_t TouchControls::SteerNow(bool menuOpen) {
         m_steering = line;
         return bits;
     }
+    // (the pushes the game has yet to have, Ship::late: the ship is taken to be where they will have it, or it would be pushed
+    // past the finger and back for as long as it is held)
+    const int late = m_ship.late ? std::clamp(m_ship.late(), 0, kBehindMost) : 0;
     uint32_t bits = 0;
     for (int a = 0; a < 2; a++) {
         Axis &axis = m_axis[a];
-        if (axis.push) {
+        const int pushed = axis.sent[late], coming = std::accumulate(axis.sent, axis.sent + late, 0);
+        if (pushed) {
             // (the ship's step learnt as it goes: the game's speed, slower with a shot held in most of Cave's; less
             // than a pixel is a nudge, not its step; pushed and not moving for a few frames, it is against the
             // screen's edge: the finger's further way forgotten, so that its way back moves the ship at once)
-            const float went = (now[a] - axis.last) * static_cast<float>(axis.push);
+            const float went = (now[a] - axis.last) * static_cast<float>(pushed);
             if (went >= 1.0f) {
                 axis.step = std::min(went, 16.0f);
                 axis.stuck = 0;
@@ -1013,10 +1065,12 @@ uint32_t TouchControls::SteerNow(bool menuOpen) {
             axis.stuck = 0;
         }
         axis.last = now[a];
-        const float off = axis.anchor + moved[a] - now[a];
+        const float off = axis.anchor + moved[a] - now[a] - static_cast<float>(coming) * axis.step;
         // (let go within half a step, and at least a pixel: held still, the ship stays still)
         const float near = std::max(axis.step * 0.5f, 1.0f);
         axis.push = off > near ? 1 : off < -near ? -1 : 0;
+        std::copy_backward(axis.sent, axis.sent + kBehindMost, axis.sent + kBehindMost + 1);
+        axis.sent[0] = axis.push;
         bits |= a == 0 ? (axis.push > 0 ? kRight : axis.push < 0 ? kLeft : 0) : (axis.push > 0 ? kDown : axis.push < 0 ? kUp : 0);
     }
     char line[128];
@@ -1024,6 +1078,11 @@ uint32_t TouchControls::SteerNow(bool menuOpen) {
              m_axis[0].step, m_axis[1].step);
     m_steering = line;
     return bits;
+}
+
+void TouchControls::Sent(const Way &way) {
+    std::copy_backward(m_sent, m_sent + kBehindMost, m_sent + kBehindMost + 1);
+    m_sent[0] = way;
 }
 
 uint32_t TouchControls::Read(bool menuOpen) {

@@ -452,8 +452,14 @@ private:
         }
         placed = taken;
         for (const TextAt &t : m_texts) {
-            const Letters l = LettersFor(t.words, t.size, width);
-            const float w = l.width, h = l.height;
+            const std::vector<std::string> lines = LinesFor(t.words, t.size, width);
+            Letters l = LettersFor(lines.front(), t.size, width);
+            for (const std::string &line : lines) {
+                if (const Letters other = LettersFor(line, t.size, width); other.width > l.width) {
+                    l = other;
+                }
+            }
+            const float w = l.width, h = l.height * static_cast<float>(lines.size());
             float x = t.x * width - (t.align == 0 ? w / 2 : t.align > 0 ? w : 0);
             x = std::max(8.0f, std::min(x, width - w - 8.0f));
             float y = std::max(6.0f, std::min(t.y * height, height - h - 6.0f));
@@ -472,7 +478,11 @@ private:
                 taken.push_back({room.x0, room.y0, room.x1, static_cast<float>(height)});
             }
             Plate(static_cast<int>(x - 6), static_cast<int>(y - 5), static_cast<int>(w + 12), static_cast<int>(h + 10), PlateAlpha(0xA0000000u, m_opacity));
-            Put(canvas, l, x, y, {static_cast<uint8_t>(t.colour), static_cast<uint8_t>(t.colour >> 8), static_cast<uint8_t>(t.colour >> 16), 255}, t.words);
+            for (size_t n = 0; n < lines.size(); n++) {
+                const float over = lines.size() > 1 ? w - LettersFor(lines[n], t.size, width).width : 0;
+                Put(canvas, l, x + (t.align == 0 ? over / 2 : t.align > 0 ? over : 0), y + l.height * static_cast<float>(n),
+                    {static_cast<uint8_t>(t.colour), static_cast<uint8_t>(t.colour >> 8), static_cast<uint8_t>(t.colour >> 16), 255}, lines[n]);
+            }
         }
         if (m_showLine) {
             // (at the foot of the picture, on the corner's line, clear of the game's play; moved over in the room
@@ -613,6 +623,25 @@ private:
             dot--;
         }
         return {false, size, dot, static_cast<float>(overlay::Width(words, size) * dot), static_cast<float>(overlay::LineHeight(size) * dot)};
+    }
+    // A line wider than the picture even in the smallest letters (a phone's held upright): broken at its spaces
+    std::vector<std::string> LinesFor(const std::string &words, int kind, int across) const {
+        const auto fits = [&](const std::string &line) { return LettersFor(line, kind, across).width <= static_cast<float>(across - 16); };
+        std::vector<std::string> lines{words};
+        while (!fits(lines.back())) {
+            const std::string rest = lines.back();
+            size_t at = std::string::npos;
+            for (size_t space = rest.find(' '); space != std::string::npos && (at == std::string::npos || fits(rest.substr(0, space)));
+                 space = rest.find(' ', space + 1)) {
+                at = space;
+            }
+            if (at == std::string::npos) {
+                break; // (one word)
+            }
+            lines.back() = rest.substr(0, at);
+            lines.push_back(rest.substr(at + 1));
+        }
+        return lines;
     }
     void Put(const recomp::text::Canvas &canvas, const Letters &l, float x, float y, recomp::text::Color colour, const std::string &words) const {
         if (l.plain) {

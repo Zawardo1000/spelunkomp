@@ -45,6 +45,7 @@
 #include "../recomp-common/own_shaders.h"
 #include "../recomp-common/state_slots.h"
 #include "../assets/icon/icon_png.h"
+#include "../runtime/as_player.h"
 #include "../runtime/board_settings.h"
 #include "../runtime/dodge.h"
 #include "../runtime/game.h"
@@ -525,11 +526,30 @@ struct Controls {
     // This frame's asks of the ship, and those given instead (a replay's)
     ShipAsks asks;
     const ShipAsks *forcedAsks = nullptr;
+    // (an online match's, each player's: where the ship is to be, and is put, in the frame)
+    const port::NetControls *forcedPlace[2] = {};
+    int me = 0; // (the player whose the touch screen is: an online match's side)
     bool MoveShip(float &x, float &y, bool put) {
         if (asks.count < static_cast<int>(std::size(asks.asked))) {
             asks.asked[asks.count++] = {x, y, put};
         }
         return ThisGame().moveShip(*board, x, y, put);
+    }
+    // The touch screen's, as the keys and a gamepad would have them (as they are now: no frame later). Once a frame
+    uint32_t Fingers() const {
+        if (!touch) {
+            return 0;
+        }
+        touch->Feed();
+        const uint32_t fingers = touch->Read(false);
+        const AsPlayer asked(*board, me);
+        static_assert(Game::kTouchStart == port::kStartBit);
+        if (ThisGame().touchLabel) {
+            for (int b = 0; b < port::kButtons; b++) {
+                touch->Relabel(b, ThisGame().touchLabel(*board, b));
+            }
+        }
+        return ThisGame().touchButtons ? ThisGame().touchButtons(*board, fingers) : fingers;
     }
     // The features (autofire's, the Controls page: runtime/board_settings.h)
     const std::vector<int> *features = nullptr;
@@ -567,6 +587,15 @@ struct Controls {
                 ShipAsks::Ask ask = forcedAsks->asked[i];
                 MoveShip(ask.x, ask.y, ask.put);
             }
+            for (int player = 0; player < 2; player++) {
+                if (const port::NetControls *place = forcedPlace[player]; place && ThisGame().moveShip) {
+                    const AsPlayer asked(*board, player);
+                    for (const auto &[at, put] : {std::pair(place->to, false), std::pair(place->put, true)}) {
+                        float x = static_cast<float>(at[0]) / 128.0f, y = static_cast<float>(at[1]) / 128.0f;
+                        MoveShip(x, y, put);
+                    }
+                }
+            }
             board->inputs[0] = forced[0];
             board->inputs[1] = forced[1];
             board->system = forced[2];
@@ -582,18 +611,7 @@ struct Controls {
         }
         SDL_PumpEvents();
         const bool *keys = SDL_GetKeyboardState(nullptr);
-        uint32_t p1 = port::BoundBits(*table, *bindings, 0, keys, pads[0]);
-        if (touch) {
-            touch->Feed(); // (the fingers as they are now, as the keys are: no frame later)
-            const uint32_t fingers = touch->Read(false);
-            static_assert(Game::kTouchStart == port::kStartBit);
-            p1 |= ThisGame().touchButtons ? ThisGame().touchButtons(*board, fingers) : fingers;
-            if (ThisGame().touchLabel) {
-                for (int b = 0; b < port::kButtons; b++) {
-                    touch->Relabel(b, ThisGame().touchLabel(*board, b));
-                }
-            }
-        }
+        uint32_t p1 = port::BoundBits(*table, *bindings, 0, keys, pads[0]) | Fingers();
         uint32_t p2 = port::BoundBits(*table, *bindings, 1, keys, pads[1]);
         heldOver[0] &= p1;
         heldOver[1] &= p2;
@@ -1896,7 +1914,37 @@ int main(int argc, char **argv) {
     const size_t touchButtonsAt = FeatureIndex("touch_buttons");
 #endif
     const size_t touchMovementAt = FeatureIndex("touch_movement");
+    // What the game keeps of the ship put (Game::shipKept), kept and put back with the board; shipFresh, nothing asked of it yet: for
+    // a board from elsewhere
+    auto shipNow = []() {
+        std::vector<uint8_t> data;
+        if (ThisGame().shipKept) {
+            Archive ar(data, true);
+            ThisGame().shipKept(ar);
+        }
+        return data;
+    };
+    const std::vector<uint8_t> shipFresh = shipNow();
+    AsPlayer::Kept() = shipFresh;
+    auto shipBack = [&](std::vector<uint8_t> data) {
+        if (ThisGame().shipKept) {
+            data = data.size() == shipFresh.size() ? std::move(data) : shipFresh;
+            Archive ar(data, false);
+            ThisGame().shipKept(ar);
+        }
+    };
+    // (both players', with a board run on and put back: run-ahead's frames, a match's rollbacks)
+    struct Ships {
+        std::vector<uint8_t> of[2];
+    };
+    auto shipsNow = [&]() { return Ships{{shipNow(), AsPlayer::Kept()}}; };
+    auto shipsBack = [&](const Ships &ships) {
+        shipBack(ships.of[0]);
+        AsPlayer::Kept() = ships.of[1];
+    };
     bool boardBusy = false; // (the last frame brought no new picture: the game slowed down, still at its own frame)
+    std::function<const port::Netplay *()> match = []() -> const port::Netplay * { return nullptr; }; // (the online match being played: below)
+    port::NetControls netSaid; // (where the finger has the ship in it, for the controls being read: TouchControls::Ship::go)
     const size_t touchDirectAt = FeatureIndex("touch_direct");
     {
         // (a board pixel's place, or a step's, turned by `degrees` as Turn turns the picture: its middle kept if `step`)
@@ -1910,10 +1958,12 @@ int main(int argc, char **argv) {
             }
         };
         port::TouchControls::Ship ship;
-        ship.where = [&board, rotate, turned](float &x, float &y) {
-            if (!ThisGame().hitBoxes) {
+        ship.where = [&board, &controls, rotate, turned](float &x, float &y) {
+            // (this side player 2 online, whose ship the game does not know: the finger is a stick)
+            if (!ThisGame().hitBoxes || !AsPlayer::Known(controls.me)) {
                 return false;
             }
+            const AsPlayer asked(*board, controls.me);
             static std::vector<HitBox> boxes;
             static float lastX = -1e9f, lastY = -1e9f;
             if (ThisGame().shipAt) {
@@ -1963,23 +2013,46 @@ int main(int argc, char **argv) {
         };
         // (Touch movement 1:1: a place in where's pixels turned back to the board's, brought within the game's edges
         // and player 1's ship put there if `put`; the place given back turned again)
-        ship.moveTo = [&controls, rotate, turned](float &x, float &y, bool put) {
-            if (!ThisGame().moveShip) {
-                return false;
-            }
+        const auto toBoard = [rotate](float x, float y, float &bx, float &by) {
             const float w = Hw::kWidth, h = Hw::kHeight;
-            float bx = x, by = y;
             switch (((rotate % 360) + 360) % 360) {
             case 90: bx = y; by = h - x; break;
             case 180: bx = w - x; by = h - y; break;
             case 270: bx = w - y; by = x; break;
-            default: break;
+            default: bx = x; by = y; break;
             }
-            if (!controls.MoveShip(bx, by, put)) {
+        };
+        ship.moveTo = [&, rotate, turned, toBoard](float &x, float &y, bool put) {
+            if (!ThisGame().moveShip) {
+                return false;
+            }
+            float bx = 0, by = 0;
+            toBoard(x, y, bx, by);
+            if (match()) {
+                // (only asked where it may go: nothing of the game's that the other side has not)
+                const AsPlayer asked(*board, controls.me);
+                const AsPlayer::Untouched untouched(*board);
+                if (!ThisGame().moveShip(*board, bx, by, false)) {
+                    return false;
+                }
+            } else if (!controls.MoveShip(bx, by, put)) {
                 return false;
             }
             turned(rotate, bx, by, false, x, y);
             return true;
+        };
+        ship.go = [&, toBoard](const float *to, const float *place) {
+            netSaid = {};
+            if (match() && to && place) {
+                const auto said = [&](const float *at) {
+                    float x = 0, y = 0;
+                    toBoard(at[0], at[1], x, y);
+                    const auto word = [](float v) { return static_cast<uint16_t>(std::lround(std::clamp(v * 128.0f, 0.0f, 65535.0f))); };
+                    return std::array<uint16_t, 2>{word(x), word(y)};
+                };
+                netSaid = {port::NetControls::kMoved, said(to), said(place)};
+            }
+            return match() != nullptr;
         };
         // (Auto shot: whether player 1's shots are out, where the game's boxes give them; a game none of whose boxes
         // were ever its shots: always)
@@ -1996,16 +2069,28 @@ int main(int argc, char **argv) {
             return out || !given;
         };
         ship.busy = [&boardBusy]() { return boardBusy; };
+        ship.late = [&match]() { return match() ? match()->Delay() : 0; };
         ship.sides = (rotate % 180 != 0 ? Hw::kHeight < Hw::kWidth : Hw::kWidth < Hw::kHeight) ? 0 : 1; // (the picture upright, or not)
         if (ThisGame().touchHolding) {
-            ship.holding = [&board]() { return ThisGame().touchHolding(*board); };
+            ship.holding = [&board, &controls]() {
+                const AsPlayer asked(*board, controls.me);
+                return ThisGame().touchHolding(*board);
+            };
         }
         if (ThisGame().touchCharged) {
-            ship.charged = [&board]() { return ThisGame().touchCharged(*board); };
+            ship.charged = [&board, &controls]() {
+                const AsPlayer asked(*board, controls.me);
+                return ThisGame().touchCharged(*board);
+            };
         }
 #ifdef __ANDROID__
-        ship.playing = [&board]() {
+        ship.playing = [&board, &controls]() {
+            const AsPlayer asked(*board, controls.me);
             const Game &game = ThisGame();
+            // (player 2's, player 1 out of it: the score's stage is of player 1's game)
+            if (float x = 0, y = 0; controls.me && game.shipAt && game.shipAt(*board, x, y)) {
+                return true;
+            }
             if (game.stage) {
                 return game.stage(*board) >= 0;
             }
@@ -2034,7 +2119,10 @@ int main(int argc, char **argv) {
         }
     };
     auto touchDirectOn = [&]() {
-        return ThisGame().moveShip && (touchDirect || (touchDirectAt < features.size() && features[touchDirectAt] != 0));
+        // (online player 2's: where the game knows that one's ship, and can put it as player 1's)
+        return ThisGame().moveShip && AsPlayer::Known(controls.me) &&
+                !(ThisGame().twoIn && ThisGame().twoIn(*board)) &&
+                (touchDirect || (touchDirectAt < features.size() && features[touchDirectAt] != 0));
     };
     auto touchLayer = [&]() {
         touch.Allow(touchAt >= features.size() || features[touchAt] != 1);
@@ -2321,24 +2409,8 @@ int main(int argc, char **argv) {
     auto &timeline = hw.timeline;
     constexpr uint32_t kMomentFrames = 6; // (a moment of the timeline every tenth of a second)
     uint32_t toolsBefore = 0, rewindHeld = 0, rewoundMoments = 0;
-    // What the game keeps of the ship put (Game::shipKept), kept and put back with the board: at the practice point and at
-    // each of the timeline's moments (by the board's frame); shipFresh, nothing asked of it yet: for a board from elsewhere
-    auto shipNow = []() {
-        std::vector<uint8_t> data;
-        if (ThisGame().shipKept) {
-            Archive ar(data, true);
-            ThisGame().shipKept(ar);
-        }
-        return data;
-    };
-    const std::vector<uint8_t> shipFresh = shipNow();
-    auto shipBack = [&](std::vector<uint8_t> data) {
-        if (ThisGame().shipKept) {
-            data = data.size() == shipFresh.size() ? std::move(data) : shipFresh;
-            Archive ar(data, false);
-            ThisGame().shipKept(ar);
-        }
-    };
+    // (what the game keeps of the ship put, Game::shipKept: at the practice point and at each of the timeline's moments, by the
+    // board's frame)
     std::vector<uint8_t> shipAtPoint;
     std::map<uint64_t, std::vector<uint8_t>> shipAtMoment;
     auto pointSet = [&]() {
@@ -4477,6 +4549,7 @@ int main(int argc, char **argv) {
     std::string hostNote;
     uint64_t hostNoteUntil = 0;
     bool netOn = false, localIn = false, netLate = false;
+    match = [&]() -> const port::Netplay * { return netOn ? net.get() : nullptr; };
     std::string netEnded;
     port::OnlineScreen netScreen;
     uint64_t tick = 0;
@@ -4545,17 +4618,33 @@ int main(int argc, char **argv) {
     // run to the title as a match begins; Netplay::AskReset)
     netGame.reset = [&]() {
         resetBoard();
+        shipBack(shipFresh);
+        AsPlayer::Kept() = shipFresh;
         bootUnseen(net.get());
         localIn = false;
     };
     struct {
         uint64_t ns = 0, count = 0;
     } boardTime; // (the board's frames run, the game's own, rollbacks and those ahead, and their time: Auto's measure)
-    netGame.keepAt = [&](int which) { hw.NetKeep(which); };
-    netGame.back = [&](int which) { hw.NetBack(which); };
+    // (what is kept of the ships put, with the board: Game::shipKept. The third, with the frame run early: Netplay::Amend)
+    Ships netShips[3];
+    netGame.keepAt = [&](int which) {
+        hw.NetKeep(which);
+        netShips[which] = shipsNow();
+    };
+    netGame.back = [&](int which) {
+        hw.NetBack(which);
+        shipsBack(netShips[which]);
+    };
     netGame.drop = [&](int which) { hw.NetDrop(which); };
-    netGame.keepEarly = [&]() { hw.EarlyKeep(); };
-    netGame.backEarly = [&]() { hw.EarlyBack(); };
+    netGame.keepEarly = [&]() {
+        hw.EarlyKeep();
+        netShips[2] = shipsNow();
+    };
+    netGame.backEarly = [&]() {
+        hw.EarlyBack();
+        shipsBack(netShips[2]);
+    };
     netGame.dropEarly = [&]() { hw.EarlyDrop(); };
     netGame.hash = [&]() {
         const uint64_t h = board->StateHash();
@@ -4563,7 +4652,11 @@ int main(int argc, char **argv) {
     };
     // A frame of the match: player 1's and 2's controls (their stick and buttons, Start and the coin), shown and heard
     // or run unseen and unheard (its sound dropped)
-    netGame.step = [&](const uint16_t *players, bool shown) {
+    netGame.step = [&](const port::NetControls *sent, bool shown) {
+        const uint16_t players[2] = {sent[0].held, sent[1].held};
+        for (int player = 0; player < 2; player++) {
+            controls.forcedPlace[player] = sent[player].held & port::NetControls::kMoved ? &sent[player] : nullptr;
+        }
         // (autofire, each player's own, put in here on both sides alike by the board's frame: the controls sent are as
         // held, so the other side's guesses of them stay right; Netplay::TheirFeatures)
         const int me = net ? net->Local() : 0;
@@ -4595,13 +4688,15 @@ int main(int argc, char **argv) {
             ThisGame().afterFrame(*board, features);
         }
         controls.forced = nullptr;
+        controls.forcedPlace[0] = controls.forcedPlace[1] = nullptr;
     };
     // This side's player's controls for the match: player 1's (keys and player 1's gamepad), whichever side it plays
-    auto netControls = [&]() -> uint16_t {
+    auto netControls = [&]() -> port::NetControls {
         SDL_PumpEvents();
+        netSaid = {};
         static const bool none[SDL_SCANCODE_COUNT] = {};
         const bool *keys = netScreen.Typing() || netScreen.leaving ? none : SDL_GetKeyboardState(nullptr);
-        uint32_t bits = port::BoundBits(table, bindings, 0, keys, controls.pads[0]) | controls.scripted[0];
+        uint32_t bits = port::BoundBits(table, bindings, 0, keys, controls.pads[0]) | (netScreen.leaving ? 0u : controls.Fingers()) | controls.scripted[0];
         bits |= (controls.scriptedSystem & (kSysStart1 | kSysStart2)) ? port::kStartBit : 0;
         bits |= (controls.scriptedSystem & (kSysCoin1 | kSysCoin2)) ? port::kCoinBit : 0;
         const bool coin = (bits & port::kCoinBit) != 0;
@@ -4615,7 +4710,9 @@ int main(int argc, char **argv) {
             bits |= port::kCoinBit;
         }
         localIn = localIn || (bits & port::kStartBit);
-        return static_cast<uint16_t>(bits & (0x3FFu | port::kRapidBit | port::kRapid2Bit));
+        static_assert(!((0x3FFu | port::kRapidBit | port::kRapid2Bit) & port::NetControls::kMoved));
+        netSaid.held |= static_cast<uint16_t>(bits & (0x3FFu | port::kRapidBit | port::kRapid2Bit));
+        return netSaid;
     };
     FILE *netHashes = online.hashes.empty() ? nullptr : fopen(online.hashes.c_str(), "w");
     FILE *netLog = online.log.empty() ? nullptr : fopen(online.log.c_str(), "w");
@@ -4739,6 +4836,15 @@ int main(int argc, char **argv) {
             setHostRow(false);
         }
     };
+    // (a match hosted from the menu: the player's game goes on alone)
+    auto leaveMatch = [&]() {
+        if (hostedFromMenu) {
+            backToSolo(false);
+        } else {
+            running = false;
+        }
+    };
+    unsigned leaveHeld = 0; // (the touch controls' first two buttons, "Leave the match?" asked: its answers)
     // While no match is on (waiting, or after one has ended): the wait, the code, or why it ended, on black
     auto netWaitScreen = [&]() {
         int w = 0, h = 0;
@@ -4747,7 +4853,7 @@ int main(int argc, char **argv) {
         hud.Opacity(overlayOpacity());
         overlayFont();
         hud.Size(overlaySize());
-        netScreen.Wait(hud, net.get(), netEnded, tick);
+        netScreen.Wait(hud, net.get(), netEnded, tick, touch.Shown());
         hud.Changed();
         shown.assign(static_cast<size_t>(w) * h, 0xFF000000u);
         hud.Over(shown.data());
@@ -4950,8 +5056,9 @@ int main(int argc, char **argv) {
         bool started = false, pending = false;
         uint64_t before = 0, read = 0;
         uint32_t readPads[3] = {};
-        uint16_t netRead = 0;
+        port::NetControls netRead;
         size_t attemptSize = 0, replaySize = 0;
+        Ships ships; // (what the game kept of the ships put, before it)
         uint64_t frames = 0, agains = 0;
         uint64_t aheadNs = 0; // (how long before its turn the frame being run was started)
     } early;
@@ -5414,7 +5521,11 @@ int main(int argc, char **argv) {
             idleMouse.Event(e);
             if (net && e.type != SDL_EVENT_QUIT && e.type != SDL_EVENT_GAMEPAD_ADDED && e.type != SDL_EVENT_GAMEPAD_REMOVED &&
                 e.type != SDL_EVENT_JOYSTICK_ADDED) {
-                // (online: the chat and Esc's "Leave the match?" in a match; Esc gives up the wait, or closes after it)
+                // (online: the chat and Esc's "Leave the match?" in a match, and the fingers the touch controls'; Esc, or the
+                // system's Back, gives up the wait, or closes after it, as a tap does)
+                if (netOn && touch.Event(e)) {
+                    continue;
+                }
                 if (netOn) {
                     bool leave = false;
                     netScreen.Event(e, *net, window, tick, leave);
@@ -5422,13 +5533,12 @@ int main(int argc, char **argv) {
                         netScreen.resetAsked = false;
                         net->AskReset();
                     }
-                    if (leave && hostedFromMenu) {
-                        backToSolo(false); // (a match hosted from the menu: the player's game goes on alone)
-                    } else if (leave) {
-                        running = false;
+                    if (leave) {
+                        leaveMatch();
                     }
-                } else if ((e.type == SDL_EVENT_KEY_DOWN && e.key.scancode == SDL_SCANCODE_ESCAPE) ||
-                           (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && e.gbutton.button == SDL_GAMEPAD_BUTTON_EAST)) {
+                } else if ((e.type == SDL_EVENT_KEY_DOWN && (e.key.scancode == SDL_SCANCODE_ESCAPE || e.key.scancode == SDL_SCANCODE_AC_BACK)) ||
+                           (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && e.gbutton.button == SDL_GAMEPAD_BUTTON_EAST) ||
+                           (e.type == SDL_EVENT_FINGER_DOWN && netScreen.TapCloses(tick))) {
                     if (hostedFromMenu) {
                         backToSolo(false);
                     } else {
@@ -5581,6 +5691,13 @@ int main(int argc, char **argv) {
         }
         // (what the game's buttons are before the menu's are asked: a press that closes it is not among the last frame's)
         const uint32_t heldBefore[2] = {menu.IsOpen() ? controls.HostBits(0) : 0u, menu.IsOpen() ? controls.HostBits(1) : 0u};
+        // "Leave the match?" asked: the touch controls' first two buttons are the answers, and say so meanwhile
+        if (const bool byTouch = netOn && netScreen.leaving && touch.Shown(); byTouch != netScreen.byTouch) {
+            netScreen.byTouch = byTouch;
+            touch.Relabel(0, byTouch ? "LEAVE" : nullptr);
+            touch.Relabel(1, byTouch ? "STAY" : nullptr);
+            leaveHeld = recomp::kMenuConfirm | recomp::kMenuBack; // (one down as it was asked is not the answer)
+        }
         // The menu's buttons (not in an online match's screens, which have the events above): Start and Select together
         // open it and close it; in it, what is newly pressed, and the arrows again and again while held
         if (!net) {
@@ -5596,10 +5713,23 @@ int main(int argc, char **argv) {
                     handleChosen(menu.Buttons(pressed));
                 }
             }
-        } else if (netOn && !netScreen.Typing() && chord.Step(controls.pads, 2)) {
+        } else if (netOn && !netScreen.Typing()) {
             // (in a match, Start and Select together ask "Leave the match?" as Esc does, and take it back: a gamepad whose
-            // Guide Steam has, with no other menu button, can still leave)
-            netScreen.leaving = !netScreen.leaving;
+            // Guide Steam has, with no other menu button, can still leave. So does the touch controls' Menu)
+            if (const bool both = chord.Step(controls.pads, 2), tapped = touch.TakeMenuPress(); both || tapped) {
+                netScreen.leaving = !netScreen.leaving;
+            }
+            if (netScreen.byTouch) {
+                touch.Feed();
+                touch.Read(true);
+                const unsigned held = touch.Menu() & (recomp::kMenuConfirm | recomp::kMenuBack), pressed = held & ~leaveHeld;
+                leaveHeld = held;
+                if (pressed & recomp::kMenuConfirm) {
+                    leaveMatch();
+                } else if (pressed & recomp::kMenuBack) {
+                    netScreen.leaving = false;
+                }
+            }
         }
         if (useGpu && hw.gpu.DeviceLost()) {
             recoverGpu();
@@ -5708,6 +5838,7 @@ int main(int argc, char **argv) {
         }
         attractWanted = false;
         tick++;
+        controls.me = netOn ? net->Local() : 0;
 #ifdef __ANDROID__
         // (as long as a match is on, the wait before it too)
         if (static bool awake = false; awake != (net != nullptr)) {
@@ -5775,6 +5906,9 @@ int main(int argc, char **argv) {
                 fprintf(stderr, "online: %s\n", why.c_str());
             } else if (state > 0) {
                 netOn = true;
+                shipBack(shipFresh); // (both sides alike)
+                AsPlayer::Kept() = shipFresh;
+                controls.me = net->Local();
                 netResetsSeen = 0;
                 netGuest = !net->Hosting();
                 bootUnseen(net.get()); // (straight to the title, as the host has it: both sides alike)
@@ -6389,6 +6523,7 @@ int main(int argc, char **argv) {
         controls.forcedAsks = replayed && !unseen ? &replayed->asks : nullptr;
         if (earlyRun) {
             hw.EarlyKeep();
+            early.ships = shipsNow();
             early.attemptSize = attempt.size();
             early.replaySize = replayRun.frames.size();
             early.pending = true;
@@ -6584,7 +6719,7 @@ int main(int argc, char **argv) {
         }
         bool aheadBegun = false;
         size_t aheadSound = 0; // (the sound before the frames ahead: theirs is never heard)
-        std::vector<uint8_t> aheadShip; // (what the game kept of the ship put, before them)
+        Ships aheadShips; // (what the game kept of the ships put, before them)
         if (keepAhead) {
             // (the frames ahead run as the game's own, each kept before it is run, and the board left at the last:
             // aheadKept. Those still ahead from the last frame are kept as they are: their controls are these)
@@ -6592,11 +6727,11 @@ int main(int argc, char **argv) {
                 aheadRun(aheadHeld);
             }
         } else if (ahead > 0) {
-            uint16_t netShown[2] = {};
+            port::NetControls netShown[2];
             if (!netOn || net->ShownFrame(netShown)) {
                 aheadSound = hw.Sound().size();
                 hw.BeginAhead();
-                aheadShip = shipNow();
+                aheadShips = shipsNow();
                 aheadBegun = true;
                 for (int i = 0; i < ahead; i++) {
                     uint32_t forcedNet[3];
@@ -6604,10 +6739,10 @@ int main(int argc, char **argv) {
                     if (netOn) {
                         const int me = net->Local();
                         const std::vector<int> &theirs = net->TheirFeatures();
-                        forcedNet[0] = Autofire(netShown[0] & kBoardBits, board->frame, me == 0 ? features : theirs);
-                        forcedNet[1] = Autofire(netShown[1] & kBoardBits, board->frame, me == 1 ? features : theirs);
-                        forcedNet[2] = ((netShown[0] & port::kStartBit) ? kSysStart1 : 0u) | ((netShown[1] & port::kStartBit) ? kSysStart2 : 0u) |
-                                       ((netShown[0] & port::kCoinBit) ? kSysCoin1 : 0u) | ((netShown[1] & port::kCoinBit) ? kSysCoin2 : 0u);
+                        forcedNet[0] = Autofire(netShown[0].held & kBoardBits, board->frame, me == 0 ? features : theirs);
+                        forcedNet[1] = Autofire(netShown[1].held & kBoardBits, board->frame, me == 1 ? features : theirs);
+                        forcedNet[2] = ((netShown[0].held & port::kStartBit) ? kSysStart1 : 0u) | ((netShown[1].held & port::kStartBit) ? kSysStart2 : 0u) |
+                                       ((netShown[0].held & port::kCoinBit) ? kSysCoin1 : 0u) | ((netShown[1].held & port::kCoinBit) ? kSysCoin2 : 0u);
                         controls.forced = forcedNet;
                         controls.readThisFrame = false;
                     }
@@ -6849,7 +6984,7 @@ int main(int argc, char **argv) {
         }
         if (aheadBegun) {
             hw.EndAhead();
-            shipBack(std::move(aheadShip));
+            shipsBack(aheadShips);
             if (hw.Sound().size() > aheadSound) {
                 hw.Sound().resize(aheadSound);
             }
@@ -7184,12 +7319,12 @@ int main(int argc, char **argv) {
                                 early.agains++;
                                 const size_t soundBefore = hw.Sound().size();
                                 if (netOn) {
-                                    const uint16_t netCtrl = static_cast<uint16_t>((early.netRead & ~0xFFu) | (players[net->Local()] & 0xFFu));
-                                    early.netRead = netCtrl;
-                                    net->Amend(netGame, netCtrl);
+                                    early.netRead.held = static_cast<uint16_t>((early.netRead.held & ~0xFFu) | (players[net->Local()] & 0xFFu));
+                                    net->Amend(netGame, early.netRead);
                                     hw.Sound().resize(soundBefore);
                                 } else {
                                     hw.EarlyBack();
+                                    shipsBack(early.ships);
                                     const uint32_t *forcedWas = controls.forced;
                                     controls.forced = players;
                                     controls.readThisFrame = false;
@@ -7215,11 +7350,13 @@ int main(int argc, char **argv) {
                                 }
                                 bool amendAheadBegun = false;
                                 size_t amendSound = 0;
+                                Ships amendShips;
                                 if (ahead > 0) {
-                                    uint16_t netShown[2] = {};
+                                    port::NetControls netShown[2];
                                     if (!netOn || net->ShownFrame(netShown)) {
                                         amendSound = hw.Sound().size();
                                         hw.BeginAhead();
+                                        amendShips = shipsNow();
                                         amendAheadBegun = true;
                                         for (int i = 0; i < ahead; i++) {
                                             uint32_t forcedNet[3];
@@ -7227,10 +7364,10 @@ int main(int argc, char **argv) {
                                             if (netOn) {
                                                 const int me = net->Local();
                                                 const std::vector<int> &theirs = net->TheirFeatures();
-                                                forcedNet[0] = Autofire(netShown[0] & kBoardBits, board->frame, me == 0 ? features : theirs);
-                                                forcedNet[1] = Autofire(netShown[1] & kBoardBits, board->frame, me == 1 ? features : theirs);
-                                                forcedNet[2] = ((netShown[0] & port::kStartBit) ? kSysStart1 : 0u) | ((netShown[1] & port::kStartBit) ? kSysStart2 : 0u) |
-                                                               ((netShown[0] & port::kCoinBit) ? kSysCoin1 : 0u) | ((netShown[1] & port::kCoinBit) ? kSysCoin2 : 0u);
+                                                forcedNet[0] = Autofire(netShown[0].held & kBoardBits, board->frame, me == 0 ? features : theirs);
+                                                forcedNet[1] = Autofire(netShown[1].held & kBoardBits, board->frame, me == 1 ? features : theirs);
+                                                forcedNet[2] = ((netShown[0].held & port::kStartBit) ? kSysStart1 : 0u) | ((netShown[1].held & port::kStartBit) ? kSysStart2 : 0u) |
+                                                               ((netShown[0].held & port::kCoinBit) ? kSysCoin1 : 0u) | ((netShown[1].held & port::kCoinBit) ? kSysCoin2 : 0u);
                                                 controls.forced = forcedNet;
                                                 controls.readThisFrame = false;
                                             }
@@ -7246,6 +7383,7 @@ int main(int argc, char **argv) {
                                 presentPicture();
                                 if (amendAheadBegun) {
                                     hw.EndAhead();
+                                    shipsBack(amendShips);
                                     if (hw.Sound().size() > amendSound) {
                                         hw.Sound().resize(amendSound);
                                     }

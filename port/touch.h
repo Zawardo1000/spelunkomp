@@ -108,6 +108,11 @@ public:
         // (whether the game is still at its own frame, begun before the screen's last: slowed down, as on the board.
         // Nothing is read or put until it is done)
         std::function<bool()> busy;
+        // (the frames the controls read now are held back before the game has them, a player's own online: none if not given)
+        std::function<int()> late;
+        // (Direct in an online match: where the ship is to be, and to be put, a step short of it, said for the frame the controls
+        // read now are for, when both sides put it there; nothing said if they are nullptr. False: not in a match)
+        std::function<bool(const float *to, const float *place)> go;
     };
     void SetShip(Ship ship) {
         m_ship = std::move(ship);
@@ -259,12 +264,24 @@ private:
     bool m_relayout = false; // (laid out again at the next Layout, the window the same)
     bool m_follow = false;
     Ship m_ship;
+    static constexpr int kBehindMost = 8;
     struct Axis {
         float anchor = 0, last = 0, step = 2;
         int push = 0, stuck = 0;
+        int sent[kBehindMost + 1] = {}; // (the pushes of the last frames, the newest first: Ship::late)
     };
     bool m_tied = false;
     Axis m_axis[2];
+    // (Direct in an online match: what was said of the last frames, the newest first: m_putAt, m_wrote and m_pushed, once they
+    // are done)
+    struct Way {
+        bool put = false;
+        float to[2] = {}, place[2] = {};
+        int push[2] = {};
+    };
+    Way m_sent[kBehindMost + 1];
+    int m_stray = 0; // (and the frames in a row in which the ship was not where they had it)
+    void Sent(const Way &way);
     // (Direct: on, and where the ship was to be after last frame, if it was put: a ship not there since was moved by
     // the game, at the edge of its play or lost, and the finger is tied to it again where it is. The stick is pushed
     // the way the ship goes, so that it leans as the game draws it moving, and the ship put a step short of where it

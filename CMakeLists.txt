@@ -25,6 +25,9 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE RelWithDebInfo)
 endif()
 add_compile_options(-Wall -Wextra -Wno-unused-parameter)
+# (a product and a sum are each rounded, never both at once where the processor can: a ship put by the finger in an online match
+# is put at the same place on a phone as on a PC)
+add_compile_options(-ffp-contract=off)
 # (Android: every library goes into a game's shared library, lib<id>.so; its calls of its own functions are not
 # interposed: below, where the game is made)
 if(ANDROID)

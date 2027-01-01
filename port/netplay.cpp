@@ -139,6 +139,9 @@ namespace {
         if (name == "keep_awake") {
             return Share::Own; // (on the Game page, but this machine's: how its processor waits)
         }
+        if (name.rfind("touch_", 0) == 0) {
+            return Share::Own; // (how this player's fingers steer: what they press is sent as any controls are)
+        }
         if (name.rfind("side_art", 0) == 0) {
             return Share::Own; // (on the Gadgets page, but only pictures beside the game's: port/side_art.h)
         }
@@ -1223,7 +1226,13 @@ void Netplay::SendInputs() {
     out.U32(static_cast<uint32_t>(first));
     out.U8(static_cast<uint8_t>(localUpTo - first));
     for (uint64_t at = first; at < localUpTo; at++) {
-        out.U16(localInput[at % kInputs]);
+        const NetControls &one = localInput[at % kInputs];
+        out.U16(one.held);
+        if (one.held & NetControls::kMoved) {
+            for (const uint16_t place : {one.to[0], one.to[1], one.put[0], one.put[1]}) {
+                out.U16(place);
+            }
+        }
     }
     out.U16(static_cast<uint16_t>(static_cast<int16_t>(std::lround(std::clamp(ahead, -100.0, 100.0) * 100))));
     out.U32(static_cast<uint32_t>(lastHashFrame));
@@ -1274,9 +1283,14 @@ void Netplay::Take(const uint8_t *data, size_t size) {
     }
     const uint64_t frame = in.U32(), ack = in.U32(), first = in.U32();
     const unsigned count = in.U8();
-    uint16_t inputs[256];
+    NetControls inputs[256];
     for (unsigned n = 0; n < count; n++) {
-        inputs[n] = in.U16();
+        inputs[n].held = in.U16();
+        if (inputs[n].held & NetControls::kMoved) {
+            for (uint16_t *place : {&inputs[n].to[0], &inputs[n].to[1], &inputs[n].put[0], &inputs[n].put[1]}) {
+                *place = in.U16();
+            }
+        }
     }
     const double theirs = static_cast<int16_t>(in.U16()) / 100.0;
     const uint64_t hashFrame = in.U32();
@@ -1390,10 +1404,10 @@ bool Netplay::Ready() {
 }
 
 void Netplay::Run(NetGame &game, uint64_t at, bool shown) {
-    uint16_t players[2] = {};
+    NetControls players[2];
     players[local] = localInput[at % kInputs];
     // (the other side's, or guessed as the last that came)
-    used[at % kInputs] = at < remoteUpTo ? remoteInput[at % kInputs] : remoteUpTo ? remoteInput[(remoteUpTo - 1) % kInputs] : 0;
+    used[at % kInputs] = at < remoteUpTo ? remoteInput[at % kInputs] : remoteUpTo ? remoteInput[(remoteUpTo - 1) % kInputs] : NetControls{};
     players[remote] = used[at % kInputs];
     game.Step(players, shown);
     if (shown) {
@@ -1406,7 +1420,7 @@ void Netplay::Run(NetGame &game, uint64_t at, bool shown) {
     }
 }
 
-bool Netplay::ShownFrame(uint16_t players[2]) const {
+bool Netplay::ShownFrame(NetControls players[2]) const {
     if (!shownRan) {
         return false;
     }
@@ -1415,7 +1429,7 @@ bool Netplay::ShownFrame(uint16_t players[2]) const {
     return true;
 }
 
-bool Netplay::Amend(NetGame &game, uint16_t controls) {
+bool Netplay::Amend(NetGame &game, const NetControls &controls) {
     if (!holding || current == 0) {
         return false;
     }
@@ -1436,7 +1450,7 @@ void Netplay::SendHeld() {
     }
 }
 
-void Netplay::Frame(NetGame &game, uint16_t controls, bool hold) {
+void Netplay::Frame(NetGame &game, const NetControls &controls, bool hold) {
     SendHeld();
     const auto began = std::chrono::steady_clock::now();
     const uint64_t frame = current;
@@ -1502,8 +1516,8 @@ void Netplay::Frame(NetGame &game, uint16_t controls, bool hold) {
     for (uint64_t at = confirmed; at < upTo; at++) {
         if (controlsLog) {
             // (--net-log: each confirmed frame's controls, both players', and the game after it)
-            fprintf(controlsLog, "%llu %04x %04x %08x\n", static_cast<unsigned long long>(at), local ? remoteInput[at % kInputs] : localInput[at % kInputs],
-                    local ? localInput[at % kInputs] : remoteInput[at % kInputs], hashes[at % kInputs]);
+            fprintf(controlsLog, "%llu %04x %04x %08x\n", static_cast<unsigned long long>(at), (local ? remoteInput : localInput)[at % kInputs].held,
+                    (local ? localInput : remoteInput)[at % kInputs].held, hashes[at % kInputs]);
         }
         if ((at + 1) % kHashEvery == 0) {
             const uint32_t hash = hashes[at % kInputs];

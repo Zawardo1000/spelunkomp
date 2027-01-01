@@ -37,6 +37,16 @@ struct FeatureInfo;
 
 namespace port {
 
+// A player's controls for a frame, as they are sent: the stick and buttons held (and Start and the coin); and, with Touch movement
+// 1:1, where the ship is to be in the board's picture after the frame, and where it is put before it, a step short (Game::moveShip),
+// in 128ths of a pixel. Places, not ways, so that a frame in which the game does not read is made good by the next
+struct NetControls {
+    static constexpr uint16_t kMoved = 1u << 10; // (in held: to and put are there)
+    uint16_t held = 0;
+    std::array<uint16_t, 2> to{}, put{};
+    bool operator==(const NetControls &) const = default;
+};
+
 // What online play asks of the game (port/main.cpp)
 struct NetGame {
     virtual ~NetGame() = default;
@@ -63,7 +73,7 @@ struct NetGame {
     virtual void KeepEarly() {}
     virtual void BackEarly() {}
     virtual void DropEarly() {}
-    virtual void Step(const uint16_t players[2], bool shown) = 0;
+    virtual void Step(const NetControls players[2], bool shown) = 0;
     virtual uint32_t StateHash() = 0;
     virtual double FrameSeconds() const = 0; // (the board's frame)
     // The most frames run on guessed controls before waiting (at most kMostAhead): fewer where a frame run again costs
@@ -104,7 +114,7 @@ public:
     static constexpr int kDefaultPort = 7845;
     // The packets' layout (2: each player's own autofire in the hello and the welcome); two copies must have the same
     // to play, and the lobby shows only matches of this one (the launcher asks with it too)
-    static constexpr int kProtocol = 4; // (3: each packet of controls says the sender's Reset game, and how many have been done; 4: the hello says the side its player wants, Preferred side, and the welcome which player the joining side is)
+    static constexpr int kProtocol = 5; // (5: a frame's controls can say where the ship is to be, NetControls; 3: each packet of controls says the sender's Reset game, and how many have been done; 4: the hello says the side its player wants, Preferred side, and the welcome which player the joining side is)
     // The number said to the introduction service for kProtocol, which lists a lobby's matches and a waiting room's
     // players by it: this toolkit's own (4000 and up; the CPS-3 toolkit's are 3000 and up, cps2recomp's under 100), so that its
     // lobby and waiting room are its games' alone, though the service is the same
@@ -207,10 +217,10 @@ public:
     // (tests: --net-log FILE) every confirmed frame's controls, both players', and its hash (dearer: every frame hashed)
     FILE *controlsLog = nullptr;
     // The frame, with this side's player's controls: rollback first if a guess was wrong, then the frame itself
-    void Frame(NetGame &game, uint16_t controls, bool hold = false);
-    bool Amend(NetGame &game, uint16_t controls);
+    void Frame(NetGame &game, const NetControls &controls, bool hold = false);
+    bool Amend(NetGame &game, const NetControls &controls);
     void SendHeld();
-    bool ShownFrame(uint16_t players[2]) const;
+    bool ShownFrame(NetControls players[2]) const;
     // Before the match's first frame, while the game runs frames of its own (the boot, run unseen on both sides): this
     // side's controls so far sent and the other side's taken, so neither thinks the other has gone
     void KeepAlive();
@@ -317,13 +327,13 @@ private:
     int wantedSide = 0;        // (this player's Preferred side: 0 none, 1 player 1, 2 player 2)
     bool sidesByPreference = false; // (the sides of this match were given by what each wanted: the host's welcome says so)
     int delay = kDefaultDelay;
-    std::array<uint16_t, kInputs> localInput{}, remoteInput{};
+    std::array<NetControls, kInputs> localInput{}, remoteInput{};
     uint64_t localUpTo = 0;  // this side's controls are known for the frames before this
     uint64_t remoteUpTo = 0; // ... and the other side's (all of them before it)
     uint64_t remoteAck = 0;  // the other side has this side's controls for the frames before this
     uint64_t remoteFrame = 0; // the frame the other side was on, last heard
     // Each frame's: the other side's controls it was last run with, and the game after it then (when hashed)
-    std::array<uint16_t, kInputs> used{};
+    std::array<NetControls, kInputs> used{};
     std::array<uint32_t, kInputs> hashes{};
     uint64_t confirmed = 0;  // the frames before this were run with the other side's real controls
     uint64_t current = 0;    // the frame running now (the match's: 0 its first)
@@ -380,7 +390,7 @@ private:
     void SendChat(uint64_t now);
 
     bool holding = false;
-    std::array<uint16_t, 2> shownWith{};
+    std::array<NetControls, 2> shownWith{};
     bool shownRan = false;
 
     void Send(const std::vector<uint8_t> &packet);
