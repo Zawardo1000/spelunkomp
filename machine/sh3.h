@@ -268,6 +268,9 @@ public:
         // (bt, bf and trapa have no slot)
         const bool slot = (op & 0xFD00) != 0x8900 && (op & 0xFF00) != 0xC300;
         cycles += sh2Timing.Taken(branch, target, cycles, slot, [this](uint32 p) { return Sh2Code(p); });
+        if (branch - target <= 20) { // (a short way back: one of the games' waits?)
+            LoopTurn(target);
+        }
     }
     // (turned on in the middle of a run: the code is walked from here on)
     void SetTiming(bool on) {
@@ -276,7 +279,9 @@ public:
         }
         timing = on;
     }
-    void PollForget() {}
+    void PollForget() {
+        m_turning.head = 1;
+    }
 #endif
     // The light model (Sh3Timing::AccessLite; SPELUNK_LITE=1), and its counts beside the full model's
     // (SPELUNK_LITE_STATS=FILE: the full model runs the game, the light one runs beside it on its own state, and each
@@ -776,8 +781,8 @@ public:
         Translation *next = nullptr; // (the same RAM run at another segment's address)
         uint32 epoch = UINT32_MAX, epoch2 = UINT32_MAX;
         bool valid = false;
-        // (the games' waits with the timing model off, WaitAhead: -1 not looked at yet, 0 no wait, 1 the frame's, 2 the
-        // blitter's, with its registers, the blitter's mask and a turn's cycles)
+        // (the games' waits with the timing model off, WaitAhead: -1 not looked at yet, 0 no wait, 1 the frame's, 3 one of the
+        // SH-2 games' (m_waitLoops), 2 the blitter's, with its registers, the blitter's mask and a turn's cycles)
         sint8 wait = -1;
         uint8 n0 = 0, m0 = 0, n1 = 0, m1 = 0, m3 = 0, mask = 0;
         uint32 waitCost = 0;
@@ -785,6 +790,36 @@ public:
     // The frame's wait and the blitter's with the timing model off (docs/SLOWDOWN.md, "The poll loop"): the turns before
     // the block's last worked out at once, the block running that one itself
     void WaitAhead(Translation &t);
+#ifdef SPELUNK_SH2
+    // (one of the SH-2 games' waits, as read from its code)
+    struct WaitLoop {
+        enum Kind : uint8 { Literal, Load32, Load16, Load8, Count, Store, Test, Equal, Above, Leave, Back };
+        struct Op {
+            Kind kind;
+            uint8 rn = 0, rm = 0;
+            uint32 value = 0; // (a literal's address, a comparison's number, the T that goes on turning)
+        };
+        Op ops[12];
+        unsigned count = 0;
+        uint32 cost = 0; // (a turn's cycles)
+    };
+    std::vector<WaitLoop> m_waitLoops;
+    bool ReadWaitLoop(uint32 head, WaitLoop &w);
+    void WaitLoopAhead(const WaitLoop &w);
+    bool WaitLoopTurns(const WaitLoop &w, uint64 turns); // (`turns` of it: the counter moved on; false: not alike)
+    // The loop turning with the timing model on, as its last turn left it (not state: forgotten at an interrupt and
+    // when a state is read)
+    struct Turning {
+        uint32 head = 1, epoch = 0; // (1: none; its page of RAM as its code was read)
+        bool wait = false;
+        unsigned alike = 0;
+        uint64 end = 0, cost = 0;
+        int64_t times[3] = {};
+        uint32 flags = 0, fills = 0, began = 0;
+        WaitLoop loop;
+    } m_turning;
+    void LoopTurn(uint32 head);
+#endif
     void BlitterWaitAhead(const Translation &t);
     uint64 waitSkips = 0, waitTurnsSkipped = 0, waitStatusTurns = 0; // (waitStatusTurns: the blitter's)
 

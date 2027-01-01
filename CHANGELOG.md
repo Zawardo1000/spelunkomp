@@ -60,6 +60,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
   Daioh, Dogyuun, Gunbird and others), so the game begun was not quite a fresh one.
 - **SaiDaiOuJou: no stage after loading a save state** made in the middle of one, when the game had just been started: side art that
   follows the stage and the score by stage waited for the next game.
+- **Less work for the SH-2 games** (Strikers 1945 II and III, Dragon Blaze, Gunbird 2, Sol Divide, Space Bomber, Cyvern, Sengeki
+  Striker), most with Slowdown on Arcade perfect: the turns a game spends waiting for the next frame are worked out at once. The games run the same,
+  frame for frame. By Arcade Laoban, from the Switch port.
 
 ## 0.16.1-beta.1
 
