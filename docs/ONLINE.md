@@ -90,11 +90,16 @@ it); over the internet, the host's public address with UDP port 7845 forwarded t
 - **On screen**: both players' names at the bottom, each on their side (**Hide names** hides them), the ping between
   them ("PING 42 MS"), and the input delay too if you like ("DELAY 2"). Each is a switch on the Online tab of the
   in-game menu. "WAITING FOR THE OTHER PLAYER" shows if their game goes quiet for a moment.
+- **By touch** (Android): each player's touch controls are their own, their Touch profile and movement too, with Touch
+  movement 1:1 whichever player they are. The phone's Wi-Fi is kept from sleeping while a match is on: it sleeps between the
+  access point's beacons otherwise, and what the other side sends comes up to a tenth of a second late.
 - **Chat**: press T (or a gamepad's right stick click), type a line and press Enter (Esc puts it away). The last few
   lines show at the bottom left for a few seconds. It goes straight from one game to the other. While you type, the
   keyboard is the chat's; a gamepad still plays.
 - **Leaving**: Esc (or a gamepad's menu button, as the launcher's Menu button has it; Start and Select together
-  always) asks **Leave the match?** over the game, which goes on; Enter (or A) leaves, Esc (or B) stays.
+  always) asks **Leave the match?** over the game, which goes on; Enter (or A) leaves, Esc (or B) stays. By touch, MENU (or
+  the phone's Back) asks it, and the first two buttons, which say LEAVE and STAY meanwhile, are its answers. Why a match ended
+  is closed by a tap.
 - **Reset game**: in that same question, R (or a gamepad's X) starts the board again for both players, from the title, for a
   game that got stuck. Either player may; the chat says who did. Both games reset a few frames on, at the same frame, so
   a rollback never crosses it (F3 is the board's service switch here, so it is not used).
@@ -108,6 +113,19 @@ Each side runs the whole game with both players' controls: its own player's held
 other's guessed (as they last were) until they come. When a guess was wrong, the game is put back and run on again
 with the real ones, unseen and unheard, in the time of one frame. Up to 8 frames are guessed; past that the game waits
 for the other side (6 on the CV1000, whose frames are dearer).
+
+**Touch movement 1:1** puts the ship where the finger has it, which no stick says: with the buttons held, a frame's controls say
+where the ship is to be in the picture, and where it is put before the game's own step takes it there (`NetControls`,
+port/netplay.h; protocol 5). Both sides put it there as that frame is run, so the two games stay the same, and the frames run
+again put it too. They are places, not ways: a frame in which the game does not read its controls is made good by the next.
+
+- **Player 2's ship** is asked and put by the code that was written for player 1's: what each player has of their own in the
+  board's memory (`Game::playersOwn`) is exchanged for the question, and put back after it (runtime/as_player.h).
+- **With both players in**, in the games whose field is wider than the picture, the view goes by both ships, after they have been
+  put: each ship is put again where it was asked to be once the view has moved (runtime/touch_both.h).
+- **What the port keeps of a ship** beside the board (`Game::shipKept`) is kept and put back with the board at each anchor.
+- The sums are rounded alike on every processor (`-ffp-contract=off`, CMakeLists.txt): a phone's does a product and a sum in
+  one step otherwise, and could put the ship a hair away from where a PC does.
 
 The game is kept the way run-ahead keeps it (`port/hw_*.h`), made exact for this:
 
@@ -152,6 +170,8 @@ presses Start now and then and moves about at random with the shot held), packet
 (`FAKE=LAG:JITTER:LOSS`), and checks every second's hashes are alike, line for line (`LOG=1`: every frame's controls
 and hash, each side's, to find the first frame two games part at). `--rollback-test` checks the keeping alone, in one
 copy: every frame is run first with other controls and put back, and the game must end as a run without it does.
+
+`FINGERS=1` has both steer by made-up fingers, with Touch movement 1:1.
 
 `HOSTMENU=1` has the host choose the menu's Host a match a few frames in and play alone until the other copy joins
 it (the menu's way into a match, the game made anew when they come).

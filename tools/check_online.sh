@@ -12,6 +12,7 @@
 #   DELAY=2      the host's input delay   SEED=1  the made-up play's
 #   EXTRA='...'  more options for both copies (--shader FILE, say)
 #   HOSTEXTRA='...'  more options for the host's copy only (--features autofire_1=1, say: each player's own)
+#   FINGERS=1    both steer by made-up fingers with Touch movement 1:1, not by the stick
 #   HOSTMENU=1   the host hosts as the in-game menu's Host a match does (at frame 60, playing alone until the other
 #                copy joins; the game then made anew for the match) instead of --host
 #   LOG=1        every confirmed frame's controls and hash, each side's, into work/GAME/online/*-controls.txt (where two
@@ -29,9 +30,19 @@ SEED=${SEED:-1}
 PORT=${PORT:-7911}
 # The made-up play of one side: SEED START UNTIL
 play() {
-    awk -v seed="$1" -v start="$2" -v until="$3" 'BEGIN {
+    awk -v seed="$1" -v start="$2" -v until="$3" -v fingers="${FINGERS:-0}" 'BEGIN {
         srand(seed)
         for (f = start; f < until; f += 200) printf "--system %d:5:0x10 ", f
+        if (fingers) {
+            x = 0.5; y = 0.6
+            for (f = start + 400; f < until; f += n + 8) {
+                n = 10 + int(rand() * 50)
+                tox = 0.2 + rand() * 0.6; toy = 0.3 + rand() * 0.5
+                printf "--drag %d:%d:%.3f,%.3f:%.3f,%.3f:%d ", f, n, x, y, tox, toy, int(rand() * 20)
+                x = tox; y = toy
+            }
+            exit
+        }
         split("0 1 2 4 8 5 6 9 10", dirs, " ")
         for (f = start + 400; f < until; f += n) {
             n = 3 + int(rand() * 23)
@@ -40,6 +51,7 @@ play() {
         }
     }'
 }
+[ -n "$FINGERS" ] && EXTRA="--touch-direct --touch-auto-shot $EXTRA"
 fail=0
 for g in $GAMES; do
     [ -x build/$g/$g ] || { echo "$g: not built"; fail=1; continue; }

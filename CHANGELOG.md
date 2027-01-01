@@ -37,6 +37,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
   them.
 - **Cathode shader** (Shader): Jeffrey Wilbur's slot-mask TV from [nativeshvc](https://github.com/jeff-strutb/nativeshvc). Scanlines
   widen as they brighten, colors keep their brightness, and dithered shadows turn see-through.
+- **Touch controls play online** (Android): a match took the keys and gamepads alone. Each player has their own Touch profile and
+  movement; MENU, or the phone's Back, asks "Leave the match?", answered by touch, and why a match ended is closed by a tap. The
+  phone's Wi-Fi is kept from sleeping meanwhile, which made the other player's controls late.
+- **Touch movement 1:1 online** (Android), whichever player you are and with both in. Both players need this version.
+- **SaiDaiOuJou's ship jumped** now and then under Touch movement 1:1 (Android), playing alone too.
 - **CHARGE in the three Raiden Fighters games** (Android, Auto shot): a tap holds the shot for as long as the ship's secondary
   weapon takes, 25 to 110 frames, no longer 1.6 to 1.9 seconds for every one; with nothing to charge the ship goes on firing.
 - **Mushihimesama's ship ran off by itself for a second or two** under a finger (Android, Auto shot), as the music faded before
