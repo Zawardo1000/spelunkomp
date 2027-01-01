@@ -344,14 +344,11 @@ namespace {
         };
         // (port/ghost_shown.h: only drawn over the picture, nothing of the game)
         if (ThisGame().hitBoxes && ThisGame().stage) {
-            std::vector<std::string> slots = {"Off"};
-            for (int i = 1; i <= 99; i++) {
-                slots.push_back(std::to_string(i));
-            }
+            // (the menu's row lists the ghosts there are, by name: port/main.cpp; On: the one chosen last)
             all.push_back({"ghost", "Replays", "Ghost",
-                           "A replay slot's ship flies over your game, in step with you in each stage it played. An older replay gets its "
-                           "ghost once you have played it to its end. Not online.",
-                           0, slots});
+                           "A recorded run's ship over your game, in step with you: one from the ghosts folder, or a replay slot's. An older "
+                           "replay gets its ghost once played to its end. Not online.",
+                           0, {"Off", "On"}});
             all.push_back({"ghost_from", "Replays", "Ghost: start at",
                            "The stage of the ghost's run that Play against the ghost begins at.", 0,
                            {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"}});

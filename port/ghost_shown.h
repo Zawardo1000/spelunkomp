@@ -5,6 +5,7 @@
 // (port/hud.h). It only reads the game. What it looks like is the Switch port's (nx/game_main.cpp's DrawGhost).
 #pragma once
 
+#include "ghost_files.h"
 #include "ghost_keeper.h"
 #include "hud.h"
 
@@ -32,6 +33,7 @@ public:
         m_sync.End();
         m_ghost.Clear();
         m_told = m_whyFor = 0;
+        m_extras = {};
     }
     // The file's ghost; false: none there, or not this game's
     bool Choose(const std::string &path, const std::string &id) {
@@ -46,8 +48,9 @@ public:
             file.insert(file.end(), part, part + n);
         }
         fclose(f);
+        m_extras = ghost_files::TakeExtras(file);
         if (!UnpackGhost(id, file, m_ghost) || m_ghost.frames.empty()) {
-            m_ghost.Clear();
+            None();
             return false;
         }
         m_sync.Begin(m_ghost, spelunk::ThisGame().stageFollowed || spelunk::ThisGame().stagePicture);
@@ -71,6 +74,9 @@ public:
         return Tell(seen, keeper);
     }
     uint64_t Frame() const { return m_frame; }
+    // Who played it, where its file says so, and the replay inside it (empty: none)
+    const std::string &Player() const { return m_extras.player; }
+    const std::vector<uint8_t> &Replay() const { return m_extras.replay; }
     size_t Frames() const { return m_ghost.frames.size(); }
     // The stages its run plays, in order: the `n`th's number (-1: none), and how many of its frames are run before the player
     // begins there, the ship flown in (a recording begun in the middle of a stage: 0, its beginning)
@@ -244,6 +250,7 @@ private:
 
     spelunk::GhostTrack m_ghost;
     spelunk::GhostSync m_sync;
+    ghost_files::Extras m_extras;
     uint64_t m_frame = 0;
     int m_gone = 0;
     bool m_out = false;

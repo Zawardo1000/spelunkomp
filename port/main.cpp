@@ -23,6 +23,7 @@
 #include "../recomp-common/start_launcher.h"
 #include "auto_ahead.h"
 #include "early_frame.h"
+#include "ghost_files.h"
 #include "ghost_keeper.h"
 #include "ghost_shown.h"
 #include "keep_awake.h"
@@ -711,6 +712,7 @@ int main(int argc, char **argv) {
     // or played from FRAME: checks)
     std::string replayRecordFile, replayPlayFile;
     uint64_t replayRecordAt = 0, replayPlayAt = 0, ghostStartAt = 0;
+    std::string ghostAsked; // (a check's --ghost: the one chosen, as the menu keeps it)
     bool replayAtLaunch = false; // (--replay FILE: the player has played nothing yet, so nothing of theirs is written first)
     struct Held {
         uint64_t from, count;
@@ -809,6 +811,8 @@ int main(int argc, char **argv) {
             const std::string v = argv[++i];
             (a == "--record-replay" ? replayRecordAt : replayPlayAt) = strtoull(v.substr(0, v.find(':')).c_str(), nullptr, 0);
             (a == "--record-replay" ? replayRecordFile : replayPlayFile) = v.substr(v.find(':') + 1);
+        } else if (a == "--ghost" && i + 1 < argc) { // ("slot N", or a file by its place in the ghosts folder)
+            ghostAsked = argv[++i];
         } else if (a == "--ghost-start" && i + 1 < argc) { // (Play against the ghost, at this frame)
             ghostStartAt = strtoull(argv[++i], nullptr, 0);
         } else if (a == "--window-shot" && i + 1 < argc) {
@@ -2404,7 +2408,18 @@ int main(int argc, char **argv) {
     } replayRun;
     port::GhostKeeper ghosts;        // (the ghost made of it as it runs, written beside it: port/ghost_keeper.h)
     port::GhostShown ghostShown;     // (the one chosen on the Replays page, over the game: port/ghost_shown.h)
-    int ghostSlot = 0;               // (its slot as last read: 0 none; -1: to be read again)
+    // (the one chosen: "slot N", or a file's place in the ghosts folder, beside the shaders folder; the one read, and whether to
+    // read it again)
+    std::string ghostName = ghostAsked, ghostRead;
+    bool ghostStale = false;
+    const std::filesystem::path ghostsFolder = settingsPath.empty() && savesFolder.empty() ? std::filesystem::path()
+        : settingsPath.empty() ? port::ghost_files::PathFrom(savesFolder) / "ghosts" : OwnShaderFoldersOf(settingsPath).shared.parent_path() / "ghosts";
+    if (ghostName.empty() && !settingsPath.empty()) {
+        recomp::Ini ini(settingsPath);
+        ini.load();
+        ghostName = ini.get("ghost", "chosen");
+    }
+    std::vector<std::string> ghostNames; // (the menu's row, after Off)
     const size_t ghostAt = FeatureIndex("ghost"), ghostShowsAt = FeatureIndex("ghost_shows");
     int replayWanted = 0;            // (1: recording begun or ended, 2: played, 3: recorded from power-on, 4: played to where the ghost begins and taken over; at the next frame the game runs)
     std::string replayWantedPath;
@@ -2505,6 +2520,10 @@ int main(int argc, char **argv) {
     auto statePath = [&](int slot) { return (savesFolder.empty() ? std::string(".") : savesFolder) + "/state" + std::to_string(slot) + ".bin"; };
     const std::string stateHeader = Hw::kStateHeader + gameId;
     auto replayPath = [&](int slot) { return (savesFolder.empty() ? std::string(".") : savesFolder) + "/replay" + std::to_string(slot) + ".bin"; };
+    auto ghostPath = [&](const std::string &name) {
+        return name.rfind("slot ", 0) == 0 ? port::GhostKeeper::PathOf(replayPath(atoi(name.c_str() + 5)))
+                                           : port::ghost_files::Utf8(ghostsFolder / port::ghost_files::PathFrom(name));
+    };
     // (Record replay or its end (1), or Play replay (2), with the Replay slot's file: the menu's rows, F8 and Shift+F8)
     auto replayAsk = [&](int wanted) {
         replayWanted = wanted;
@@ -2736,6 +2755,8 @@ int main(int argc, char **argv) {
     const recomp::MenuCommand replayFolderRow{kReplaysPage, "Show replays folder",
                                               "Opens the folder kept replays are in. Copy one to replayN.bin in the saves folder to "
                                               "play it from slot N."};
+    const recomp::MenuCommand ghostFolderRow{kReplaysPage, "Show ghosts folder",
+                                             "Opens the folder ghosts to play with go in. Each game lists its own; folders in it are fine."};
     // (the Ghost's: its replay gone through unseen to where the stage chosen begins, and taken over there)
     const recomp::MenuCommand ghostStartRow{kReplaysPage, "Play against the ghost",
                                             "Puts you where the ghost's run begins the stage chosen below (Ghost: start at), its ship and "
@@ -2791,7 +2812,7 @@ int main(int argc, char **argv) {
     const bool hasPictures = !sideArtPlan.moments.empty();
 #endif
     bool hostWanted = false, attractWanted = false;
-    int firstGameCommand = 0, attractCommand = -1, replayCommand = -1, replayFolderCommand = -1, ghostCommand = -1, sceneCommand = -1, picturesCommand = -1, crtCommand = -1;
+    int firstGameCommand = 0, attractCommand = -1, replayCommand = -1, replayFolderCommand = -1, ghostCommand = -1, ghostFolderCommand = -1, sceneCommand = -1, picturesCommand = -1, crtCommand = -1;
     bool crtPictureAsked = false; // (the Arcade monitor page's CRT picture, opened at the loop's next turn)
     int buttonSetupCommand = -1, bestsCommand = -1;
     uint64_t clearBestsAsked = 0; // (when Clear my best scores was chosen: chosen again soon after, it does)
@@ -2818,6 +2839,10 @@ int main(int argc, char **argv) {
 #ifndef __ANDROID__
         replayFolderCommand = static_cast<int>(menuConfig.commands.size());
         menuConfig.commands.push_back(replayFolderRow); // (a phone has no file manager to show it in)
+        if (ghostAt < features.size()) {
+            ghostFolderCommand = static_cast<int>(menuConfig.commands.size());
+            menuConfig.commands.push_back(ghostFolderRow);
+        }
 #endif
         sceneCommand = static_cast<int>(menuConfig.commands.size());
         menuConfig.commands.push_back(sceneRow);
@@ -2909,14 +2934,24 @@ int main(int argc, char **argv) {
                                                                                    : recomp::i18n::TrFormat("Stage {}", {std::to_string(stage + 1)}));
                 }
             }
-            if (menuFeature(at) == ghostAt) { // (those with a ghost, named as their replays)
-                for (size_t c = 1; c < menuConfig.features[at].choices.size(); c++) {
-                    FILE *f = OpenFile(port::GhostKeeper::PathOf(replayPath(static_cast<int>(c))), "rb");
-                    menuConfig.features[at].choices[c] = f ? replaySlotLabel(static_cast<int>(c)) : recomp::i18n::TrFormat("{}  (no ghost)", {std::to_string(c)});
-                    if (f) {
+            if (menuFeature(at) == ghostAt) { // (the folder's, then the replay slots that have one)
+                ghostNames = port::ghost_files::Find(ghostsFolder, gameId);
+                std::vector<std::string> labels = {"Off"};
+                for (const std::string &file : ghostNames) {
+                    labels.push_back(port::ghost_files::Label(file));
+                }
+                for (int slot = 1; slot <= 99; slot++) {
+                    if (FILE *f = OpenFile(ghostPath("slot " + std::to_string(slot)), "rb")) {
                         fclose(f);
+                        ghostNames.push_back("slot " + std::to_string(slot));
+                        labels.push_back(recomp::i18n::TrFormat("Slot {}", {replaySlotLabel(slot)}));
                     }
                 }
+                if (!ghostName.empty() && std::find(ghostNames.begin(), ghostNames.end(), ghostName) == ghostNames.end()) {
+                    ghostNames.push_back(ghostName);
+                    labels.push_back(recomp::i18n::TrFormat("{} (not found)", {ghostName}));
+                }
+                menuConfig.features[at].choices = labels;
             }
         }
     };
@@ -2966,6 +3001,10 @@ int main(int argc, char **argv) {
                 return k < shaderRows.size() && k < shaderValues.size() ? shaderRows[k].steps.IndexOf(shaderValues[k]) : 0;
             }
             const size_t i = menuFeature(at);
+            if (i == ghostAt && i < features.size()) {
+                const auto found = std::find(ghostNames.begin(), ghostNames.end(), ghostName);
+                return features[i] && found != ghostNames.end() ? static_cast<int>(found - ghostNames.begin()) + 1 : 0;
+            }
             return attract && attractOff(i) ? attractOwn[i] : features[i];
         };
         mc.setValue = [&, setFeature](size_t at, int v) {
@@ -2992,6 +3031,17 @@ int main(int argc, char **argv) {
                 if (features[shaderAt] != kYourOwnShader) {
                     setFeature(shaderAt, kYourOwnShader);
                 }
+            } else if (menuFeature(at) == ghostAt && ghostAt < features.size()) {
+                if (v > 0 && v <= static_cast<int>(ghostNames.size())) {
+                    ghostName = ghostNames[static_cast<size_t>(v) - 1];
+                    if (!settingsPath.empty()) {
+                        recomp::Ini ini(settingsPath);
+                        ini.load();
+                        ini.set("ghost", "chosen", ghostName);
+                        ini.save();
+                    }
+                }
+                setFeature(ghostAt, v > 0 ? 1 : 0);
             } else {
                 setFeature(menuFeature(at), v);
             }
@@ -3921,6 +3971,8 @@ int main(int argc, char **argv) {
                 replayAsk(3); // (power-on: the board made anew, then recorded from there)
             } else if (chosen.id == replayCommand + 3) {
                 keepReplay();
+            } else if (chosen.id == ghostFolderCommand) {
+                showFolder(port::ghost_files::Utf8(ghostsFolder));
             } else if (chosen.id == ghostCommand) {
                 replayWanted = 4;
             } else if (chosen.id == replayFolderCommand) {
@@ -4143,9 +4195,12 @@ int main(int argc, char **argv) {
     };
     // (the board as the replay began, its features set, played from its first frame; false: no replay there, or one of
     // another build or game, and the game as it was. The player's board is kept, and what it holds written out first)
-    auto replayPlay = [&](const std::string &path) {
+    // (`inside`: its bytes, where it is in another file)
+    auto replayPlay = [&](const std::string &path, const std::vector<uint8_t> *inside = nullptr) {
         std::vector<uint8_t> data;
-        if (!ReadWholeFile(path, data)) {
+        if (inside) {
+            data = *inside;
+        } else if (!ReadWholeFile(path, data)) {
             return false;
         }
         Archive ar(data, false);
@@ -4278,7 +4333,7 @@ int main(int argc, char **argv) {
             if (wrote && ghosts.Write(replayRun.path, gameId, replayRun.frames.size())) {
                 fprintf(stderr, "ghost: %llu frames written beside it\n", static_cast<unsigned long long>(replayRun.frames.size()));
             }
-            ghostSlot = -1;
+            ghostStale = true;
             say(wrote ? "REPLAY SAVED" : "REPLAY NOT SAVED");
         }
         replayRun.playing = false;
@@ -4329,8 +4384,7 @@ int main(int argc, char **argv) {
     };
     // (Play against the ghost: what to tell the player)
     auto ghostStart = [&]() -> const char * {
-        const int slot = ghostAt < features.size() ? features[ghostAt] : 0;
-        if (!slot || !ghostShown.On()) {
+        if (!ghostShown.On()) {
             return "CHOOSE A GHOST FIRST";
         }
         const size_t fromAt = FeatureIndex("ghost_from");
@@ -4338,12 +4392,14 @@ int main(int argc, char **argv) {
         if (first < 0) {
             return "THE GHOST HAS NO SUCH STAGE";
         }
-        if (!replayPlay(replayPath(slot))) {
-            return "THE GHOST HAS NO REPLAY IN ITS SLOT (OR ONE FROM ANOTHER VERSION)";
+        // (the replay inside its file, or the slot's, or one put beside it with the same name)
+        const std::string file = ghostPath(ghostRead);
+        if (!(ghostShown.Replay().empty() ? replayPlay(file.substr(0, file.size() - 6) + ".bin") : replayPlay("", &ghostShown.Replay()))) {
+            return "THE GHOST HAS NO REPLAY WITH IT (OR ONE FROM ANOTHER VERSION)";
         }
         if (replayRun.frames.size() != ghostShown.Frames()) {
             replayStop(false);
-            return "THE REPLAY IN THAT SLOT IS NOT THE GHOST'S";
+            return "THE REPLAY WITH IT IS NOT THE GHOST'S";
         }
         replayRun.handOver = replayRun.skipTo = replayRun.start + static_cast<uint64_t>(first);
         return "GOING TO WHERE THE GHOST STARTS";
@@ -6255,9 +6311,9 @@ int main(int argc, char **argv) {
                     !atEnd ? "" : exact ? ", exactly as recorded" : ", NOT as recorded");
             say(!atEnd ? "REPLAY ENDED" : exact ? "REPLAY ENDED" : "REPLAY ENDED  (NOT AS RECORDED)");
             // (one recorded before replays had ghosts: made now that all of it has been played)
-            if (exact && ghosts.Write(replayRun.path, gameId, replayRun.frames.size(), true)) {
+            if (exact && !replayRun.path.empty() && ghosts.Write(replayRun.path, gameId, replayRun.frames.size(), true)) {
                 fprintf(stderr, "ghost: made of the replay played\n");
-                ghostSlot = -1;
+                ghostStale = true;
             }
             replayStop(false);
         }
@@ -6424,12 +6480,17 @@ int main(int argc, char **argv) {
             ThisGame().afterFrame(*board, features);
         }
         if (!netOn && !rollbackTest) {
-            if (const int wanted = ghostAt < features.size() ? features[ghostAt] : 0; wanted != ghostSlot) {
-                const bool again = ghostSlot < 0;
-                ghostSlot = wanted;
+            if (const std::string wanted = ghostAt < features.size() && features[ghostAt] ? ghostName : ""; wanted != ghostRead || ghostStale) {
+                const bool again = wanted == ghostRead; // (its replay recorded anew)
+                ghostRead = wanted;
+                ghostStale = false;
                 ghostShown.None();
-                if (wanted && !ghostShown.Choose(port::GhostKeeper::PathOf(replayPath(wanted)), gameId) && !again) {
-                    say("NO GHOST IN THAT SLOT");
+                if (!wanted.empty() && !ghostShown.Choose(ghostPath(wanted), gameId)) {
+                    if (!again) {
+                        say("THE GHOST COULD NOT BE READ");
+                    }
+                } else if (!wanted.empty() && !again && !ghostShown.Player().empty()) {
+                    say(recomp::i18n::TrFormat("GHOST BY {}", {ghostShown.Player()}));
                 }
                 ghosts.watched = ghostShown.On();
             }
