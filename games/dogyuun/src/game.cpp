@@ -166,6 +166,9 @@ const Game &ThisGame() {
             return !(board.ram[kGameState & 0x3FFF] & kStateDemo) && (scene == 7 || scene == 4);
         };
         g.score = [](const Board &board) -> long long { return playing(board) ? FromBcd(Long(board, kScore1)) : -1; };
+        // (a lost ship goes back to a checkpoint: where it is, for the ghost)
+        static constexpr uint32_t kLevelAt = 0x100414; // (how far the level has come, for the ghost: found by Arcade Laoban)
+        g.place = [](const Board &board) { return static_cast<int64_t>(Long(board, kLevelAt)); };
         g.stage = [](const Board &board) { return playing(board) && Word(board, kStage) < kStages ? static_cast<int>(Word(board, kStage)) : -1; };
         g.stageNames = f.stages;
         static void (*const install)(Board &) = g.start;

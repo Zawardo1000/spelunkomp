@@ -116,6 +116,7 @@ const Game &ThisGame() {
         f.ships = guwangeo::kLives;
         f.shipsAlso = guwangeo::kLife;
         f.shipsBytes = 2;
+        f.lifePerShip = guwangeo::kShipSize;
         f.shipsKept = 2 * guwangeo::kShipSize;
         f.bossWord = guwangeo::kBossOn;
         f.bombs = guwangeo::kBombs;

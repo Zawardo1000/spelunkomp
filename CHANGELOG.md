@@ -5,6 +5,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+- **Ghost** (Capture, Replays): a recorded run's ship flies over your game, in step with you in every stage it played, with its path, bombs
+  and lost ships, and its shots if you like. Record replay makes one beside the replay; choose its slot under Ghost. An older replay
+  gets its ghost once it has been played to its end. Off unless chosen, not online. By Arcade Laoban, from the Switch port.
 - **Title pictures for every game**: Make side art (Tools) made none for 29 games, all but Battle Garegga of the Toaplan 2 games and
   every Psikyo, Kaneko, Seta, Taito F2 and Face game, and the first Raiden Fighters. Run it again to make the missing ones; the
   others are kept.

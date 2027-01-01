@@ -231,6 +231,9 @@ const Game &ThisGame() {
         g.score = [](const Board &board) {
             return Playing(board) ? static_cast<long long>(Word(board, kScore)) << 16 | Word(board, kScore + 2) : -1LL;
         };
+        // (a lost ship goes back to a checkpoint: where it is, for the ghost)
+        static constexpr uint32_t kLevelAt = 0x10AF08; // (how far the level has come, for the ghost: found by Arcade Laoban)
+        g.place = [](const Board &board) { return static_cast<int64_t>(Word(board, kLevelAt)); };
         g.stage = [](const Board &board) {
             const int stage = Word(board, kStage);
             return Playing(board) && stage >= 1 && stage <= kStages ? stage - 1 : -1;

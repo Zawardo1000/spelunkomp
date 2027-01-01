@@ -39,7 +39,7 @@ steps below; a game that needs more than its board has (a chip, a protection, a 
 
 | File | What it holds |
 | --- | --- |
-| `games/<id>/game.cfg` | The ROM set (file names and checksums), the board and its settings, the screen, the buttons, the launcher's covers and the side art |
+| `games/<id>/game.cfg` | The ROM set (file names and checksums), the board and its settings, the screen, the buttons, the launcher's covers and the side art; where its level's timer is (`level_clock`, for the ghost: `runtime/level_clock.h`), how far its ship reaches from the middle of its hit box (`ship_size`: left, right, up, down in the board's pixels) |
 | `games/<id>/game.toml` | The catalog entry (step 6) |
 | `games/<id>/src/<id>.h` | The game's places in its program and RAM, each with a comment on how it was found |
 | `games/<id>/src/game.cpp` | The game's facts for the training features, and its hit boxes (`runtime/shmup.h`) |
