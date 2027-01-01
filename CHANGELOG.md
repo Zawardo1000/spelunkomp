@@ -5,6 +5,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+- **Set up buttons asks whose controller first**: it shows the player and the controller's name before the buttons, and waits
+  for a button on it again. A button on another controller chooses that one.
 - **Ketsui Arrange** (`ketarr`), trap15's arrangement of Ketsui, version 1.7: the options' formation on a fourth button, a
   rank you can raise, new scoring and extends, one loop, one player. MAME's `ketarr` set, or made from your Ketsui set with
   its patcher; in the Library it is in Ketsui's tile (its Version list). Training mode, hit boxes, side art and the board's
