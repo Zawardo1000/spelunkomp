@@ -8,7 +8,7 @@ and slowdown, and training tools on top. You supply the games.
 
 **[Join me on Discord](https://discord.gg/cyVJBEgvbE)**
 
-<p align="center"><img src="docs/screenshots/titles.jpg" width="100%" alt="The title screens of all 26 games, as the port draws them (the other six versions share their titles): Mazinger Z, DonPachi, Air Gallet, DoDonPachi, Dangun Feveron, ESP Ra.De. and Guwange; DoDonPachi II, Dai-Ou-Jou and Black Label, Ketsui, Espgaluda, Mushihimesama and Ibara; Espgaluda II, Pink Sweets, Ibara Kuro Black Label, Futari 1.5, Muchi Muchi Pork! and Deathsmiles; Futari Black Label, Deathsmiles MegaBlack Label, Dai-Fukkatsu 1.5 and Black Label, Akai Katana and SaiDaiOuJou"></p>
+<p align="center"><img src="docs/screenshots/titles.jpg" width="100%" alt="The title screens of the games, as the port draws them"></p>
 
 > **Beta.** Every game plays with sound and every feature below, with its board's speed and slowdown on by default.
 > The games are close to the boards, and where they have been measured the numbers are under [Accuracy](#accuracy);
