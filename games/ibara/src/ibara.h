@@ -74,7 +74,8 @@ constexpr uint32_t kShipBoxes = 0x0C16BE68u;
 // ship's step times its distance from that point over the ship's: so the camera reaches 352 as the ship reaches 368,
 // 432 as it reaches 656, and never moves more than the ship)
 constexpr float kShipUp[2] = {16.0f, 304.0f}, kOnScreen[2] = {16.0f, 224.0f};
-constexpr float kLeftmost[2] = {368.0f, 352.0f}, kRightmost[2] = {656.0f, 432.0f}; // (the ship's across, the camera)
+constexpr int32_t kLeftmost[2] = {368 << 16, 352 << 16}, kRightmost[2] = {656 << 16, 432 << 16}; // (the ship's across, the camera)
+constexpr int32_t kCameraEdges[2] = {352 << 16, 432 << 16};
 // The bullets (0x0C05F460): 256 records of 84 bytes from kBullets, in use while +0 has 0x10000000; the box list's
 // address at +32, the position at +40, +44
 constexpr uint32_t kBullets = 0x0C27E0FCu;

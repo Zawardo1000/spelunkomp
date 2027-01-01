@@ -94,7 +94,8 @@ constexpr uint32_t kRecordSize = 0x24C;
 // the camera's way to go over the ship's (0x0C0DCE64 divides), never past 352 or 432
 constexpr uint32_t kShipLean = kShipRecord + 12;
 constexpr float kShipUp[2] = {32.0f, 272.0f}, kOnScreen[2] = {12.0f, 228.0f};
-constexpr float kLeftmost[2] = {364.0f, 352.0f}, kRightmost[2] = {660.0f, 432.0f}; // (the ship's across, the camera)
+constexpr int32_t kLeftmost[2] = {364 << 16, 352 << 16}, kRightmost[2] = {660 << 16, 432 << 16}; // (the ship's across, the camera)
+constexpr int32_t kCameraEdges[2] = {352 << 16, 432 << 16};
 // The bullets: pointers from kBulletsFrom up to the word at kBulletsTo; tested while +0 has 0x00800000; flags at +32,
 // box list at +36, position +48, +52
 constexpr uint32_t kBulletsFrom = 0x0C4C12E4u, kBulletsTo = 0x0C48A180u;

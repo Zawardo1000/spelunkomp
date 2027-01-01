@@ -360,7 +360,13 @@ void BeforeFrame(Board &board, const Facts &facts, const int *values) {
 #else
     constexpr uint64_t kStartUp = 1200;
 #endif
+    // (a switch a game keeps outside the board outlives it: let go as the next one starts, or a game begun after a reset
+    // with it on is not a fresh one's. Found by Arcade Laoban's Switch port)
+    static bool safeTold = false;
     if (board.frame < kStartUp) {
+        if (safeTold) {
+            facts.safeSwitch(board, safeTold = false);
+        }
         return; // (the board's start-up owns RAM)
     }
 #ifdef SPELUNK_CAVE68K
@@ -393,7 +399,7 @@ void BeforeFrame(Board &board, const Facts &facts, const int *values) {
     }
 #endif
     if (facts.safeSwitch) {
-        facts.safeSwitch(board, outOfHarm);
+        facts.safeSwitch(board, safeTold = outOfHarm);
     } else if (outOfHarm) {
         Write(board, facts.safeFrames, facts.safeFramesHeld, facts.safeFramesBytes);
     }

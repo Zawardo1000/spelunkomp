@@ -76,6 +76,12 @@ struct Launch {
     std::function<std::string(const char *)> file_of;
 };
 
+// A disc FolderChoice::make_argument can make a folder from
+struct MakeDisc {
+    std::string system;  // "Neo Geo CD", as the player reads it
+    std::string name;    // the disc's name, as the program's list of those it finds has it (Collection::disc_scan_argument)
+};
+
 // A folder the player may choose for the game (a custom soundtrack's music files, say): a row of the Sound card with
 // Choose… and Clear, kept in launcher.ini beside the game's file, given to the game as `argument FOLDER` while one
 // is chosen (after the port's own arguments). The folder is only ever read by the launcher.
@@ -94,6 +100,9 @@ struct FolderChoice {
     const char *make_folder = nullptr;   // "Neo Geo CD soundtrack"
     SDL_DialogFileFilter make_filter = {"File", "*"};
     const char *make_detail = nullptr;   // what it makes it from (the row's words while no folder is chosen, after `detail`)
+    // ... and the discs it can be, the best for this game first, for a collection that makes every game's in one go
+    // (Collection::disc_scan_argument)
+    std::vector<MakeDisc> make_discs{};
     // Optional, Android only: in place of Choose… (which needs the port's activity to have pickFolder, and its game to
     // read a tree), a button that copies the files the player picks into `add_folder` in the game's folder, as Add ROM
     // sets… does into the launcher's. `add_folder` is where the game looks with no folder chosen. nullptr: Choose….
@@ -483,6 +492,15 @@ struct SavedReplay {
 };
 
 struct Collection {
+    // A card on the Tools tab that makes every game's folder (FolderChoice::make_discs) from a folder of the player's
+    // discs: any one game's program, run with `disc_scan_argument FOLDER`, looks in it and the folders inside it and writes
+    // a line for each step, its parts apart by tabs: "look N TOTAL FILE" (the image being opened), "disc NAME PATH" (one of
+    // the discs, by MakeDisc::name), "bad PATH WHY" (an image that can't be read); it ends with 0. The card lists the games
+    // that are ready and the discs that are missing, and makes each ready game's folder with its make_argument, one at a
+    // time. A folder the player has chosen is never replaced. Not on Android. nullptr: no card.
+    const char *disc_scan_argument = nullptr; // "--soundtrack-discs-in"
+    const char *disc_title = "";              // the card's heading: "SOUNDTRACKS FROM DISCS"
+    const char *disc_detail = "";             // the folder's row while none is chosen
     const char *subtitle = "";
     const char *intro = "";       // the Games page's first lines
     // A game's title screen as a picture the game makes, in its saves folder ("side-art/title.png"): Filter & Sort then

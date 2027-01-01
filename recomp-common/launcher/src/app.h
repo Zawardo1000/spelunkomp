@@ -638,6 +638,35 @@ private:
         uint64_t looked = 0;  // (when the log was last read: SDL_GetTicks)
     };
     FolderMake folder_make_;
+    // The games' folders made from a folder of discs (disc_folders.cpp, Collection::disc_scan_argument): the look in it, what
+    // it found (a disc's name, its image), then the games waiting and the one whose folder is being made
+    struct Discs {
+        std::unique_ptr<GameProcess> scan, making;
+        std::filesystem::path log;
+        uint64_t looked = 0;
+        bool scanned = false, list = false;
+        std::string said, last;  // (the folder's row's second line; the look's last line that is no step: why it failed)
+        std::map<std::string, std::string> found;
+        std::vector<std::string> bad;
+        std::vector<std::pair<size_t, int>> waiting;  // (the game, its folder's place in Description::folders)
+        size_t which = 0;
+        int choice = 0;
+        int total = 0, made = 0;
+        std::map<size_t, std::string> failed;
+    };
+    Discs discs_;
+    std::string picked_discs_;   // (under mutex_) the folder of discs the system's dialog gave
+    bool browse_discs_ = false;  // (the launcher's own browser is open for it)
+    std::vector<std::pair<size_t, int>> disc_games() const;
+    const launcher::MakeDisc* disc_for(const launcher::FolderChoice& folder) const;
+    void set_disc_folder(const std::string& folder);
+    void choose_disc_folder();
+    void disc_scan_start();
+    void disc_make_start();
+    void disc_step();
+    void discs_card(float width);
+    std::vector<std::string> game_arguments(const Slot& one) const;  // (what its program is started with, as Play does)
+    static void wake_window();  // (a frame drawn soon, asked from any thread)
     // Files being added to a Sound card's folder on Android (FolderChoice::add_button), under mutex_: the row, whether
     // the picker is open or the files are being copied, and how many the last time added (-1: none yet)
     struct FolderAdd {

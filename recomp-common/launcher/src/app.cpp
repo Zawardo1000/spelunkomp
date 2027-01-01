@@ -2222,6 +2222,19 @@ void App::choose_make_file(size_t which, int choice) {
         this, window_, &folder.make_filter, 1, nullptr, false);
 }
 
+std::vector<std::string> App::game_arguments(const Slot& one) const {
+    Target target;
+    target.about = one.about;
+    target.file_section = one.file_section;
+    target.video_section = one.video_section;
+    target.folder = one.folder;
+    return arguments_for(prefs_, target);
+}
+
+void App::wake_window() {
+    wake();
+}
+
 // ... then the game started unseen with the folder's make_argument, the file and the folder it is to make
 void App::folder_make_start(size_t which, int choice, const std::string& file) {
     if (folder_make_.game && folder_make_.game->running()) {
@@ -2234,15 +2247,10 @@ void App::folder_make_start(size_t which, int choice, const std::string& file) {
     folder_make_.choice = choice;
     folder_make_.folder = one.folder / std::filesystem::u8path(folder.make_folder);
     folder_make_.log = one.folder / "logs" / "make.log";
-    Target target;
-    target.about = one.about;
-    target.file_section = one.file_section;
-    target.video_section = one.video_section;
-    target.folder = one.folder;
     std::error_code error;
     std::filesystem::create_directories(one.folder / "logs", error);
     std::filesystem::remove(folder_make_.log, error);
-    std::vector<std::string> arguments = arguments_for(prefs_, target);
+    std::vector<std::string> arguments = game_arguments(one);
     const auto made = folder_make_.folder.u8string();
     arguments.insert(arguments.end(), {folder.make_argument, file, std::string(made.begin(), made.end())});
     auto game = std::make_unique<GameProcess>();
@@ -3095,6 +3103,7 @@ void App::frame() {
     rom_cache_step(false);
     saved_step();
     tool_step();  // (a Tool's job for every game, whichever page shows: tools_card)
+    disc_step();  // (the games' folders made from a folder of discs: disc_folders.cpp)
     folder_make_step();  // (a Sound card's folder being made: FolderChoice::make_button)
     covers_step();
     forget_filters();  // (a game set up or left, or launcher.ini changed, since the last frame)
@@ -7425,6 +7434,7 @@ void App::tools_page(float width) {
         replays_card(width);
     }
     find_card(width);
+    discs_card(width);
     tools_card(width);
     covers_card(width);
     files_card(width);
@@ -8459,6 +8469,7 @@ void App::open_browser(size_t which, bool folders) {
     browse_for_ = which;
     browse_folders_ = folders;
     browse_choice_ = -1;
+    browse_discs_ = false;
     std::error_code error;
     std::string from = which < slots_.size() ? slots_[which]->file_path : std::string();
     if (from.empty()) {  // (a collection's: where another game's file is)
@@ -8533,7 +8544,7 @@ void App::browser() {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(18), px(18)));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, px(14));
     if (ImGui::BeginPopupModal("##browse", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings)) {
-        ui::text(browse_choice_ >= 0  ? "Choose the folder"
+        ui::text(browse_choice_ >= 0 || browse_discs_ ? "Choose the folder"
                  : browse_folders_    ? "Choose the folder your games are in"
                                       : "Choose the file",
                  Font::Semibold, 17.0f, p.text);
@@ -8589,7 +8600,9 @@ void App::browser() {
         if (browse_folders_) {
             ImGui::SameLine(0.0f, px(10));
             if (ui::button("Use this folder", Kind::Primary, 160.0f)) {
-                if (browse_choice_ >= 0) {
+                if (browse_discs_) {
+                    set_disc_folder(browse_folder_.u8string());
+                } else if (browse_choice_ >= 0) {
                     set_folder_choice(browse_for_, browse_choice_, browse_folder_.u8string());
                 } else {
                     find_in(browse_folder_.u8string());
@@ -8601,7 +8614,7 @@ void App::browser() {
             list_folder(browse_folder_.parent_path());
         } else if (chosen >= 0 && browse_entries_[static_cast<size_t>(chosen)].folder) {
             list_folder(browse_folder_ / std::filesystem::u8path(browse_entries_[static_cast<size_t>(chosen)].name));
-        } else if (chosen >= 0 && browse_choice_ < 0) {  // (a file: not what a folder of the Sound card's takes)
+        } else if (chosen >= 0 && browse_choice_ < 0 && !browse_discs_) {  // (a file: not what a folder of the Sound card's takes)
             std::string path = (browse_folder_ / std::filesystem::u8path(browse_entries_[static_cast<size_t>(chosen)].name)).u8string();
             if (browse_for_ < slots_.size()) {
                 use_game_file(browse_for_, path);
@@ -9733,8 +9746,7 @@ void App::controllers_page(float width) {
     }
     SDL_free(pads);
 
-    // Which of a gamepad's buttons open the in-game menu (menu_buttons.h), in every game: Start and Select together
-    // always do (Steam often takes Guide), and the keyboard's Esc and F1 are not this choice's
+    // Which of a gamepad's buttons open the in-game menu (menu_buttons.h), in every game, or none of them (Off); the keyboard's Esc and F1 are not this choice's
     ui::text("IN-GAME MENU", Font::Semibold, ui::size::kDetail, p.secondary);
     ui::gap(10);
     {
@@ -9748,9 +9760,9 @@ void App::controllers_page(float width) {
         }
         row(width, "Menu button",
 #ifdef __ANDROID__
-            "The gamepad buttons that open the in-game menu. Start and Select together always do; so do the Menu button on the touch controls and the phone's Back key.",
+            "The gamepad buttons that open the in-game menu. The touch controls' Menu button and the phone's Back key always do.",
 #else
-            "The gamepad buttons that open the in-game menu. Start and Select together always do; Esc and F1 on the keyboard too. "
+            "The gamepad buttons that open the in-game menu. Esc and F1 on the keyboard always do. "
             "Any other key or button can as well: give one to Open the menu above.",
 #endif
             300.0f, 36.0f, [&] {

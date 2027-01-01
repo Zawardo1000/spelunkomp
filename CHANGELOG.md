@@ -5,6 +5,13 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+- **Title pictures for every game**: Make side art (Tools) made none for 29 games, all but Battle Garegga of the Toaplan 2 games and
+  every Psikyo, Kaneko, Seta, Taito F2 and Face game, and the first Raiden Fighters. Run it again to make the missing ones; the
+  others are kept.
+- **Set up buttons asks whose controller first**: it shows the player and the controller's name before the buttons, and waits
+  for a button on it again. A button on another controller chooses that one.
+- **Menu button can be Off** (Controllers page): no gamepad button opens the in-game menu, Start and Select together included.
+  Esc, F1 and a key or button given to Open the menu still do.
 - **Ketsui Arrange** (`ketarr`), trap15's arrangement of Ketsui, version 1.7: the options' formation on a fourth button, a
   rank you can raise, new scoring and extends, one loop, one player. MAME's `ketarr` set, or made from your Ketsui set with
   its patcher; in the Library it is in Ketsui's tile (its Version list). Training mode, hit boxes, side art and the board's
@@ -30,6 +37,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 - **Daioh: 1:1 touch turned into a stick part way through a stage** (Android, issue #480), until a later weapon item was dropped:
   the port took a game for over at each third kind of item. The stage and score it reads were lost with it.
 - **Daioh: a little of the finger's way lost as the game slows down**, under Touch movement 1:1 (Android).
+- **The ship trembled as it went across** under Touch movement 1:1 (Android) in Armed Police Batrider, Battle Bakraid, Battle Garegga,
+  Ibara, Ibara Kuro, both Pink Sweets, Muchi Muchi Pork! and Hotdog Storm, by a pixel or two. In Battle Garegga the view now goes all the
+  way to the field's left, too.
 - **Deathsmiles and Black Label: the ship ran off by itself once the boss was beaten** under a finger (Android), for the ten
   seconds in which its items are picked up; in Espgaluda II for the first second of each later stage. In a game of two players
   Auto shot saw no ship in any of the three.
@@ -37,6 +47,15 @@ Versions follow [Semantic Versioning](https://semver.org/).
   demonstrations were taken for one.
 - **Twin Eagle II: once a game had been lost, the title's demonstrations were taken for one** too: Auto shot saw a ship in them
   (Android), and the score by stage counted their points.
+- **One frame less in Raiden** (Game > Input latency): the board could do it, and the menu never showed it. A press shows a whole
+  frame (16.8 ms) sooner. Found, as the next two, by Arcade Laoban, who makes the Switch port.
+- **Out of harm stayed on through a reset's start-up** in the games that keep the switch outside the board's memory (Batsugun,
+  Daioh, Dogyuun, Gunbird and others), so the game begun was not quite a fresh one.
+- **SaiDaiOuJou: no stage after loading a save state** made in the middle of one, when the game had just been started: side art that
+  follows the stage and the score by stage waited for the next game.
+- **Less work for the SH-2 games** (Strikers 1945 II and III, Dragon Blaze, Gunbird 2, Sol Divide, Space Bomber, Cyvern, Sengeki
+  Striker), most with Slowdown on Arcade perfect: the turns a game spends waiting for the next frame are worked out at once. The games run the same,
+  frame for frame. By Arcade Laoban, from the Switch port.
 - **Fingers only in most games** (Android, Touch profile; issue #396), 59 more: a second finger on the picture is Bomb; under or
   beside it, the game's other command: Focus in Cave's games, Charge in Psikyo's and the Raiden Fighters games, and so on; or
   Bomb there, where the game has nothing else, as Raiden. The large word about the picture says which is on, or what is pressed
