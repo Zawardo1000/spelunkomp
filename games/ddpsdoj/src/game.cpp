@@ -210,7 +210,6 @@ namespace {
     // it is entered again)
     bool g_reentry = false;
     bool g_realGame = false; // (the last game set up was a real one, not the attract show's)
-    bool g_shipSeen = false; // (and its ship has been seen since: the stage is played, not the ship chosen)
     uint32_t g_saved[5];
 
     uint32_t Record(const Board &board) {
@@ -243,7 +242,6 @@ namespace {
         board.cpu.SetNativeCall(ddpsdoj::kNewGame, [](SH3 &cpu, void *) {
             if (cpu.R[4] == 0) {
                 g_realGame = (cpu.PR & 0x1FFFFFFFu) == (ddpsdoj::kNewGameCaller & 0x1FFFFFFFu);
-                g_shipSeen = false;
             }
             if ((cpu.PR & 0x1FFFFFFFu) == (ddpsdoj::kNewGameCaller & 0x1FFFFFFFu) && cpu.R[4] == 0) {
                 g_toBossPending = g_toBossWanted;
@@ -295,10 +293,6 @@ namespace {
     void BeforeFrame(Board &board, const std::vector<int> &values) {
         g_target = values[1];
         g_toBossWanted = values[2] != 0;
-        // (a real game's ship out, for the stage and score: found here each frame, so that they only read)
-        if (g_realGame && !g_shipSeen) {
-            Members(board, NS::kShipKind, [](uint32_t) { g_shipSeen = true; });
-        }
         g_inner.beforeFrame(board, Inner(values));
         if (g_toBoss) {
             Write(board, ddpsdoj::kSafeFrames, 219);
@@ -359,10 +353,10 @@ const Game &ThisGame() {
                             "above), the ship firing and out of harm on the way. With the practice point on, the point is set there.",
                             0,
                             {}}});
-        // (the stage played, for Side art's Follow the stage: in a real game, not the attract show's, once its ship is
-        // out, seen each frame in BeforeFrame; not while the ship is chosen. Here only read)
+        // (the stage played, for Side art's Follow the stage and the score by stage: not in the attract show, nor while the
+        // ship is chosen. The game's own word for it, so that it is right in a state loaded in the middle of a stage)
         g.stage = [](const Board &board) {
-            return g_realGame && g_shipSeen ? static_cast<int>(Long(board, ddpsdoj::kStage)) : -1;
+            return Long(board, ddpsdoj::kPlayed) == 1 ? static_cast<int>(Long(board, ddpsdoj::kStage)) : -1;
         };
         // (the score by stage: player 1's score while the stage above is known)
         g.score = [](const Board &board) -> long long {
