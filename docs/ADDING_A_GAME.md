@@ -121,7 +121,9 @@ a header with every place found), `games/sbomber` (Psikyo SH-2), `games/sengekis
    and `series` must agree with `game.cfg`. Add a word to `vocab.toml` before using it. `make check-catalog` checks
    every entry against `vocab.toml` and `game.cfg`, and that every game has one.
 
-7. **Side art (optional).** `side_art_N = name | frame | part kept` lines and `side_art_press` in `game.cfg` make the
+7. **Side art.** Every game needs its title, `side_art_1 = Title | FRAME`: it is the Library's picture too (Pictures >
+   Title screen), and the audit fails without it. Take a frame in the middle of the title's time on the screen. The rest
+   is optional: `side_art_N = name | frame | part kept` lines and `side_art_press` in `game.cfg` make the
    pictures beside the game from the player's own set; the keys, the forms of the part kept (`vram`, `layers`, the
    features of a run of its own) and how to find the moments are in `port/side_art.h`'s header. Copy a game of the
    same board (`games/ddpdoj/game.cfg`, `games/mushisam/game.cfg`). Pictures are made at run time: none is committed.

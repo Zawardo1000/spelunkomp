@@ -91,6 +91,8 @@ check "every source file has its license and copyright lines" "$(grep -vE "$othe
     head -5 "$f" | grep -q 'SPDX-License-Identifier: GPL-3.0-only' && head -5 "$f" | grep -q 'Copyright (C) 20[0-9][0-9] ' || echo "$f"; done)"
 # (the launcher's Date added sort: a game without its date goes last)
 check "every game.cfg says the day the game was added" "$(for f in games/*/game.cfg; do grep -qE '^added = 20[0-9]{2}-[01][0-9]-[0-3][0-9]$' "$f" || echo "$f"; done)"
+# (the Library's title pictures, made by Tools > Make side art: a game without the line gets none, and says nothing)
+check "every game.cfg says when its title is up (side_art_1 = Title | FRAME)" "$(for f in games/*/game.cfg; do grep -qE '^side_art_1 = Title \| [0-9]+' "$f" || echo "$f"; done)"
 check "the README and the notices are there" "$(for f in README.md LICENSE THIRD_PARTY_NOTICES.md CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md CHANGELOG.md VERSION; do [ -f "$f" ] || echo "missing: $f"; done)"
 [ "$fail" = 0 ] || { echo "audit failed"; exit 1; }
 echo "audit passed ($(wc -l < "$LIST" | tr -d ' ') files)"
