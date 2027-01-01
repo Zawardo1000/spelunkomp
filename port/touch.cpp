@@ -293,7 +293,10 @@ TouchControls::TouchControls(const std::string &buttons, const std::string &auto
     }
     const int bomb = !bombName.empty() ? named(bombName) : named("BOMB");
     m_bomb = bomb > 0 ? bomb : 1;
-    if (const std::string both = upper(autoShotBoth); !both.empty() && m_names.size() >= 2) {
+    if (const size_t bar = autoShotBoth.find('|'); bar != std::string::npos) {
+        m_bothWith = std::max(named(upper(autoShotBoth.substr(bar + 1))), 1); // ("NAME|BUTTON")
+    }
+    if (const std::string both = upper(autoShotBoth.substr(0, autoShotBoth.find('|'))); !both.empty() && m_names.size() >= 2) {
         // ("NAME FRAMES": pressed that long from a tap)
         const size_t last = both.rfind(' ');
         const int frames = last == std::string::npos ? 0 : std::atoi(both.c_str() + last + 1);
@@ -375,8 +378,11 @@ int TouchControls::Zone(float x, float y) const {
 }
 
 const TouchControls::Control &TouchControls::Placed(size_t control) const {
-    const bool third = FingersPlay() && static_cast<int>(control) == m_third;
-    return m_controls[third ? static_cast<size_t>(m_bombControl) : control];
+    const int at = static_cast<int>(control);
+    if (FingersPlay() && at == m_bothControl && m_bothWith > 1) {
+        return m_overBomb;
+    }
+    return m_controls[FingersPlay() && at == m_third ? static_cast<size_t>(m_bombControl) : control];
 }
 
 void TouchControls::ButtonsRight(bool on) {
@@ -492,12 +498,13 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
             // left; the right with ButtonsRight), and no Full auto, which the profile fires itself, nor those the game
             // has Auto shot do without (touch_auto_shot_hides). One more of the game's (Dai-Fukkatsu's HYPER) between
             // them, BOMB a place lower; more, at the other side, away from the steering thumb's
-            const float edge = button * 1.6f, apart = button * 2.7f, middle = m_stickY + button * 0.6f;
+            const float edge = button * 1.6f, middle = m_stickY + button * 0.6f;
+            float apart = button * 2.7f;
             const float column = m_buttonsRight ? w - edge : edge, others = m_buttonsRight ? w - bx : bx;
             // (and not the one the top button is in play, nor the one fired by turns in place of the shot, nor the other
             // way's shot where TURN chooses)
             const auto label = [&](int i) { return m_names.empty() ? std::to_string(i + 1) : m_names[static_cast<size_t>(i)]; };
-            const uint32_t both = (1u << kFirstButton) | (1u << (kFirstButton + 1));
+            const uint32_t both = (1u << kFirstButton) | (1u << (kFirstButton + m_bothWith));
             std::vector<Control> rest;
             for (int i = 1; i < count; i++) {
                 if ((i != m_bomb || !m_bombRest.empty()) && i != m_focusButton && i != m_shotButton && (1u << (kFirstButton + i)) != m_fullAuto &&
@@ -507,19 +514,31 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
                 }
             }
             // (the first two together where the game has a bomb too, between FOCUS and BOMB: Deathsmiles' POWER; the one
-            // other button of the game's there otherwise, as Dai-Fukkatsu's HYPER)
+            // other button of the game's there otherwise, as Dai-Fukkatsu's HYPER, or under the first with another than
+            // the second: Ketsui Arrange's RANK over FORM)
             std::vector<Control> between;
             if (!m_bothName.empty() && !m_bothBig) {
                 between.push_back({0, 0, button, both, m_bothName});
-            } else if (rest.size() == 1) {
-                between.swap(rest);
+            }
+            if (rest.size() == 1 && (between.empty() || m_bothWith > 1)) {
+                between.push_back(rest[0]);
+                rest.clear();
             }
             // (BOMB the larger, the one wanted at once: as far from the one over it, and from the window's side, as the
-            // others are; the column raised where the window is too short for it)
+            // others are; the column raised where the window is too short for it, and, of four, closer and smaller where that
+            // would have it over the picture or Menu)
             const float bomb = button * 1.5f, lower = bomb - button, side = bomb + edge - button;
             const float bombX = m_buttonsRight ? w - side : side;
-            const float above = between.size() == 1 ? 2.0f : 1.0f;
-            const float first = std::min(middle - apart * 0.5f, h - bomb * 1.4f - lower - apart * above);
+            const float above = 1 + static_cast<float>(between.size()), foot = h - bomb * 1.4f - lower, roof = m_stickArea.y + button * 1.1f;
+            float first = std::min(middle - apart * 0.5f, foot - apart * above), small = button;
+            if (between.size() > 1 && first < roof) {
+                first = roof;
+                apart = (foot - roof) / above;
+                if (constexpr float kFill = 0.46f; small > apart * kFill) {
+                    apart = (foot - button - roof) / (above - kFill);
+                    small = apart * kFill;
+                }
+            }
             // (the big one the first two together where the game has no bomb: touch_auto_shot_both, Sol Divide's MAGIC;
             // or nothing, the shot let go meanwhile, Pink Sweets' ROSE. None in a game of one button, Nostradamus)
             const bool hasBig = m_bothBig || !m_bombRest.empty() || m_bomb < count;
@@ -528,20 +547,19 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
             // (the first button even where the shot is another: it chooses, before a game. Named the shot there, its own
             // name or that of the button Auto shot fires: Suicide Club's third)
             const bool shotFirst = !m_names.empty() && m_names[0] == "SHOT";
-            m_controls.push_back({column, first, button, 1u << kFirstButton, label(shotFirst ? 0 : m_shotButton)});
-            if (between.size() == 1) {
-                between[0].x = column;
-                between[0].y = first + apart;
-                m_bothControl = between[0].bits == both ? static_cast<int>(m_controls.size()) : -1;
-                m_controls.push_back(between[0]);
+            m_controls.push_back({column, first, small, 1u << kFirstButton, label(shotFirst ? 0 : m_shotButton)});
+            for (const Control &c : between) {
+                m_bothControl = c.bits == both ? static_cast<int>(m_controls.size()) : m_bothControl;
+                m_controls.push_back({column, first + apart * static_cast<float>(m_controls.size()), small, c.bits, c.label});
             }
-            const float bombY = first + apart * (1 + static_cast<float>(between.size())) + lower;
+            const float bombY = first + apart * above + bomb - small;
+            m_overBomb = {bombX, bombY - bomb * 2.3f, bomb, 0, ""};
             if (hasBig) {
                 m_bombControl = static_cast<int>(m_controls.size());
                 m_bothControl = m_bothBig ? m_bombControl : m_bothControl;
                 m_controls.push_back({bombX, bombY, bomb, big, bigLabel});
             }
-            const int one = between.size() == 1 ? 1 : -1; // (between's)
+            const int one = between.empty() ? -1 : static_cast<int>(between.size()); // (between's, the game's own)
             if (m_zones.size() == 3) {
                 // (by its label; the top button's is another out of play)
                 const auto zone = [&](const std::string &name) {
@@ -784,7 +802,7 @@ bool TouchControls::Event(const SDL_Event &event) {
             m_aloneLeft = kAloneGap + kLeast; // (the shot let go, then the button, from a tap: Read)
         }
         if (m_autoShot && hit >= 0 && hit == m_bothControl) {
-            m_castLeft = kCastGap + m_castPress;
+            m_castLeft = (m_bothWith > 1 ? 0 : kCastGap) + m_castPress; // (with the second they are to come down together)
         }
         if (m_autoShot && hit >= 0 && hit == m_turnControl) {
             m_side ^= m_playing ? 1 : 0; // (TURN: the other way's shot fired, and held, from now; nothing out of play)
@@ -1079,7 +1097,7 @@ uint32_t TouchControls::Read(bool menuOpen) {
         left--;
     }
     m_lingering.erase(std::remove_if(m_lingering.begin(), m_lingering.end(), [](const auto &l) { return l.second <= 0; }), m_lingering.end());
-    const uint32_t shot = 1u << kFirstButton, second = 1u << (kFirstButton + 1);
+    const uint32_t shot = 1u << kFirstButton, second = 1u << (kFirstButton + 1), with = 1u << (kFirstButton + m_bothWith);
     if (m_holdLeft > 0 && m_holdLeft + kLeast < m_holdFrames && !topHeld && m_ship.charged && m_ship.charged()) {
         m_holdLeft = 0; // (the shot held is charged: let go)
         Changed();
@@ -1126,7 +1144,7 @@ uint32_t TouchControls::Read(bool menuOpen) {
                                               : rapid;
         bits &= ~(shot | fired | m_fullAuto | (m_turnName.empty() ? 0u : second));
         if (casting) {
-            bits = gap ? bits & ~second : bits | shot | second;
+            bits = gap ? bits & ~with : bits | shot | with;
         } else if (holding) {
             bits |= shot;
         } else if (resting || unfired) {
@@ -1256,9 +1274,11 @@ void TouchControls::Draw() {
         };
         const auto menu = std::find_if(m_controls.begin(), m_controls.end(), [](const Control &c) { return c.menu; });
         float low = h > w ? menu->y - menu->radius : h;
-        if (m_third >= 0) {
-            const Control &third = Placed(static_cast<size_t>(m_third));
-            low = std::min(low, third.y - third.radius);
+        for (const int shown : {m_third, m_bothControl}) {
+            if (shown >= 0 && !Hidden(static_cast<size_t>(shown))) {
+                const Control &at = Placed(static_cast<size_t>(shown));
+                low = std::min(low, at.y - at.radius);
+            }
         }
         if (h > w) {
             say(0, foot, w, low);
@@ -1284,8 +1304,8 @@ void TouchControls::Draw() {
         for (int b = 0; b < kButtons; b++) {
             button = c.bits == (1u << (kFirstButton + b)) ? b : button;
         }
-        // (the big button pressing the first two together in the bomb's colour, where the bomb is)
-        const int *colour = button >= 0 ? kColours[button] : static_cast<int>(i) == m_bothControl ? kColours[1] : nullptr;
+        // (the one pressing the first two together in the bomb's colour, or in that of the other it presses)
+        const int *colour = button >= 0 ? kColours[button] : static_cast<int>(i) == m_bothControl ? kColours[m_bothWith] : nullptr;
         const int r = colour ? colour[0] : 200, g = colour ? colour[1] : 200, b = colour ? colour[2] : 200;
         p.Disc(at.x * by, at.y * by, at.radius * by, 0, r, g, b, down[i] ? 0.65f : 0.25f);
         p.Disc(at.x * by, at.y * by, at.radius * by, 1.5f * dot, r, g, b, 0.7f);

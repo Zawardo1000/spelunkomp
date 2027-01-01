@@ -60,6 +60,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
   beside it, the game's other command: Focus in Cave's games, Charge in Psikyo's and the Raiden Fighters games, and so on; or
   Bomb there, where the game has nothing else, as Raiden. The large word about the picture says which is on, or what is pressed
   there. Six games with one command more, such as Ibara, keep one button on show for it.
+- **RANK in Ketsui Arrange** (Android, Auto shot and Fingers only): Shot and Full auto held together, which raises the arrangement's
+  rank for as long as it is held. The two profiles only ever held one of them.
 - **Auto shot has no FOCUS in Mad Shark and Viper Phase 1** (Android): the shot held only fires less there.
 - **Nostradamus closed as soon as it began with Auto shot** (Android): it has one button, and the profile looked for a second.
 

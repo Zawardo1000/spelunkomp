@@ -245,7 +245,7 @@ sample for sample: all five games; DoDonPachi II's driver is 7,961 instructions,
 | ddpdoj | 80394A | the PGM BIOS (logos taken out) at 0, the game at 100000 |
 | ddpdojblk | 80395A | two games on the cartridge: A (Dai-Ou-Jou of 2002.04.05, at 100000) and B (Black Label, at 200000), chosen on a screen at power on (20 seconds, up/down, shot) that starts at the choice kept in the battery RAM's word 803810; the factory RAM has A, and `nvram_set = 803810:0001` makes this entry start at B |
 | ket | 801160 | no BIOS: the game at 0 |
-| ketarr | 801160 | trap15's Ketsui Arrange 1.7: Ketsui's program patched in place, nothing moved, and routines of its own in empty ROM (000100-000900) with work RAM at 81E000-81E00D; the same cipher table comes out. A fourth button (C08004 bit 8). Player 2 is off, so there is no online co-op to play |
+| ketarr | 801160 | trap15's Ketsui Arrange 1.7: Ketsui's program patched in place, nothing moved, and routines of its own in empty ROM (000100-000900) with work RAM at 81E000-81E00D; the same cipher table comes out. A fourth button (C08004 bit 8). Its rank goes up by 4 a frame while Shot and Full auto are held together, and down by 1 otherwise (0002F2): RANK with the phone's Auto shot and Fingers only. Player 2 is off, so there is no online co-op to play |
 | espgal | 8011E8 | no BIOS: the game at 0 |
 | ddp2 | 80EED6 | the PGM's BIOS (`pgm_p02s.u20`) at 0, the game at 100000, not enciphered; the ARM's two ROMs (`arm_internal`, `arm_external`); no battery RAM in the set: the board starts with it empty and the game fills it in; three buttons (shot, bomb, rapid shot) |
 

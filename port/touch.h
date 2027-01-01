@@ -56,7 +56,8 @@ public:
     //   LOCK and UNLOCK, held from the start (Deathsmiles' lock shot) or not (Ibara's options, still at an angle while
     //   it is); "None", no button there in play, where the shot held does nothing (Hotdog Storm).
     // both: the first two together, the big button in BOMB's place (Sol Divide's Magic), or one between the top one and
-    // BOMB where the game has a bomb too (Deathsmiles' Power); "NAME FRAMES", pressed that long from a tap.
+    // BOMB where the game has a bomb too (Deathsmiles' Power); "NAME FRAMES", pressed that long from a tap; "NAME|BUTTON", the
+    // first with that one of the game's, over the game's one other button (Ketsui Arrange's Rank, with its Full auto, over FORM).
     // bomb: the button in BOMB's place where the game has none of that name (ESP Ra.De.'s Guard barrier), or "Rest NAME
     // FRAMES", the shot let go, as the top's (Pink Sweets' Rose: its Rose Cracker charges while nothing is fired, and
     // comes with the next shot); else the one named Bomb, wherever it is (Muchi Muchi Pork!'s third), else the second.
@@ -253,6 +254,8 @@ private:
     // (touch_auto_shot_both: the big button pressing the first two together, which control it is, and the frames still
     // to go of its press from a tap: both let go a moment first, then pressed together)
     std::string m_bothName;
+    int m_bothWith = 1; // (the button pressed with the first; another than the second: on show in Fingers only too, at m_overBomb)
+    Control m_overBomb{};
     int m_bothControl = -1, m_castLeft = 0, m_castPress = 0;
     bool m_bothBig = false; // (the big one: the game has no bomb)
     // (the game's button in BOMB's place: its Bomb, or touch_auto_shot_bomb's, else the second; or a button letting the

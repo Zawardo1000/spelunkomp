@@ -419,6 +419,50 @@ int main() {
             for (int i = 0; i < 8; ++i) pad->Read(false);
             assert(pad->Read(false) == kRapid2Bit);
         }
+        // The first with another than the second (Ketsui Arrange's Rank, "Rank|Full auto"): RANK over its Formation, between FOCUS and
+        // BOMB, the two together at once and for as long as the finger stays, the shot never let go in FOCUS. Four in the column
+        // here are closer together than three, none over another or off the window
+        {
+            const auto made = [] {
+                auto pad = std::make_unique<TouchControls>("Shot|Bomb|Full auto|Formation", "", "", "Rank|Full auto");
+                pad->SetShip({[](float &x, float &y) { x = y = 100; return true; },
+                              [](float dx, float dy, float &x, float &y) { x = dx; y = dy; }, [] { return true; }});
+                pad->AutoShot(true);
+                pad->Follow(true);
+                pad->Layout(1000, 500, {300, 0, 400, 500});
+                pad->Scripted(SDL_EVENT_FINGER_DOWN, 500, 250);
+                pad->Scripted(SDL_EVENT_FINGER_UP, 500, 250);
+                for (int i = 0; i < 5; ++i) pad->Read(false);
+                return pad;
+            };
+            std::vector<float> at; // (the middle of each, down the column: FOCUS, RANK, FORM, BOMB)
+            for (const uint32_t bits : {shot, shot | third, third | shot << 3, third | shot << 1}) {
+                float from = 0, to = 0;
+                for (float y = 1; y < 500; y += 2) {
+                    auto pad = made();
+                    pad->Scripted(SDL_EVENT_FINGER_DOWN, column, y);
+                    if (pad->Read(false) == bits) {
+                        from = from > 0 ? from : y;
+                        to = y;
+                    }
+                }
+                assert(from > 0 && to - from > 60 && (at.empty() || (from + to) / 2 > at.back() + 70));
+                at.push_back((from + to) / 2);
+            }
+            auto pad = made();
+            const float rankX = column, rankY = at[1], formY = at[2], focusY = at[0];
+            for (const uint32_t fired : {third, shot}) {
+                assert(pad->Read(false) == fired);
+                pad->Scripted(SDL_EVENT_FINGER_DOWN, rankX, rankY);
+                for (int i = 0; i < 300; ++i) assert(pad->Read(false) == (shot | third));
+                pad->Scripted(SDL_EVENT_FINGER_UP, rankX, rankY);
+                assert(pad->Read(false) == fired);
+                tap(*pad, column, formY);
+                assert(pad->Read(false) == (fired | shot << 3));
+                for (int i = 0; i < 8; ++i) pad->Read(false);
+                tap(*pad, column, focusY);
+            }
+        }
         const auto with = [&](const char *buttons, const char *hides, const char *top, const char *both, const char *bomb, const char *fires) {
             auto pad = std::make_unique<TouchControls>(buttons, hides, top, both, bomb, "", fires);
             pad->SetShip({[](float &x, float &y) { x = y = 100; return true; }, [](float dx, float dy, float &x, float &y) { x = dx; y = dy; },
@@ -809,6 +853,10 @@ int main() {
         };
         const float y = button();
         assert(is(p.Hold(x, y), kRapidBit | third, kRapidBit));
+        // Ketsui Arrange: FORM there, and RANK, the shot with Full auto, on show too, right over it
+        p = play("Shot|Bomb|Full auto|Formation", "", "", "Rank|Full auto", "", "");
+        const float rank = button();
+        assert(rank < y - 100 && is(p.Hold(x, rank), shot | third, third) && is(p.Hold(x, y), third | shot << 3, third));
         // Pink Sweets says where each goes: ROSE away from the picture, SPEED, the shot and Formation, on it, and FORM on show
         p = play("Shot|Formation|Button 3|Button 4", "Button 3|Button 4", "Alone Formation", "Speed", "Rest Rose 185", "", "Rose|Speed|Form");
         assert(button() == y && is(p.Hold(x, y), second, kRapidBit) && is(p.Hold(kX, kOn), shot | second, kRapidBit));
