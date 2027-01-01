@@ -7,6 +7,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 - **Set up buttons asks whose controller first**: it shows the player and the controller's name before the buttons, and waits
   for a button on it again. A button on another controller chooses that one.
+- **Menu button can be Off** (Controllers page): no gamepad button opens the in-game menu, Start and Select together included.
+  Esc, F1 and a key or button given to Open the menu still do.
 - **Ketsui Arrange** (`ketarr`), trap15's arrangement of Ketsui, version 1.7: the options' formation on a fourth button, a
   rank you can raise, new scoring and extends, one loop, one player. MAME's `ketarr` set, or made from your Ketsui set with
   its patcher; in the Library it is in Ketsui's tile (its Version list). Training mode, hit boxes, side art and the board's
