@@ -14,6 +14,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
   and power yours and the ghost beside you.
 - **Ghosts folder**: put ghost files there (Show ghosts folder, in Capture, Replays) and choose one by name under Ghost. Each game lists
   its own, and says who played it. Ghosts made for the Switch port work, and so does Play against the ghost with the run inside them.
+- **Watching a replay**: stop it and go a frame back or on, jump to the stage before or the next, and change its speed, all with the
+  game's own controls, so a gamepad has them too. A bar shows how far it is and where its stages begin. By Arcade Laoban, from the
+  Switch port.
 - **Replays went wrong where Start was pressed** in a frame in which the game reads no controls, as on Truxton II's title: the press was
   recorded a frame late. Replays recorded before stay as they are.
 - **Title pictures for every game**: Make side art (Tools) made none for 29 games, all but Battle Garegga of the Toaplan 2 games and
