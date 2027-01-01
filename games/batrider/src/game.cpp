@@ -7,6 +7,10 @@
 #include "../../../runtime/shmup.h"
 #include "batrider.h"
 
+#include <iterator>
+#include <string>
+#include <utility>
+
 namespace spelunk {
 
 namespace {
@@ -14,6 +18,7 @@ namespace {
     bool g_endlessTeam = false;
     size_t g_endlessAt = 0, g_harmAt = 0;
     bool g_wasOutOfHarm = false;
+    size_t g_regionAt = 0;
 
     const batrider_boxes::Places &ThePlaces() {
         using namespace batrider;
@@ -121,8 +126,30 @@ const Game &ThisGame() {
                               "A pilot lost is not counted to the end: after the team's last, the whole team flies again, and the game "
                               "never ends for want of a ship.",
                               0, {}});
+        g_regionAt = g.features.size();
+        recomp::FeatureInfo region{"batrider_region", "Board", "Region",
+                                   "The region the game is sold in: its language, its warning and its own differences. As the set is: "
+                                   "the USA. Taken as the board starts (and at Reset). Online, the host's.",
+                                   recomp::kFeatureOwn, {"As the set is"}};
+        for (const char *name : batrider::kRegions) {
+            region.choices.push_back(name);
+        }
+        g.features.push_back(region);
         static void (*const shared)(Board &, const std::vector<int> &) = g.beforeFrame;
         g.beforeFrame = [](Board &board, const std::vector<int> &values) {
+            if (board.frame == 0) {
+                const int chosen = values[g_regionAt];
+                // (the Japanese game reads three of SW3's switches the other way round, 01549E: on, they turn their things on)
+                if (chosen == 1) {
+                    for (const auto &[name, bit] : {std::pair{"board_guests", 5}, {"board_player_select", 6}, {"board_special_course", 7}}) {
+                        const size_t at = FeatureIndex(std::string(name));
+                        if (const int v = at < values.size() ? values[at] : 0; v == 1 || v == 2) {
+                            board.dips[2] = static_cast<uint16_t>((board.dips[2] & ~(1u << bit)) | (v == 1 ? 1u << bit : 0u));
+                        }
+                    }
+                }
+                board.SetRegion(chosen > 0 && chosen <= static_cast<int>(std::size(batrider::kRegions)) ? static_cast<uint8_t>(chosen - 1) : board.setRegion);
+            }
             shared(board, values);
             g_endlessTeam = values[g_endlessAt] != 0;
             // (out of harm turned off: the switch's own setting again)

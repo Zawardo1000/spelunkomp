@@ -91,6 +91,13 @@ public:
 
     // After the set is loaded: starts the CPU at the program's reset vector
     void Reset();
+    // The region on Batrider's board: the program's first byte, which is the top of the reset vector's stack pointer too (the
+    // 68000 has 24 address lines). Put in before the first frame; `setRegion` is the program's own (runtime/romset_toaplan2.cpp)
+    uint8_t setRegion = 0;
+    void SetRegion(uint8_t region) {
+        program[0] = region;
+        cpu.a[7] = (cpu.a[7] & 0x00FFFFFF) | static_cast<uint32_t>(region) << 24;
+    }
 
     // What is held: each player's stick and buttons, and the coin, start and service switches
     uint32_t inputs[2] = {0, 0};

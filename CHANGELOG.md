@@ -5,6 +5,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+- **Armed Police Batrider: the Japanese version**, and every other region: Region on the Board page, taken as the game starts. One
+  ROM set plays them all, and a set of the Japanese B version, or the European, Korean or Chinese one, now works by itself.
 - **Ghost** (Capture, Replays): a recorded run's ship flies over your game, in step with you in every stage it played, with its path, bombs
   and lost ships, and its shots if you like. Record replay makes one beside the replay. An older replay
   gets its ghost once it has been played to its end. Off unless chosen, not online. By Arcade Laoban, from the Switch port.
