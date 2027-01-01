@@ -50,6 +50,12 @@ Versions follow [Semantic Versioning](https://semver.org/).
   demonstrations were taken for one.
 - **Twin Eagle II: once a game had been lost, the title's demonstrations were taken for one** too: Auto shot saw a ship in them
   (Android), and the score by stage counted their points.
+- **One frame less in Raiden** (Game > Input latency): the board could do it, and the menu never showed it. A press shows a whole
+  frame (16.8 ms) sooner. Found, as the next two, by Arcade Laoban, who makes the Switch port.
+- **Out of harm stayed on through a reset's start-up** in the games that keep the switch outside the board's memory (Batsugun,
+  Daioh, Dogyuun, Gunbird and others), so the game begun was not quite a fresh one.
+- **SaiDaiOuJou: no stage after loading a save state** made in the middle of one, when the game had just been started: side art that
+  follows the stage and the score by stage waited for the next game.
 
 ## 0.16.1-beta.1
 
