@@ -5,6 +5,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+- **Title pictures for every game**: Make side art (Tools) made none for 29 games, all but Battle Garegga of the Toaplan 2 games and
+  every Psikyo, Kaneko, Seta, Taito F2 and Face game, and the first Raiden Fighters. Run it again to make the missing ones; the
+  others are kept.
 - **Set up buttons asks whose controller first**: it shows the player and the controller's name before the buttons, and waits
   for a button on it again. A button on another controller chooses that one.
 - **Menu button can be Off** (Controllers page): no gamepad button opens the in-game menu, Start and Select together included.
