@@ -1266,6 +1266,7 @@ void SH3::Serialize(Archive &ar) {
 #ifdef SPELUNK_SH2
     ar.Pod(sh2);
     ar.Pod(sh2Timing);
+    PollForget();
 #endif
     if (!ar.Saving()) {
         // (every page of translated code is compared again; the interrupt state is worked out again)

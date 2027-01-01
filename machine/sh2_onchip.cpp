@@ -75,6 +75,7 @@ void SH3::TakeInterrupt() {
     const bool timed = timing;
     timing = false;
     if (timed) {
+        PollForget();
         cycles += sh2Timing.Interrupt(PC, cycles, [this](uint32 p) { return Sh2Code(p); });
     }
     const auto access = [&](uint32 a, bool write) { cycles += timed ? sh2Timing.Data(a, 4, write) : 0; };
