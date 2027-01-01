@@ -46,6 +46,10 @@ constexpr uint32_t kShipCount = 2;
 // while the word at +0x30 (its frames) is below 0x28 (0069DC). Not in the attract show's demonstration (kGameState)
 constexpr int kShipAlong = 0x26, kShipAcross = 0x28, kShipFrames = 0x30, kShipFlownIn = 0x28;
 constexpr int kShipAlongEdges[2] = {0x800, 0x9400}, kShipAcrossEdges[2] = {0x600, 0x7200}, kShipAlongLeastHeld = 0xC00;
+// With two players in, the view goes by the ships' steps (007322: this byte's bit 6 clear) and, as each frame begins, takes
+// them with it (0022F0); then they move. They are put again here, between the two
+constexpr uint32_t kOnePlayer = 0x1003CB, kShipsShifted = 0x002324;
+constexpr uint8_t kOnePlayerBit = 0x40;
 
 constexpr uint32_t kBulletsRec = 0x10255A;
 constexpr uint32_t kBulletSize = 0x40;

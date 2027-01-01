@@ -42,12 +42,19 @@ namespace {
             out.push_back({x0 / 128.0f, y0 / 128.0f, x1 / 128.0f, y1 / 128.0f, kind});
         }
     }
+    // While a game is played: kMode is 7 with player 1 alone in it, 6 with player 2, and 0 with both, as it is as the board starts
+    // too, with no ship there
+    bool Playing(const Board &board) {
+        using namespace batsugunsp;
+        const int mode = Word(board, kMode);
+        return mode == kModePlay || mode == kModePlay2 || (mode == 0 && ((Word(board, kShip1) | Word(board, kShip2)) & 0x8000));
+    }
     // Touch movement 1:1 (Game::moveShip, Game::shipAt): player 1's ship's place, its box's middle along (from its
     // reaches on and back along, as Box takes them) and its position across (its reaches across change as it leans)
     bool Steered(const Board &board) {
         using namespace batsugunsp;
         const unsigned first = Word(board, kShip1);
-        return (first & 0x8000) && !(first & 0x3000) && Word(board, kMode) == kModePlay && board.ram[(kShip1 + kShipOut) & 0xFFFF] != 0;
+        return (first & 0x8000) && !(first & 0x3000) && Playing(board) && board.ram[(kShip1 + kShipOut) & 0xFFFF] != 0;
     }
     float MiddleAlong(const Board &board) {
         using namespace batsugunsp;
@@ -158,8 +165,8 @@ const Game &ThisGame() {
         // (out of harm: the board's own invulnerability switch, on as the game reads it each frame)
         f.safeSwitch = [](Board &, bool on) { g_outOfHarm = on; };
         Game g = shmup::MakeGame(kCredits, f);
-        // (the score by stage: while kMode is a game's, 7, or its continue offer, 8)
-        static constexpr auto playing = [](const Board &board) { return Word(board, kMode) == kModePlay || Word(board, kMode) == 8; };
+        // (the score by stage: while a game is played, or its continue offered, 8)
+        static constexpr auto playing = [](const Board &board) { return Playing(board) || Word(board, kMode) == 8; };
         g.score = [](const Board &board) -> long long { return playing(board) ? FromBcd(Long(board, kScore1)) : -1; };
         g.stage = [](const Board &board) { return playing(board) ? static_cast<int>(Word(board, kStage)) : -1; };
         g.stageNames = f.stages;
@@ -182,6 +189,7 @@ const Game &ThisGame() {
             });
         };
         g.moveShip = MoveShip;
+        g.playersOwn = {{batsugunsp::kShip1, batsugunsp::kShip2, batsugunsp::kShip2 - batsugunsp::kShip1}};
         g.shipAt = ShipAt;
         return g;
     }();

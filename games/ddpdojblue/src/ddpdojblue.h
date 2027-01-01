@@ -35,7 +35,9 @@ constexpr uint32_t kBossOn = 0x8130F8;
 // plays as a game does (0x0A), with its inputs read from a table whose place is kept here (a long, set at 25C5D6: not 0
 // only then). The enemies' records a demonstration or a game leaves are not cleared until the next begins
 constexpr uint32_t kMode = 0x80E3CA;
-constexpr int kModePlayed = 0x0A;
+constexpr int kModePlayed = 0x0A, kModePlayedByTwo = 0x18;
+// (and as the one whose game is over is asked to go on, CONTINUE counted down: the other's ship, if there is one, flies on)
+constexpr int kModeContinue = 0x0B;
 constexpr uint32_t kDemoInputs = 0x812E98;
 
 // --- Player 1's record ---
@@ -142,4 +144,7 @@ constexpr uint32_t kShipsLost = 0x812938, kBombsUsed = 0x812940, kContinued = 0x
 // A word negative while player 1's ship is flown (its stage is set before the ship is chosen: Begin at the stage
 // presses the shot on until it is)
 constexpr uint32_t kShipFlown = 0x8103E6;
+
+// For each ship once a frame, its step taken or, not steered, moved back by the view's way in the picture, and before it is drawn
+constexpr uint32_t kShipMoved = 0x24970E;
 } // namespace spelunk::ddpdojblue

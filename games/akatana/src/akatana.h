@@ -89,7 +89,7 @@ constexpr uint8_t kNotShot = 0x80, kNotShotByKind4 = 0x02;
 constexpr int kPictureHeight = 240;
 
 // --- What the gadgets read (port/gadgets.h; found 2026-11-28 by RAM logs of headless play) ---
-// 1 while a game is played (32 bits, the stage manager + 0x54: 1 all through a game played here, 0 through the logos,
+// How many play (32 bits, the stage manager + 0x54: 1 all through a game played here, 2 in one of two, 0 through the logos,
 // the title and the attract show's demonstration; found by RAM logs of both. kShipState above stayed 0 through that
 // game, played out of harm)
 constexpr uint32_t kGameOn = 0x0C7E6740u;

@@ -20,6 +20,7 @@ constexpr uint32_t kNewGame = 0x00456E;
 // What the game is doing (a word): 0x0B as a game begins, 7 while one is played, 8 while a continue is offered
 constexpr uint32_t kMode = 0x1017A6;
 constexpr uint32_t kModePlay = 7, kModeContinue = 8;
+constexpr uint32_t kModePlay2 = 6; // (player 2 alone in the game; 0 with both)
 // The first state of the main loop's task that begins a stage: from here it reads the stage (kStage) to find the
 // stage's map (002D04 on)
 constexpr uint32_t kBeginStage = 0x002C84;
@@ -182,5 +183,9 @@ constexpr uint16_t kSpriteTurned = 0x0008;
 constexpr uint32_t kPalette = 0xC00000, kSpriteColourBytes = 512;
 // The carrier that launches a game's first ship (found in the list as stage 1 begins): one sprite, 5 x 5
 constexpr uint16_t kCarrierLook = 0x2830, kCarrierSprite = 0x680B;
+
+// Once a frame, the view having moved across, and a ship not steered moved back by its way in the picture, and before the
+// ships take their steps (the end of the loop over the two at 003124)
+constexpr uint32_t kViewMoved = 0x00317E;
 
 } // namespace spelunk::ddonpach

@@ -93,7 +93,7 @@ constexpr uint32_t kSafeReach = 0, kShipSizes = 0, kShipType = 0, kSizesAt = 0, 
 // frames in a log of a game, and down 4 as each bomb was used
 constexpr uint32_t kRank = 0x0C38A4ACu;
 constexpr uint32_t kRankPart1 = 0x0C38B390u, kRankPart2 = 0x0C38B394u, kRankFrames = 0x0C38A59Cu, kRankBase = 0x0C38A5A0u;
-// The record the routine reads (0x0C38A570): 1 at +4 while a game is played (from the choosing of the ship to the title
+// The record the routine reads (0x0C38A570): at +4 how many play, 1 or 2 (from the choosing of the ship to the title
 // after its end, its continue offered too; 0 through the attract show and its demonstration: found by RAM logs of
 // both), the mode at +16 (0 Original, 1 Maniac, 2 Ultra: the most the rank goes to in each) and the stage played at
 // +20 (from 0: the routine that begins a stage, kBeginStage, writes it, 0x0C0686AE; a game begun at stage 3 held 2)
@@ -129,5 +129,9 @@ constexpr int kCounterMost[] = {9999, 9999, 99999};
 constexpr int kTotalMost[] = {99999, 99999, 999999};
 // (the modes whose counter is a multiplier, with the meter: Maniac)
 constexpr bool kMultiplierMode[] = {false, true, false};
+
+// Once a frame, the view having moved across, and a ship not steered moved back by its way in the picture, and before the
+// ships take their steps (the view's own object, the list of those it moves gone through)
+constexpr uint32_t kViewMoved = 0x0C09B89Au;
 
 } // namespace spelunk::futari15

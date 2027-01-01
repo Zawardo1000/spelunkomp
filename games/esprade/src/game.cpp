@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // ESP Ra.De.: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/touch_both.h"
 #include "esprade.h"
 
 #include <algorithm>
@@ -20,7 +21,9 @@ namespace {
     }
     // While a player's game is played (the mode word's 7: the attract show's demonstration is 5, a continue offered 8)
     bool Playing(const Board &board) {
-        return Word(board, esprade::kMode) == esprade::kModePlay;
+        // (with player 2 in the game too, or alone, it is another: 0, which it is as the board starts as well, with no ship there)
+        const int mode = Word(board, esprade::kMode);
+        return mode == esprade::kModePlay || mode == esprade::kModePlay2 || (mode == 0 && ((Word(board, esprade::kShip1) | Word(board, esprade::kShip2)) & 0x8000));
     }
     // Player 1's score in points (BCD tens)
     long long Score(const Board &board) {
@@ -219,10 +222,12 @@ const Game &ThisGame() {
         };
         g.score = [](const Board &board) -> long long { return Playing(board) ? Score(board) : -1; };
         g.moveShip = MoveShip;
+        g.playersOwn = {{esprade::kShip1, esprade::kShip2, esprade::kShip2 - esprade::kShip1}};
         g.shipAt = ShipAt;
         // (the stages played so far: which map each is depends on the first stage chosen)
         g.stage = [](const Board &board) { return Playing(board) ? std::min(Word(board, esprade::kStage), 5) : -1; };
         g.stageNames = f.stages;
+        PutAgainAt(g, shmup::HookAt(esprade::kViewMoved), true);
         return g;
     }();
     return game;

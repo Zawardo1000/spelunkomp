@@ -173,7 +173,8 @@ namespace {
             const auto reach = [&board](uint32_t address) { return static_cast<int>(static_cast<int16_t>(Word(board, address))); };
             const auto move = [&](uint32_t at, int less, int more, float to) {
                 const float middle = (2.0f * Word(board, at) - reach(kShip1 + less) + reach(kShip1 + more) + 1) / 128.0f;
-                SetWord(board, at, (Word(board, at) + static_cast<int>(std::lround((to - middle) * 64.0f))) & 0xFFFF);
+                // (half a unit up, always: rounded away from nought, a place between two units is one of them and the other in turn)
+                SetWord(board, at, (Word(board, at) + static_cast<int>(std::floor((to - middle) * 64.0f + 0.5f))) & 0xFFFF);
             };
             move(kShip1 + kX, kBoxLeft, kBoxRight, x);
             move(kShip1 + kY, kBoxUp, kBoxDown, y);

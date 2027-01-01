@@ -120,4 +120,8 @@ constexpr int kKakuseiMost = 100, kZesshikaiMost = 500;
 // in the next record; not seen, a game of two players not played)
 constexpr uint32_t kZesshikai = 0x0C37D784u, kZesshikai2 = 0x0C37D854u;
 
+// Once a frame, the view having moved across, and a ship not steered moved back by its way in the picture, and before the
+// ships take their steps (the view's own object, the list of those it moves gone through)
+constexpr uint32_t kViewMoved = 0x0C09C9E8u;
+
 } // namespace spelunk::espgal2

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // DoDonPachi Dai-Ou-Jou: the game's own features (free play; the training features from its facts: runtime/shmup.h).
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/touch_both.h"
 #include "ddpdoj.h"
 
 #include <algorithm>
@@ -30,7 +31,8 @@ namespace {
     // whose memory still holds its last game's): the readouts and the gadgets show nothing otherwise
     bool Playing(const Board &board) {
         using namespace ddpdoj;
-        return Word(board, kMode) == kModePlayed && !Word(board, kDemoInputs) && !Word(board, kDemoInputs + 2);
+        const int mode = Word(board, kMode);
+        return (mode == kModePlayed || mode == kModePlayedByTwo) && !Word(board, kDemoInputs) && !Word(board, kDemoInputs + 2);
     }
     // The boxes the game's hit test (1440A2) uses, read as it reads them
     void HitBoxes(const Board &board, std::vector<HitBox> &out) {
@@ -124,6 +126,21 @@ namespace {
             }
         }
     }
+    // Player 1's ship's place (Game::shipAt): the middle of its box as hitBoxes gives it, and of no other's: player 2's
+    // is not taken for it while it is lost
+    bool ShipAt(const Board &board, float &x, float &y) {
+        using namespace ddpdoj;
+        if (!(Word(board, kShip1) & 0x8000)) {
+            return false;
+        }
+        const auto middle = [&board](uint32_t at, uint32_t less, uint32_t more) {
+            const auto reach = [&board](uint32_t address) { return static_cast<int>(static_cast<int16_t>(Word(board, address))); };
+            return static_cast<float>(2 * static_cast<int>(Word(board, at)) - reach(kShip1 + less) + reach(kShip1 + more) + 1) / 128.0f;
+        };
+        x = middle(kShip1 + kX, kBoxLeft, kBoxRight);
+        y = middle(kShip1 + kY, kBoxUp, kBoxDown);
+        return true;
+    }
     // Touch movement 1:1 (Game::moveShip): player 1's ship moved by its record's position (words at +2 across and +4
     // down, in 64ths of the board's pixels), the middle of its box (as HitBoxes gives it) put where it is told; while
     // the player has the ship (its record's first word negative: not as a lost one's pieces fly, nor as a beaten
@@ -131,7 +148,8 @@ namespace {
     // where the game's own steering takes it. As DoDonPachi's
     bool MoveShip(Board &board, float &x, float &y, bool put) {
         using namespace ddpdoj;
-        if (!Playing(board) || (Word(board, kShip1) & 0xA000) != 0x8000) {
+        // (player 2's ship flies on as player 1's CONTINUE is counted down)
+        if ((!Playing(board) && Word(board, kMode) != kModeContinue) || (Word(board, kShip1) & 0xA000) != 0x8000) {
             return false;
         }
         x = std::clamp(x, kShipAcross[0], kShipAcross[1]);
@@ -141,7 +159,8 @@ namespace {
             const auto reach = [&board](uint32_t address) { return static_cast<int>(static_cast<int16_t>(Word(board, address))); };
             const auto move = [&](uint32_t at, int less, int more, float to) {
                 const float middle = (2.0f * Word(board, at) - reach(kShip1 + less) + reach(kShip1 + more) + 1) / 128.0f;
-                const int word = (Word(board, at) + static_cast<int>(std::lround((to - middle) * 64.0f))) & 0xFFFF;
+                // (half a unit up, always: rounded away from nought, a place between two units is one of them and the other in turn)
+                const int word = (Word(board, at) + static_cast<int>(std::floor((to - middle) * 64.0f + 0.5f))) & 0xFFFF;
                 board.ram[at & mask] = static_cast<uint8_t>(word >> 8);
                 board.ram[(at + 1) & mask] = static_cast<uint8_t>(word);
             };
@@ -312,6 +331,9 @@ const Game &ThisGame() {
                          "game rank and the hyper rank); the bees taken in this stage; and the second loop's terms (ships "
                          "lost, bombs used, stages with all ten bees) as the game tests them";
         g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
+        g.playersOwn = {{ddpdoj::kShip1, ddpdoj::kShip2, ddpdoj::kShip2 - ddpdoj::kShip1}};
+        PutAgainAt(g, shmup::HookAt(ddpdoj::kShipMoved), false);
         return g;
     }();
     return game;

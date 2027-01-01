@@ -96,4 +96,8 @@ constexpr uint32_t kScore = 0x0C5C372Cu;
 constexpr int kScoreDigits = 15;
 constexpr uint32_t kStage = 0x0C5C38F7u;
 
+// Once a frame, the view having moved across, and a ship not steered moved back by its way in the picture, and before the
+// ships take their steps (the view's own object, the list of those it moves gone through)
+constexpr uint32_t kViewMoved = 0x0C2440A6u;
+
 } // namespace spelunk::ddpdfk

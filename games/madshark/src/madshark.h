@@ -41,6 +41,9 @@ constexpr uint32_t kShips = kPlayer1 + 0x29, kBombs = kPlayer1 + 0x45, kScore = 
 // view (00713E)
 constexpr uint32_t kView = 0x201D0A;
 constexpr int kUpEdges[2] = {0, 0x140}, kAcrossEdges[2] = {-0x10, 0xC0};
+// Once a frame, the view having gone across by where the ships are, and before they take their steps (00DB6C, called from
+// 005F16, the ships' from 005E64 and 005E6E)
+constexpr uint32_t kViewMoved = 0x00DC88;
 
 // The hit tests (00993E): the enemies' records, on while not 0, that shots hurt (+16) and that hurt the ship (+18), their
 // place (+C, +E), their box from there (+1A, +1C) and its size (+1E, +20); the bullets', on while above 0, harmless

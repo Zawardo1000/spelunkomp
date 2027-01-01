@@ -21,6 +21,7 @@ constexpr uint32_t kNewGame = 0x006532;
 // is offered
 constexpr uint32_t kMode = 0x1050EA;
 constexpr uint32_t kModePlay = 7, kModeContinue = 8;
+constexpr uint32_t kModePlay2 = 6; // (player 2 alone in the game; 0 with both)
 // The main loop's tasks: 0x4B records of 0x40 bytes from 100002, task n running the routine at 000442 + 8n (000BF8).
 // Task 1 is the stage (003C30): its first state (003808) sets a stage up from the stage number
 constexpr uint32_t kBeginStage = 0x003808;

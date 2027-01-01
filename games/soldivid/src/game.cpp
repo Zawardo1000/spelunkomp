@@ -190,6 +190,7 @@ const Game &ThisGame() {
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(kCredits, f);
         g.moveShip = MoveShip;
+        g.playersOwn = {{soldivid::kPlayer, soldivid::kPlayer + soldivid::kPlayerBytes, soldivid::kPlayerBytes}};
         g.shipKept = [](Archive &ar) { ar.Pod(g_steering); };
         g.shipAt = ShipAt;
         // (the score by stage: a real game's (not the attract show's demonstrations, which score too), while a

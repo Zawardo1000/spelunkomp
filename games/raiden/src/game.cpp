@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // Raiden: the game's own features (free play and the training features, from its facts: runtime/shmup.h)
+#include "../../../runtime/as_player.h"
 #include "../../../runtime/shmup.h"
 #include "raiden.h"
 
@@ -76,7 +77,7 @@ namespace {
     // The game keeps the place to a sixteenth of a pixel. What the finger asked for past it, as the ship was last put, is
     // kept here and given with its place: the port, not finding the ship just where it was to be, would take the game to
     // be late with its step, and wait for it (only told, never put: no part of shipKept)
-    double g_part[2] = {0, 0};
+    double g_part[2][2] = {}; // (each player's)
     // A place up the picture or across it, its fraction (sixteenths) with it, less the view's: as the game reads the ship's
     // controls the view has made its move of the frame, and the ship not yet its own, so that move is taken off
     double Seen(const Board &board, uint32_t place, uint32_t fraction, uint32_t view, uint32_t viewMoved) {
@@ -97,8 +98,8 @@ namespace {
         if (!Steered(board)) {
             return false;
         }
-        x = static_cast<float>(Seen(board, kUpOffset, kUpFraction, kCameraAlong, kMovedAlong) + g_part[0] - kBoxBelow);
-        y = static_cast<float>(Seen(board, kAcrossOffset, kAcrossFraction, kCameraAcross, kMovedAcross) + g_part[1] - kFirstLine);
+        x = static_cast<float>(Seen(board, kUpOffset, kUpFraction, kCameraAlong, kMovedAlong) + g_part[AsPlayer::Now()][0] - kBoxBelow);
+        y = static_cast<float>(Seen(board, kAcrossOffset, kAcrossFraction, kCameraAcross, kMovedAcross) + g_part[AsPlayer::Now()][1] - kFirstLine);
         return true;
     }
     bool MoveShip(Board &board, float &x, float &y, bool put) {
@@ -120,11 +121,13 @@ namespace {
     }
     void StepTaken(V30 &cpu, void *context) {
         Board &board = *static_cast<Board *>(context);
-        if (cpu.Reg(V30::BP) != kShip1) {
+        const uint32_t ship = cpu.Reg(V30::BP);
+        if (ship != kShip1 && ship != kShip1 + kObjectSize) {
             return;
         }
+        const AsPlayer asked(board, ship != kShip1);
         g_steeredIn = board.frame;
-        g_part[0] = g_part[1] = 0;
+        g_part[AsPlayer::Now()][0] = g_part[AsPlayer::Now()][1] = 0;
         const int now[2] = {Word(board, kShip1 + kUpOffset), Word(board, kShip1 + kAcrossOffset)};
         const auto about = [&now](const int at[2]) {
             return std::abs(static_cast<int16_t>(now[0] - at[0])) <= kAbout && std::abs(static_cast<int16_t>(now[1] - at[1])) <= kAbout;
@@ -133,8 +136,8 @@ namespace {
             return;
         }
         const long up = std::lround(g_to[0] * 16), across = std::lround(g_to[1] * 16);
-        g_part[0] = g_to[0] - static_cast<double>(up) / 16;
-        g_part[1] = g_to[1] - static_cast<double>(across) / 16;
+        g_part[AsPlayer::Now()][0] = g_to[0] - static_cast<double>(up) / 16;
+        g_part[AsPlayer::Now()][1] = g_to[1] - static_cast<double>(across) / 16;
         PutWord(board, kShip1 + kUpOffset, Word(board, kCameraAlong) + static_cast<int>(up >> 4));
         PutWord(board, kShip1 + kUpFraction, static_cast<int>(up & 15));
         PutWord(board, kShip1 + kAcrossOffset, Word(board, kCameraAcross) + static_cast<int>(across >> 4));
@@ -209,6 +212,7 @@ const Game &ThisGame() {
             board.cpu.SetHook(kStepTaken, StepTaken, &board);
         };
         g.moveShip = MoveShip;
+        g.playersOwn = {{kPlayer1, kPlayer1 + kPlayerSize, kPlayerSize}, {kShip1, kShip1 + kObjectSize, kObjectSize}};
         g.shipKept = [](Archive &ar) {
             ar.Pod(g_steeredIn);
             ar.Pod(g_askedIn);

@@ -58,6 +58,7 @@ constexpr uint32_t kPlayer1 = 0x100A90, kPlayer2 = 0x100AC0;
 // hit (flown still: 00AB94), 0x12 coming in, 0x15 flying off at a stage's end, 0x18 blowing up
 constexpr int kStateOut = 7, kStateChoosing = 8, kStateNotHit = 0x0F;
 constexpr int kStateFlown = 1, kStateSpecial = 2, kStateCharged = 3;
+constexpr int kStatesOfPlayer = 3; // (player 2's are 4, 5 and 6)
 // Where it is (words at +6 and +0xA: whole pixels, +6 across the board's 240 and +0xA along its 384, as the sprites
 // are placed: 037B4E)
 constexpr int kX = 6, kY = 0x0A;
@@ -83,7 +84,7 @@ constexpr uint32_t kEnergyBars = 0x0F;
 // 00A5A4) and through what the charged shot fires (3: 00A672), and player 1 is in the game; after a hit the game pushes it back itself (00ABFA). (The attract show's
 // demonstration flies it with bit 6 of kFlags and not bit 1, and leaves its record as it was through the screens after)
 constexpr int kEdgesAcross[2] = {0x10, 0xE0}, kEdgesAlong[2] = {0x50, 0x170};
-constexpr uint8_t kPlayer1In = 0x02, kDemonstration = 0x40;
+constexpr uint8_t kPlayerIn[2] = {0x02, 0x04}, kDemonstration = 0x40;
 
 // --- What hits what (the game's own test, 00608E, run once each frame the game runs) ---
 // Everything but the robots is one table of 0x11F records of 0x30 bytes. A record is in use while its first word is

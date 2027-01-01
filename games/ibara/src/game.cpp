@@ -2,10 +2,12 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // Ibara: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/touch_both.h"
 #include "../../../runtime/touch_view.h"
 #include "ibara.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <iterator>
@@ -125,6 +127,11 @@ namespace {
         }
         return false;
     }
+    // Whether both players' ships are there (the camera goes by both their steps)
+    bool TwoIn(const Board &board) {
+        using namespace ibara;
+        return (Long(board, kShipRecord) & 0x0C000000u) && (Long(board, kShipRecord + 0x280) & 0x0C000000u);
+    }
     // Player 1's ship's place exactly (Game::shipAt): its box's middle, the board's across its up, its down its across
     // on the screen (its across in the field less the camera)
     bool ShipAt(const Board &board, float &x, float &y) {
@@ -134,11 +141,19 @@ namespace {
             return false;
         }
         x = Fixed(board, kShipRecord + 16) + dx;
-        y = Fixed(board, kShipRecord + 20) - Fixed(board, kCamera) + dy;
+        // (by its whole pixels with both in: touch_both.h)
+        const float camera = TwoIn(board) ? static_cast<float>(Long(board, kCamera) >> 16) : Fixed(board, kCamera);
+        y = Fixed(board, kShipRecord + 20) - camera + dy;
         return true;
     }
     TouchView g_view;
-    int32_t g_to = 0; // (where the ship is to be on the screen once the game has moved it, 16.16: asked first)
+    TouchAsked<std::array<int32_t, 2>> g_to; // (where the ship is to be on the screen, up and across, once the game has moved it, 16.16: asked first)
+    void Write(Board &board, uint32_t address, int32_t value) {
+        for (int i = 0; i < 4; i++) {
+            board.cpu.NoteRamWrite(address + i); // (kept and put back with the rest: rewind, the practice point)
+            board.ram[(address + i) & (SH3::kRamSize - 1)] = static_cast<uint8_t>(static_cast<uint32_t>(value) >> (24 - i * 8));
+        }
+    }
     // Touch movement 1:1 (Game::moveShip): the ship's place written where the game keeps it, its box's middle where
     // it is told, within where the game's own steering takes it; and the camera moved with it as the game's steering
     // moves it (ibara.h), so the stage is seen as far to each side as with the stick
@@ -152,23 +167,33 @@ namespace {
         y = std::clamp(y, kOnScreen[0] + dy, kOnScreen[1] + dy);
         const auto fixed = [](float value) { return static_cast<int32_t>(std::lround(value * 65536.0f)); };
         if (!put) {
-            g_to = fixed(y - dy);
+            g_to.Ask({fixed(x - dx), fixed(y - dy)}, board.frame);
         } else {
-            const auto write = [&board](uint32_t address, int32_t value) {
-                for (int i = 0; i < 4; i++) {
-                    board.cpu.NoteRamWrite(address + i); // (kept and put back with the rest: rewind, the practice point)
-                    board.ram[(address + i) & (SH3::kRamSize - 1)] = static_cast<uint8_t>(static_cast<uint32_t>(value) >> (24 - i * 8));
-                }
-            };
+            // (with both in, the other's place may have moved the camera already: where this ship was is what it was asked to be)
+            const bool two = TwoIn(board);
             const int32_t cameraNow = static_cast<int32_t>(Long(board, kCamera)), camera = g_view.Place(cameraNow, 65536);
-            const int32_t now = static_cast<int32_t>(Long(board, kShipRecord + 20)) - cameraNow, at = fixed(y - dy); // (on the screen)
-            const double share = TouchViewShare(camera, now, at, g_to, kLeftmost, kRightmost);
-            const int32_t moved = g_view.Put(camera, now, at, g_to, share, kCameraEdges, 65536);
-            write(kShipRecord + 16, fixed(x - dx));
-            write(kShipRecord + 20, at + moved);
-            write(kCamera, moved);
+            const int32_t now = two ? g_to.before[1] : static_cast<int32_t>(Long(board, kShipRecord + 20)) - cameraNow, at = fixed(y - dy); // (on the screen)
+            const double share = TouchViewShare(camera, now, at, g_to.to[1], kLeftmost, kRightmost);
+            const int32_t moved = g_view.Put(camera, now, at, g_to.to[1], share, kCameraEdges, 65536, !two);
+            Write(board, kShipRecord + 16, fixed(x - dx));
+            Write(board, kShipRecord + 20, at + moved);
+            Write(board, kCamera, moved);
         }
         return true;
+    }
+    // Both ships have taken their steps (kBothMoved): with both in, each is put by the camera as they leave it
+    void BothMoved(Board &board) {
+        using namespace ibara;
+        if (!TwoIn(board)) {
+            return;
+        }
+        PutOnceMoved(board, g_to, [&board](const std::array<int32_t, 2> &to) {
+            float dx = 0, dy = 0;
+            if (Steered(board, dx, dy)) {
+                Write(board, kShipRecord + 16, to[0]);
+                Write(board, kShipRecord + 20, static_cast<int32_t>(Long(board, kCamera) & 0xFFFF0000u) + to[1]);
+            }
+        });
     }
 } // namespace
 
@@ -189,8 +214,20 @@ const Game &ThisGame() {
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(ibara::kCredits, f);
         g.moveShip = MoveShip;
-        g.shipKept = [](Archive &ar) { ar.Pod(g_view); };
+        g.shipKept = [](Archive &ar) {
+            ar.Pod(g_view);
+            ar.Pod(g_to);
+        };
+        g.playersOwn = {{ibara::kShipRecord, ibara::kShipRecord + 0x280, 0x280}};
         g.shipAt = ShipAt;
+        static void (*const install)(Board &) = g.start;
+        g.start = [](Board &board) {
+            install(board);
+            board.cpu.SetNativeCall(ibara::kBothMoved, [](SH3 &, void *context) {
+                BothMoved(*static_cast<Board *>(context));
+                return false; // (the game's own code goes on)
+            }, &board);
+        };
         // (the score by stage: a real game's, its stages counted from the ship's arrival; the attract show's
         // demonstrations, which score too, leave kStagesBegun 0, and between games the title's scripts play)
         static constexpr auto stagePlayed = [](const Board &board) {

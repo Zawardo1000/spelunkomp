@@ -6,6 +6,7 @@
 // out of harm, the hit boxes, the stages, the score and touch movement 1:1 are here, from those.
 #pragma once
 
+#include "as_player.h"
 #include "raiden_fighters.h"
 
 namespace spelunk::viper {
@@ -22,10 +23,10 @@ struct Places {
     // calls first while it follows the players, its way across just chosen (the word at cameraWay), its step across about
     // to be kept (EBP the camera, AX the step)
     uint32_t newGame, collisions, following, cameraChosen, cameraWent, cameraWay;
-    // The steered ship's step by the stick: the call that takes it, and where that comes back (EBP the ship)
-    uint32_t shipStep, shipStepped;
-    // Each player's ship's routine as it flies, player 1's as it comes in from below, and its three controls while the player steers it
-    uint32_t shipFlying[2], shipComing, shipSteered[3];
+    // Where the steered ship's step by the stick comes back (EBP the ship), the camera having taken its own
+    uint32_t shipStepped;
+    // Each player's ship's routine as it flies, and as it comes in from below, and its three controls while the player steers it
+    uint32_t shipFlying[2], shipComing[2], shipSteered[3];
     // The groups' counts (a word each) and the program's table of their lists (the first entry of each is at +4)
     uint32_t groupCounts, groupLists;
     // The map (a word, 1 the first), the rank and the program's table of each map's first rank, the attract show's step
@@ -142,12 +143,12 @@ void HitBoxes(const Board &board, std::vector<HitBox> &out) {
 // Player 1's ship steered by the player: in a game, player 1 alone in, the ship not coming in, the camera there
 template <const Places &P>
 uint32_t SteeredShip(const Board &board) {
-    if (Word(board, P.attractStep) != 0 || Word(board, kPlayer1 + kIn) != 1 || Word(board, kPlayer1 + P.playerSize + kIn) != 0 ||
+    if (Word(board, P.attractStep) != 0 || Word(board, kPlayer1 + kIn) != 1 ||
         Byte(board, kCamera + kCameraDrawn) != 1) {
         return 0;
     }
     const uint32_t ship = Dword(board, kPlayer1 + kShipObject);
-    if (!IsObject(ship) || Dword(board, ship) == P.shipComing) {
+    if (!IsObject(ship) || Dword(board, ship) == P.shipComing[0] || Dword(board, ship) == P.shipComing[1]) {
         return 0;
     }
     const uint32_t control = Dword(board, ship + kControl);
@@ -174,41 +175,48 @@ bool ShipAt(const Board &board, float &x, float &y) {
 struct Touched {
     int cameraHeld = 0;
     // The ship put, its next step by the stick to be left out (the stick is read before the step: the ship would go on
-    // from where it was put); where it was as the step began
+    // from where it was put)
     uint32_t ship = 0;
-    int32_t across = 0, along = 0;
     float to[2] = {0, 0}; // (where the ship was last asked to be)
 };
 inline Touched g_touched;
-inline void ShipStep(I386 &cpu, void *context) {
-    if (g_touched.ship && cpu.Reg(I386::EBP) == g_touched.ship) {
-        const Board &board = *static_cast<const Board *>(context);
-        g_touched.across = Long(board, g_touched.ship + kShipAcross);
-        g_touched.along = Long(board, g_touched.ship + kShipAlong);
-    }
+// The ship where it was last asked to be in the picture, as the camera is
+inline void PutShip(Board &board, uint32_t ship) {
+    const auto fixed = [](float f) { return static_cast<int32_t>(std::lround(f * 65536.0f)); };
+    PutLong(board, ship + kShipAcross, fixed(g_touched.to[1]) + (Long(board, kCamera + kCameraAcross) >> 16) * 65536);
+    PutLong(board, ship + kShipAlong, fixed(g_touched.to[0]) + Signed(board, kCamera + kCameraAlong) * 65536);
 }
+// (put again: the camera has moved since, by the other ship too with both players in)
 inline void ShipStepped(I386 &cpu, void *context) {
-    if (g_touched.ship && cpu.Reg(I386::EBP) == g_touched.ship) {
+    for (int player = 0; player < 2; player++) {
         Board &board = *static_cast<Board *>(context);
-        PutLong(board, g_touched.ship + kShipAcross, g_touched.across);
-        PutLong(board, g_touched.ship + kShipAlong, g_touched.along);
-        g_touched.ship = 0;
+        const AsPlayer asked(board, player);
+        if (g_touched.ship && cpu.Reg(I386::EBP) == g_touched.ship) {
+            PutShip(board, g_touched.ship);
+            g_touched.ship = 0;
+        }
     }
 }
 template <const Places &P>
 void CameraChosen(I386 &cpu, void *context) {
-    Board &board = *static_cast<Board *>(context);
-    if (g_touched.cameraHeld > 0 && cpu.Reg(I386::EBP) == kCamera) {
-        board.ram[P.cameraWay] = static_cast<uint8_t>(board.ram[P.cameraWay] & ~0xC); // (4 left, 8 right)
+    for (int player = 0; player < 2; player++) {
+        const AsPlayer asked(*static_cast<Board *>(context), player);
+        Board &board = *static_cast<Board *>(context);
+        if (g_touched.cameraHeld > 0 && cpu.Reg(I386::EBP) == kCamera) {
+            board.ram[P.cameraWay] = static_cast<uint8_t>(board.ram[P.cameraWay] & ~0xC); // (4 left, 8 right)
+        }
     }
 }
 template <const Places &P>
 void CameraWent(I386 &cpu, void *context) {
-    const Board &board = *static_cast<const Board *>(context);
-    if (g_touched.cameraHeld > 0 && cpu.Reg(I386::EBP) == kCamera) {
-        g_touched.cameraHeld--;
-        const uint16_t went = static_cast<uint16_t>(Word(board, kCamera + kCameraAcross + 2) - Word(board, kScroll));
-        cpu.SetReg(I386::EAX, (cpu.Reg(I386::EAX) & 0xFFFF0000u) | went);
+    for (int player = 0; player < 2; player++) {
+        const AsPlayer asked(*static_cast<Board *>(context), player);
+        const Board &board = *static_cast<const Board *>(context);
+        if (g_touched.cameraHeld > 0 && cpu.Reg(I386::EBP) == kCamera) {
+            g_touched.cameraHeld--;
+            const uint16_t went = static_cast<uint16_t>(Word(board, kCamera + kCameraAcross + 2) - Word(board, kScroll));
+            cpu.SetReg(I386::EAX, (cpu.Reg(I386::EAX) & 0xFFFF0000u) | went);
+        }
     }
 }
 // Player 1's ship put where it was last asked to be in the picture, and not a step short of there, as the port would have it
@@ -221,7 +229,6 @@ bool MoveShip(Board &board, float &x, float &y, bool put) {
     if (!ship) {
         return false;
     }
-    const auto fixed = [](float f) { return static_cast<int32_t>(std::lround(f * 65536.0f)); };
     x = std::clamp(x, static_cast<float>(kAlongEdges[0]), static_cast<float>(kAlongEdges[1]));
     y = std::clamp(y, static_cast<float>(kAcrossEdges[0]), static_cast<float>(kAcrossEdges[1]));
     if (!put) {
@@ -230,19 +237,18 @@ bool MoveShip(Board &board, float &x, float &y, bool put) {
     } else {
         x = g_touched.to[0];
         y = g_touched.to[1];
-        int camera = Long(board, kCamera + kCameraAcross) >> 16;
-        if (Following<P>(board)) {
+        // (with player 2 in too the camera follows them both: left to the game)
+        if (Following<P>(board) && Word(board, kPlayer1 + P.playerSize + kIn) == 0) {
             float nowX = 0, nowY = 0;
             ShipAt<P>(board, nowX, nowY);
             constexpr float share = static_cast<float>(kCameraEdges[1] - kCameraEdges[0]) / static_cast<float>(kAcrossEdges[1] - kAcrossEdges[0]);
             const int rest = kCameraEdges[0] + static_cast<int>(std::lround((y - static_cast<float>(kAcrossEdges[0])) * share));
             const int most = 1 + static_cast<int>(std::ceil(std::fabs(y - nowY) * share));
-            camera = std::clamp(rest, camera - most, camera + most);
-            PutLong(board, kCamera + kCameraAcross, camera * 65536);
+            const int camera = Long(board, kCamera + kCameraAcross) >> 16;
+            PutLong(board, kCamera + kCameraAcross, std::clamp(rest, camera - most, camera + most) * 65536);
             g_touched.cameraHeld = 2;
         }
-        PutLong(board, ship + kShipAcross, fixed(y) + camera * 65536);
-        PutLong(board, ship + kShipAlong, fixed(x) + Signed(board, kCamera + kCameraAlong) * 65536);
+        PutShip(board, ship);
         g_touched.ship = ship;
     }
     return true;
@@ -305,10 +311,10 @@ Game MakeGame() {
         install(board);
         board.cpu.SetHook(P.cameraChosen, CameraChosen<P>, &board);
         board.cpu.SetHook(P.cameraWent, CameraWent<P>, &board);
-        board.cpu.SetHook(P.shipStep, ShipStep, &board);
         board.cpu.SetHook(P.shipStepped, ShipStepped, &board);
     };
     g.moveShip = MoveShip<P>;
+    g.playersOwn = {{kPlayer1, kPlayer1 + P.playerSize, P.playerSize}};
     g.shipKept = [](Archive &ar) { ar.Pod(g_touched); };
     g.shipAt = ShipAt<P>;
     return g;

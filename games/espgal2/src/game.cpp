@@ -6,6 +6,7 @@
 #include <string>
 
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/touch_both.h"
 #include "espgal2.h"
 
 namespace spelunk {
@@ -22,7 +23,7 @@ namespace {
     // Each member of a kind's groups that the game tests (the group's word at +8, the member's at +8 and +10)
     // While a player's game is played (espgal2.h's kGameOn)
     bool Playing(const Board &board) {
-        return (Long(board, espgal2::kGameOn) & 1) && board.ram[espgal2::kShipRecord & (SH3::kRamSize - 1)] != 0;
+        return Long(board, espgal2::kGameOn) != 0 && board.ram[espgal2::kShipRecord & (SH3::kRamSize - 1)] != 0;
     }
     // In Kakusei (Overmode and Zesshikai too); a Zesshikai on (the game's test, 0x0C066E10: either player's), and the
     // multiplier's most then
@@ -151,6 +152,7 @@ const Game &ThisGame() {
         f.safeFramesHeld = 0xDA;
         Game g = shmup::MakeGame(espgal2::kCredits, f);
         g.moveShip = MoveShip;
+        g.playersOwn = {{espgal2::kShipRecord, espgal2::kShipRecord + 0xD0, 0xD0}};
         g.shipAt = ShipAt;
         // (the gadgets, port/gadgets.h: Kakusei's multiplier, Overmode's level and its way to the next, the gold; and the
         // score and stage, for the score by stage)
@@ -205,6 +207,7 @@ const Game &ThisGame() {
         g.stage = [](const Board &board) { return Playing(board) ? static_cast<int>(std::min<uint32_t>(Long(board, espgal2::kStage), 5)) : -1; };
         g.stagePaying = [](const Board &board) { return (Long(board, espgal2::kResults) >> 16) == 1; };
         g.stageNames = f.stages;
+        PutAgainAt(g, espgal2::kViewMoved, true);
         return g;
     }();
     return game;

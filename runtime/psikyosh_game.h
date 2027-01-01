@@ -123,11 +123,13 @@ inline bool MoveShip(Board &board, float &x, float &y, bool put) {
     return true;
 }
 // A game's 1:1, after TrainingFacts has its places
-inline void TouchDirect(Game &game, const ShipPlaces &ship) {
+// (`apart`: how far player 2's record is from player 1's)
+inline void TouchDirect(Game &game, const ShipPlaces &ship, uint32_t apart) {
     static ShipPlaces kept;
     kept = ship;
     g_ship = &kept;
     game.moveShip = MoveShip;
+    game.playersOwn = {{ship.at, ship.at + apart, apart}};
     game.shipAt = ShipAt;
 }
 

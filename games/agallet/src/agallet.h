@@ -104,4 +104,8 @@ constexpr int kShotSize = 0x30, kShotCount = 32;
 // not used here). 109274 / 109276: each player's controls as the game reads them. 1001C4: the controls just pressed
 // (a long; bit 7 of each word is Start). 1001D2: negative for the board's own free play (its coin setting 15)
 
+// Once a frame, the view having moved across, and a ship not steered moved back by its way in the picture, and before the
+// ships take their steps (after 00B3A8)
+constexpr uint32_t kViewMoved = 0x00B3C0;
+
 } // namespace spelunk::agallet

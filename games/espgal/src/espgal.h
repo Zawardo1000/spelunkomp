@@ -141,4 +141,7 @@ constexpr int kGoldMost = 1000;
 constexpr int kShipKakusei = 0x66, kShipCancels = 0x8A, kShipOverLevel = 0x76, kShipOverWay = 0x74, kShipOverNext = 0x7A;
 constexpr int kOverLevels = 4;
 
+// For each ship once a frame, its step taken or, not steered, moved back by the view's way in the picture, and before it is drawn
+constexpr uint32_t kShipMoved = 0x1240B8;
+
 } // namespace spelunk::espgal

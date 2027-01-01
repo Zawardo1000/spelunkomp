@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // Gun Frontier: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
+#include "../../../runtime/as_player.h"
 #include "../../../runtime/native68k.h"
 #include "../../../runtime/shmup.h"
 #include "gunfront.h"
@@ -137,7 +138,9 @@ namespace {
     bool TakeSteps(M68K &c) {
         using namespace gunfront;
         Board &board = *g_board;
-        if ((c.a[0] & 0xFFFFFF) != kPlayer1) {
+        const uint32_t record = c.a[0] & 0xFFFFFF;
+        const AsPlayer asked(board, record == kPlayer1 + kPlayerSize);
+        if (record != kPlayer1 && record != kPlayer1 + kPlayerSize) {
             return false;
         }
         g_steeredIn = board.frame;
@@ -159,9 +162,12 @@ namespace {
     }
     bool ViewMoved(M68K &) {
         using namespace gunfront;
-        if (g_held) {
-            Put(*g_board, kPlayer1 + kAcrossOffset,
-                Word(*g_board, kPlayer1 + kAcrossOffset) + Signed(*g_board, kView) + Signed(*g_board, kViewDrawn));
+        for (int player = 0; player < 2; player++) {
+            const AsPlayer asked(*g_board, player);
+            if (g_held) {
+                Put(*g_board, kPlayer1 + kAcrossOffset,
+                    Word(*g_board, kPlayer1 + kAcrossOffset) + Signed(*g_board, kView) + Signed(*g_board, kViewDrawn));
+            }
         }
         return false;
     }
@@ -219,6 +225,7 @@ const Game &ThisGame() {
             InstallJapheis(board);
         };
         g.moveShip = MoveShip;
+        g.playersOwn = {{kPlayer1, kPlayer1 + kPlayerSize, kPlayerSize}};
         g.shipKept = [](Archive &ar) {
             ar.Pod(g_steeredIn);
             ar.Pod(g_askedIn);

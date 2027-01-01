@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // Daioh: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
+#include "../../../runtime/as_player.h"
 #include "../../../runtime/native68k.h"
 #include "../../../runtime/shmup.h"
 #include "daioh.h"
@@ -148,7 +149,9 @@ namespace {
     bool StepNext(M68K &c) {
         using namespace daioh;
         Board &board = *g_board;
-        if ((c.a[4] & 0xFFFFFF) != kShip1 || !Steered(board) || g_askedIn == kNever || board.frame < g_askedIn ||
+        const uint32_t record = c.a[4] & 0xFFFFFF;
+        const AsPlayer asked(board, record == kShip2);
+        if ((record != kShip1 && record != kShip2) || !Steered(board) || g_askedIn == kNever || board.frame < g_askedIn ||
             board.frame > g_askedIn + kLateMost) {
             return false;
         }
@@ -204,6 +207,7 @@ const Game &ThisGame() {
             InstallRespawn();
         };
         g.moveShip = MoveShip;
+        g.playersOwn = {{kShip1, kShip2, kRecordSize}, {kShips1, kShips2, 2}};
         g.shipKept = [](Archive &ar) {
             ar.Pod(g_askedIn);
             ar.Pod(g_to);

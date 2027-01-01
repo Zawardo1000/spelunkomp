@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // Mushihimesama: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/touch_both.h"
 #include "mushisam.h"
 
 #include <algorithm>
@@ -165,6 +166,7 @@ const Game &ThisGame() {
         Game g = shmup::MakeGame(mushisam::kCredits, f);
         g.moveShip = MoveShip;
         g.shipAt = ShipAt;
+        g.playersOwn = {{mushisam::kShipRecord, mushisam::kShipRecord + 0xC0, 0xC0}};
         // (the gadgets, port/gadgets.h: the rank and what it is made of, the counter of Maniac and Ultra, the items
         // taken, the next extra ship; and the score and stage, for the score by stage)
         using Kind = Gadget::Kind;
@@ -223,6 +225,7 @@ const Game &ThisGame() {
         g.stagePaying = [](const Board &board) { return (Long(board, mushisam::kResults) >> 16) == 1; };
         g.mode = [](const Board &board) { return static_cast<int>(Long(board, mushisam::kMode)); };
         g.stageNames = f.stages;
+        PutAgainAt(g, mushisam::kViewMoved, true);
         return g;
     }();
     return game;

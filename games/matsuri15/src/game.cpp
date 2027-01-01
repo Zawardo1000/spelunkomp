@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // Mushihimesama Matsuri Ver 1.5: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/touch_both.h"
 #include "matsuri15.h"
 
 #include <algorithm>
@@ -153,6 +154,8 @@ const Game &ThisGame() {
         g.stageNames = f.stages;
         g.moveShip = MoveShip;
         g.shipAt = ShipAt;
+        g.playersOwn = {{matsuri15::kShipRecord, matsuri15::kShipRecord + 0xF8, 0xF8}};
+        PutAgainAt(g, matsuri15::kViewMoved, true);
         return g;
     }();
     return game;

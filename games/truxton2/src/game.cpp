@@ -3,16 +3,19 @@
 // Truxton II: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/native68k.h"
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/touch_both.h"
 #include "respawn.h"
 #include "truxton2.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace spelunk {
 
 namespace {
     bool g_outOfHarm = false;
+    Board *g_board = nullptr;
 
     uint16_t Word(const Board &board, uint32_t address) {
         const uint32_t at = address & 0xFFFF;
@@ -82,12 +85,12 @@ namespace {
         board.ram[address & 0xFFFF] = static_cast<uint8_t>(value >> 8);
         board.ram[(address + 1) & 0xFFFF] = static_cast<uint8_t>(value);
     }
-    // Player 1's ship steered by the stick: in a game, player 1 alone in, the ship not lost, come in, and the stick read
+    // Player 1's ship steered by the stick: in a game, player 1 in, the ship not lost, come in, and the stick read
     bool Steered(const Board &board) {
         using namespace truxton2;
         const uint8_t state = board.ram[kGameState & 0xFFFF], flags = board.ram[kShipsRec & 0xFFFF];
         const int coming = Word(board, kShipComing);
-        return (state & (kStateAttract | kStateBothOut)) == kStatePlayer2Out && (flags & kShipThere) && !(flags & kShipLost) &&
+        return !(state & (kStateAttract | kStatePlayer1Out)) && (flags & kShipThere) && !(flags & kShipLost) &&
                Long(board, kScroll) >= kStickFrom &&
                ((board.ram[(kShipsRec + 3) & 0xFFFF] & kShipWithScroll) || coming <= kShipFlownIn);
     }
@@ -113,6 +116,7 @@ namespace {
     // way pushed, the way from the one to the other
     float g_to[2];
     bool g_asked = false;
+    TouchAsked<std::array<int, 2>> g_put; // (the record's across and along, the view's step off it taken)
     bool MoveShip(Board &board, float &x, float &y, bool put) {
         using namespace truxton2;
         if (!Steered(board)) {
@@ -165,7 +169,24 @@ namespace {
         }
         PutWord(board, kShipsRec + kShipAcross, putAcross);
         PutWord(board, kShipsRec + kShipAlong, putAlong);
+        g_put.Ask({putAcross - viewStep, putAlong}, board.frame);
         return true;
+    }
+    // With both players in, the view goes by the one whose step was the longer, and each ship's routine moves it: from there
+    // (kViewMoved), its ship is put where it was to be once the view had moved (touch_both.h's rule, for one ship at a time:
+    // the other may have taken its step)
+    void ViewMoved(Board &board, int player) {
+        {
+            const AsPlayer as(board, 1 - player);
+            if (!Steered(board)) {
+                return;
+            }
+        }
+        const AsPlayer as(board, player);
+        if (Steered(board) && g_put.Lately(board.frame)) {
+            PutWord(board, truxton2::kShipsRec + truxton2::kShipAcross, g_put.to[0]);
+            PutWord(board, truxton2::kShipsRec + truxton2::kShipAlong, g_put.to[1]);
+        }
     }
 } // namespace
 
@@ -212,7 +233,8 @@ const Game &ThisGame() {
         // has 0x80 set, and the board's start leaves it 0)
         static constexpr auto playing = [](const Board &board) {
             const uint8_t state = board.ram[kGameState & 0xFFFF];
-            return state != 0 && !(state & kStateAttract);
+            // (none of its bits with both players in; nor as the board starts, no ship there yet)
+            return !(state & kStateAttract) && (state != 0 || (board.ram[kShipsRec & 0xFFFF] & kShipThere) != 0);
         };
         g.score = [](const Board &board) -> long long { return playing(board) ? FromBcd(Long(board, kScore1)) * 10 : -1; };
         // (a lost ship goes back to a checkpoint: where it is, for the ghost)
@@ -237,11 +259,19 @@ const Game &ThisGame() {
             shared(board, values);
         };
         g.moveShip = MoveShip;
+        g.playersOwn = {{truxton2::kShipsRec, truxton2::kShipsRec + truxton2::kShipSize, truxton2::kShipSize},
+                        {truxton2::kShipComing, truxton2::kShipComing + truxton2::kTaskSize, 2}};
         g.shipAt = ShipAt;
+        g.shipKept = [](Archive &ar) { ar.Pod(g_put); };
         static void (*const install)(Board &) = g.start;
         g.start = [](Board &board) {
             install(board);
             InstallRespawn();
+            g_board = &board;
+            AddHook(shmup::HookAt(kViewMoved), "truxton2: the view has moved", [](M68K &cpu) {
+                ViewMoved(*g_board, cpu.a[6] - cpu.ramBase == (kShipsRec & 0xFFFF) ? 0 : 1);
+                return false;
+            });
             AddHook(shmup::HookAt(kShipHit), "truxton2: invulnerability", [](M68K &cpu) {
                 if (g_outOfHarm && !(cpu.ram[kGameState & 0xFFFF] & 0x80)) {
                     cpu.ram[(cpu.a[6] - cpu.ramBase) & 0xFFFF] &= ~0x40;

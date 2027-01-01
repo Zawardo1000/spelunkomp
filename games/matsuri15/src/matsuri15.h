@@ -77,4 +77,8 @@ constexpr uint32_t kShotHeaders = 0x0C1F917Cu, kShotHeaderCount = 0x0C1F9178u;
 // The lasers (from 0x0C09EE40): entries of 8 bytes, each one record at +4
 constexpr uint32_t kLasers = 0x0C2BFF78u, kLaserCount = 0x0C2BFF74u;
 
+// Once a frame, the view having moved across, and a ship not steered moved back by its way in the picture, and before the
+// ships take their steps (the view's own object, the list of those it moves gone through)
+constexpr uint32_t kViewMoved = 0x0C0AB828u;
+
 } // namespace spelunk::matsuri15

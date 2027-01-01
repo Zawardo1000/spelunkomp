@@ -3,10 +3,12 @@
 // Battle Garegga: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/native68k.h"
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/touch_both.h"
 #include "../../../runtime/touch_view.h"
 #include "bgaregga.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -200,6 +202,18 @@ namespace {
         along = Signed(board, box + 2);
         across = Signed(board, box + 6);
     }
+    // Whether both players' ships are there (the view goes by both their steps)
+    bool TwoIn(const Board &board) {
+        return (Word(board, bgaregga::kPlayer1) & 0x8000) && (Word(board, bgaregga::kPlayer2) & 0x8000);
+    }
+    // The view's place, as the ship is put by it: with both in, its whole pixels (touch_both.h)
+    int View(const Board &board) {
+        return static_cast<int>(Word(board, bgaregga::kView)) & (TwoIn(board) ? bgaregga::kWholePixels : 0xFFFF);
+    }
+    void SetWord(Board &board, uint32_t at, int word) {
+        Byte(board, at) = static_cast<uint8_t>(word >> 8);
+        Byte(board, at + 1) = static_cast<uint8_t>(word);
+    }
     bool ShipAt(const Board &board, float &x, float &y) {
         using namespace bgaregga;
         if (!Steered(board)) {
@@ -208,11 +222,11 @@ namespace {
         int along = 0, across = 0;
         Middle(board, along, across);
         x = static_cast<float>(static_cast<int>(Word(board, kPlayer1 + kShipAlong)) + along) / 128.0f;
-        y = static_cast<float>(static_cast<int>(Word(board, kPlayer1 + kShipAcross)) - static_cast<int>(Word(board, kView)) + across) / 128.0f;
+        y = static_cast<float>(static_cast<int>(Word(board, kPlayer1 + kShipAcross)) - View(board) + across) / 128.0f;
         return true;
     }
     TouchView g_view;
-    int g_to = 0; // (where the ship is to be in the picture once the game has moved it: asked first)
+    TouchAsked<std::array<int, 2>> g_to; // (where the ship is to be in the picture, along and across, once the game has moved it: asked first)
     bool MoveShip(Board &board, float &x, float &y, bool put) {
         using namespace bgaregga;
         if (!Steered(board)) {
@@ -225,31 +239,42 @@ namespace {
         x = static_cast<float>(along + middleAlong) / 128.0f;
         y = static_cast<float>(inView + middleAcross) / 128.0f;
         if (!put) {
-            g_to = inView;
+            g_to.Ask({along, inView}, board.frame);
+        } else if (TwoIn(board)) {
+            SetWord(board, kPlayer1 + kShipAlong, along);
+            SetWord(board, kPlayer1 + kShipAcross, inView + View(board));
         } else {
             // (the view moved by the stick's share of the way: the game moves it speed x 0x50 / 0x130 a frame while the ship
-            // goes speed across the field; not with player 2 in, nor with the ship at the picture's side already, where that
-            // step alone takes the view on)
+            // goes speed across the field; not with the ship at the picture's side already, where that step alone takes the view on)
             const int speed = Signed(board, kPlayer1 + kAcrossSpeed);
             const int viewSpeed = speed * kViewSpeedTimes / kViewSpeedOver;
             const int viewNow = Word(board, kView), inViewNow = Word(board, kPlayer1 + kShipAcross) - viewNow;
-            const bool shared = speed > viewSpeed && viewSpeed > 0 && g_to != inViewNow && !(Word(board, kPlayer2) & 0x8000);
+            const bool shared = speed > viewSpeed && viewSpeed > 0 && g_to.to[1] != inViewNow;
             const double share = shared ? static_cast<double>(viewSpeed) / speed : 0;
-            const int view = g_view.Put(g_view.Place(viewNow, 128), inViewNow, inView, g_to, share, kViewEdges, 128);
-            const auto write = [&board](uint32_t at, int word) {
-                Byte(board, at) = static_cast<uint8_t>(word >> 8);
-                Byte(board, at + 1) = static_cast<uint8_t>(word);
-            };
-            write(kPlayer1 + kShipAlong, along);
-            write(kPlayer1 + kShipAcross, inView + view);
-            write(kView, view);
+            const int view = g_view.Put(g_view.Place(viewNow, 128), inViewNow, inView, g_to.to[1], share, kViewEdges, 128);
+            SetWord(board, kPlayer1 + kShipAlong, along);
+            SetWord(board, kPlayer1 + kShipAcross, inView + view);
+            SetWord(board, kView, view);
             // (and the ship drawn with the view as its step leaves it)
-            const int way = (g_to > inView) - (g_to < inView);
+            const int way = (g_to.to[1] > inView) - (g_to.to[1] < inView);
             const int after = shared ? g_view.word : std::clamp(view + way * viewSpeed, kViewEdges[0], kViewEdges[1]);
-            write(kViewDrawn, after & kWholePixels);
+            SetWord(board, kViewDrawn, after & kWholePixels);
         }
         return true;
     }
+    // Both ships have taken their steps (kBothMoved): with both in, each is put by the view as they leave it
+    void BothMoved(Board &board) {
+        if (!TwoIn(board)) {
+            return;
+        }
+        PutOnceMoved(board, g_to, [&board](const std::array<int, 2> &to) {
+            if (Steered(board)) {
+                SetWord(board, bgaregga::kPlayer1 + bgaregga::kShipAlong, to[0]);
+                SetWord(board, bgaregga::kPlayer1 + bgaregga::kShipAcross, to[1] + View(board));
+            }
+        });
+    }
+    Board *g_board = nullptr;
 } // namespace
 
 const Game &ThisGame() {
@@ -344,8 +369,21 @@ const Game &ThisGame() {
             }
         };
         g.moveShip = MoveShip;
-        g.shipKept = [](Archive &ar) { ar.Pod(g_view); };
+        g.shipKept = [](Archive &ar) {
+            ar.Pod(g_view);
+            ar.Pod(g_to);
+        };
+        g.playersOwn = {{bgaregga::kPlayer1, bgaregga::kPlayer2, bgaregga::kPlayer2 - bgaregga::kPlayer1}};
         g.shipAt = ShipAt;
+        static void (*const install)(Board &) = g.start;
+        g.start = [](Board &board) {
+            install(board);
+            g_board = &board;
+            AddHook(shmup::HookAt(bgaregga::kBothMoved), "bgaregga: both ships moved", [](M68K &) {
+                BothMoved(*g_board);
+                return false; // (the game's own code goes on)
+            });
+        };
         return g;
     }();
     return game;

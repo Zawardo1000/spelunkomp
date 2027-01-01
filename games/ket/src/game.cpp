@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // Ketsui: the game's own features (free play; the training features from its facts: runtime/shmup.h).
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/touch_both.h"
 #include "ket.h"
 
 #include <algorithm>
@@ -172,6 +173,21 @@ namespace {
             }
         }
     }
+    // Player 1's ship's place (Game::shipAt): the middle of its box as hitBoxes gives it, and of no other's: player 2's
+    // is not taken for it while it is lost
+    bool ShipAt(const Board &board, float &x, float &y) {
+        using namespace ket;
+        if (!(Word(board, kShip1) & 0x8000)) {
+            return false;
+        }
+        const auto middle = [&board](uint32_t at, uint32_t less, uint32_t more) {
+            const auto reach = [&board](uint32_t address) { return static_cast<int>(static_cast<int16_t>(Word(board, address))); };
+            return static_cast<float>(2 * static_cast<int>(Word(board, at)) - reach(kShip1 + less) + reach(kShip1 + more) + 1) / 128.0f;
+        };
+        x = middle(kShip1 + kX, kBoxLeft, kBoxRight);
+        y = middle(kShip1 + kY, kBoxUp, kBoxDown);
+        return true;
+    }
     // Touch movement 1:1 (Game::moveShip): player 1's ship moved by its record's position (words at +2 across and +4
     // down, in 64ths of the board's pixels), the middle of its box (as HitBoxes gives it) put where it is told; while
     // the player has the ship (its record's first word negative: not as a lost one's pieces fly, nor as a beaten
@@ -187,7 +203,8 @@ namespace {
             const auto reach = [&board](uint32_t address) { return static_cast<int>(static_cast<int16_t>(Word(board, address))); };
             const auto move = [&](uint32_t at, int less, int more, float to) {
                 const float middle = (2.0f * Word(board, at) - reach(kShip1 + less) + reach(kShip1 + more) + 1) / 128.0f;
-                SetWord(board, at, (Word(board, at) + static_cast<int>(std::lround((to - middle) * 64.0f))) & 0xFFFF);
+                // (half a unit up, always: rounded away from nought, a place between two units is one of them and the other in turn)
+                SetWord(board, at, (Word(board, at) + static_cast<int>(std::floor((to - middle) * 64.0f + 0.5f))) & 0xFFFF);
             };
             move(kShip1 + kX, kBoxLeft, kBoxRight, x);
             move(kShip1 + kY, kBoxUp, kBoxDown, y);
@@ -291,6 +308,10 @@ const Game &ThisGame() {
         g.stage = [](const Board &board) { return Playing(board) ? Word(board, ket::kLoop) * 5 + Word(board, ket::kStage) : -1; };
         g.stageNames = {"1-1", "1-2", "1-3", "1-4", "1-5", "2-1", "2-2", "2-3", "2-4", "2-5"};
         g.moveShip = MoveShip;
+        g.shipAt = ShipAt;
+        // (and the ships left, a word each: 0xFF between games, and for the one whose game is over while the other flies on)
+        g.playersOwn = {{ket::kShip1, ket::kShip2, ket::kShip2 - ket::kShip1}, {ket::kShips - 1, ket::kShips + 1, 2}};
+        PutAgainAt(g, shmup::HookAt(ket::kShipMoved), false);
         return g;
     }();
     return game;

@@ -197,6 +197,7 @@ const Game &ThisGame() {
             });
         };
         g.moveShip = MoveShip;
+        g.playersOwn = {{s1945::kPlayers, s1945::kPlayers + s1945::kPlayerSize, s1945::kPlayerSize}};
         g.shipAt = ShipAt;
         // (CHARGE held as long as it takes, and no longer than a moment with no support to charge)
         g.touchCharged = [](const Board &board) {

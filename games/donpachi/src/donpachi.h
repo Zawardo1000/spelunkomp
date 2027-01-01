@@ -22,6 +22,7 @@ constexpr uint32_t kNewGame = 0x03301E;
 // continue is offered
 constexpr uint32_t kMode = 0x1018EC;
 constexpr uint32_t kModePlay = 7, kModeContinue = 8;
+constexpr uint32_t kModePlay2 = 6; // (player 2 alone in the game; 0 with both)
 // The main loop's tasks: 0x3D records of 0x40 bytes from 100002, task n running the routine at 00043A + 8n (000842),
 // started by 0040FC. Task 1 is the stage (02D50C): its first state (02D1C6) sets a stage up from the stage number
 constexpr uint32_t kBeginStage = 0x02D1C6;
@@ -106,5 +107,9 @@ constexpr int kRankMost = 63;
 // Player 1's score (a long in BCD: 84,850 and 193,480 in the log as the picture showed them; the new game's routine
 // sets it, and a continue leaves only its last digit, the continues)
 constexpr uint32_t kScore1 = 0x10177A;
+
+// Once a frame, the view having moved across, and a ship not steered moved back by its way in the picture, and before the
+// ships take their steps (the end of the loop over the two at 02D634)
+constexpr uint32_t kViewMoved = 0x02D68E;
 
 } // namespace spelunk::donpachi

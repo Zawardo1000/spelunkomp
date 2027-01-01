@@ -9,6 +9,7 @@
 
 #include "seibuspi_region.h"
 #include "shmup.h"
+#include "touch_both.h"
 
 #include <algorithm>
 #include <cmath>
@@ -186,12 +187,10 @@ inline void PutLong(Board &board, uint32_t address, int32_t value) {
         board.ram[(address + i) & (board.ram.size() - 1)] = static_cast<uint8_t>(static_cast<uint32_t>(value) >> (8 * i));
     }
 }
-// Player 1's ship steered by the player: in a game (not the attract show's), player 1 alone in (with both, the camera
-// follows their middle), the stick steering its ship, the camera there
+// Player 1's ship steered by the player: in a game (not the attract show's), the stick steering its ship, the camera there
 template <const Places &P>
 uint32_t SteeredShip(const Board &board) {
-    if (Byte(board, P.attractStep) != 0 || Byte(board, P.player1 + P.state) != 2 || Byte(board, P.player1 + P.playerSize + P.state) == 2 ||
-        Byte(board, kCamera + kCameraDrawn) != 1) {
+    if (Byte(board, P.attractStep) != 0 || Byte(board, P.player1 + P.state) != 2 || Byte(board, kCamera + kCameraDrawn) != 1) {
         return 0;
     }
     const uint32_t ship = Dword(board, P.player1 + P.shipObject);
@@ -222,12 +221,16 @@ bool ShipAt(const Board &board, float &x, float &y) {
 }
 // The camera's step across as the game keeps it (Places::cameraWent), where 1:1 has put it since: from where it was drawn last
 // (P.scroll), the way it was put counted in, so that the backgrounds that go by that step go with it. Told by the
-// board's own RAM: a frame run unseen and taken back changes nothing
+// board's own RAM: a frame run unseen and taken back changes nothing. With both players in, each ship is put there again where
+// it was in the picture: the camera has just moved by the middle of the two, and their steps are still to come (touch_both.h)
 constexpr uint64_t kNever = ~uint64_t(0), kLateMost = 8; // (the game's own frame can take a few of the board's)
 inline uint64_t g_cameraPutIn = kNever;
 template <const Places &P>
 void CameraWent(I386 &cpu, void *context) {
-    const Board &board = *static_cast<const Board *>(context);
+    Board &board = *static_cast<Board *>(context);
+    if (cpu.Reg(I386::EBP) == kCamera) {
+        put_again::Put(board);
+    }
     if (g_cameraPutIn != kNever && board.frame <= g_cameraPutIn + kLateMost && g_cameraPutIn <= board.frame + kLateMost &&
         cpu.Reg(I386::EBP) == kCamera) {
         const uint16_t went = static_cast<uint16_t>(Word(board, kCamera + kCameraAcross + 2) - Word(board, P.scroll));
@@ -249,7 +252,8 @@ bool Charged(const Board &board) {
 // place further than a step, otherwise as the frame before). The camera takes its step by the stick a frame late
 // (it moves before the stick is read): it is put a step back from there by the stick as the frame before left it,
 // and where a step more by this frame's stick, which it takes the frame after (with the finger held still, the
-// port puts nothing then), leaves its whole pixels as they are
+// port puts nothing then), leaves its whole pixels as they are. With player 2 in, the camera follows the middle of the two:
+// left to the game, the ship put by where it is, and once it has gone by where it is then (CameraWent)
 template <const Places &P>
 bool MoveShip(Board &board, float &x, float &y, bool put) {
     const uint32_t ship = SteeredShip<P>(board);
@@ -261,7 +265,8 @@ bool MoveShip(Board &board, float &x, float &y, bool put) {
     const float along = std::clamp(x, static_cast<float>(kAlongEdges[0]), static_cast<float>(kAlongEdges[1]));
     const float across = std::clamp(y, static_cast<float>(kFieldEdges[0]), static_cast<float>(kFieldEdges[0] + kPictureAcross));
     const auto ways = [&](uint32_t stick) { return (stick & kStickRight) ? 1 : (stick & kStickLeft) ? -1 : 0; };
-    const int late = ways(Dword(board, P.player1 + P.stick));
+    const bool two = Byte(board, P.player1 + P.playerSize + P.state) == 2;
+    const int late = two ? 0 : ways(Dword(board, P.player1 + P.stick));
     const int32_t cameraStep = Long(board, kCamera + kCameraStep);
     int32_t camera = Long(board, kCamera + kCameraAcross), after = camera;
     if (late < 0) {
@@ -269,7 +274,7 @@ bool MoveShip(Board &board, float &x, float &y, bool put) {
     } else if (late > 0) {
         after = (after + cameraStep) >> 16 > right ? right * 65536 : after + cameraStep;
     }
-    if (put && Following<P>(board) && right > left) {
+    if (put && !two && Following<P>(board) && right > left) {
         float nowX = 0, nowY = 0;
         ShipAt<P>(board, nowX, nowY);
         const float step = static_cast<float>(Long(board, ship + kShipStepAcross)) / 65536.0f, least = step - 0.5f;
@@ -343,8 +348,10 @@ Game MakeGame(std::vector<std::string> stages, bool (*toStage)(Board &board, int
         board.cpu.SetHook(P.cameraWent, CameraWent<P>, &board);
     };
     g.moveShip = MoveShip<P>;
+    g.playersOwn = {{P.player1, P.player1 + P.playerSize, P.playerSize}};
     g.shipKept = [](Archive &ar) { ar.Pod(g_cameraPutIn); };
     g.shipAt = ShipAt<P>;
+    PutAgain(g, true);
     g.touchCharged = Charged<P>;
     return g;
 }

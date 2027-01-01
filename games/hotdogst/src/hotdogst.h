@@ -105,5 +105,8 @@ constexpr int kAcrossEdgesAt[2] = {0x2280, 0x5980};
 // layers' shifts (kShift + 2 to + 6) are set from it there too
 constexpr uint32_t kShiftHeld = 0x30134B;
 constexpr int kShiftLess = 0x40;
+// The shift moved and the edges set by it (the end of 00DACE, the last the stage's frame does before its sprites are listed:
+// 003E04). With both players in, the shift is neither's to put: the ships are put by it here
+constexpr uint32_t kShiftMoved = 0x00DAF2;
 
 } // namespace spelunk::hotdogst

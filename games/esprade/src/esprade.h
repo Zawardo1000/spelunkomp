@@ -21,6 +21,7 @@ constexpr uint32_t kNewGame = 0x0041E4;
 // continue is offered
 constexpr uint32_t kMode = 0x10240A;
 constexpr uint32_t kModePlay = 7, kModeContinue = 8;
+constexpr uint32_t kModePlay2 = 6; // (player 2 alone in the game; 0 with both)
 // The main loop's tasks: 0x3C records of 0x40 bytes from 100002, task n running the routine at 00043A + 8n (00090C).
 // Task 1 is the stage (002F56): its first state (002B7E) sets a stage up from the stage's map number (kMap)
 constexpr uint32_t kBeginStage = 0x002B7E;
@@ -118,5 +119,9 @@ constexpr uint32_t kItemsFull = 0x1038AE;
 // multiplier less one (a word: the bubbles on the enemy that began it, 0 to 15, the score added that many times more:
 // 042038). Found: 70 counted down to 0 a frame at a time in the log, with 1, 2, 3 and 7 as the multiplier
 constexpr uint32_t kMultiplierTime = 0x1026FC, kMultiplier = 0x1026FE;
+
+// Once a frame, the view having moved across, and a ship not steered moved back by its way in the picture, and before the
+// ships take their steps (the end of the loop over the two at 0030B6)
+constexpr uint32_t kViewMoved = 0x0030FA;
 
 } // namespace spelunk::esprade

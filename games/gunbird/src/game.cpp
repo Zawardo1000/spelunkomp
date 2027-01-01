@@ -178,6 +178,7 @@ const Game &ThisGame() {
             });
         };
         g.moveShip = MoveShip;
+        g.playersOwn = {{gunbird::kPlayers, gunbird::kPlayers + gunbird::kPlayerSize, gunbird::kPlayerSize}};
         g.shipAt = ShipAt;
         // (CHARGE held as long as it takes)
         g.touchCharged = [](const Board &board) { return (Word(board, gunbird::kChargeState) & gunbird::kCharged) != 0; };

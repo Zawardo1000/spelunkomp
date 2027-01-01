@@ -114,7 +114,7 @@ namespace {
     }
     // While a game is played (akatana.h's kGameOn)
     bool Playing(const Board &board) {
-        return Long(board, akatana::kGameOn) == 1;
+        return Long(board, akatana::kGameOn) != 0;
     }
     float Fixed(const Board &board, uint32_t address) {
         return static_cast<float>(static_cast<int32_t>(Long(board, address))) / 65536.0f;
@@ -222,6 +222,7 @@ const Game &ThisGame() {
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(akatana::kCredits, f);
         g.moveShip = MoveShip;
+        g.playersOwn = {{akatana::kRecord, akatana::kRecord + 0x350, 0x350}, {akatana::kKinds + 12 * akatana::kShipKind, akatana::kKinds + 12 * (akatana::kShipKind + 1), 12}};
         g.shipAt = ShipAt;
         // (the gadgets, port/gadgets.h: Phantom form's energy as a number, against the most it can be now; the gold
         // coins Phantom form's kills leave, and what they score if Phantom form is left now; and the score and stage,

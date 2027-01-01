@@ -55,12 +55,18 @@ constexpr uint32_t kFieldAcross = 0x30u, kFieldDown = 0x34u, kSpeedAcross = 0x38
 constexpr int32_t kStraight = 0x28000, kDiagonal = 0x1C000;
 // The steering keeps the ship's whole pixels within these (the stick held to each edge)
 constexpr int kAcrossEdges[2] = {26, 295}, kDownEdges[2] = {16, 288};
+// The steering keeps the ship in the picture too, across it from one to the other (06004D44 to 06004D70): with one player in the
+// camera comes to the field's side with the ship, with both it need not
+constexpr int kAcrossPicture[2] = {20, 222};
 // The field is wider than the picture: the view (a 16.16 long, whose whole pixels the picture's across is less) is a
 // quarter of a camera, the main loop's (0x06005A64: its local at r15 + 8, which its task's stack keeps here), in 256ths
 // of a pixel of the field. Once a frame (0x060064E6, before the ships move) the camera goes a quarter of the way to its
 // goal and 1 more, at most 0x300; the goal (0x060059E0) is where player 1's ship is across, in 256ths (the middle of
 // the two ships with player 2 in), or a set place while kCameraSet is not 0
 constexpr uint32_t kCamera = 0x060D4C58u, kView = 0x060B1AA0u, kCameraSet = 0x060B1EECu;
+// The view set, the main loop goes back here (from 0x0600675A), the ships still to move. With both players in, the camera is
+// neither's to put: the ships are put by the view here
+constexpr uint32_t kViewSet = 0x06005C12u;
 constexpr int kCameraMost = 0x300;
 
 // --- Hit boxes (unified 512-slot object table, stride 0x70, from collision routines 0x06007D50..0x06008644) ---

@@ -42,7 +42,7 @@ constexpr int kStages = 5;
 // player select
 constexpr uint32_t kMode = 0x1011FC;
 constexpr uint32_t kNewGame = 0x00D644;
-constexpr uint16_t kModePlay = 7, kModeSelect = 0x0B;
+constexpr uint16_t kModePlay = 7, kModePlay2 = 6, kModeSelect = 0x0B;
 // The palettes a stage fades in as it begins (8758, 8768: lists of banks, 16 colours a bank): stage 1's list (2F580)
 // is the others' (2F590) with the score bar's and the shared banks in front (01-04, 20-7F), which later stages leave
 // as stage 1 left them. A game begun at a later stage is given stage 1's list, there (876E, the list's address in a0)

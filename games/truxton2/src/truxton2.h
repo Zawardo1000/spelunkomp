@@ -98,10 +98,12 @@ constexpr int kAlongEdges[2] = {0x800, 0x9000}, kAcrossEdges[2] = {0x780, 0x7100
 // kViewMost (001BE0); player 1 alone in (both in, it follows the one that moved more)
 constexpr uint32_t kView = 0x1003E8;
 constexpr int kViewMost = 0x2800;
+// In each ship's routine (its record in a6), the view and the ships with it having moved, and before the stick's step
+constexpr uint32_t kViewMoved = 0x001854;
 // Player 1's ship's task (its routine's): the word at +8 counts down from 0x80 as a new ship comes in, flown in until
 // it is down to kShipFlownIn (001704); the stick then steers it. The record's byte 3, bit 6: the first ship of a game,
 // flown in with the scroll until kStickFrom, the stick not read before (0016CE, 0017EC)
-constexpr uint32_t kShipComing = 0x10004A;
+constexpr uint32_t kShipComing = 0x10004A, kTaskSize = 0x10; // (player 2's task is the next: 000384, 00038C)
 constexpr int kShipFlownIn = 0x60;
 constexpr uint8_t kShipWithScroll = 0x40;
 constexpr uint32_t kStickFrom = 0x1C000;

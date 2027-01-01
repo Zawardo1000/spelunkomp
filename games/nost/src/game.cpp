@@ -193,6 +193,7 @@ const Game &ThisGame() {
             AddHook(shmup::HookAt(kTestShots), "nost: an object tests the shots", [](M68K &c) { return Caught(c, false); });
         };
         g.moveShip = MoveShip;
+        g.playersOwn = {{nost::kShip1, nost::kShip2, 0x40}};
         g.shipAt = ShipAt;
         g.playing = [](Board &board) { return Playing(board); };
         g.score = [](const Board &board) {

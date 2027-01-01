@@ -141,4 +141,8 @@ constexpr int kOverallMost = 10000;
 constexpr uint32_t kLevel3Stages = kGame + 0x158, kDeathMode = kGame + 0x15E;
 constexpr int kDeathModeAfter = 5; // (the stage chosen at level 3 that turns it on: the count above 4)
 
+// Once a frame, the view having moved across, and a ship not steered moved back by its way in the picture, and before the
+// ships take their steps (the view's own object, the list of those it moves gone through)
+constexpr uint32_t kViewMoved = 0x0C0AE1DAu;
+
 } // namespace spelunk::deathsml

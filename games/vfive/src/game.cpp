@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // V-Five: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/native68k.h"
+#include "../../../runtime/as_player.h"
 #include "../../../runtime/shmup.h"
 #include "../../../runtime/toaplan_touch.h"
 #include "respawn.h"
@@ -34,7 +35,8 @@ namespace {
     bool Steered(const Board &board) {
         using namespace vfive;
         const unsigned first = Word(board, kShip);
-        return (first & 0x8000) && !(first & 0x2000) && Word(board, kGamesBegun) != 0;
+        const int turn = (board.ram[kTurn & 0xFFFF] >> kTurnBit) & 1;
+        return (first & 0x8000) && !(first & 0x2000) && Word(board, kGamesBegun) != 0 && turn == AsPlayer::Now();
     }
     const toaplan_touch::Ship kTouchShip{vfive::kShip, 0xFFFF, vfive::kShipAlong, vfive::kShipAcross,
                                          {vfive::kShipAlongEdges[0], vfive::kShipAlongEdges[1]},
@@ -149,6 +151,7 @@ const Game &ThisGame() {
             });
         };
         g.moveShip = MoveShip;
+        g.playersOwn = {{kScore1, kScore2, 4}}; // (the rest is the player's whose turn it is)
         g.shipAt = ShipAt;
         return g;
     }();

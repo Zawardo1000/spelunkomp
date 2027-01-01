@@ -7,6 +7,7 @@
 #include <string>
 
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/touch_both.h"
 #include "deathsml.h"
 
 namespace spelunk {
@@ -199,6 +200,7 @@ const Game &ThisGame() {
         f.unlockWords = "follett, Rosa and the canyon's extra stage";
         Game g = shmup::MakeGame(deathsml::kCredits, f);
         g.moveShip = MoveShip;
+        g.playersOwn = {{deathsml::kPlayer, deathsml::kPlayer + 0x130, 0x130}};
         g.shipAt = ShipAt;
         // (the gadgets, port/gadgets.h: the level chosen for each stage so far, and how many at the highest; and the
         // score and stage, for the score by stage)
@@ -275,6 +277,7 @@ const Game &ThisGame() {
         g.stageLevel = [](const Board &board) {
             return Playing(board) ? static_cast<int>(Long(board, deathsml::kStages + static_cast<uint32_t>(StageNow(board) * deathsml::kStageEntry) + 4)) : 0;
         };
+        PutAgainAt(g, deathsml::kViewMoved, true);
         return g;
     }();
     return game;

@@ -181,6 +181,7 @@ const Game &ThisGame() {
         g.stageFollowed = false;
         g.stageNames = f.stages;
         g.moveShip = MoveShip;
+        g.playersOwn = {{tengai::kShip1, tengai::kShip2, tengai::kShip2 - tengai::kShip1}};
         g.shipAt = ShipAt;
         // (CHARGE held as long as it takes, and no longer than a moment with no support to charge)
         g.touchCharged = [](const Board &board) {

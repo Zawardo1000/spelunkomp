@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // DoDonPachi: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/touch_both.h"
 #include "ddonpach.h"
 
 #include <algorithm>
@@ -29,7 +30,9 @@ namespace {
     }
     // While a player's game is played (the mode word's 7: the attract show's demonstration is 5, a continue offered 8)
     bool Playing(const Board &board) {
-        return Word(board, ddonpach::kMode) == ddonpach::kModePlay;
+        // (with player 2 in the game too, or alone, it is another: 0, which it is as the board starts as well, with no ship there)
+        const int mode = Word(board, ddonpach::kMode);
+        return mode == ddonpach::kModePlay || mode == ddonpach::kModePlay2 || (mode == 0 && ((Word(board, ddonpach::kShip1) | Word(board, ddonpach::kShip2)) & 0x8000));
     }
     // Player 1's score in points (BCD tens, the last digit shown always 0)
     long long Score(const Board &board) {
@@ -247,7 +250,9 @@ const Game &ThisGame() {
         g.stageNames = {"1-1", "1-2", "1-3", "1-4", "1-5", "1-6", "2-1", "2-2", "2-3", "2-4", "2-5", "2-6", "2-7"};
         AddDodgeTraining(g);
         g.moveShip = MoveShip;
+        g.playersOwn = {{ddonpach::kShip1, ddonpach::kShip2, ddonpach::kShip2 - ddonpach::kShip1}};
         g.shipAt = ShipAt;
+        PutAgainAt(g, shmup::HookAt(ddonpach::kViewMoved), true);
         return g;
     }();
     return game;

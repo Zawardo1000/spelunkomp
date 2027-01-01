@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // DoDonPachi SaiDaiOuJou: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/touch_both.h"
 #include "ddpsdoj.h"
 
 #include <algorithm>
@@ -167,8 +168,9 @@ namespace {
         if (!ShipPlace(board, place, across, up)) {
             return false;
         }
-        x = Fixed(board, place + 4) + up; // (the board's across is the game's up, its down the game's across)
-        y = Fixed(board, place) + across;
+        // (the place itself: its copy is still the frame before's where the view has just moved, touch_both.h)
+        x = Fixed(board, NS::kShipAt[0] + 4) + up; // (the board's across is the game's up, its down the game's across)
+        y = Fixed(board, NS::kShipAt[0]) + across;
         return true;
     }
     // (while the player has the ship: not as the first flies in, nor as a lost one is replaced; within where the game's
@@ -374,7 +376,9 @@ const Game &ThisGame() {
         g.start = Install;
         g.unseen = Unseen;
         g.moveShip = MoveShip;
+        g.playersOwn = {{ddpsdoj::kShipFlown, ddpsdoj::kShipFlown + 0x3C8, 0x1A8}, {ddpsdoj::kKinds + 12 * ddpsdoj::kShipKind, ddpsdoj::kKinds + 12 * (ddpsdoj::kShipKind + 1), 12}};
         g.shipAt = ShipAt;
+        PutAgainAt(g, ddpsdoj::kViewMoved, true);
         return g;
     }();
     return game;

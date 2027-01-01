@@ -139,12 +139,10 @@ namespace {
         const int32_t step = (goal - camera) >> 4;
         return camera + (step ? step : 1);
     }
-    // Player 1's ship steered by the stick: player 1 alone in the game (not the attract show), the ship flown (or
-    // spinning)
+    // Player 1's ship steered by the stick: player 1 in the game (not the attract show), the ship flown (or spinning)
     bool Steered(const Board &board) {
         const uint8_t state = Byte(board, kPlayer1 + kStateOffset);
-        return InGame(board, kPlayer1) && !InGame(board, kPlayer1 + kPlayerSize) &&
-               (state == kFlying || state == kSpinning) && Byte(board, kPlayer1 + kStillOffset) == 0;
+        return InGame(board, kPlayer1) && (state == kFlying || state == kSpinning) && Byte(board, kPlayer1 + kStillOffset) == 0;
     }
     bool ShipAt(const Board &board, float &x, float &y) {
         if (!Steered(board)) {
@@ -363,8 +361,10 @@ const Game &ThisGame() {
             g.stageNames.push_back("Loop 2, stage " + std::to_string(stage));
         }
         g.moveShip = MoveShip;
+        g.playersOwn = {{kPlayer1, kPlayer1 + kPlayerSize, kPlayerSize}};
         g.shipKept = [](Archive &ar) { ar.Pod(g_pending); ar.Pod(g_heldIn); };
         g.shipAt = ShipAt;
+        g.twoIn = [](const Board &board) { return InGame(board, kPlayer1 + kPlayerSize); };
         static void (*const before)(Board &, const std::vector<int> &) = g.beforeFrame;
         g.beforeFrame = [](Board &board, const std::vector<int> &values) {
             board.dipsOn[kFreePlayDips] = !values.empty() && values[0] != 0 ? kFreePlayBit : 0;

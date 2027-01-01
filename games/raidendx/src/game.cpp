@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // Raiden DX: the game's own features (free play and the training features, from its facts: runtime/shmup.h)
+#include "../../../runtime/as_player.h"
 #include "../../../runtime/shmup.h"
 #include "raidendx.h"
 
@@ -127,6 +128,7 @@ namespace {
     void StepTaken(V30 &cpu, void *context) {
         Board &board = *static_cast<Board *>(context);
         const uint32_t ship = cpu.Reg(V30::BP);
+        const AsPlayer asked(board, ship == Word(board, kPlayer1 + kPlayerSize + kShipOffset));
         if (ship != Ship1(board)) {
             return;
         }
@@ -230,6 +232,7 @@ const Game &ThisGame() {
             board.cpu.SetHook(kStepTaken, StepTaken, &board);
         };
         g.moveShip = MoveShip;
+        g.playersOwn = {{kPlayer1, kPlayer1 + kPlayerSize, kPlayerSize}};
         g.shipKept = [](Archive &ar) {
             ar.Pod(g_steeredIn);
             ar.Pod(g_askedIn);

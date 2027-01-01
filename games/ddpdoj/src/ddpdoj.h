@@ -105,7 +105,9 @@ constexpr int kLaserLength = 6, kLaserDown = 8, kLaserUp = 0xA, kLaserEnd = 0x10
 // its inputs read from a table whose place is kept here (a long, set at 15B3EC: not 0 only then; 0x13 and 0x9FB8 in a
 // dump of the demonstration, 0 in a game)
 constexpr uint32_t kMode = 0x80E33E;
-constexpr int kModePlayed = 0x0A;
+constexpr int kModePlayed = 0x0A, kModePlayedByTwo = 0x18;
+// (and as the one whose game is over is asked to go on, CONTINUE counted down: the other's ship, if there is one, flies on)
+constexpr int kModeContinue = 0x0B;
 constexpr uint32_t kDemoInputs = 0x812E08;
 
 // --- Player 1's scoring (found 2026-11-27 from headless runs' RAM dumps, every 4 frames over 400 frames of play; the
@@ -167,4 +169,7 @@ constexpr uint32_t kPlayers = 0x812FF4;
 // A word negative while player 1's ship is flown (its stage is set before the ship is chosen: Begin at the stage
 // presses the shot on until it is)
 constexpr uint32_t kShipFlown = 0x81035A;
+
+// For each ship once a frame, its step taken or, not steered, moved back by the view's way in the picture, and before it is drawn
+constexpr uint32_t kShipMoved = 0x148A10;
 } // namespace spelunk::ddpdoj

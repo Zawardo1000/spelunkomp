@@ -41,7 +41,7 @@ constexpr uint32_t kStageBegins = 0x0145BE;
 // 01A86A; above B4 the ship lost is still blowing up); its place up the picture (+8) and across the stage (+C), 16.16
 // pixels; the shot's level (+18); the bomb parts held (+22) and the whole bombs they made (+24, five at most: 01C336);
 // the score (+2E, a long)
-constexpr uint32_t kPlayer1 = 0x107BE2;
+constexpr uint32_t kPlayer1 = 0x107BE2, kPlayerSize = 0x3E;
 constexpr uint32_t kShips = kPlayer1 + 4, kBombs = kPlayer1 + 0x25, kScore = kPlayer1 + 0x2E;
 
 // Where the player's task looks at what the hit test left it (its box's record is in A1 there; the damage done it is

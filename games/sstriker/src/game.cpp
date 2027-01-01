@@ -19,7 +19,7 @@ namespace {
         using namespace sstriker;
         const uint32_t first = raizing::Word(board, kPlayer1);
         return (first & 0x8000) && !(first & 0x0080) && raizing::Word(board, kPlayer1 + kShipControl) == kShipPlayers &&
-               !(board.ram[kDemonstration & 0xFFFF] & 0x80);
+               !(board.ram[kPlayer1State & 0xFFFF] & 0x80);
     }
     const toaplan_touch::Ship kTouchShip{sstriker::kPlayer1, 0xFFFF, sstriker::kShipAlong, sstriker::kShipAcross,
                                          {sstriker::kShipAlongEdges[0], sstriker::kShipAlongEdges[1]},
@@ -57,6 +57,7 @@ const Game &ThisGame() {
             });
         };
         g.moveShip = [](Board &board, float &x, float &y, bool put) { return toaplan_touch::MoveShip(board, kTouchShip, x, y, put); };
+        g.playersOwn = {{sstriker::kPlayer1, sstriker::kPlayer2, sstriker::kPlayer2 - sstriker::kPlayer1}};
         g.shipAt = [](const Board &board, float &x, float &y) { return toaplan_touch::ShipAt(board, kTouchShip, x, y); };
         return g;
     }();

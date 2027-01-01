@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // Dogyuun: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
+#include "../../../runtime/touch_both.h"
 #include "../../../runtime/native68k.h"
 #include "../../../runtime/shmup.h"
 #include "../../../runtime/toaplan_touch.h"
 #include "dogyuun.h"
 #include "respawn.h"
+
+#include <array>
 
 namespace spelunk {
 
@@ -51,8 +54,22 @@ namespace {
     bool ShipAt(const Board &board, float &x, float &y) {
         return toaplan_touch::ShipAt(board, kTouchShip, x, y);
     }
+    TouchAsked<std::array<float, 2>> g_to;
     bool MoveShip(Board &board, float &x, float &y, bool put) {
-        return toaplan_touch::MoveShip(board, kTouchShip, x, y, put);
+        const bool may = toaplan_touch::MoveShip(board, kTouchShip, x, y, put);
+        if (may) {
+            g_to.Ask({x, y}, board.frame); // (the view moves before the step: the last place asked, which is the one put)
+        }
+        return may;
+    }
+    Board *g_board = nullptr;
+    void ShipsShifted(Board &board) {
+        if (board.ram[dogyuun::kOnePlayer & 0x3FFF] & dogyuun::kOnePlayerBit) {
+            return;
+        }
+        PutOnceMoved(board, g_to, [&board](std::array<float, 2> at) {
+            toaplan_touch::MoveShip(board, kTouchShip, at[0], at[1], true);
+        });
     }
 
     void HitBoxes(const Board &board, std::vector<HitBox> &out) {
@@ -175,6 +192,11 @@ const Game &ThisGame() {
         g.start = [](Board &board) {
             install(board);
             InstallRespawn();
+            g_board = &board;
+            AddHook(shmup::HookAt(kShipsShifted), "dogyuun: the ships shifted", [](M68K &) {
+                ShipsShifted(*g_board);
+                return false; // (the game's own code goes on)
+            });
             AddHook(shmup::HookAt(kShipHit), "dogyuun: invulnerability", [](M68K &cpu) {
                 if (g_outOfHarm && !(cpu.ram[kGameState & 0x3FFF] & 0x80)) {
                     cpu.ram[(cpu.a[6] + 2 - cpu.ramBase) & 0x3FFF] &= ~0x80;
@@ -183,6 +205,8 @@ const Game &ThisGame() {
             });
         };
         g.moveShip = MoveShip;
+        g.shipKept = [](Archive &ar) { ar.Pod(g_to); };
+        g.playersOwn = {{dogyuun::kShipsRec, dogyuun::kShipsRec + dogyuun::kShipSize, dogyuun::kShipSize}};
         g.shipAt = ShipAt;
         return g;
     }();

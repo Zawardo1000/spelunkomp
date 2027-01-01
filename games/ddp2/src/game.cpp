@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // DoDonPachi II: Bee Storm: the game's own features (free play; the training features from its facts:
 // runtime/shmup.h).
+#include "../../../runtime/as_player.h"
 #include "../../../runtime/native68k.h"
 #include "../../../runtime/shmup.h"
 #include "ddp2.h"
@@ -164,17 +165,17 @@ namespace {
     // place is the middle of its box (HitBoxes), half a pixel on from the record's. The game keeps whole pixels: what the
     // finger asked for past them is kept here (along, then across) and given with the place, or a slow finger's way would
     // be lost each frame (only told, never put: no part of shipKept)
-    float g_part[2] = {0, 0};
+    float g_part[2][2] = {}; // (each player's)
     void PutWord(Board &board, uint32_t address, int value) {
         const size_t mask = board.ram.size() - 1;
         board.ram[address & mask] = static_cast<uint8_t>(value >> 8);
         board.ram[(address + 1) & mask] = static_cast<uint8_t>(value);
     }
-    // Player 1's ship steered by the stick: in a game (not the attract show's demonstration), player 1 alone in, the
+    // Player 1's ship steered by the stick: in a game (not the attract show's demonstration), the
     // ship flown (not flown down by itself)
     bool Steered(const Board &board) {
         using namespace ddp2;
-        return board.ram[kInGame & (board.ram.size() - 1)] == 1 && Word(board, kMode) != kModeDemo && Word(board, kPlayersIn) == 1 &&
+        return board.ram[kInGame & (board.ram.size() - 1)] == 1 && Word(board, kMode) != kModeDemo &&
                Word(board, kShip1 + kShipState) == 4 && Word(board, kShip1 + kShipFlownDown) != 2;
     }
     bool ShipAt(const Board &board, float &x, float &y) {
@@ -182,8 +183,8 @@ namespace {
         if (!Steered(board)) {
             return false;
         }
-        x = static_cast<float>(Signed(board, kShip1 + kShipX)) + 0.5f + g_part[0];
-        y = static_cast<float>(Signed(board, kShip1 + kShipY) + Signed(board, kViewShift)) + 0.5f + g_part[1];
+        x = static_cast<float>(Signed(board, kShip1 + kShipX)) + 0.5f + g_part[AsPlayer::Now()][0];
+        y = static_cast<float>(Signed(board, kShip1 + kShipY) + Signed(board, kViewShift)) + 0.5f + g_part[AsPlayer::Now()][1];
         return true;
     }
     // 1:1 asks each frame where the ship is to be after it (put false), then, unless it is there, puts it a step short
@@ -204,8 +205,8 @@ namespace {
             y = std::clamp(y, static_cast<float>(kAcrossEdges[0]) + 0.5f, static_cast<float>(kAcrossEdges[1]) + 0.5f);
             g_to[0] = static_cast<int>(std::lround(x - 0.5f));
             g_to[1] = static_cast<int>(std::lround(y - 0.5f));
-            g_part[0] = x - 0.5f - static_cast<float>(g_to[0]);
-            g_part[1] = y - 0.5f - static_cast<float>(g_to[1]);
+            g_part[AsPlayer::Now()][0] = x - 0.5f - static_cast<float>(g_to[0]);
+            g_part[AsPlayer::Now()][1] = y - 0.5f - static_cast<float>(g_to[1]);
             g_asked = true;
             g_askedIn = board.frame;
             return true;
@@ -289,6 +290,7 @@ const Game &ThisGame() {
             }
         }
         g.moveShip = MoveShip;
+        g.playersOwn = {{ddp2::kShip1, ddp2::kShip2, ddp2::kShip2 - ddp2::kShip1}, {ddp2::kControls, ddp2::kControls + ddp2::kControlsApart, ddp2::kControlsApart}};
         g.shipKept = [](Archive &ar) { ar.Pod(g_to); ar.Pod(g_askedIn); };
         g.shipAt = ShipAt;
         static void (*const install)(Board &) = g.start;
@@ -310,7 +312,10 @@ const Game &ThisGame() {
         g.beforeFrame = [](Board &board, const std::vector<int> &values) {
             KeepCoin(board, values[0] != 0);
             rest(board, values);
-            HoldShip(board);
+            for (int player = 0; player < 2; player++) {
+                const AsPlayer asked(board, player);
+                HoldShip(board);
+            }
             // (a ship of the Energy kind has its gauge where the bombs are counted: kept full instead)
             if (board.frame >= 1200 && g_endlessBombs < values.size() && values[g_endlessBombs] &&
                 board.ram[ddp2::kWeaponKind & (board.ram.size() - 1)] == 2) {

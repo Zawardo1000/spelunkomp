@@ -117,6 +117,8 @@ constexpr int32_t kViewEdges[2] = {0, 0x2800};
 // The view's whole pixels, which the sprites are drawn less (0039EC). The game sets it once the ships have taken their steps
 // and been drawn (0036CC), so a ship is drawn with the frame before's
 constexpr uint32_t kViewDrawn = 0x1000CC;
+// Once both players' ships have taken their steps (0036A6), just before kViewDrawn is set
+constexpr uint32_t kBothMoved = 0x0036BA;
 constexpr int kWholePixels = 0xFF80;
 constexpr int kViewSpeedTimes = 0x50, kViewSpeedOver = 0x130;
 constexpr uint8_t kStageDemonstration = 0x80;

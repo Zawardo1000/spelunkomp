@@ -67,8 +67,11 @@ constexpr int32_t kCameraLess = 0x780000;
 // handler steers it by the stick (0x04036106), a bit for each; not those of coming in, being lost, a stage's end
 constexpr uint32_t kShipState = 0x14u;
 constexpr uint32_t kStatesSteered = 0x0F10FF10u;
-// Who the camera follows: the bytes at kEngine +8 and +0xC, 1 or 5 for a player in (with both in it follows their
-// steps, not their places)
+// Who the camera follows: the bytes at kEngine +8 and +0xC, 1 or 5 for a player in. With both in it follows their steps
+// across, not their places (0x04030804: the greater of the two the same way, their sum opposite ways, at most 1 px): the
+// ships are put where they are to be in the picture once its script has taken its step (kCameraMoved, in 0x0402F7DC)
 constexpr uint32_t kCameraP1 = 0x06053F34u, kCameraP2 = 0x06053F38u;
+constexpr uint32_t kStepAcrossP2 = 0x0604D558u;
+constexpr uint32_t kCameraMoved = 0x0402F7FAu;
 
 } // namespace spelunk::cyvern

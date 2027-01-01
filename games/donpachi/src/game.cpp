@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // DonPachi: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/touch_both.h"
 #include "donpachi.h"
 
 #include <algorithm>
@@ -17,7 +18,9 @@ namespace {
     }
     // While a player's game is played (the mode word's 7: the attract show's demonstration is 5, a continue offered 8)
     bool Playing(const Board &board) {
-        return Word(board, donpachi::kMode) == donpachi::kModePlay;
+        // (with player 2 in the game too, or alone, it is another: 0, which it is as the board starts as well, with no ship there)
+        const int mode = Word(board, donpachi::kMode);
+        return mode == donpachi::kModePlay || mode == donpachi::kModePlay2 || (mode == 0 && ((Word(board, donpachi::kShip1) | Word(board, donpachi::kShip2)) & 0x8000));
     }
     // Player 1's score in points (BCD)
     long long Score(const Board &board) {
@@ -185,7 +188,9 @@ const Game &ThisGame() {
         };
         g.stageNames = {"1-1", "1-2", "1-3", "1-4", "1-5", "2-1", "2-2", "2-3", "2-4", "2-5"};
         g.moveShip = MoveShip;
+        g.playersOwn = {{donpachi::kShip1, donpachi::kShip2, donpachi::kShip2 - donpachi::kShip1}};
         g.shipAt = ShipAt;
+        PutAgainAt(g, shmup::HookAt(donpachi::kViewMoved), true);
         return g;
     }();
     return game;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // Armed Police Batrider: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
+#include "../../../runtime/as_player.h"
 #include "../../../runtime/batrider_boxes.h"
 #include "../../../runtime/batrider_touch.h"
 #include "../../../runtime/native68k.h"
@@ -42,7 +43,9 @@ namespace {
         return batrider_boxes::TouchMoveShip(board, ThePlaces(), kTouch, x, y, put);
     }
     bool StepNext(M68K &cpu) {
-        batrider_boxes::TouchStep(*g_board, ThePlaces(), kTouch, cpu.a[6]);
+        const uint32_t record = cpu.a[6] & 0xFFFFFF;
+        const AsPlayer asked(*g_board, record == batrider::kPlayer2);
+        batrider_boxes::TouchStep(*g_board, ThePlaces(), kTouch, record == batrider::kPlayer2 ? batrider::kPlayer1 : record);
         return false;
     }
 
@@ -140,6 +143,7 @@ const Game &ThisGame() {
             AddHook(shmup::HookAt(batrider::kStepNext), "batrider: a ship's step", StepNext);
         };
         g.moveShip = MoveShip;
+        g.playersOwn = {{batrider::kPlayer1, batrider::kPlayer2, batrider::kPlayer2 - batrider::kPlayer1}};
         g.shipAt = ShipAt;
         g.shipKept = batrider_boxes::TouchKept;
         return g;

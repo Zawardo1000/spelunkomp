@@ -3,8 +3,10 @@
 // Hotdog Storm: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/native68k.h"
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/touch_both.h"
 #include "hotdogst.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace spelunk {
@@ -163,29 +165,42 @@ namespace {
     // ship's place leads it, as the stick would have left it, and the frame's end leaves it there. The place is the one
     // that leads the shift there after the game's own step, so that the ship is drawn where it was put and its step in the
     // picture is the game's
-    float g_to[2] = {}; // (where the ship is to be once the game has moved it: asked first)
+    TouchAsked<std::array<float, 2>> g_to; // (where the ship is to be once the game has moved it: asked first)
+    // Both players in, as 00DAF4 has it: the shift goes by both ships, and is left to the game. A ship is put where it was
+    // asked to be once the shift has moved (ShiftMoved)
+    bool TwoIn(const Board &board) {
+        return Word(board, hotdogst::kShip1 + 6) && Word(board, hotdogst::kShip2 + 6);
+    }
+    // The ship's place across (+6) with its box's middle at y in the picture, by the picture's shift
+    int AcrossBy(const Board &board, float y, int shift) {
+        using namespace hotdogst;
+        const float middle = (Word(board, kShip1 + 0x1E) - Word(board, kShip1 + 0x1C)) / 2.0f;
+        return static_cast<int>(std::lround((368.0f + static_cast<float>(shift) - y) * 64.0f - middle));
+    }
+    // And along (+4), with it at x, within the steering's edges
+    int AlongBy(const Board &board, float x) {
+        using namespace hotdogst;
+        const float middle = (Word(board, kShip1 + 0x1A) - Word(board, kShip1 + 0x18)) / 2.0f;
+        return std::clamp(static_cast<int>(std::lround((448.0f - x) * 64.0f - middle)), kAlongEdges[0], kAlongEdges[1]);
+    }
     bool MoveShip(Board &board, float &x, float &y, bool put) {
         using namespace hotdogst;
         if (!Steered(board)) {
             return false;
         }
-        const float alongMiddle = (Word(board, kShip1 + 0x1A) - Word(board, kShip1 + 0x18)) / 2.0f;
-        const float acrossMiddle = (Word(board, kShip1 + 0x1E) - Word(board, kShip1 + 0x1C)) / 2.0f;
-        const int along = std::clamp(static_cast<int>(std::lround((448.0f - x) * 64.0f - alongMiddle)), kAlongEdges[0], kAlongEdges[1]);
+        const int along = AlongBy(board, x);
         y = std::clamp(y, AcrossInPicture(board, kAcrossEdgesAt[1], 0), AcrossInPicture(board, kAcrossEdgesAt[0], 0));
         // (the game's step across this frame: the port holds the stick the way from where the ship is put to where it is to be)
         int step = 0;
         if (put) {
             const auto way = [](float to, float at) { return (to < at) - (to > at); }; // (the picture's way is the place's less)
-            const int alongWay = way(g_to[0], x), acrossWay = way(g_to[1], y), speed = static_cast<int16_t>(Word(board, kShip1 + kShipSpeed));
+            const int alongWay = way(g_to.to[0], x), acrossWay = way(g_to.to[1], y), speed = static_cast<int16_t>(Word(board, kShip1 + kShipSpeed));
             step = (acrossWay * (alongWay ? kDiagonal : kStraight) * speed) >> 5;
         }
-        const auto acrossBy = [&y, acrossMiddle](int shift) {
-            return static_cast<int>(std::lround((368.0f + static_cast<float>(shift) - y) * 64.0f - acrossMiddle));
-        };
+        const auto acrossBy = [&](int shift) { return AcrossBy(board, y, shift); };
         const int shiftNow = static_cast<int16_t>(Word(board, kShift));
         int shift = shiftNow, toward = 0;
-        if (ShiftToward(board, acrossBy(shiftNow), toward)) {
+        if (!TwoIn(board) && ShiftToward(board, acrossBy(shiftNow), toward)) {
             // (of the shifts the picture can have, the one the place put by it leads to; the nearest the shift now, where two
             // do, as the game comes to it)
             bool found = false;
@@ -201,8 +216,7 @@ namespace {
         x = AlongInPicture(board, along);
         y = AcrossInPicture(board, across, shift);
         if (!put) {
-            g_to[0] = x;
-            g_to[1] = y;
+            g_to.Ask({x, y}, board.frame);
         } else {
             SetWord(board, kShip1 + 4, along);
             SetWord(board, kShip1 + 6, across);
@@ -215,6 +229,19 @@ namespace {
         }
         return true;
     }
+    void ShiftMoved(Board &board) {
+        using namespace hotdogst;
+        if (!TwoIn(board)) {
+            return;
+        }
+        PutOnceMoved(board, g_to, [&board](const std::array<float, 2> &at) {
+            if (Steered(board)) {
+                SetWord(board, kShip1 + 4, AlongBy(board, at[0]));
+                SetWord(board, kShip1 + 6, AcrossBy(board, at[1], static_cast<int16_t>(Word(board, kShift))));
+            }
+        });
+    }
+    Board *g_board = nullptr;
 } // namespace
 
 const Game &ThisGame() {
@@ -251,6 +278,17 @@ const Game &ThisGame() {
         g.stage = [](const Board &board) { return Word(board, kMode) == kModeGame && Word(board, kStage) < kStages ? Word(board, kStage) : -1; };
         g.stageNames = f.stages;
         g.moveShip = MoveShip;
+        g.shipKept = [](Archive &ar) { ar.Pod(g_to); };
+        static void (*const install)(Board &) = g.start;
+        g.start = [](Board &board) {
+            install(board);
+            g_board = &board;
+            AddHook(shmup::HookAt(kShiftMoved), "hotdogst: the shift moved", [](M68K &) {
+                ShiftMoved(*g_board);
+                return false; // (the game's own code goes on)
+            });
+        };
+        g.playersOwn = {{hotdogst::kShip1, hotdogst::kShip2, hotdogst::kShip2 - hotdogst::kShip1}, {hotdogst::kShipTask1, hotdogst::kShipTask2, hotdogst::kShipTask2 - hotdogst::kShipTask1}};
         g.shipAt = ShipAt;
         return g;
     }();

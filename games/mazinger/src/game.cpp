@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // Mazinger Z: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/native68k.h"
+#include "../../../runtime/as_player.h"
 #include "../../../runtime/shmup.h"
 #include "mazinger.h"
 
@@ -106,9 +107,9 @@ namespace {
     // gives it: the box is as far each way about the whole pixels), while the player steers it. The board's x is along
     bool Steered(const Board &board) {
         using namespace mazinger;
-        const int state = Word(board, kPlayer1);
-        const uint8_t flags = board.ram[kFlags & 0xFFFF];
-        return (state == kStateFlown || state == kStateSpecial || state == kStateCharged) && (flags & (kPlayer1In | kDemonstration)) == kPlayer1In;
+        const int state = Word(board, kPlayer1) - kStatesOfPlayer * AsPlayer::Now();
+        const uint8_t flags = board.ram[kFlags & 0xFFFF], in = kPlayerIn[AsPlayer::Now()];
+        return (state == kStateFlown || state == kStateSpecial || state == kStateCharged) && (flags & (in | kDemonstration)) == in;
     }
     bool ShipAt(const Board &board, float &x, float &y) {
         using namespace mazinger;
@@ -195,6 +196,7 @@ const Game &ThisGame() {
             });
         };
         g.moveShip = MoveShip;
+        g.playersOwn = {{mazinger::kPlayer1, mazinger::kPlayer2, mazinger::kPlayer2 - mazinger::kPlayer1}};
         g.shipAt = ShipAt;
         return g;
     }();

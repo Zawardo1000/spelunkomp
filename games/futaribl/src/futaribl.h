@@ -68,7 +68,7 @@ constexpr uint32_t kLarsaUnlocked = 0x0C7046B3u;
 // a game held 158 = 144 + 12 + 1,286 frames over 512
 constexpr uint32_t kRank = 0x0C38373Cu;
 constexpr uint32_t kRankPart1 = 0x0C38487Cu, kRankPart2 = 0x0C384880u, kRankFrames = 0x0C383834u, kRankBase = 0x0C383838u;
-// The record the routine reads (0x0C383808): 1 at +4 while a game is played (0 in the attract show's demonstration: a
+// The record the routine reads (0x0C383808): at +4 how many play, 1 or 2 (0 in the attract show's demonstration: a
 // dump of it held 0), the mode at +16 (0 Original, 1 Maniac, 2 the third) and the stage played at +20 (from 0: a game
 // begun at stage 3 held 2)
 constexpr uint32_t kGameOn = 0x0C38380Cu, kMode = 0x0C383818u, kStage = 0x0C38381Cu;
@@ -101,5 +101,9 @@ constexpr int kCounterMost[] = {9999, 9999, 30000};
 constexpr int kTotalMost[] = {999999, 99999, 99999};
 // (the modes whose counter is a multiplier, with the meter: Maniac and God)
 constexpr bool kMultiplierMode[] = {false, true, true};
+
+// Once a frame, the view having moved across, and a ship not steered moved back by its way in the picture, and before the
+// ships take their steps (the view's own object, the list of those it moves gone through)
+constexpr uint32_t kViewMoved = 0x0C09CD1Au;
 
 } // namespace spelunk::futaribl

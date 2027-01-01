@@ -8,6 +8,7 @@
 #include <string>
 
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/touch_both.h"
 #include "dsmbl.h"
 
 namespace spelunk {
@@ -192,6 +193,7 @@ const Game &ThisGame() {
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(dsmbl::kCredits, f);
         g.moveShip = MoveShip;
+        g.playersOwn = {{dsmbl::kPlayer, dsmbl::kPlayer + 0x160, 0x160}};
         g.shipAt = ShipAt;
         // (the gadgets, port/gadgets.h: the level chosen for each stage so far, and how many at the highest; and the
         // score and stage, for the score by stage)
@@ -268,6 +270,7 @@ const Game &ThisGame() {
         g.stageLevel = [](const Board &board) {
             return Playing(board) ? static_cast<int>(Long(board, dsmbl::kStages + static_cast<uint32_t>(StageNow(board) * dsmbl::kStageEntry) + 4)) : 0;
         };
+        PutAgainAt(g, dsmbl::kViewMoved, true);
         return g;
     }();
     return game;

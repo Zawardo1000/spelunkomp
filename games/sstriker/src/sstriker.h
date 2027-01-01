@@ -29,9 +29,8 @@ constexpr uint32_t kSideBoxes = 0x103066, kSideCount = 0x1034E6;
 // player 1's record, its velocity added each frame and kept within 0x3800 to 0xC800 along and 0x4800 to 0xB800 across
 // (the picture's first pixel at 0x3000 and 0x4400: runtime/raizing_boxes.h). It is steered while it is in play and not
 // hit (bit 7 of its first and second bytes), and the player has it: the word at +0x16 is 2 then, 0 as a ship comes
-// back and flies in by itself. Not in the attract show's demonstration: the byte at 100028 has bit 7 set through it
-// (found comparing the RAM of the demonstration and of a game)
-constexpr uint32_t kDemonstration = 0x100028;
+// back and flies in by itself. Not in the attract show's demonstration (kPlayer1State. The byte at 100028
+// has bit 7 set through it too, but as two play in it: it has in a game of two)
 constexpr int kShipAlong = 0x08, kShipAcross = 0x0A, kShipControl = 0x16, kShipPlayers = 2;
 constexpr int kShipAlongEdges[2] = {0x3800, 0xC800}, kShipAcrossEdges[2] = {0x4800, 0xB800};
 constexpr int kPictureAlong = 0x3000, kPictureAcross = 0x4400;

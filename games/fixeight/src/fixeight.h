@@ -22,7 +22,7 @@ constexpr int kStages = 7;
 // Player 1's score (a BCD long: 1000 points is 0x00001000; found by RAM dumps of a game played, 2026-12-22)
 constexpr uint32_t kScore1 = 0x1003FC;
 // The attract show (bit 7 set through its title, ranking and demonstrations, clear in a game) and player 1's state (2 in
-// play, 3 from the last ship lost through the continue offer and the game's end; 0 before a game)
+// play alone, 1 with player 2 in, 3 from the last ship lost through the continue offer and the game's end; 0 before a game)
 constexpr uint32_t kShow = 0x1003D7;
 constexpr uint32_t kPlayer1State = 0x1004C3;
 

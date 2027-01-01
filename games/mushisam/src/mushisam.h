@@ -144,4 +144,8 @@ constexpr uint32_t kRankStage = 0x0C1ED044u; // (the stage the routine tests, fr
 constexpr int kRankMost[] = {208, 232, 248};
 constexpr int kUltra = 2, kUltraLateStage = 3, kUltraLateMost = 255;
 
+// Once a frame, the view having moved across, and a ship not steered moved back by its way in the picture, and before the
+// ships take their steps (the view's own object, the list of those it moves gone through)
+constexpr uint32_t kViewMoved = 0x0C0A90F8u;
+
 } // namespace spelunk::mushisam

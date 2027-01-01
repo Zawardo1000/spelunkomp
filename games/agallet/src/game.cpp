@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // Air Gallet: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/touch_both.h"
 #include "agallet.h"
 
 #include <algorithm>
@@ -166,7 +167,9 @@ const Game &ThisGame() {
         };
         g.stageNames = f.stages;
         g.moveShip = MoveShip;
+        g.playersOwn = {{agallet::kShip1, agallet::kShip2, agallet::kShip2 - agallet::kShip1}};
         g.shipAt = ShipAt;
+        PutAgainAt(g, shmup::HookAt(agallet::kViewMoved), true);
         return g;
     }();
     return game;

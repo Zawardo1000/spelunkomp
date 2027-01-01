@@ -92,4 +92,8 @@ constexpr uint8_t kNotShot = 0x80, kNotShotByKind4 = 0x02;
 // made smaller in some states (0x0C21087C, not followed here)
 constexpr uint32_t kSafeReach = 24, kShipSizes = 0x0C4D7C24u, kShipType = 0xC7, kSizesAt = 8, kSizesMode = 0x0C5FC86Cu, kSizesModeAt = 12;
 
+// Once a frame, the view having moved across, and a ship not steered moved back by its way in the picture, and before the
+// ships take their steps (the view's own object, the list of those it moves gone through)
+constexpr uint32_t kViewMoved = 0x0C2394B2u;
+
 } // namespace spelunk::ddpsdoj

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Tommy McLeroy. Part of spelunkomp.
 // DoDonPachi Dai-Fukkatsu Ver 1.0: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/touch_both.h"
 #include "ddpdfk10.h"
 
 #include <algorithm>
@@ -151,8 +152,9 @@ namespace {
         if (!ShipPlace(board, place, across, up)) {
             return false;
         }
-        x = Fixed(board, place + 4) + up; // (the board's across is the game's up, its down the game's across)
-        y = Fixed(board, place) + across;
+        // (the place itself: its copy is still the frame before's where the view has just moved, touch_both.h)
+        x = Fixed(board, NS::kShipAt + 4) + up; // (the board's across is the game's up, its down the game's across)
+        y = Fixed(board, NS::kShipAt) + across;
         return true;
     }
     // The touch controls' Full auto and Hyper where the control select put them (Game::touchButtons): Type B has the
@@ -208,6 +210,7 @@ const Game &ThisGame() {
         f.unlockWords = "the Type-B ship and Strong Style";
         Game g = shmup::MakeGame(ddpdfk10::kCredits, f);
         g.moveShip = MoveShip;
+        g.playersOwn = {{ddpdfk10::kShipAt, ddpdfk10::kShipAt + 0x2F4, 0x124}, {ddpdfk10::kKinds + 12 * ddpdfk10::kShipKind, ddpdfk10::kKinds + 12 * (ddpdfk10::kShipKind + 1), 12}};
         g.touchButtons = TouchButtons;
         g.touchLabel = TouchLabel;
         g.shipAt = ShipAt;
@@ -228,6 +231,7 @@ const Game &ThisGame() {
             return playing(board) && stage < 5 ? stage : -1;
         };
         g.stageNames = f.stages;
+        PutAgainAt(g, ddpdfk10::kViewMoved, true);
         return g;
     }();
     return game;

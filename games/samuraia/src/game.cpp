@@ -214,6 +214,7 @@ const Game &ThisGame() {
             });
         };
         g.moveShip = MoveShip;
+        g.playersOwn = {{samuraia::kPlayer1, samuraia::kPlayer2, samuraia::kPlayer2 - samuraia::kPlayer1}};
         g.shipAt = ShipAt;
         // (CHARGE held as long as the character takes)
         g.touchCharged = [](const Board &board) {

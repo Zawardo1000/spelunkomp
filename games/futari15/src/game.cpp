@@ -7,6 +7,7 @@
 #include <string>
 
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/touch_both.h"
 #include "futari15.h"
 
 namespace spelunk {
@@ -146,7 +147,7 @@ namespace {
     }
     // While a player's game is played (the rank's record says so: NS::kGameOn)
     bool Playing(const Board &board) {
-        return Long(board, NS::kGameOn) == 1;
+        return Long(board, NS::kGameOn) != 0;
     }
     // Touch movement 1:1 (Game::moveShip, Game::shipAt): player 1's ship as its member of kind kShipKind places it: its
     // middle is the place the member's +60 points to (16.16, across then up), the member's offset from it, and half a
@@ -172,8 +173,9 @@ namespace {
         if (!ShipPlace(board, place, across, up)) {
             return false;
         }
-        x = Fixed(board, place + 4) + up; // (the board's across is the game's up, its down the game's across)
-        y = Fixed(board, place) + across;
+        // (the place itself, its copy a pixel lower: the copy is still the frame before's where the view has just moved, touch_both.h)
+        x = Fixed(board, NS::kShipAt + 4) + up - 1.0f; // (the board's across is the game's up, its down the game's across)
+        y = Fixed(board, NS::kShipAt) + across;
         return true;
     }
     // (while the player has the ship: never as a lost one falls, or the loss would never end; within where the game's
@@ -245,6 +247,7 @@ const Game &ThisGame() {
         f.hitKinds |= 1u << HitBox::Ground | 1u << HitBox::Shot;
         Game g = shmup::MakeGame(futari15::kCredits, f);
         g.moveShip = MoveShip;
+        g.playersOwn = {{futari15::kShipAt, futari15::kShipAt + 0xB8, 0x4C}, {futari15::kKinds + 12 * futari15::kShipKind, futari15::kKinds + 12 * (futari15::kShipKind + 1), 12}};
         g.shipAt = ShipAt;
         // (the gadgets, port/gadgets.h: the rank over time, with what it is made of; the counters; and the score and
         // stage, for the score by stage)
@@ -317,6 +320,7 @@ const Game &ThisGame() {
         };
         g.mode = Mode;
         g.stageNames = f.stages;
+        PutAgainAt(g, futari15::kViewMoved, true);
         return g;
     }();
     return game;

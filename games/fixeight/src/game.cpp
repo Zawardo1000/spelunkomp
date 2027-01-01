@@ -158,7 +158,7 @@ const Game &ThisGame() {
         // (the score by stage: in a game, its ships played or its continue offer, not the attract show's)
         static constexpr auto playing = [](const Board &board) {
             const uint8_t state = board.ram[kPlayer1State & 0x3FFF];
-            return !(board.ram[kShow & 0x3FFF] & 0x80) && (state == 2 || state == 3);
+            return !(board.ram[kShow & 0x3FFF] & 0x80) && state >= 1 && state <= 3;
         };
         g.score = [](const Board &board) -> long long { return playing(board) ? FromBcd(Long(board, kScore1)) : -1; };
         g.stage = [](const Board &board) { return playing(board) && Word(board, kStage) < kStages ? static_cast<int>(Word(board, kStage)) : -1; };

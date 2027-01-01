@@ -102,11 +102,11 @@ namespace {
         const int step = std::clamp((goal - view) >> 3, -4, 4);
         return step ? view + step : goal;
     }
-    // Player 1's ship steered by the stick: player 1 alone in the game (not its demonstration), the ship flying, or
+    // Player 1's ship steered by the stick: player 1 in the game (not its demonstration), the ship flying, or
     // coming in but flown in
     bool Steered(const Board &board) {
         const uint8_t state = Byte(board, kPlayer1 + kStateOffset);
-        return Byte(board, kPlaying) == 1 && Byte(board, kDemo) == 0 &&
+        return (Byte(board, kPlaying) & 1) && Byte(board, kDemo) == 0 &&
                (state == kFlying || (state == kComingIn && Byte(board, kPlayer1 + kSafeOffset) < kSteeredFrom));
     }
     struct Place {
@@ -331,8 +331,10 @@ const Game &ThisGame() {
         g.stage = [](const Board &board) { return playing(board) ? static_cast<int>(Byte(board, kPosition)) : -1; };
         g.stageNames = f.stages;
         g.moveShip = MoveShip;
+        g.playersOwn = {{kPlayer1, kPlayer1 + kPlayerSize, kPlayerSize}};
         g.shipKept = [](Archive &ar) { ar.Pod(g_pending); };
         g.shipAt = ShipAt;
+        g.twoIn = [](const Board &board) { return (Byte(board, kPlaying) & 2) != 0; };
         static const size_t continueAt = g.features.size();
         g.features.push_back({"final_stage_continue", spelunk::kModsPage, "Continue in the final stage",
                               "The last ship lost in the sixth stage offers a continue, as in the other stages. Off: as the "

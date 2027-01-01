@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Japhei, Tommy McLeroy. Part of spelunkomp.
 // Sengeki Striker — free play, stage select, boss skip, training features and hit boxes.
+#include "../../../runtime/touch_both.h"
 #include "sengekis.h"
 #include <algorithm>
 #include <cmath>
@@ -172,6 +173,12 @@ bool CameraThere(const Board &b) {
     using namespace sengekis;
     return ((RamS32(b, kCamera) / 4) << 8) == RamS32(b, kView);
 }
+// Both players in: the camera goes by both ships, and is left to the game. A ship is put where it was asked to be once the
+// view is set (ViewSet)
+bool TwoIn(const Board &b) {
+    using namespace sengekis;
+    return Ram32(b, kPlayersIn) == 1 && Ram32(b, kPlayersIn + 4) == 1;
+}
 // Player 1's ship's place exactly (Game::shipAt), in the board's picture (on its side: x 320 less down, y 240 less
 // across): the field's place less the view's whole pixels as the next frame's camera will have them
 bool ShipAt(const Board &b, float &x, float &y) {
@@ -180,7 +187,7 @@ bool ShipAt(const Board &b, float &x, float &y) {
         return false;
     }
     const int32_t across = RamS32(b, kShipP1 + kFieldAcross), down = RamS32(b, kShipP1 + kFieldDown);
-    const int view = CameraThere(b) ? ViewWhole(CameraStep(RamS32(b, kCamera), CameraGoal(b, across))) : RamS32(b, kView) >> 16;
+    const int view = CameraThere(b) && !TwoIn(b) ? ViewWhole(CameraStep(RamS32(b, kCamera), CameraGoal(b, across))) : RamS32(b, kView) >> 16;
     x = 320.0f - static_cast<float>(down) / 65536.0f;
     y = 240.0f - (static_cast<float>(across) / 65536.0f - static_cast<float>(view));
     return true;
@@ -191,13 +198,36 @@ bool ShipAt(const Board &b, float &x, float &y) {
 // from where the frame's step towards the place put keeps it there. The ship's place then is the one put and the
 // game's own step in the frame (the stick held as the port holds it: towards a place further than a step, otherwise
 // as the frame before)
+TouchAsked<float> g_to; // (across the picture)
+// The ship's place in the field `across` the picture, by the view's whole pixels
+int32_t AcrossBy(float across, int view) {
+    return std::clamp(static_cast<int32_t>(std::lround((across + static_cast<float>(view)) * 65536.0f)), sengekis::kAcrossEdges[0] * 65536,
+                      (sengekis::kAcrossEdges[1] + 1) * 65536 - 1);
+}
+void PutAcross(Board &b, int32_t across, int view) {
+    using namespace sengekis;
+    WriteRam32(b, kShipP1 + kFieldAcross, static_cast<uint32_t>(across));
+    WriteRam16(b, kShipP1 + 4, static_cast<uint16_t>((across >> 16) - view));
+}
+void ViewSet(Board &b) {
+    using namespace sengekis;
+    if (!TwoIn(b)) {
+        return;
+    }
+    PutOnceMoved(b, g_to, [&b](float across) {
+        if (Steered(b)) {
+            const int view = RamS32(b, kView) >> 16;
+            PutAcross(b, AcrossBy(across, view), view);
+        }
+    });
+}
 bool MoveShip(Board &b, float &x, float &y, bool put) {
     using namespace sengekis;
     if (!Steered(b)) {
         return false;
     }
     const auto sign = [](int32_t n) { return (n > 0) - (n < 0); };
-    const float acrossAsked = 240.0f - y;
+    const float acrossAsked = TwoIn(b) ? std::clamp(240.0f - y, float(kAcrossPicture[0]), float(kAcrossPicture[1])) : 240.0f - y;
     const int32_t down = std::clamp(static_cast<int32_t>(std::lround((320.0f - x) * 65536.0f)), kDownEdges[0] * 65536,
                                     (kDownEdges[1] + 1) * 65536 - 1);
     int32_t step = 0;
@@ -210,18 +240,15 @@ bool MoveShip(Board &b, float &x, float &y, bool put) {
         const int downWay = way(static_cast<float>(down) / 65536.0f, 320.0f - nowX, sign(RamS32(b, kShipP1 + kSpeedDown)));
         step = acrossWay * (downWay ? kDiagonal : kStraight);
     }
-    const auto acrossBy = [acrossAsked](int view) {
-        return std::clamp(static_cast<int32_t>(std::lround((acrossAsked + static_cast<float>(view)) * 65536.0f)),
-                          kAcrossEdges[0] * 65536, (kAcrossEdges[1] + 1) * 65536 - 1);
-    };
+    const auto acrossBy = [acrossAsked](int view) { return AcrossBy(acrossAsked, view); };
     // (the view's whole pixels once the camera has come to the ship after the step: of those near, the one the place put
     // by them leads to; the nearest the view now, where two do)
     const int viewNow = RamS32(b, kView) >> 16;
-    const bool there = CameraThere(b), set = !there || Ram32(b, kCameraSet) != 0;
+    const bool two = TwoIn(b), there = CameraThere(b), set = two || !there || Ram32(b, kCameraSet) != 0;
     int view = viewNow;
-    if (set) {
+    if (set && !two) {
         view = there ? ViewWhole(CameraStep(RamS32(b, kCamera), CameraGoal(b, 0))) : viewNow;
-    } else {
+    } else if (!set) {
         const int guess = static_cast<int>(std::floor((acrossAsked + static_cast<float>(step) / 65536.0f) / 3.0f));
         bool found = false;
         for (int v = guess - 3; v <= guess + 3; v++) {
@@ -234,6 +261,7 @@ bool MoveShip(Board &b, float &x, float &y, bool put) {
     const int32_t across = acrossBy(view);
     x = 320.0f - static_cast<float>(down) / 65536.0f;
     y = 240.0f - (static_cast<float>(across) / 65536.0f - static_cast<float>(view));
+    g_to.Ask(acrossAsked, b.frame); // (the view is set before the step: the last place asked, which is the one put)
     if (put) {
         if (!set) {
             // (the camera: at the ship after the step, or past it, away from the place put, as far as keeps the frame's
@@ -249,9 +277,8 @@ bool MoveShip(Board &b, float &x, float &y, bool put) {
             }
             WriteRam32(b, kCamera, static_cast<uint32_t>(camera));
         }
-        WriteRam32(b, kShipP1 + kFieldAcross, static_cast<uint32_t>(across));
+        PutAcross(b, across, view);
         WriteRam32(b, kShipP1 + kFieldDown, static_cast<uint32_t>(down));
-        WriteRam16(b, kShipP1 + 4, static_cast<uint16_t>((across >> 16) - view));
         WriteRam16(b, kShipP1 + 6, static_cast<uint16_t>(down >> 16));
     }
     return true;
@@ -303,8 +330,14 @@ const Game &ThisGame() {
                 }
                 return false; // (the game's own code goes on)
             }, &board);
+            board.cpu.SetNativeCall(kViewSet, [](SH3 &, void *context) {
+                ViewSet(*static_cast<Board *>(context));
+                return false;
+            }, &board);
         };
         g.moveShip = MoveShip;
+        g.shipKept = [](Archive &ar) { ar.Pod(g_to); };
+        g.playersOwn = {{kShipP1, kShipP2, kShipP2 - kShipP1}, {kPlayersIn, kPlayersIn + 4, 4}};
         g.shipAt = ShipAt;
         return g;
     }();

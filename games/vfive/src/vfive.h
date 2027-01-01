@@ -51,6 +51,10 @@ constexpr uint32_t kShip = 0x1005E2;
 // is destroyed: the game takes the ship from there), in a game: kGamesBegun is counted up as one begins (ABC) and
 // wiped with the RAM as the attract show begins (636), whose demonstration flies a ship of its own
 constexpr uint32_t kGamesBegun = 0x10039E;
+// Two players take turns with the one ship, what is theirs brought to player 1's places meanwhile (but the score): whose turn
+// it is, bit 6 of this byte, set in player 2's (0CFE takes the continue's Start by it)
+constexpr uint32_t kTurn = 0x1005DF;
+constexpr int kTurnBit = 6;
 constexpr int kShipAlong = 0x06, kShipAcross = 0x08;
 constexpr int kShipAlongEdges[2] = {0x1000, 0x8C00}, kShipAcrossEdges[2] = {0x800, 0x7000};
 // The bullets: points, each hitting the ship where it falls inside the ship's box (bit 4 set: spent)
@@ -91,7 +95,7 @@ constexpr uint32_t kCountdownText = 0x1056, kCreditText = 0x1182;
 // stage's task's flags (task 1: bit 6, held) and the player's task's slot (task 2)
 constexpr uint32_t kGameState = 0x1005DC, kStatePlaying = 4, kStateDemo = 5, kStateCountdown = 7;
 // Player 1's score (a BCD long; found 2026-12-22 by RAM dumps of a game; the attract show keeps 70000 there)
-constexpr uint32_t kScore1 = 0x10042E;
+constexpr uint32_t kScore1 = 0x10042E, kScore2 = 0x100432;
 constexpr uint32_t kStageTaskFlags = 0x100012, kPlayerTask = 0x100022, kPlayerTaskNumber = 2;
 // The ship's blinking after a shield is lost (a byte: frames), and "player down" (a word: the HUD's bar hidden,
 // enemies and bosses waiting), cleared on the board by the restart's RAM wipe

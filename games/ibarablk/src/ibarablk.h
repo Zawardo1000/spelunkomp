@@ -47,6 +47,9 @@ constexpr uint32_t kShipBoxes = 0x0C17E12Cu;
 constexpr float kShipUp[2] = {16.0f, 304.0f}, kOnScreen[2] = {16.0f, 224.0f};
 constexpr int32_t kLeftmost[2] = {368 << 16, 352 << 16}, kRightmost[2] = {656 << 16, 432 << 16}; // (the ship's across, the camera)
 constexpr int32_t kCameraEdges[2] = {352 << 16, 432 << 16};
+// Once a frame, both players' ships having taken their steps, each of which moves the camera, and before they are drawn:
+// the players' part, 0x0C0739E0, has returned
+constexpr uint32_t kBothMoved = 0x0C06CD60u;
 // The bullets: 256 records of 84 bytes, the box list at +32, the position at +40, +44. Unlike Ibara's, the test takes
 // only where each of a bullet's boxes is (a point, given a half-size of 1 each way), not its size
 constexpr uint32_t kBullets = 0x0C297B40u;

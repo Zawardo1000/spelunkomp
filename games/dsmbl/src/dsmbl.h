@@ -109,4 +109,8 @@ constexpr int kOverallMost = 100000;
 constexpr uint32_t kLevel3Stages = kGame + 0x180, kDeathMode = kGame + 0x190;
 constexpr int kDeathModeAfter = 5;
 
+// Once a frame, the view having moved across, and a ship not steered moved back by its way in the picture, and before the
+// ships take their steps (the view's own object, the list of those it moves gone through)
+constexpr uint32_t kViewMoved = 0x0C239B04u;
+
 } // namespace spelunk::dsmbl

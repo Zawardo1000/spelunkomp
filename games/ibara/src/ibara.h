@@ -76,6 +76,9 @@ constexpr uint32_t kShipBoxes = 0x0C16BE68u;
 constexpr float kShipUp[2] = {16.0f, 304.0f}, kOnScreen[2] = {16.0f, 224.0f};
 constexpr int32_t kLeftmost[2] = {368 << 16, 352 << 16}, kRightmost[2] = {656 << 16, 432 << 16}; // (the ship's across, the camera)
 constexpr int32_t kCameraEdges[2] = {352 << 16, 432 << 16};
+// Once a frame, both players' ships having taken their steps, each of which moves the camera, and before they are drawn:
+// the players' objects' loop, 0x0C0629C0, has returned
+constexpr uint32_t kBothMoved = 0x0C05AD30u;
 // The bullets (0x0C05F460): 256 records of 84 bytes from kBullets, in use while +0 has 0x10000000; the box list's
 // address at +32, the position at +40, +44
 constexpr uint32_t kBullets = 0x0C27E0FCu;

@@ -3,6 +3,7 @@
 // Mad Shark: the game's own features (free play and the training features, from its facts: runtime/shmup.h).
 #include "../../../runtime/native68k.h"
 #include "../../../runtime/shmup.h"
+#include "../../../runtime/touch_both.h"
 #include "madshark.h"
 #include "respawn.h"
 
@@ -162,6 +163,7 @@ const Game &ThisGame() {
             InstallRespawn();
         };
         g.moveShip = MoveShip;
+        g.playersOwn = {{madshark::kPlayer1, madshark::kPlayer2, madshark::kPlayer2 - madshark::kPlayer1}};
         g.shipAt = ShipAt;
         g.shipKept = [](Archive &ar) { ar.Pod(g_part); };
         g.playing = [](Board &board) { return Playing(board); };
@@ -173,6 +175,7 @@ const Game &ThisGame() {
             const int round = Word(board, kRound);
             return Playing(board) && round < kRounds ? round : -1;
         };
+        PutAgainAt(g, shmup::HookAt(kViewMoved), true);
         return g;
     }();
     return game;

@@ -124,5 +124,6 @@ constexpr uint32_t kPlayersIn = 0x812866;
 // go is still taken the frame after, 15041A). Player 1's stick (up, down, left, right) is the 2nd to the 5th
 constexpr uint32_t kControls = 0x8088EA;
 constexpr int kControlSize = 4, kStickControls[2] = {1, 4};
+constexpr uint32_t kControlsApart = 0x20; // (player 2's after player 1's)
 
 } // namespace spelunk::ddp2

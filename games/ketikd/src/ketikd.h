@@ -175,4 +175,7 @@ constexpr int kBossBarDivisor = 0xD0;
 // game begins, 0C61CA), and the ships left (kShips' byte) is 0xFF between games, after the last ship
 constexpr uint32_t kTasks = 0x80B0BC, kDemo = 0x80110E;
 constexpr int kStageTask = 0x800A;
+
+// For each ship once a frame, its step taken or, not steered, moved back by the view's way in the picture, and before it is drawn
+constexpr uint32_t kShipMoved = 0x0B57D0;
 } // namespace spelunk::ketikd

@@ -20,7 +20,9 @@ namespace {
     }
     // While a player's game is played (the mode word's 7: the attract show's demonstration has another, a continue 8)
     bool Playing(const Board &board) {
-        return Word(board, dfeveron::kMode) == dfeveron::kModePlay;
+        // (with player 2 in the game too, or alone, it is another: 0, which it is as the board starts as well, with no ship there)
+        const int mode = Word(board, dfeveron::kMode);
+        return mode == dfeveron::kModePlay || mode == dfeveron::kModePlay2 || (mode == 0 && ((Word(board, dfeveron::kShip1) | Word(board, dfeveron::kShip2)) & 0x8000));
     }
     uint32_t Long(const Board &board, uint32_t address) {
         return static_cast<uint32_t>(Word(board, address)) << 16 | static_cast<uint32_t>(Word(board, address + 2));
@@ -207,6 +209,7 @@ const Game &ThisGame() {
             return Playing(board) && !tally ? Score(board) : -1;
         };
         g.moveShip = MoveShip;
+        g.playersOwn = {{dfeveron::kShip1, dfeveron::kShip2, dfeveron::kShip2 - dfeveron::kShip1}};
         g.shipAt = ShipAt;
         // (the first round's five stages, then the second's)
         g.stage = [](const Board &board) {

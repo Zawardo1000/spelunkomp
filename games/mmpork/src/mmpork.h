@@ -96,6 +96,9 @@ constexpr uint32_t kShipLean = kShipRecord + 12;
 constexpr float kShipUp[2] = {32.0f, 272.0f}, kOnScreen[2] = {12.0f, 228.0f};
 constexpr int32_t kLeftmost[2] = {364 << 16, 352 << 16}, kRightmost[2] = {660 << 16, 432 << 16}; // (the ship's across, the camera)
 constexpr int32_t kCameraEdges[2] = {352 << 16, 432 << 16};
+// Once a frame, both players' ships having taken their steps, each of which moves the camera, and before they are drawn:
+// the players' part, 0x0C088640, has returned
+constexpr uint32_t kBothMoved = 0x0C06FA86u;
 // The bullets: pointers from kBulletsFrom up to the word at kBulletsTo; tested while +0 has 0x00800000; flags at +32,
 // box list at +36, position +48, +52
 constexpr uint32_t kBulletsFrom = 0x0C4C12E4u, kBulletsTo = 0x0C48A180u;
