@@ -337,6 +337,20 @@ namespace {
              "left corner, or not shown. That it began and that it ended are shown either way.",
              0, {"Top", "Corner", "Off"}},
         };
+        // (port/ghost_shown.h: only drawn over the picture, nothing of the game)
+        if (ThisGame().hitBoxes && ThisGame().stage) {
+            std::vector<std::string> slots = {"Off"};
+            for (int i = 1; i <= 99; i++) {
+                slots.push_back(std::to_string(i));
+            }
+            all.push_back({"ghost", "Replays", "Ghost",
+                           "A replay slot's ship flies over your game, in step with you in each stage it played. An older replay gets its "
+                           "ghost once you have played it to its end. Not online.",
+                           0, slots});
+            all.push_back({"ghost_shows", "Replays", "Ghost shows",
+                           "The ghost's ship alone; its path, bombs and lost ships too; or its shots as well.", 1,
+                           {"Ship only", "Ship and path", "Everything"}});
+        }
 #ifdef SPELUNK_CAVE68K
         if (!MusicVoices()) {
             std::erase_if(all, [](const recomp::FeatureInfo &f) { return f.name == "music_volume" || f.name == "effects_volume"; });

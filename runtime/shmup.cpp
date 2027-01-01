@@ -566,6 +566,18 @@ Game MakeGame(uint32_t creditsAddress, const Facts &facts) {
                               0, {}});
         first = 2;
     }
+    // (what the ghost keeps of them: only read)
+    if (kept.ships) {
+        g.ships = [](const Board &board) {
+            uint32_t mask = kept.shipsMask ? kept.shipsMask : ~0u, count = Read(const_cast<Board &>(board), kept.ships, kept.shipsBytes) & mask;
+            for (; !(mask & 1); mask >>= 1) count >>= 1;
+            const uint32_t ship = static_cast<uint32_t>(kept.lifePerShip);
+            return static_cast<int>((count / ship + (count % ship != 0)) & 0x7FFFFFFF);
+        };
+    }
+    if (kept.bombs) {
+        g.bombs = [](const Board &board) { return static_cast<int>(Byte(const_cast<Board &>(board), kept.bombs)); };
+    }
     const std::vector<recomp::FeatureInfo> training = Features(kept);
     g.features.insert(g.features.end(), training.begin(), training.end());
     g.beforeFrame = [](Board &board, const std::vector<int> &values) {
