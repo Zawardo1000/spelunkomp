@@ -44,7 +44,10 @@ struct NetControls {
     static constexpr uint16_t kMoved = 1u << 10; // (in held: to and put are there)
     uint16_t held = 0;
     std::array<uint16_t, 2> to{}, put{};
-    bool operator==(const NetControls &) const = default;
+    // (spelled out, not defaulted: the launcher, which includes this, is C++17)
+    bool operator==(const NetControls &other) const {
+        return held == other.held && to == other.to && put == other.put;
+    }
 };
 
 // What online play asks of the game (port/main.cpp)
