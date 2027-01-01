@@ -669,6 +669,37 @@ the model's every field. The first difference stops the run; the run goes on fro
 boss state, 600 frames: 14,878 skips of 99 million turns, every one the same, and the per-frame hash log identical to
 origin/main's.
 
+### The SH-2 games' waits
+
+The games on Psikyo's SH-2 boards and Kaneko's Super Nova wait in loops of other shapes: a flag in RAM loaded and tested
+and a branch back, in Psikyo's with a word of RAM counted up each turn (the games' random numbers come from it). These are
+told by their code, with no game's addresses (SH3::ReadWaitLoop, runtime/dispatch.cpp): only loads, one counter in RAM, a test
+of what was loaded and the way back. All it reads must be main RAM that the loop does not write, or the program's ROM, so that
+each turn is the last one again until the block's stop (an event or an interrupt); the counter is moved on by the turns left out.
+
+- With the slowdown off a turn is its instructions' cycles (SH3::WaitLoopAhead).
+- With it on (SH3::LoopTurn), turns are left out once two have begun from the same state of the timing model: the same cost,
+  no line brought into the cache, each of the model's times moved on with the turn or long past. They go up to the next memory
+  refresh that would meet one of the loop's accesses, and that turn is run.
+
+The block runs the last turn itself, so registers, T and the counter's page are as they would be. `SPELUNK_NO_POLL_SKIP=1`
+runs every turn. By Arcade Laoban, from the Switch port.
+
+The host's instructions a frame, in millions, over the first 4,000 frames with a seeded player, every turn run and then left out.
+Every frame's state hash and the sound are the same both ways, in these runs and in 7,000 frames of Strikers 1945 III and
+Cyvern with another seed:
+
+| Game | Slowdown off | Slowdown on |
+| --- | --- | --- |
+| Cyvern | 28.1 to 19.6 | 65.5 to 28.1 |
+| Dragon Blaze | 24.9 to 20.5 | 67.3 to 32.9 |
+| Gunbird 2 | 23.4 to 19.1 | 63.4 to 33.6 |
+| Strikers 1945 II | 24.3 to 20.0 | 63.8 to 35.6 |
+| Strikers 1945 III | 23.6 to 19.0 | 68.3 to 28.2 |
+| Space Bomber | 20.6 to 16.1 | 62.8 to 28.6 |
+| Sengeki Striker | 30.7 to 22.4 | 72.4 to 37.5 |
+| Sol Divide | 25.5 to 18.3 | 64.9 to 34.3 |
+
 ### The translated code's own events (TimingSite, machine/bus_timing.h)
 
 The model used to work every event out as it came: find the path from the last event in a table (its key, its place,
