@@ -576,11 +576,13 @@ add_executable(side-preference-test EXCLUDE_FROM_ALL tests/side_preference_test.
 add_executable(stage-scores-test EXCLUDE_FROM_ALL tests/stage_scores_test.cpp)
 # The player's bests kept from them (tests/stage_bests_test.cpp, port/stage_bests.h): built only when asked for
 add_executable(stage-bests-test EXCLUDE_FROM_ALL tests/stage_bests_test.cpp)
+# Another run's ship beside the player's (tests/ghost_test.cpp, runtime/ghost.h): built only when asked for
+add_executable(ghost-test EXCLUDE_FROM_ALL tests/ghost_test.cpp)
 # Window place and size kept (tests/window_geometry_test.cpp, port/window_geometry.h): built only when asked for
 add_executable(window-geometry-test EXCLUDE_FROM_ALL tests/window_geometry_test.cpp)
 set(SPELUNK_TESTS spelunk-headless arm7-test bfi-test m68k-test gp9001-test z80-test sh3-test auto-ahead-test
     save-file-test early-frame-test list-pace-test ymz770-keep-test ymz770-clock-test romset-test
-    run-ahead-settings-test side-preference-test stage-scores-test stage-bests-test window-geometry-test)
+    run-ahead-settings-test side-preference-test stage-scores-test stage-bests-test ghost-test window-geometry-test)
 if(SDL3_FOUND)
   # Rapid shot controls and Autofire (tests/rapid_shot_test.cpp): built only when asked for
   add_executable(rapid-shot-test EXCLUDE_FROM_ALL tests/rapid_shot_test.cpp)
