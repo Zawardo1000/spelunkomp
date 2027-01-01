@@ -205,6 +205,276 @@ SH3::Translation *SH3::Lookup(uint32 pc) {
     return nullptr;
 }
 
+#ifdef SPELUNK_SH2
+// The SH-2 games' waits (docs/SLOWDOWN.md, "The SH-2 games' waits"), by Arcade Laoban, from the Switch port. A loop is told by
+// its code: loads, one counter in RAM counted up, a test of what was loaded, and a branch back; anything else in it and it
+// is no wait. ReadWaitLoop reads it, WaitLoopAhead works its turns out with the timing model off, LoopTurn with it on
+bool SH3::ReadWaitLoop(uint32 head, WaitLoop &w) {
+    using K = WaitLoop::Kind;
+    uint32 pc = head, written = 0, kept = 0, tested = 0;
+    int counter = -1, counterAt = -1; // (the register counted in, the one with its address)
+    bool counted = false, stored = false, left = false, done = false, test = false;
+    auto add = [&](K k, unsigned n, unsigned m, uint32 v) {
+        w.ops[w.count++] = {k, static_cast<uint8>(n), static_cast<uint8>(m), v};
+    };
+    while (!done) {
+        if (w.count >= 11) {
+            return false;
+        }
+        const uint16 op = Fetch(pc);
+        const unsigned n = (op >> 8) & 15, m = (op >> 4) & 15;
+        const uint32 near = pc + 4 + static_cast<uint32>(static_cast<sint32>(static_cast<sint8>(op & 0xFF)) * 2);
+        if (left && (op & 0xF000) != 0xA000) {
+            return false; // (after the branch out: only BRA back)
+        }
+        w.cost += s_cycles[op];
+        if ((op & 0xF000) == 0xD000 || ((op & 0xF00F) == 0x6002) || ((op & 0xF00F) == 0x6001) || ((op & 0xF00F) == 0x6000)) {
+            if (static_cast<int>(n) == counter) {
+                return false; // (the counter's register used for something else too)
+            }
+            if ((op & 0xF000) == 0xD000) {
+                add(K::Literal, n, 0, (pc & ~3u) + 4 + (op & 0xFF) * 4);
+            } else {
+                if (!(written >> m & 1)) {
+                    kept |= 1u << m; // (an address the loop must not change)
+                }
+                add((op & 15) == 2 ? K::Load32 : (op & 15) == 1 ? K::Load16 : K::Load8, n, m, 0);
+            }
+            written |= 1u << n;
+        } else if ((op & 0xF0FF) == 0x7001) {
+            // (add #1,Rn: of a long word just loaded)
+            if (counter >= 0 || w.count == 0) {
+                return false;
+            }
+            int from = -1;
+            for (unsigned i = 0; i < w.count; i++) {
+                if (w.ops[i].rn == n && w.ops[i].kind <= K::Load8) {
+                    if (from >= 0 || w.ops[i].kind != K::Load32 || w.ops[i].rm == n) {
+                        return false;
+                    }
+                    from = static_cast<int>(i);
+                }
+                if (w.ops[i].kind != K::Literal && w.ops[i].kind <= K::Load8 && w.ops[i].rm == n) {
+                    return false; // (an address too)
+                }
+            }
+            if (from < 0) {
+                return false;
+            }
+            counter = static_cast<int>(n);
+            counterAt = w.ops[from].rm;
+            counted = true;
+            add(K::Count, n, static_cast<unsigned>(from), 0);
+        } else if ((op & 0xF00F) == 0x2002) {
+            if (!counted || stored || static_cast<int>(m) != counter || static_cast<int>(n) != counterAt) {
+                return false;
+            }
+            stored = true;
+            kept |= 1u << n;
+            add(K::Store, n, m, 0);
+        } else if ((op & 0xF00F) == 0x2008 && n == m) {
+            add(K::Test, n, 0, 0);
+            tested |= 1u << n;
+            test = true;
+        } else if ((op & 0xFF00) == 0x8800) {
+            add(K::Equal, 0, 0, static_cast<uint32>(static_cast<sint32>(static_cast<sint8>(op & 0xFF))));
+            tested |= 1u;
+            test = true;
+        } else if ((op & 0xF0FF) == 0x4015) {
+            add(K::Above, n, 0, 0);
+            tested |= 1u << n;
+            test = true;
+        } else if ((op & 0xFD00) == 0x8900 && test) { // (BT, BF)
+            const uint32 onT = (op & 0x0200) ? 0 : 1; // (the T it branches on)
+            if (near == head) {
+                w.cost += 2; // (taken)
+                add(K::Back, 0, 0, onT);
+                done = true;
+            } else {
+                add(K::Leave, 0, 0, onT ^ 1);
+                left = true;
+            }
+        } else if ((op & 0xF000) == 0xA000 && left) {
+            const uint32 far = pc + 4 + static_cast<uint32>((static_cast<sint32>(static_cast<uint32>(op & 0xFFF) << 20) >> 20) * 2);
+            if (far != head || Fetch(pc + 2) != 0x0009) {
+                return false;
+            }
+            w.cost += s_cycles[0x0009];
+            done = true;
+        } else {
+            return false;
+        }
+        pc += 2;
+    }
+    if (counted != stored || (kept & written) != 0 || (counter >= 0 && ((kept | tested) >> counter & 1))) {
+        return false;
+    }
+    // (what is tested comes from memory: the same every turn from the first on)
+    return (tested & ~written) == 0;
+}
+
+void SH3::WaitLoopAhead(const WaitLoop &w) {
+    const uint64 turns = (blockStop - cycles + w.cost - 1) / w.cost; // (those begun under the stop)
+    if (turns < 2 || !WaitLoopTurns(w, turns - 1)) {
+        return;
+    }
+    cycles += (turns - 1) * w.cost;
+    waitSkips++;
+    waitTurnsSkipped += turns - 1;
+}
+
+bool SH3::WaitLoopTurns(const WaitLoop &w, uint64 turns) {
+    using K = WaitLoop::Kind;
+    // One turn, on a copy: does it turn back, and is all it reads plain RAM the counter is not in?
+    uint32 r[16];
+    std::copy(&R[0], &R[0] + 16, r);
+    uint32 words[12], counterWord = 0;
+    unsigned read = 0;
+    bool t = false, counts = false;
+    for (unsigned i = 0; i < w.count; i++) {
+        const WaitLoop::Op &o = w.ops[i];
+        switch (o.kind) {
+        case K::Literal:
+            if (IsRam(o.value)) {
+                r[o.rn] = Load32(o.value);
+                words[read++] = o.value & (kRamSize - 4);
+            } else {
+                r[o.rn] = static_cast<uint32>(Fetch(o.value)) << 16 | Fetch(o.value + 2); // (the program's ROM)
+            }
+            break;
+        case K::Load32:
+        case K::Load16:
+        case K::Load8: {
+            const uint32 a = r[o.rm];
+            if (!IsRam(a) || (o.kind == K::Load32 && (a & 3)) || (o.kind == K::Load16 && (a & 1))) {
+                return false;
+            }
+            if (o.kind == K::Load32) {
+                r[o.rn] = Load32(a);
+            } else if (o.kind == K::Load16) {
+                r[o.rn] = static_cast<uint32>(static_cast<sint32>(static_cast<sint16>(Load16(a))));
+            } else {
+                r[o.rn] = static_cast<uint32>(static_cast<sint32>(static_cast<sint8>(ram[a & (kRamSize - 1)])));
+            }
+            words[read++] = a & (kRamSize - 4);
+            break;
+        }
+        case K::Count: break;
+        case K::Store:
+            counterWord = r[o.rn] & (kRamSize - 4);
+            counts = true;
+            break;
+        case K::Test: t = r[o.rn] == 0; break;
+        case K::Equal: t = r[0] == o.value; break;
+        case K::Above: t = static_cast<sint32>(r[o.rn]) > 0; break;
+        case K::Leave:
+        case K::Back:
+            if (t != (o.value != 0)) {
+                return false; // (the wait is over)
+            }
+            break;
+        }
+    }
+    if (counts) {
+        unsigned same = 0;
+        for (unsigned i = 0; i < read; i++) {
+            same += words[i] == counterWord;
+        }
+        if (same != 1 || codeMark[counterWord >> 12]) { // (its own load; a page with translated code: turn by turn)
+            return false;
+        }
+        uint32 v;
+        std::memcpy(&v, ram + counterWord, 4);
+        v = __builtin_bswap32(__builtin_bswap32(v) + static_cast<uint32>(turns));
+        std::memcpy(ram + counterWord, &v, 4); // (the last turn's store notes the page written)
+    }
+    return true;
+}
+
+// A short branch back to `head` was taken, the turn's cycles counted (`cycles`: the next turn's start)
+void SH3::LoopTurn(uint32 head) {
+    Turning &l = m_turning;
+    // (code in RAM: read again once its page has been written)
+    const uint32 epoch = IsRam(head) ? pageEpoch[(head & (kRamSize - 1)) >> 12] : 0;
+    if (l.head != head || l.epoch != epoch) {
+        l.head = head;
+        l.epoch = epoch;
+        l.loop = WaitLoop{};
+        l.wait = mode == Mode::Native && pollSkip && ReadWaitLoop(head, l.loop);
+        l.alike = 0;
+        l.end = cycles;
+        l.cost = 0;
+        l.fills = Sh2Timing::fills;
+        l.began = Sh2Timing::began;
+        return;
+    }
+    if (!l.wait) {
+        return;
+    }
+    const Sh2Timing &m = sh2Timing;
+    const uint64 now = cycles, cost = now - l.end;
+    const int64_t times[3] = {m.cacheFree, m.busFree, m.ma};
+    const uint32 flags = static_cast<uint32>(static_cast<uint8>(m.loaded)) | static_cast<uint32>(m.memoryBefore) << 8 |
+                         static_cast<uint32>(m.readWaited) << 16 | static_cast<uint32>(static_cast<uint8>(m.readArea)) << 24;
+    const unsigned began = Sh2Timing::began - l.began;
+    // (each time moved with the turn, or was past long before it began and says nothing any more)
+    bool alike = cost == l.cost && flags == l.flags && Sh2Timing::fills == l.fills && began <= 8, moves[3] = {};
+    for (int i = 0; i < 3; i++) {
+        moves[i] = times[i] == l.times[i] + static_cast<int64_t>(cost);
+        alike = alike && (moves[i] || (times[i] == l.times[i] && times[i] + 16 <= static_cast<int64_t>(l.end)));
+    }
+    const int64_t interval = m.RefreshInterval(), length = m.RefreshLength();
+    int64_t at[8];
+    for (unsigned i = 0; i < began && alike; i++) {
+        const unsigned slot = (l.began + i) & 7;
+        alike = !Sh2Timing::beganMet[slot];
+        at[i] = Sh2Timing::beganAt[slot] + static_cast<int64_t>(cost); // (the next turn's)
+    }
+    l.alike = alike ? l.alike + 1 : 0;
+    uint64 skip = 0;
+    if (l.alike >= 2 && !interruptReady && now < blockStop) {
+        // (the turns that end under the stop: the block then runs another, as it would have)
+        const uint64 most = (blockStop - 1 - now) / cost;
+        skip = most;
+        if (interval) {
+            for (skip = 0; skip < most;) {
+                uint64 step = most - skip; // (from here on, before the refresh meets one of the accesses)
+                for (unsigned i = 0; i < began; i++) {
+                    const int64_t into = (at[i] + static_cast<int64_t>(skip * cost)) % interval;
+                    step = into < length ? 0 : std::min<uint64>(step, static_cast<uint64>((interval - 1 - into) / static_cast<int64_t>(cost)) + 1);
+                }
+                if (!step) {
+                    break;
+                }
+                skip += step;
+            }
+        }
+        if (skip && !WaitLoopTurns(l.loop, skip)) {
+            skip = 0;
+        }
+    }
+    if (skip) {
+        const uint64 more = skip * cost;
+        cycles += more;
+        Sh2Timing &t = sh2Timing;
+        t.next += static_cast<int64_t>(more);
+        t.cacheFree += moves[0] ? static_cast<int64_t>(more) : 0;
+        t.busFree += moves[1] ? static_cast<int64_t>(more) : 0;
+        t.ma += moves[2] ? static_cast<int64_t>(more) : 0;
+        waitSkips++;
+        waitTurnsSkipped += skip;
+    }
+    l.end = cycles;
+    l.cost = cost;
+    l.times[0] = m.cacheFree;
+    l.times[1] = m.busFree;
+    l.times[2] = m.ma;
+    l.flags = flags;
+    l.fills = Sh2Timing::fills;
+    l.began = Sh2Timing::began;
+}
+#endif
+
 // The frame's wait with the timing model off: `sub Rm0,Rn0; cmp/hi Rm1,Rn1; bt/s back; mov.l @Rm3,Rn0` reading a word of
 // main RAM (PollTurn's first shape), its translation entered at its first instruction. Without the timing model a
 // turn costs its four instructions' cycles (s_cycles, as the translation and the interpreter count them) and nothing
@@ -238,6 +508,14 @@ void SH3::WaitAhead(Translation &t) {
                 t.waitCost = s_cycles[op0] + s_cycles[op1] + s_cycles[op2] + s_cycles[op3];
             }
         }
+#ifdef SPELUNK_SH2
+        // (waitCost here: the loop's place in m_waitLoops, and one)
+        if (WaitLoop w; !t.wait && ReadWaitLoop(head, w)) {
+            m_waitLoops.push_back(w);
+            t.wait = 3;
+            t.waitCost = static_cast<uint32>(m_waitLoops.size());
+        }
+#endif
         if (!t.wait || !t.waitCost) {
             t.wait = 0;
             return;
@@ -246,6 +524,12 @@ void SH3::WaitAhead(Translation &t) {
     if (!pollSkip || cycles >= blockStop || interruptReady) {
         return;
     }
+#ifdef SPELUNK_SH2
+    if (t.wait == 3) {
+        WaitLoopAhead(m_waitLoops[t.waitCost - 1]);
+        return;
+    }
+#endif
     if (t.wait == 2) {
         BlitterWaitAhead(t);
         return;

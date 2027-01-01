@@ -41,6 +41,10 @@ namespace {
     bool MoveShip(Board &board, float &x, float &y, bool put) {
         return batrider_boxes::TouchMoveShip(board, ThePlaces(), kTouch, x, y, put);
     }
+    bool StepNext(M68K &cpu) {
+        batrider_boxes::TouchStep(*g_board, ThePlaces(), kTouch, cpu.a[6]);
+        return false;
+    }
 
     // (the team goes round again: every pilot back, the first flown next, where the last was lost)
     bool PilotLost(M68K &c) {
@@ -133,9 +137,11 @@ const Game &ThisGame() {
             install(board);
             g_board = &board;
             AddHook(shmup::HookAt(batrider::kPilotLost), "batrider: a pilot lost", PilotLost);
+            AddHook(shmup::HookAt(batrider::kStepNext), "batrider: a ship's step", StepNext);
         };
         g.moveShip = MoveShip;
         g.shipAt = ShipAt;
+        g.shipKept = batrider_boxes::TouchKept;
         return g;
     }();
     return game;

@@ -39,6 +39,9 @@ constexpr int kScoreDigits = 15;
 // the no-miss bonus are paid, so what the score gains in it is still the stage's before. Found 2026-12-24 by RAM dumps
 // of two stages' results against play, then followed each frame through four
 constexpr uint32_t kResults = 0x0C7D636Cu;
+// 1 (32 bits) while a stage is played, 0 in the attract show, a lost game and the ship's choice: found by Arcade Laoban
+// (the Switch port) by RAM dumps of each. Unlike what was seen since the power on, it is right in a state loaded mid-stage
+constexpr uint32_t kPlayed = 0x0C5F7F08u;
 // 1 (32 bits) while player 1's ship is on its way in (and before it is made), 0 once it is the player's: found
 // 2026-11-12 by RAM dumps every 50 frames across a game's start, the stick moving the ship once it turned 0 (the word at
 // +0xE4 of the ship's block, used before, stays 0x100 all through)

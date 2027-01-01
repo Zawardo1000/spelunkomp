@@ -161,8 +161,9 @@ namespace {
     // the steering's edges (in the picture the same wherever the shift is). The game moves the picture's shift one a
     // frame towards where the ship is (ShiftToward), which the stick's step never outruns: so the shift is put where the
     // ship's place leads it, as the stick would have left it, and the frame's end leaves it there. The place is the one
-    // that leads the shift there after the game's own step (the stick as the frame before had it: the port holds the
-    // stick the way it moves the ship), so that the ship is drawn where it was put and its step in the picture is the game's
+    // that leads the shift there after the game's own step, so that the ship is drawn where it was put and its step in the
+    // picture is the game's
+    float g_to[2] = {}; // (where the ship is to be once the game has moved it: asked first)
     bool MoveShip(Board &board, float &x, float &y, bool put) {
         using namespace hotdogst;
         if (!Steered(board)) {
@@ -172,34 +173,25 @@ namespace {
         const float acrossMiddle = (Word(board, kShip1 + 0x1E) - Word(board, kShip1 + 0x1C)) / 2.0f;
         const int along = std::clamp(static_cast<int>(std::lround((448.0f - x) * 64.0f - alongMiddle)), kAlongEdges[0], kAlongEdges[1]);
         y = std::clamp(y, AcrossInPicture(board, kAcrossEdgesAt[1], 0), AcrossInPicture(board, kAcrossEdgesAt[0], 0));
-        // (the game's step across this frame: the stick held the way to where the ship is put, where that is further than
-        // a step less the port's half a pixel, which only a pushed one is; otherwise the way it was held the frame before)
+        // (the game's step across this frame: the port holds the stick the way from where the ship is put to where it is to be)
         int step = 0;
         if (put) {
-            const int direction = Word(board, kShip1 + kShipDirection) & 0xFF, speed = static_cast<int16_t>(Word(board, kShip1 + kShipSpeed));
-            const float least = static_cast<float>((kDiagonal * speed) >> 5) / 64.0f - 0.5f;
-            const auto way = [least](float asked, float now, int before) {
-                return asked - now >= least ? -1 : now - asked >= least ? 1 : before; // (the picture's way is the place's less)
-            };
-            const auto sign = [](int n) { return (n > 0) - (n < 0); };
-            const bool held = direction < kDirectionNone;
-            const int acrossWay = way(y, AcrossInPicture(board, Word(board, kShip1 + 6), static_cast<int16_t>(Word(board, kShift))),
-                                      held ? sign(kAcrossTimes[direction >> 3]) : 0);
-            const int alongWay = way(x, AlongInPicture(board, Word(board, kShip1 + 4)), held ? sign(kAlongTimes[direction >> 3]) : 0);
+            const auto way = [](float to, float at) { return (to < at) - (to > at); }; // (the picture's way is the place's less)
+            const int alongWay = way(g_to[0], x), acrossWay = way(g_to[1], y), speed = static_cast<int16_t>(Word(board, kShip1 + kShipSpeed));
             step = (acrossWay * (alongWay ? kDiagonal : kStraight) * speed) >> 5;
         }
         const auto acrossBy = [&y, acrossMiddle](int shift) {
             return static_cast<int>(std::lround((368.0f + static_cast<float>(shift) - y) * 64.0f - acrossMiddle));
         };
-        const int shiftNow = static_cast<int16_t>(Word(board, kShift)), acrossNow = Word(board, kShip1 + 6);
+        const int shiftNow = static_cast<int16_t>(Word(board, kShift));
         int shift = shiftNow, toward = 0;
         if (ShiftToward(board, acrossBy(shiftNow), toward)) {
-            // (of the shifts the picture can have, the one the place put by it leads to; the nearest the ship's place now,
-            // where two do)
+            // (of the shifts the picture can have, the one the place put by it leads to; the nearest the shift now, where two
+            // do, as the game comes to it)
             bool found = false;
             for (int s = -0x80; s < 0x80; s++) {
                 if (ShiftToward(board, acrossBy(s) + step, toward) && toward == s &&
-                    (!found || std::abs(acrossBy(s) - acrossNow) < std::abs(acrossBy(shift) - acrossNow))) {
+                    (!found || std::abs(s - shiftNow) < std::abs(shift - shiftNow))) {
                     shift = s;
                     found = true;
                 }
@@ -208,7 +200,10 @@ namespace {
         const int across = std::clamp(acrossBy(shift), kAcrossEdgesAt[0] + shift * 64, kAcrossEdgesAt[1] + shift * 64);
         x = AlongInPicture(board, along);
         y = AcrossInPicture(board, across, shift);
-        if (put) {
+        if (!put) {
+            g_to[0] = x;
+            g_to[1] = y;
+        } else {
             SetWord(board, kShip1 + 4, along);
             SetWord(board, kShip1 + 6, across);
             if (shift != shiftNow) {

@@ -61,6 +61,8 @@ constexpr int kShipAlong = 0x4A, kShipAcross = 0x4C, kShipBoxes = 0x0A, kShipLoo
 // with player 2 in). The player's ship is in a stage with kRound not 0 and kDemo's bit 7 clear (the demonstration's is
 // the game's own)
 constexpr uint32_t kPlayer2 = 0x2041D4; // (the record 02F23C takes for the other player, from the table at 02F270)
+// Where a ship is to take its step across, the one along next (its record in A6)
+constexpr uint32_t kStepNext = 0x02F23C;
 
 // The enemies: 0x72-byte records from 20869A, kEnemyCount of them plus one (0094A6, 0098D6)
 constexpr uint32_t kEnemies = 0x20869A, kEnemyCount = 0x204056, kEnemySize = 0x72;

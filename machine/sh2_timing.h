@@ -71,6 +71,19 @@ struct Sh2Timing {
         ccr = static_cast<uint8_t>(v & ~kPurge);
     }
 
+    // (For SH3::LoopTurn, the games' waits: lines brought into the cache, and the bus's last accesses: when
+    // each could begin before the refresh had its say, and whether the refresh met it. Not state: of the one board that runs)
+    static inline uint32_t fills = 0, began = 0;
+    static inline int64_t beganAt[8] = {};
+    static inline bool beganMet[8] = {};
+    int64_t RefreshInterval() const { // (0: none)
+        static constexpr uint16_t kClock[8] = {0, 4, 16, 64, 256, 1024, 2048, 4096};
+        return (mcr & 0x0C) == 0x08 && (rtcsr & 0x38) ? static_cast<int64_t>(kClock[(rtcsr >> 3) & 7]) * std::max<int64_t>(rtcor, 16) : 0;
+    }
+    int64_t RefreshLength() const {
+        return 4 + (mcr >> 15 & 1) + (mcr >> 11 & 3);
+    }
+
     // --- the bus ---
     static unsigned Area(uint32_t a) {
         return (a >> 25) & 3;
@@ -108,6 +121,9 @@ struct Sh2Timing {
             at = std::max<int64_t>(at, busFree + std::max<int64_t>((wcr >> (8 + readArea * 2)) & 3, write));
             // (a write just after a read: one idle cycle at the least)
         }
+        const unsigned slot = began++ & 7;
+        beganAt[slot] = at;
+        beganMet[slot] = false;
         // The refresh: the bus taken at each interval (the count on from power-on), for its precharge, RAS and end
         if ((mcr & 0x0C) == 0x08 && (rtcsr & 0x38)) {
             static constexpr uint16_t kClock[8] = {0, 4, 16, 64, 256, 1024, 2048, 4096};
@@ -115,6 +131,7 @@ struct Sh2Timing {
             const int64_t length = 4 + (mcr >> 15 & 1) + (mcr >> 11 & 3), into = at % interval;
             if (into < length) {
                 at += length - into;
+                beganMet[slot] = true;
             }
         }
         readArea = write ? int8_t(-1) : static_cast<int8_t>(area);
@@ -163,6 +180,7 @@ struct Sh2Timing {
                         : (bits & 0x15) == 0x01 ? 2
                         : (bits & 0x0B) == 0    ? 3
                                                 : 0;
+        fills++;
         ways[way] = tag;
         bits = Used(way, bits);
         return Place::Fill;
