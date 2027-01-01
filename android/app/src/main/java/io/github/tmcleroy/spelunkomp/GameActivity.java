@@ -5,6 +5,8 @@ package io.github.tmcleroy.spelunkomp;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.media.AudioManager;
+import android.net.wifi.WifiManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.system.ErrnoException;
 import android.system.Os;
@@ -117,6 +119,27 @@ public class GameActivity extends SDLActivity {
     // An HTTP request, from curl's arguments (recomp-common/launcher/src/run_program.cpp): Curl.java
     public String curl(String[] arguments) {
         return Curl.run(arguments);
+    }
+
+    // The Wi-Fi kept from sleeping while an online match is on (port/android.cpp): it sleeps between the access point's
+    // beacons to save the battery, and what the other side sends comes up to a tenth of a second late
+    private WifiManager.WifiLock wifi;
+
+    public void keepWifiAwake(boolean on) {
+        if (wifi == null) {
+            WifiManager manager = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+            if (manager == null) {
+                return;
+            }
+            wifi = manager.createWifiLock(Build.VERSION.SDK_INT >= 29 ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                                                                      : WifiManager.WIFI_MODE_FULL_HIGH_PERF, "spelunkomp:match");
+            wifi.setReferenceCounted(false);
+        }
+        if (on) {
+            wifi.acquire();
+        } else {
+            wifi.release();
+        }
     }
 
     @Override

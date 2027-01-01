@@ -11,8 +11,10 @@
 
 #include "../runtime/game.h"
 
+#include <SDL3/SDL_system.h>
 #include <android/log.h>
 #include <fcntl.h>
+#include <jni.h>
 #include <unistd.h>
 
 #include <cstdio>
@@ -53,6 +55,21 @@ void ToSystemLog() {
 }
 
 } // namespace
+
+void KeepWifiAwake(bool on) {
+    JNIEnv *env = static_cast<JNIEnv *>(SDL_GetAndroidJNIEnv());
+    jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
+    if (!env || !activity) {
+        return;
+    }
+    jclass itsClass = env->GetObjectClass(activity);
+    if (const jmethodID keep = env->GetMethodID(itsClass, "keepWifiAwake", "(Z)V")) {
+        env->CallVoidMethod(activity, keep, static_cast<jboolean>(on));
+    }
+    env->ExceptionClear(); // (a system that will not: the match goes on as it is)
+    env->DeleteLocalRef(itsClass);
+    env->DeleteLocalRef(activity);
+}
 
 void StartOnAndroid() {
     if (const char *folder = getenv("RECOMP_FOLDER"); folder && *folder) {

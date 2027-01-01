@@ -5708,6 +5708,13 @@ int main(int argc, char **argv) {
         }
         attractWanted = false;
         tick++;
+#ifdef __ANDROID__
+        // (as long as a match is on, the wait before it too)
+        if (static bool awake = false; awake != (net != nullptr)) {
+            awake = net != nullptr;
+            port::KeepWifiAwake(awake);
+        }
+#endif
         // Hosting from the menu: the row chosen (or --net-menu-host's frame), and the wait for a player kept going while
         // the game is played (when one comes, netGame.coming makes the wait the match's: `net`)
         if (hostWanted || (netMenuHostAt && frameCount == netMenuHostAt && !net && !waitingHost)) {

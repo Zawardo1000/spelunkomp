@@ -8,5 +8,7 @@
 namespace port {
 
 void StartOnAndroid();
+// The Wi-Fi kept from sleeping (an online match), or let sleep again
+void KeepWifiAwake(bool on);
 
 } // namespace port
