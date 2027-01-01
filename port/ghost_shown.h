@@ -71,6 +71,17 @@ public:
         return Tell(seen, keeper);
     }
     uint64_t Frame() const { return m_frame; }
+    size_t Frames() const { return m_ghost.frames.size(); }
+    // The stages its run plays, in order: the `n`th's number (-1: none), and how many of its frames are run before the player
+    // begins there, the ship flown in (a recording begun in the middle of a stage: 0, its beginning)
+    int StageOf(int n) const {
+        const int i = Start(n);
+        return i < 0 ? -1 : m_ghost.starts[static_cast<size_t>(i)].stage & 255;
+    }
+    int64_t From(int n) const {
+        const int i = Start(n);
+        return i < 0 ? -1 : spelunk::GhostTrack::Midway(m_ghost.starts[static_cast<size_t>(i)]) ? 0 : static_cast<int64_t>(m_sync.From(static_cast<size_t>(i))) + 1;
+    }
     bool Known() const { return m_sync.Known(); }
     int64_t At(int lead) const { return m_sync.At(lead); }
 
@@ -179,6 +190,18 @@ public:
     }
 
 private:
+    int Start(int n) const {
+        int last = -1;
+        for (size_t i = 0; i < m_ghost.starts.size(); i++) {
+            if (m_ghost.Plays(i) && (last < 0 || m_ghost.starts[static_cast<size_t>(last)].stage != m_ghost.starts[i].stage)) {
+                last = static_cast<int>(i);
+                if (n-- == 0) {
+                    return last;
+                }
+            }
+        }
+        return -1;
+    }
     static constexpr float kTurn = 6.2831853f;
     static constexpr int kPath = 60; // (a second of its way ahead)
     static uint32_t Color(int r, int g, int b, int a) {
